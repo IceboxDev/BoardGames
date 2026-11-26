@@ -23,9 +23,10 @@ import { jsonColumn, parseRows } from "../db-rows.ts";
  * 23 GB hash, longer with a lane's 1 GB), and a stopped worker releases its job,
  * so this only covers a machine that died outright. (At 24 h live 30–40 h
  * searches were handed to a second lane, whose claim then made the first lane's
- * result unsaveable.) A restarted worker takes its own running jobs back at once.
+ * result unsaveable; at 60 days the longest blow-ups came within weeks of it.) A
+ * restarted worker takes its own running jobs back at once.
  */
-export const LEASE_MS = 60 * 24 * 3600_000;
+export const LEASE_MS = 365 * 24 * 3600_000;
 /** Jobs failing this often stay failed. */
 const MAX_ATTEMPTS = 3;
 const WORKER_SEEN_MS = 10 * 60_000;

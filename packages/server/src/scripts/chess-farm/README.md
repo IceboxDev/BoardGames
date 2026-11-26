@@ -24,7 +24,7 @@ posts results into the shared cache (`chess_position_evals`).
 - **ws21** (`FARM_KINDS=user`) searches only your positions: single-PV to depth 50 on every tier (`policy.json`, cap 6× the calibrated median nodes), candidates via `searchmoves`, Lc0 tie-breaks.
 - **The AWS fleet** (`aws/`) runs the same worker as ws21: one single-threaded lane per vCPU, both kinds (`FARM_KINDS=user,opp`), deepest line first (`FARM_ORDER=deep`), Lc0 through ws21. Free-plan `c7i-flex.large` instances, at most 8 per account (16-vCPU quota), about $0.095 a machine-hour all in (instance, public IPv4, 8 GB disk).
 - **Claim order:** the position most played on lichess first. `chess_eval_jobs.popularity` (migration 0060) is the explorer's game count, every rating and speed, filled in the background by the API server that has `LICHESS_TOKEN` (`lib/chess-trainer/farm-popularity.ts`). Ties go to reach (your games), then oldest first. Positions not counted yet wait behind every counted one.
-- **Database:** since 2026-10-17 the farm's API on ws21 (`boardgames-server` user unit) runs on the **production** database through a systemd drop-in, `prod-db.conf` → `~/chess-farm/prod-db.env`. A staging refresh once wiped every job and result. A claim older than `LEASE_MS` (60 days) may be taken by another lane; a stopped lane releases its job.
+- **Database:** since 2026-10-17 the farm's API on ws21 (`boardgames-server` user unit) runs on the **production** database through a systemd drop-in, `prod-db.conf` → `~/chess-farm/prod-db.env`. A staging refresh once wiped every job and result. A claim older than `LEASE_MS` (a year) may be taken by another lane; a stopped lane releases its job.
 - They feed each other through follow-ups: a finished position of yours queues the opponent position after your move (for the fleet), a finished opponent position queues your replies after its engine moves (for ws21).
 - **Fleet:** `aws/fleet.sh up 8` on the laptop (AWS profile `boardgames`; builds Stockfish at boot), then on ws21 `~/chess-farm/aws-attach.sh $(…ips)`. Each instance reaches ws21's API through a reverse SSH tunnel ws21 opens (`farm-tunnel@<ip>` user unit); nothing on ws21 is exposed. An instance stops itself after an idle hour (`fleet.sh start` + attach again — the IPs change; `start` and `up` also swap the firewall rule to ws21's current address, which a reboot can change); `fleet.sh down` removes everything.
 
@@ -123,7 +123,7 @@ Every job runs on a normal lane (one thread, core's `SEARCH` hash) to its full d
 long it takes: nothing is handed over, screened or cut short. A few searches blow up (nearly
 always a decided position, one side a queen or rook up, where each depth costs several times
 the last) and hold their lane for days or weeks; the other lanes carry on meanwhile. Their
-claims last `LEASE_MS` (60 days), and a `/complete` of a search over an hour is also kept in
+claims last `LEASE_MS` (a year), and a `/complete` of a search over an hour is also kept in
 `~/chess-farm/results/<id>.json` and offered again every minute for two days.
 
 From 2026-10-22 to 2026-11-05 those searches went to a heavy lane instead (one core, a 23 GB
