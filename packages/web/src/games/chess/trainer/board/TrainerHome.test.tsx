@@ -16,7 +16,7 @@ const l = (over: Partial<Learning>): Learning => ({
   due: 0,
   practisedToday: 0,
   pending: 0,
-  pendingLines: 0,
+  growing: 0,
   unasked: 0,
   unreached: 0,
   ...over,
@@ -26,7 +26,7 @@ describe("trainer home", () => {
   it("suggests due folders first, then finished folders before ones the farm may add to", () => {
     if (!a || !b || !c || !d) throw new Error("not enough folders");
     const due = { placed: a, l: l({ learnt: 5, due: 2 }), games: 10 };
-    const growing = { placed: b, l: l({ fresh: 9, pending: 3, pendingLines: 3 }), games: 9000 };
+    const growing = { placed: b, l: l({ fresh: 9, pending: 3 }), games: 9000 };
     const finished = { placed: c, l: l({ fresh: 4 }), games: 100 };
     const updated = { placed: d, l: l({ learnt: 6, fresh: 1 }), games: 50 };
     expect(suggestions([growing, finished, due, updated]).map((f) => f.placed)).toEqual([

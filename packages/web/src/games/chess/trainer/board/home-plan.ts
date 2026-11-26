@@ -19,6 +19,7 @@ import {
   analysedComplete,
   type Learning,
   learnable,
+  stillComing,
 } from "@boardgames/core/games/chess/trainer/drill";
 import type { TrainerFolder } from "@boardgames/core/games/chess/trainer/folders";
 import { type Placed, splitName } from "./folder-tree";
@@ -33,7 +34,7 @@ export interface HomeFolder {
 }
 
 export function stateOf(l: Learning): FolderState {
-  if (learnable(l) === 0) return l.pending > 0 ? "analysing" : "waiting";
+  if (learnable(l) === 0) return stillComing(l) > 0 ? "analysing" : "waiting";
   if (l.due > 0) return "due";
   const started = l.learnt + l.learning > 0;
   if (l.fresh > 0) return started ? "updated" : "new";

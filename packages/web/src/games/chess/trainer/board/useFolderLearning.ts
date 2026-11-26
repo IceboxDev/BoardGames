@@ -8,12 +8,15 @@
  * nothing past it is built. Such a folder is `blocked` at that position and
  * counts as `unreached` for itself and the folders above it, so none of them
  * reads as analysed on the strength of a few positions reached by
- * transposition.
+ * transposition. Inside the tree, an opponent position waiting for the farm
+ * is `growing`: the tree stops there until it is analysed, so the moves of
+ * yours past it (your games' too) are still to come.
  */
 import {
   type DrillCard,
   drillCards,
   emptyLearning,
+  growingKeys,
   type Learning,
   learningByFolder,
   pendingKeys,
@@ -71,12 +74,17 @@ export function useFolderLearning(
   const owner = usePositionOwners(all, tree);
   const cards = useMemo(() => (tree ? drillCards(tree) : []), [tree]);
   // Waiting positions inside the farm's folders are being analysed; the rest are never asked.
-  const [pending, unasked] = useMemo(() => {
-    if (!tree) return [[], []];
+  const [pending, unasked, growing] = useMemo(() => {
+    if (!tree) return [[], [], []];
     const roots = FARM_FOCUS[color].map((moves) => lineEnd(moves).key);
     const focus = reachableFrom(tree, roots);
     const waiting = pendingKeys(tree);
-    return [waiting.filter((k) => focus.has(k)), waiting.filter((k) => !focus.has(k))];
+    const opp = growingKeys(tree);
+    return [
+      waiting.filter((k) => focus.has(k)),
+      [...waiting, ...opp].filter((k) => !focus.has(k)),
+      opp.filter((k) => focus.has(k)),
+    ];
   }, [tree, color]);
   const waitingIn = useMemo(() => {
     const out = new Map<string, FarmPosition[]>();
@@ -142,7 +150,7 @@ export function useFolderLearning(
     const { byFolder, total } = learningByFolder({
       cards,
       pending,
-      isExtension: (key) => tree?.nodes[key]?.extension !== undefined,
+      growing,
       unasked,
       unreached: [...blocked.keys()].filter((id) => (games?.get(id) ?? 1) > 0),
       states: states ?? NO_STATES,
@@ -165,5 +173,18 @@ export function useFolderLearning(
       blocked,
       waitingIn,
     };
-  }, [all, owner, cards, pending, unasked, blocked, waitingIn, games, states, today, tree]);
+  }, [
+    all,
+    owner,
+    cards,
+    pending,
+    growing,
+    unasked,
+    blocked,
+    waitingIn,
+    games,
+    states,
+    today,
+    tree,
+  ]);
 }

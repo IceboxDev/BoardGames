@@ -15,7 +15,7 @@ const l = (over: Partial<Learning>): Learning => ({
   due: 0,
   practisedToday: 0,
   pending: 0,
-  pendingLines: 0,
+  growing: 0,
   unasked: 0,
   unreached: 0,
   ...over,
@@ -46,12 +46,7 @@ describe("AtlasMap", () => {
       <AtlasMap
         folders={[first]}
         learning={
-          new Map([
-            [
-              first.folder.id,
-              l({ learnt: 4, learning: 2, fresh: 10, due: 3, pending: 5, pendingLines: 5 }),
-            ],
-          ])
+          new Map([[first.folder.id, l({ learnt: 4, learning: 2, fresh: 10, due: 3, pending: 5 })]])
         }
         games={null}
         blocked={new Map()}

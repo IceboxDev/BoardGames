@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { SrsState } from "../../../trainers/srs.ts";
-import { drillCards, drillQueue, learningByFolder, pendingKeys, weakestCards } from "./drill.ts";
+import {
+  analysedComplete,
+  drillCards,
+  drillQueue,
+  emptyLearning,
+  growingKeys,
+  learningByFolder,
+  pendingKeys,
+  weakestCards,
+} from "./drill.ts";
 import { type RepertoireTree, type TreeNode, TreeSettingsSchema } from "./tree.ts";
 
 const node = (over: Partial<TreeNode>): TreeNode => ({
@@ -86,7 +95,7 @@ describe("opening drill", () => {
       due: 1,
       practisedToday: 0,
       pending: 1,
-      pendingLines: 1,
+      growing: 0,
       unasked: 0,
       unreached: 0,
     });
@@ -97,7 +106,7 @@ describe("opening drill", () => {
       due: 0,
       practisedToday: 0,
       pending: 1,
-      pendingLines: 1,
+      growing: 0,
       unasked: 0,
       unreached: 0,
     });
@@ -108,10 +117,39 @@ describe("opening drill", () => {
       due: 1,
       practisedToday: 0,
       pending: 1,
-      pendingLines: 1,
+      growing: 0,
       unasked: 0,
       unreached: 0,
     });
+  });
+
+  it("is complete only when no position of either side still waits for the farm", () => {
+    const owner: Record<string, string> = { a: "open", c: "open", d: "open" };
+    const sum = (waiting: RepertoireTree) =>
+      learningByFolder({
+        cards: drillCards(waiting),
+        pending: pendingKeys(waiting),
+        growing: growingKeys(waiting),
+        states: new Map(),
+        today: "2026-10-20",
+        ownerOf: (k) => owner[k],
+        parentOf: () => undefined,
+      }).byFolder.get("open") ?? emptyLearning();
+    const settled: RepertoireTree = { ...tree, nodes: { ...tree.nodes, e: node({}) } };
+    owner.e = "open";
+    expect(analysedComplete(sum(settled))).toBe(true);
+    // An opponent position your games pass through, parked until the farm answers:
+    // its replies and your moves after them are still to come.
+    const parked: RepertoireTree = {
+      ...settled,
+      nodes: { ...settled.nodes, b: node({ side: "opp", status: "awaiting-eval", following: 4 }) },
+    };
+    owner.b = "open";
+    expect(growingKeys(parked)).toEqual(["b"]);
+    expect(sum(parked).growing).toBe(1);
+    expect(analysedComplete(sum(parked))).toBe(false);
+    // One of your own moves still at the farm, even past your games: not complete either.
+    expect(analysedComplete(sum(tree))).toBe(false);
   });
 
   it("deals due cards first, then the most played new ones within the budget", () => {

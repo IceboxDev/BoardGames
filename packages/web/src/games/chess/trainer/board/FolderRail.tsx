@@ -14,9 +14,10 @@
  * the move order, so a line that transposes into another folder moves there.
  */
 import {
-  analysedUpToDate,
+  analysedComplete,
   type Learning,
   learnable,
+  stillComing,
 } from "@boardgames/core/games/chess/trainer/drill";
 import { TRAINER_FOLDERS, type TrainerFolder } from "@boardgames/core/games/chess/trainer/folders";
 import type { RepertoireTree } from "@boardgames/core/games/chess/trainer/tree";
@@ -283,19 +284,16 @@ function FolderRow({
           <span className={cn("truncate text-sm", here ? "text-fg-strong" : "text-fg-primary")}>
             {label}
           </span>
-          {learning && analysedUpToDate(learning) && (
+          {learning && analysedComplete(learning) && (
             <span
               className="shrink-0 font-bold text-3xs text-emerald-300"
-              title="Every move of yours on your game lines is analysed"
+              title="Complete: every move of yours here is analysed, and nothing more will be added"
             >
               ✓
             </span>
           )}
-          {learning && learning.pendingLines > 0 && (
-            <span
-              className="shrink-0 text-3xs text-fg-muted"
-              title={`${learning.pendingLines} of your moves here are still being analysed`}
-            >
+          {learning && stillComing(learning) > 0 && (
+            <span className="shrink-0 text-3xs text-fg-muted" title={comingText(learning)}>
               ⟳
             </span>
           )}
@@ -434,4 +432,15 @@ function useLineCounts(
     }
     return { counts, total: reached ? total : (totalGames ?? total) };
   }, [all, tree, owner, games, totalGames]);
+}
+
+/** What the farm still has to answer in a folder before nothing more can be added. */
+function comingText(l: Learning): string {
+  const parts = [
+    l.pending > 0 ? `${l.pending} of your moves are being analysed` : "",
+    l.growing > 0
+      ? `${l.growing} opponent ${l.growing === 1 ? "position waits" : "positions wait"} for the farm; your moves after ${l.growing === 1 ? "it" : "them"} are still to come`
+      : "",
+  ];
+  return `Not complete: ${parts.filter(Boolean).join("; ")}`;
 }

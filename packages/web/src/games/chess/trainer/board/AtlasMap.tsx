@@ -5,8 +5,9 @@
  * moves in it until those counts arrive) and shaded by how many of your moves
  * there you've learnt (moves still being learnt count for a little). The
  * corner chip is the farm's part (`farmChip`): "✓ complete" (every position,
- * extensions past your games too), "✓ analysed" (your game lines; extensions
- * still running), "⟳ N analysing" (N of your line moves at the farm now) or
+ * yours and the opponent's, analysed: nothing more will be added), "⟳ N
+ * analysing" (N positions at the farm now, opponent positions that hold up
+ * the tree included) or
  * "N not queued" (outside the farm's folders, never sent), or "waits for
  * 1…d6" when the tree hasn't grown into the folder at all (`Blocked`: the way
  * in stops at a position of yours the farm hasn't settled). A slim bar shows
@@ -22,10 +23,10 @@
  */
 import {
   analysedComplete,
-  analysedUpToDate,
   emptyLearning,
   type Learning,
   learnable,
+  stillComing,
 } from "@boardgames/core/games/chess/trainer/drill";
 import type { TrainerFolder } from "@boardgames/core/games/chess/trainer/folders";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -102,7 +103,7 @@ function sum(ls: readonly Learning[]): Learning {
     out.due += l.due;
     out.practisedToday += l.practisedToday;
     out.pending += l.pending;
-    out.pendingLines += l.pendingLines;
+    out.growing += l.growing;
     out.unasked += l.unasked;
     out.unreached += l.unreached;
   }
@@ -422,7 +423,6 @@ function Inside({ rows, room }: { rows: readonly Row[]; room: number }) {
 
 const CHIP_TONE = {
   complete: "bg-emerald-300 text-surface-950",
-  lines: "border border-emerald-300/70 text-emerald-200",
   running: "bg-surface-950/55 text-fg-secondary",
   unqueued: "border border-dashed border-fg-muted/60 text-fg-muted",
 } as const;
@@ -451,23 +451,16 @@ function farmChip(
       text: "✓ complete",
       short: "✓",
       tone: "complete",
-      title: "Everything here is analysed, the extensions past your games included",
+      title: "Every move of yours here is analysed, and nothing more will be added",
     };
   }
-  if (analysedUpToDate(l)) {
+  const coming = stillComing(l);
+  if (coming > 0) {
     return {
-      text: "✓ analysed",
-      short: "✓ lines",
-      tone: "lines",
-      title: `Your game lines are analysed; ${l.pending} extension positions past them are still running`,
-    };
-  }
-  if (l.pendingLines > 0) {
-    return {
-      text: `⟳ ${l.pendingLines} analysing`,
-      short: `⟳ ${l.pendingLines}`,
+      text: `⟳ ${coming} analysing`,
+      short: `⟳ ${coming}`,
       tone: "running",
-      title: `${l.pendingLines} of your moves here are at the farm now${l.unasked > 0 ? `; ${l.unasked} more are outside its folders and not queued` : ""}`,
+      title: `${coming} positions here are at the farm now (${l.pending} of yours, ${l.growing} of the opponent's, whose replies bring more moves of yours)${l.unasked > 0 ? `; ${l.unasked} more are outside its folders and not queued` : ""}`,
     };
   }
   return {

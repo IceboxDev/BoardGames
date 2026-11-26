@@ -62,6 +62,13 @@ export function pendingKeys(tree: RepertoireTree): string[] {
     .map(([key]) => key);
 }
 
+/** Opponent positions waiting for the farm: the tree grows no further there until they're done. */
+export function growingKeys(tree: RepertoireTree): string[] {
+  return Object.entries(tree.nodes)
+    .filter(([, n]) => n.side === "opp" && (n.status === "awaiting-eval" || n.status === "open"))
+    .map(([key]) => key);
+}
+
 export type CardStage = "new" | "learning" | "learnt";
 
 export function stageOf(state: SrsState | undefined): CardStage {
@@ -79,8 +86,12 @@ export interface Learning {
   practisedToday: number;
   /** Your positions the farm is analysing (in its folders): learnable once done. */
   pending: number;
-  /** Of `pending`, the ones on your game lines (not a line end's extension). */
-  pendingLines: number;
+  /**
+   * Opponent positions waiting for the farm. The tree stops at each one until
+   * it is analysed, so its replies — your games' own among them — and every
+   * move of yours past them are still to come.
+   */
+  growing: number;
   /** Your positions outside the farm's folders: never analysed, so not learnable. */
   unasked: number;
   /**
@@ -97,23 +108,21 @@ export const emptyLearning = (): Learning => ({
   due: 0,
   practisedToday: 0,
   pending: 0,
-  pendingLines: 0,
+  growing: 0,
   unasked: 0,
   unreached: 0,
 });
 
-/**
- * Every one of your moves on your game lines is analysed: nothing here waits
- * for the farm except, perhaps, extensions past your games.
- */
-export const analysedUpToDate = (l: Learning): boolean =>
-  learnable(l) > 0 && l.pendingLines === 0 && l.unasked === 0 && l.unreached === 0;
+/** Positions here still to be analysed: yours, and the opponent's that hold up the tree. */
+export const stillComing = (l: Learning): number => l.pending + l.growing;
 
 /**
- * Everything here is analysed, the extensions past your games included: no
- * position of yours waits for the farm or lies outside it.
+ * Ready to learn, and nothing new will ever be added: no position here (yours
+ * or the opponent's, on your game lines or past them) waits for the farm or
+ * lies outside it, and the tree has grown into every subfolder.
  */
-export const analysedComplete = (l: Learning): boolean => analysedUpToDate(l) && l.pending === 0;
+export const analysedComplete = (l: Learning): boolean =>
+  learnable(l) > 0 && stillComing(l) === 0 && l.unasked === 0 && l.unreached === 0;
 
 /** All your learnable moves in a summary: learnt + learning + fresh. */
 export const learnable = (l: Learning): number => l.learnt + l.learning + l.fresh;
@@ -126,8 +135,8 @@ export const learnable = (l: Learning): number => l.learnt + l.learning + l.fres
 export function learningByFolder(input: {
   readonly cards: readonly DrillCard[];
   readonly pending: readonly string[];
-  /** Whether a pending position is a line end's extension (it doesn't hold a folder back). */
-  readonly isExtension?: (key: string) => boolean;
+  /** Opponent positions waiting for the farm (see `Learning.growing`). */
+  readonly growing?: readonly string[];
   readonly unasked?: readonly string[];
   /** Folders the tree hasn't grown into yet (see `Learning.unreached`). */
   readonly unreached?: readonly string[];
@@ -165,13 +174,8 @@ export function learningByFolder(input: {
       if (today) l.practisedToday++;
     });
   }
-  for (const key of input.pending) {
-    const line = !input.isExtension?.(key);
-    add(key, (l) => {
-      l.pending++;
-      if (line) l.pendingLines++;
-    });
-  }
+  for (const key of input.pending) add(key, (l) => l.pending++);
+  for (const key of input.growing ?? []) add(key, (l) => l.growing++);
   for (const key of input.unasked ?? []) add(key, (l) => l.unasked++);
   for (const folderId of input.unreached ?? []) {
     for (let id: string | undefined = folderId; id; id = input.parentOf(id)) {

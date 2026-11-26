@@ -7,7 +7,7 @@
  * (`home-plan.ts`). Picking a thumbnail puts that folder in the hero; its
  * action starts a session of the whole folder.
  */
-import { learnable } from "@boardgames/core/games/chess/trainer/drill";
+import { learnable, stillComing } from "@boardgames/core/games/chess/trainer/drill";
 import type { ChessDrillOverview, EvalQueueResponse } from "@boardgames/core/protocol";
 import { useMemo, useRef, useState } from "react";
 import {
@@ -118,7 +118,7 @@ export function TrainerHome({
   const shelfList = useMemo(
     () =>
       shelves(
-        folders.filter((f) => learnable(f.l) > 0 || f.l.pending > 0),
+        folders.filter((f) => learnable(f.l) > 0 || stillComing(f.l) > 0),
         color === "w" ? "Other replies" : "Other first moves",
       ),
     [folders, color],

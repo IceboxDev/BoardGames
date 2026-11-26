@@ -5,9 +5,11 @@
  * farm with its details behind a toggle.
  */
 import {
+  analysedComplete,
   type DrillCard,
   type Learning,
   learnable,
+  stillComing,
   weakestCards,
 } from "@boardgames/core/games/chess/trainer/drill";
 import type { RepertoireTree } from "@boardgames/core/games/chess/trainer/tree";
@@ -131,6 +133,7 @@ export function FolderPanel({
         <Row label="Due today" value={l.due} tone="text-amber-300" />
         <Row label="New, ready to learn" value={l.fresh} />
         <Row label="Being analysed" value={l.pending} />
+        {l.growing > 0 && <Row label="Opponent positions at the farm" value={l.growing} />}
         {l.unasked > 0 && <Row label="Not queued for the farm" value={l.unasked} />}
         {l.unreached > 0 && <Row label="Subfolders not reached yet" value={l.unreached} />}
         {l.practisedToday > 0 && (
@@ -190,9 +193,11 @@ export function FolderPanel({
       <div className="mt-auto flex flex-col gap-2 border-line-soft border-t pt-3 text-fg-muted text-xs">
         <div className="flex items-center justify-between gap-2">
           <span>
-            {l.pending > 0
-              ? `${l.pending} moves here are still being analysed.`
-              : "Analysis is up to date here."}
+            {analysedComplete(l)
+              ? "Complete: nothing more will be added here."
+              : stillComing(l) > 0
+                ? `${stillComing(l)} positions here are still being analysed; more moves of yours may follow.`
+                : "Not complete yet."}
           </span>
           {farmLine && (
             <Button
