@@ -24,6 +24,7 @@ import {
 import { teamConfigForSlug } from "../../games/team-config";
 import { initialsFromName } from "../../lib/names.ts";
 import { conditionMeta, isDndSlug, resolutionOf } from "./dnd";
+import { DURAK_SLUG, durakNote } from "./durak-record";
 import {
   describeSensoTiebreak,
   isSensoSlug,
@@ -318,7 +319,10 @@ function lastStandingStandings(
   const rows: StandingRow[] = [...survivors, ...eliminated].map((p, i) => {
     const notes: string[] = [];
     if (p.role) notes.push(p.role);
-    if (p.survivorRank !== undefined) {
+    const durak = gameSlug === DURAK_SLUG ? durakNote(p) : null;
+    if (durak) {
+      notes.push(durak);
+    } else if (p.survivorRank !== undefined) {
       notes.push(`#${p.survivorRank}${gameSlug === "poker" ? " in chips" : ""}`);
     } else if (p.eliminationOrder === undefined) {
       notes.push("Survived");

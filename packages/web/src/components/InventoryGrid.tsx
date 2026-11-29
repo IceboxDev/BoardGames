@@ -14,7 +14,16 @@ type Props = {
   games?: GameDefinition[];
   /** Optional per-cell control in the row's trailing slot (the admin's New toggle). */
   renderTrailing?: (game: GameDefinition) => ReactNode;
+  /** What a checked game is, in each family's "2 / 6 …" count: "owned" in an
+   *  inventory, "favorites" / "on wishlist" on a profile. */
+  countLabel?: string;
 };
+
+// Columns follow the grid's OWN width (a container query), not the
+// viewport's: the same grid sits in a full-width admin panel and in the
+// 42rem edit-profile dialog, where viewport breakpoints gave it four
+// 150px columns and clipped nearly every title.
+const GRID = "grid grid-cols-1 gap-2 @xs:grid-cols-2 @3xl:grid-cols-3 @5xl:grid-cols-4";
 
 /**
  * Inventory toggle grid. Family sections at the top (one section per family
@@ -28,6 +37,7 @@ export default function InventoryGrid({
   onToggle,
   games: input = games,
   renderTrailing,
+  countLabel = "owned",
 }: Props) {
   const selectedSet = useMemo(() => new Set(selected), [selected]);
 
@@ -46,7 +56,7 @@ export default function InventoryGrid({
   }, [input]);
 
   return (
-    <div className="space-y-5">
+    <div className="@container space-y-5">
       {familyGroups.map(({ family, members }) => {
         const owned = members.filter((m) => selectedSet.has(m.slug)).length;
         return (
@@ -54,10 +64,10 @@ export default function InventoryGrid({
             <h3 className="mb-2 flex items-baseline gap-2 px-1 text-2xs font-bold uppercase tracking-pill text-fg-secondary">
               <span>{family.displayName}</span>
               <span className="text-3xs font-normal tracking-label text-fg-muted">
-                {owned} / {members.length} owned
+                {owned} / {members.length} {countLabel}
               </span>
             </h3>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+            <div className={GRID}>
               {members.map((g) => (
                 <InventoryCell
                   key={g.slug}
@@ -74,7 +84,7 @@ export default function InventoryGrid({
 
       {singletons.length > 0 && (
         <section>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+          <div className={GRID}>
             {singletons.map((g) => (
               <InventoryCell
                 key={g.slug}
@@ -117,7 +127,6 @@ function InventoryCell({
         />
       }
       title={game.title}
-      description={game.slug}
     />
   );
 }

@@ -305,6 +305,37 @@ export const EVENT_LABELS: EventLabels = {
     },
   },
 
+  // ── Wrapped ──
+  "wrapped-finished": {
+    tone: "greeting",
+    describe: ({ year, slides }) =>
+      `Watched their Wrapped${year ? ` ${year}` : ""} to the end${slides ? ` (${slides} slides)` : ""}`,
+  },
+  "wrapped-shared": {
+    tone: "greeting",
+    describe: ({ year }) => `Saved their Wrapped${year ? ` ${year}` : ""} card`,
+  },
+  "wrapped-admin": {
+    tone: "greeting",
+    describe: ({ year, action, stories, targetUserId }, ctx) => {
+      const y = year ?? "";
+      switch (action) {
+        case "build":
+          return `Built the Wrapped ${y} draft${stories === undefined ? "" : ` (${count(stories, "story", "stories")})`}`;
+        case "publish":
+          return `Published Wrapped ${y}`;
+        case "retract":
+          return `Retracted Wrapped ${y}`;
+        case "card-add":
+          return `Added a card back to ${person(ctx, targetUserId, "a member")}'s Wrapped`;
+        case "card-remove":
+          return `Took a card out of ${person(ctx, targetUserId, "a member")}'s Wrapped`;
+        default:
+          return `Edited ${person(ctx, targetUserId, "a member")}'s Wrapped verdict`;
+      }
+    },
+  },
+
   // ── Greetings ──
   "greeting-published": {
     tone: "greeting",

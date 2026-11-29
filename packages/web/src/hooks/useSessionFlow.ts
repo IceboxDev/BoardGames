@@ -123,7 +123,16 @@ export function useSessionFlow<TView, TAction, TResult, TSetup = never>(
   const myImage = useCurrentUser().user?.image ?? null;
   const active = source === "mp" ? mp : game;
 
-  const [lastStart, setLastStart] = useState<SoloStart | null>(null);
+  const [ownStart, setLastStart] = useState<SoloStart | null>(null);
+  // A game resumed after a reload was started by an earlier page: the server
+  // hands back its seats and options, so it is named and replayed the same.
+  const resumedStart = game.resumedStart;
+  const lastStart = useMemo(
+    (): SoloStart | null =>
+      ownStart ??
+      (resumedStart ? { seats: resumedStart.seats, config: resumedStart.config } : null),
+    [ownStart, resumedStart],
+  );
   // The setup behind it: Play Again re-runs it, so a random choice is drawn again.
   const [lastSetup, setLastSetup] = useState<{ value: TSetup } | null>(null);
   // The error showing when a start was sent — a start is in flight until the
@@ -201,6 +210,7 @@ export function useSessionFlow<TView, TAction, TResult, TSetup = never>(
     autoStart !== undefined &&
     source === "solo" &&
     starting === null &&
+    !game.resuming &&
     game.view === null &&
     game.result === null;
   useEffect(() => {
@@ -212,7 +222,7 @@ export function useSessionFlow<TView, TAction, TResult, TSetup = never>(
       ? "finished"
       : active.view !== null
         ? "playing"
-        : source === "solo" && starting === null && !autoStart
+        : source === "solo" && starting === null && !autoStart && !game.resuming
           ? "setup"
           : "waiting";
 

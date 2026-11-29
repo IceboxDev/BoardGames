@@ -19,6 +19,8 @@ describe("classifyRoute", () => {
     expect(at("/admin?tab=vote")).toEqual({ page: "admin", detail: "vote" });
     expect(at("/admin/quiz-desk?tab=backlog")).toEqual({ page: "admin", detail: "quiz-desk" });
     expect(at("/goodbye")).toEqual({ page: "goodbye", detail: "preview" });
+    expect(at("/wrapped/2026")).toEqual({ page: "wrapped", detail: "2026" });
+    expect(at("/wrapped/2026/group")).toEqual({ page: "wrapped-group", detail: "2026" });
   });
 
   it("logs a profile visit itself, and each profile sub-page", () => {

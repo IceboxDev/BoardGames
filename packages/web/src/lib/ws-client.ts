@@ -78,6 +78,16 @@ export interface GameSession<TPlayerView, TAction, TResult> {
   peers: PeerConnectionState[];
 
   // Solo session state
+  /**
+   * Waiting for the server to say whether this member has a solo game of the
+   * shell's `resumeSlug` to go back to. Only ever true on a solo route.
+   */
+  resuming: boolean;
+  /**
+   * The solo game came back from the server (`session-resumed`) rather than
+   * from this page's own start: the seats and options it was started with.
+   */
+  resumedStart: ResumedStart | null;
   sessionId: string | null;
   playerView: TPlayerView | null;
   legalActions: TAction[];
@@ -140,6 +150,22 @@ export interface GameSession<TPlayerView, TAction, TResult> {
   sendChat: (text: string) => void;
 }
 
+/** A resumed solo game's start, as the server kept it. */
+export interface ResumedStart {
+  readonly sessionId: string;
+  readonly seats: readonly SeatRequest[];
+  readonly config: unknown;
+}
+
+export interface GameSessionOptions {
+  /**
+   * The game whose parked solo session this page wants back — set on the solo
+   * routes. On every socket open (the first, and each reconnect after a drop)
+   * the client asks the server to `resume-session` it.
+   */
+  readonly resumeSlug?: string | null;
+}
+
 /** Same-origin `/ws`: the Vite dev proxy in development; nothing on Vercel. */
 function sameOriginWsUrl(): string {
   return typeof window !== "undefined"
@@ -197,12 +223,13 @@ const STALE_TIMEOUT_MS = 70_000;
 // Bound on the outbound queue so a long outage can't grow it without limit.
 const MAX_OUTBOUND_QUEUE = 32;
 
-export function useGameSession<
-  TPlayerView = unknown,
-  TAction = unknown,
-  TResult = unknown,
->(): GameSession<TPlayerView, TAction, TResult> {
+export function useGameSession<TPlayerView = unknown, TAction = unknown, TResult = unknown>({
+  resumeSlug = null,
+}: GameSessionOptions = {}): GameSession<TPlayerView, TAction, TResult> {
   const wsRef = useRef<WebSocket | null>(null);
+  // Read inside the long-lived socket callbacks.
+  const resumeSlugRef = useRef(resumeSlug);
+  resumeSlugRef.current = resumeSlug;
   const reconnectAttemptRef = useRef(0);
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const heartbeatTimerRef = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
@@ -234,6 +261,13 @@ export function useGameSession<
   const [replayId, setReplayId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [gameRoomCode, setGameRoomCode] = useState<string | null>(null);
+  // The slug the server has answered a resume for on this socket — or, after
+  // the socket closed, the one we stopped waiting for.
+  const [resumeAnswer, setResumeAnswer] = useState<string | null>(null);
+  const [resumedStart, setResumedStart] = useState<ResumedStart | null>(null);
+  // A live solo game this page is showing (not yet over) — lost if the
+  // server answers that it has no game to resume.
+  const liveSoloRef = useRef(false);
   // Mirror of `sessionId` readable inside the long-lived `ws.onmessage`
   // closure — the closure is created once per socket and would otherwise
   // capture a stale value.
@@ -304,6 +338,13 @@ export function useGameSession<
         if (pendingRejoinRef.current) {
           const { roomCode: code, playerName } = pendingRejoinRef.current;
           ws.send(JSON.stringify({ type: "join-room", roomCode: code, playerName }));
+        } else if (resumeSlugRef.current) {
+          // Get the solo game back: after a reload it is parked on the server,
+          // after a drop the old socket's binding is gone with it.
+          setResumeAnswer(null);
+          const msg = { type: "resume-session", gameSlug: resumeSlugRef.current };
+          gameLog("send resume-session", msg);
+          ws.send(JSON.stringify(msg));
         }
 
         // Flush any actions the user issued while the socket was down. The
@@ -354,6 +395,41 @@ export function useGameSession<
             setResult(null);
             setOutcome(null);
             setError(null);
+            setResumedStart(null);
+            liveSoloRef.current = true;
+            break;
+
+          case "session-resumed":
+            setSessionIdSynced(msg.sessionId);
+            setGameRoomCode(null);
+            setPlayerView(msg.playerView as TPlayerView);
+            setLegalActions(msg.legalActions as TAction[]);
+            setActivePlayer(msg.activePlayer);
+            setPlayerIndex(msg.playerIndex);
+            setAiThinking(msg.aiThinking);
+            setResult((msg.gameOver?.result ?? null) as TResult | null);
+            setOutcome(msg.gameOver?.outcome ?? null);
+            setReplayId(msg.gameOver?.replayId ?? null);
+            setError(null);
+            setResumedStart({ sessionId: msg.sessionId, seats: msg.seats, config: msg.config });
+            setResumeAnswer(msg.gameSlug);
+            liveSoloRef.current = msg.gameOver === null;
+            break;
+
+          case "no-resumable-session":
+            setResumeAnswer(msg.gameSlug);
+            // The board was showing a game the server no longer holds (it
+            // restarted, or the grace ran out while away): don't leave a dead
+            // board up — back to the setup screen, saying why.
+            if (liveSoloRef.current && sessionIdRef.current) {
+              liveSoloRef.current = false;
+              setSessionIdSynced(null);
+              setPlayerView(null);
+              setLegalActions([]);
+              setAiThinking(false);
+              setResumedStart(null);
+              setError("That game has ended — the server no longer has it.");
+            }
             break;
 
           case "state-update":
@@ -393,6 +469,7 @@ export function useGameSession<
             if (msg.playerIndex !== undefined) setPlayerIndex(msg.playerIndex);
             setLegalActions([]);
             setAiThinking(false);
+            liveSoloRef.current = false;
             break;
 
           case "error":
@@ -492,6 +569,9 @@ export function useGameSession<
         setStatus("disconnected");
         wsRef.current = null;
         stopHeartbeat();
+        // Stop holding the setup screen for an answer this socket won't give;
+        // the next open asks again.
+        setResumeAnswer(resumeSlugRef.current);
 
         // Don't reconnect after an intentional teardown (unmount).
         if (!shouldReconnectRef.current) return;
@@ -534,6 +614,16 @@ export function useGameSession<
       wsRef.current?.close();
     };
   }, [connect]);
+
+  // A solo route entered on an open socket (the menu → Singleplayer): ask now.
+  // Opens ask by themselves (`onopen`).
+  useEffect(() => {
+    const ws = wsRef.current;
+    if (!resumeSlug || pendingRejoinRef.current || ws?.readyState !== WebSocket.OPEN) return;
+    const msg = { type: "resume-session", gameSlug: resumeSlug };
+    gameLog("send resume-session", msg);
+    ws.send(JSON.stringify(msg));
+  }, [resumeSlug]);
 
   const sendMessage = useCallback((msg: unknown) => {
     const ws = wsRef.current;
@@ -580,6 +670,8 @@ export function useGameSession<
   const leaveSession = useCallback(() => {
     if (!sessionId) return;
     sendMessage({ type: "leave-session", sessionId });
+    liveSoloRef.current = false;
+    setResumedStart(null);
     setSessionIdSynced(null);
     setGameRoomCode(null);
     setPlayerView(null);
@@ -696,6 +788,8 @@ export function useGameSession<
 
   return {
     status,
+    resuming: resumeSlug !== null && resumeAnswer !== resumeSlug,
+    resumedStart,
     sessionId,
     playerView,
     legalActions,

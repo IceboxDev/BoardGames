@@ -1,16 +1,26 @@
 import { assign, fromPromise, type SnapshotFrom, setup } from "xstate";
-import { playerActionValidator, safeApply } from "../../machines/action-validation";
+import { z } from "zod";
+import { createRng } from "../../lib/rng";
+import {
+  acceptAction,
+  parseActionSync,
+  rejectAction,
+  safeApply,
+} from "../../machines/action-validation";
 import { strategyGuard, typedSeatStrategies } from "../../machines/seats";
 import type { GameMachineSpec } from "../../machines/types";
-import { getStrategy } from "./ai-strategies";
-import { applyActionPure, createInitialState } from "./game-engine";
+import { decisionSeed, getStrategy } from "./ai-strategies";
+import { applyActionPure, createInitialState, DEFAULT_CONFIG } from "./game-engine";
 import { durakManifest } from "./manifest";
 import { durakOutcome } from "./outcome";
-import { getActivePlayer, getLegalActions } from "./rules";
+import { buildPlayerView } from "./player-view";
+import type { DurakReplay } from "./replay";
+import { canonicalAction, checkAction, getActivePlayer, getLegalActions } from "./rules";
 import {
   type Action,
   AI_STRATEGY_LABELS,
   type AIStrategyId,
+  type DurakConfig,
   type DurakPlayerView,
   type DurakResult,
   type GameState,
@@ -22,13 +32,24 @@ import {
 
 export interface DurakContext {
   gameState: GameState;
-  /** The deal's seed — with the action log, it reproduces the game. */
+  /** The deal's seed — with `moves`, it reproduces the game. */
   seed: number;
+  strategies: (AIStrategyId | null)[];
+  /** Every move applied, in order (the replay record). */
+  moves: Action[];
+  /** Bouts the machine has already paused after. */
+  seenBouts: number;
 }
 
 export type DurakEvent =
-  | { type: "START"; playerCount: number; strategies: (AIStrategyId | null)[]; seed: number }
-  | { type: "PLAYER_ACTION"; action: Action }
+  | {
+      type: "START";
+      playerCount: number;
+      strategies: (AIStrategyId | null)[];
+      seed: number;
+      config?: DurakConfig;
+    }
+  | { type: "PLAYER_ACTION"; action: Action; player: number }
   | { type: "RESET" };
 
 // ---------------------------------------------------------------------------
@@ -36,20 +57,22 @@ export type DurakEvent =
 // ---------------------------------------------------------------------------
 
 function isAiTurn(gs: GameState): boolean {
-  if (gs.phase === "game-over" || gs.phase === "idle") return false;
-  const active = getActivePlayer(gs);
-  const player = gs.players[active];
-  return !!player && player.type === "ai";
+  if (gs.phase === "game-over") return false;
+  return gs.players[getActivePlayer(gs)]?.type === "ai";
 }
 
-function computeAiAction(gs: GameState): Action {
-  const active = getActivePlayer(gs);
-  const player = gs.players[active];
-  const strategyId = player.aiStrategy ?? "random";
-  const strategy = getStrategy(strategyId);
-  const legal = getLegalActions(gs);
-  if (legal.length === 0) throw new Error("No legal actions for AI");
-  return strategy.pickAction(gs, legal, active);
+function computeAiAction(gs: GameState, seed: number, moves: number): Action {
+  const seat = getActivePlayer(gs);
+  const strategy = getStrategy(gs.players[seat].aiStrategy ?? "heuristic-v1");
+  return strategy.pickAction(gs, seat, createRng(decisionSeed(seed, moves)));
+}
+
+/** Applies `action` as the active seat; an illegal one changes nothing. */
+function applied(context: DurakContext, action: Action) {
+  return safeApply("durak", () => ({
+    gameState: applyActionPure(context.gameState, action),
+    moves: [...context.moves, action],
+  }));
 }
 
 // ---------------------------------------------------------------------------
@@ -65,50 +88,58 @@ export const durakMachine = setup({
   },
 
   delays: {
-    aiDelay: 400,
+    aiDelay: 550,
+    /** A finished bout stays readable on the table before the AI opens the next. */
+    settleDelay: 1000,
   },
 
   actors: {
-    computeAiMove: fromPromise(async ({ input }: { input: { state: GameState } }) => {
-      return computeAiAction(input.state);
-    }),
+    computeAiMove: fromPromise(
+      async ({ input }: { input: { state: GameState; seed: number; moves: number } }) =>
+        computeAiAction(input.state, input.seed, input.moves),
+    ),
   },
 
   guards: {
     isGameOver: ({ context }) => context.gameState.phase === "game-over",
+    boutJustEnded: ({ context }) => context.gameState.turnCount > context.seenBouts,
     isAiTurn: ({ context }) => isAiTurn(context.gameState),
-    isAttacking: ({ context }) => context.gameState.phase === "attacking",
-    isDefending: ({ context }) => context.gameState.phase === "defending",
-    isThrowingIn: ({ context }) => context.gameState.phase === "throwing-in",
   },
 
   actions: {
     initGame: assign(({ event }) => {
       if (event.type !== "START") return {};
       return safeApply("durak", () => ({
-        gameState: createInitialState(event.playerCount, event.strategies, event.seed),
+        gameState: createInitialState(
+          event.playerCount,
+          event.strategies,
+          event.seed,
+          event.config ?? DEFAULT_CONFIG,
+        ),
         seed: event.seed,
+        strategies: event.strategies,
+        moves: [],
+        seenBouts: 0,
       }));
     }),
 
     applyPlayerAction: assign(({ context, event }) => {
       if (event.type !== "PLAYER_ACTION") return {};
-      return safeApply("durak", () => ({
-        gameState: applyActionPure(context.gameState, event.action),
-      }));
+      if (event.player !== getActivePlayer(context.gameState)) return {};
+      return applied(context, event.action);
     }),
 
     applyAiAction: assign(({ context, event }) => {
       const action = (event as unknown as { output: Action }).output;
-      return safeApply("durak", () => ({
-        gameState: applyActionPure(context.gameState, action),
-      }));
+      return applied(context, action);
     }),
+
+    markBoutSeen: assign(({ context }) => ({ seenBouts: context.gameState.turnCount })),
   },
 }).createMachine({
   id: "durak",
   initial: "idle",
-  context: { gameState: PLACEHOLDER, seed: 0 },
+  context: { gameState: PLACEHOLDER, seed: 0, strategies: [], moves: [], seenBouts: 0 },
 
   states: {
     idle: {
@@ -124,26 +155,21 @@ export const durakMachine = setup({
         routing: {
           always: [
             { guard: "isGameOver", target: "#durak.gameOver" },
+            { guard: "boutJustEnded", target: "settling", actions: "markBoutSeen" },
             { guard: "isAiTurn", target: "aiComputing" },
-            { guard: "isAttacking", target: "attackPhase" },
-            { guard: "isDefending", target: "defendPhase" },
-            { guard: "isThrowingIn", target: "throwingInPhase" },
+            { target: "awaitingPlayer" },
           ],
         },
 
-        attackPhase: {
+        awaitingPlayer: {
           on: {
             PLAYER_ACTION: { target: "routing", actions: "applyPlayerAction" },
           },
         },
 
-        defendPhase: {
-          on: {
-            PLAYER_ACTION: { target: "routing", actions: "applyPlayerAction" },
-          },
-        },
-
-        throwingInPhase: {
+        // The bout's cards leave the table; a person may already open the next.
+        settling: {
+          after: { settleDelay: "routing" },
           on: {
             PLAYER_ACTION: { target: "routing", actions: "applyPlayerAction" },
           },
@@ -153,11 +179,12 @@ export const durakMachine = setup({
           invoke: {
             id: "computeAiMove",
             src: "computeAiMove",
-            input: ({ context }) => ({ state: context.gameState }),
-            onDone: {
-              target: "aiDelay",
-              actions: "applyAiAction",
-            },
+            input: ({ context }) => ({
+              state: context.gameState,
+              seed: context.seed,
+              moves: context.moves.length,
+            }),
+            onDone: { target: "aiDelay", actions: "applyAiAction" },
             // Back off before retrying — straight to `routing` would re-invoke
             // a failing AI in a tight loop.
             onError: { target: "aiDelay" },
@@ -165,9 +192,7 @@ export const durakMachine = setup({
         },
 
         aiDelay: {
-          after: {
-            aiDelay: "routing",
-          },
+          after: { aiDelay: "routing" },
         },
       },
 
@@ -187,46 +212,59 @@ export const durakMachine = setup({
 });
 
 // ---------------------------------------------------------------------------
-// Player view projection
+// Legal actions & validation
 // ---------------------------------------------------------------------------
 
-function buildPlayerView(ctx: DurakContext, player: number): DurakPlayerView {
-  const gs = ctx.gameState;
-  return {
-    phase: gs.phase,
-    hand: gs.players[player]?.hand ?? [],
-    trumpCard: gs.trumpCard,
-    trumpSuit: gs.trumpSuit,
-    table: gs.table,
-    drawPileCount: gs.drawPile.length,
-    discardPileCount: gs.discardPile.length,
-    topDiscardCard: gs.discardPile.length > 0 ? gs.discardPile[gs.discardPile.length - 1] : null,
-    players: gs.players.map((p) => ({
-      index: p.index,
-      type: p.type,
-      handCount: p.hand.length,
-      isOut: p.isOut,
-      aiStrategy: p.aiStrategy,
-    })),
-    attackerIndex: gs.attackerIndex,
-    defenderIndex: gs.defenderIndex,
-    turnCount: gs.turnCount,
-    durak: gs.durak,
-    actionLog: gs.actionLog,
-  };
-}
+type Snapshot = SnapshotFrom<typeof durakMachine>;
 
-// ---------------------------------------------------------------------------
-// Legal actions (single source of truth for the spec and the validator)
-// ---------------------------------------------------------------------------
-
-function legalActionsFor(snapshot: SnapshotFrom<typeof durakMachine>, player: number): Action[] {
+function legalActionsFor(snapshot: Snapshot, player: number): Action[] {
   const gs = snapshot.context.gameState;
   // Context holds a placeholder until START, so a pre-game snapshot has no state.
-  if (!gs) return [];
-  const active = getActivePlayer(gs);
-  if (active !== player) return [];
+  if (!gs || getActivePlayer(gs) !== player) return [];
   return getLegalActions(gs);
+}
+
+const WireActionSchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("attack"),
+    cardIds: z.array(z.number().int().min(0).max(35)).min(1).max(6),
+  }),
+  z.object({
+    type: z.literal("defend"),
+    attackIndex: z.number().int().min(0).max(11),
+    cardId: z.number().int().min(0).max(35),
+  }),
+  z.object({
+    type: z.literal("transfer"),
+    cardIds: z.array(z.number().int().min(0).max(35)).min(1).max(4),
+  }),
+  z.object({ type: z.literal("take") }),
+  z.object({ type: z.literal("pass") }),
+]);
+
+/**
+ * Laying several cards at once can't be enumerated (a big hand has thousands
+ * of subsets), so the engine's legal ATOMS aren't the whole move space. The
+ * validator parses the action's shape, asks the engine's own `checkAction`,
+ * and hands the machine a canonical action rebuilt from the parsed fields —
+ * nothing else from the client gets through.
+ */
+function validateDurakAction(snapshot: Snapshot, player: number, raw: unknown) {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+    return rejectAction("action must be an object");
+  }
+  const envelope = raw as Record<string, unknown>;
+  if (envelope.type !== "PLAYER_ACTION") {
+    return rejectAction(`unsupported action type "${String(envelope.type)}"`);
+  }
+  const gs = snapshot.context.gameState;
+  if (!gs || gs.phase === "game-over") return rejectAction("you have no legal actions right now");
+  const parsed = parseActionSync(WireActionSchema, envelope.action);
+  if (!parsed.ok) return rejectAction(parsed.reason);
+  const action = canonicalAction(parsed.value);
+  const problem = checkAction(gs, player, action);
+  if (problem) return rejectAction(problem);
+  return acceptAction({ type: "PLAYER_ACTION" as const, action, player });
 }
 
 // ---------------------------------------------------------------------------
@@ -240,38 +278,33 @@ export const durakSpec: GameMachineSpec<typeof durakMachine, DurakPlayerView, Ac
     machine: durakMachine,
     manifest: durakManifest,
 
-    buildStart: ({ seats, seed }) => ({
+    buildStart: ({ seats, config, seed }) => ({
       type: "START",
       playerCount: seats.length,
       strategies: typedSeatStrategies(seats, toStrategy),
       seed,
+      config: durakManifest.config.parse(config ?? {}),
     }),
 
     getPlayerView(snapshot, player) {
-      return buildPlayerView(snapshot.context, player);
+      return buildPlayerView(snapshot.context.gameState, player);
     },
 
     getLegalActions(snapshot, player) {
       return legalActionsFor(snapshot, player);
     },
 
-    validateAction: playerActionValidator({
-      legalActions: legalActionsFor,
-      toEvent: (action) => ({ type: "PLAYER_ACTION", action }) as const,
-    }),
+    validateAction: validateDurakAction,
 
     getActivePlayer(snapshot) {
-      return getActivePlayer(snapshot.context.gameState);
+      const gs = snapshot.context.gameState;
+      return gs ? getActivePlayer(gs) : -1;
     },
 
     getResult(snapshot) {
       const gs = snapshot.context.gameState;
-      if (gs.phase !== "game-over") return null;
-      return {
-        durak: gs.durak,
-        isDraw: gs.durak === null,
-        turnCount: gs.turnCount,
-      };
+      if (gs?.phase !== "game-over") return null;
+      return { durak: gs.durak, isDraw: gs.durak === null, turnCount: gs.turnCount };
     },
 
     isGameOver(snapshot) {
@@ -284,8 +317,16 @@ export const durakSpec: GameMachineSpec<typeof durakMachine, DurakPlayerView, Ac
     },
 
     getReplayLog(snapshot) {
-      const { gameState: gs, seed } = snapshot.context;
+      const { gameState: gs, seed, strategies, moves } = snapshot.context;
       if (gs?.phase !== "game-over") return null;
-      return { formatVersion: 1, seed, durak: gs.durak, actionLog: gs.actionLog };
+      const replay: DurakReplay = {
+        formatVersion: 2,
+        seed,
+        config: gs.config,
+        strategies,
+        moves,
+        durak: gs.durak,
+      };
+      return replay;
     },
   };

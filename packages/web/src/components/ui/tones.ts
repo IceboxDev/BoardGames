@@ -102,6 +102,16 @@ export const TONE_SELECT_MARKER: Record<CoreTone, string> = {
   rose: "ui-selected relative [--ui-sel:var(--color-rose-400)]",
 };
 
+// The tone as a raw colour, for a `style` stripe or border (SelectableCard's
+// stripe takes a colour, not a class).
+export const TONE_COLOR: Record<CoreTone, string> = {
+  accent: "var(--color-accent-400)",
+  amber: "var(--color-amber-400)",
+  sky: "var(--color-sky-400)",
+  emerald: "var(--color-emerald-400)",
+  rose: "var(--color-rose-400)",
+};
+
 // Glow shadow per tone — thin wrapper over the `--shadow-glow-*` tokens.
 export const TONE_GLOW: Record<CoreTone | "cyan", string> = {
   accent: "shadow-glow-accent",

@@ -20,6 +20,7 @@ vi.mock("react-pdf", () => ({
 const useGameShellMock = vi.fn();
 vi.mock("../../hooks/useGameShell", () => ({
   useGameShell: () => useGameShellMock(),
+  useOptionalGameShell: () => useGameShellMock(),
 }));
 
 import ModeSelectRoute from "./ModeSelectRoute";

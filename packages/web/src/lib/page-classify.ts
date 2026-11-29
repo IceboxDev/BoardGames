@@ -111,6 +111,11 @@ export function classifyRoute(pathname: string, search: string): ClassifiedView 
     // (GoodbyePage → POST /api/site/seen) because it replaces this tracker.
     case "goodbye":
       return { page: "goodbye", detail: "preview" };
+    // Wrapped also reports itself when it plays from its greeting (no route);
+    // the beacon's burst guard folds the two when it plays from here.
+    case "wrapped":
+      if (!second) return null;
+      return { page: rest[0] === "group" ? "wrapped-group" : "wrapped", detail: second };
     case "go":
       if (second !== "review") return null;
       return rest[0] ? { page: "go-review", detail: rest[0] } : { page: "go-review" };

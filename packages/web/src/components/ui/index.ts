@@ -65,6 +65,7 @@ export {
   type CoreTone,
   TONE_ACTIVE,
   TONE_BUBBLE,
+  TONE_COLOR,
   TONE_GLOW,
   TONE_RING,
   TONE_TEXT,

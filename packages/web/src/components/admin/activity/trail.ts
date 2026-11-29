@@ -79,6 +79,7 @@ const LEGACY_CTA_PAGES: Readonly<Record<GreetingKind, readonly string[]>> = {
   "skill-intro": ["profile-skill"],
   "night-invite": ["calendar", "night"],
   onboarding: ["calendar"],
+  wrapped: [],
 };
 
 /** Profile pages whose own data fetch used to log a `profile-view` phantom. */

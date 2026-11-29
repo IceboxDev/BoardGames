@@ -484,3 +484,85 @@ describe("useGameSession — sendAction", () => {
     }
   });
 });
+
+describe("useGameSession — solo resume", () => {
+  const resumed = {
+    type: "session-resumed",
+    sessionId: "sess-9",
+    gameSlug: "durak",
+    playerIndex: 0,
+    seats: [{ kind: "human" }, { kind: "ai", strategy: "random" }],
+    config: {},
+    playerView: { hand: ["6♠"] },
+    legalActions: [{ kind: "attack" }],
+    activePlayer: 0,
+    phase: "playing",
+    aiThinking: false,
+    gameOver: null,
+  };
+
+  it("asks for the parked game on open, adopts it, and asks again after a drop", async () => {
+    const server = new Server(WS_URL);
+    const received: { type: string }[] = [];
+    server.on("connection", (socket) => {
+      socket.on("message", (data) => {
+        const msg = JSON.parse(String(data)) as { type: string };
+        if (msg.type === "ping") return;
+        received.push(msg);
+        if (msg.type === "resume-session") socket.send(JSON.stringify(resumed));
+      });
+    });
+    try {
+      const { result } = renderHook(() => useGameSession({ resumeSlug: "durak" }));
+      expect(result.current.resuming).toBe(true);
+      await tick();
+      expect(received).toEqual([{ type: "resume-session", gameSlug: "durak" }]);
+      await tick();
+      expect(result.current.resuming).toBe(false);
+      expect(result.current.sessionId).toBe("sess-9");
+      expect(result.current.playerView).toEqual({ hand: ["6♠"] });
+      expect(result.current.resumedStart?.seats).toHaveLength(2);
+
+      // The connection drops: the reconnect asks for the game again.
+      act(() => {
+        for (const socket of server.clients()) socket.close();
+      });
+      await tick(2_000);
+      expect(received.filter((m) => m.type === "resume-session")).toHaveLength(2);
+      expect(result.current.sessionId).toBe("sess-9");
+    } finally {
+      server.close();
+    }
+  });
+
+  it("stops waiting when there is nothing to resume, and never asks off the solo routes", async () => {
+    const server = new Server(WS_URL);
+    const received: { type: string }[] = [];
+    server.on("connection", (socket) => {
+      socket.on("message", (data) => {
+        const msg = JSON.parse(String(data)) as { type: string };
+        if (msg.type === "ping") return;
+        received.push(msg);
+        if (msg.type === "resume-session") {
+          socket.send(JSON.stringify({ type: "no-resumable-session", gameSlug: "durak" }));
+        }
+      });
+    });
+    try {
+      const solo = renderHook(() => useGameSession({ resumeSlug: "durak" }));
+      await tick();
+      await tick();
+      expect(solo.result.current.resuming).toBe(false);
+      expect(solo.result.current.sessionId).toBeNull();
+      solo.unmount();
+
+      received.length = 0;
+      const menu = renderHook(() => useGameSession());
+      await tick();
+      expect(menu.result.current.resuming).toBe(false);
+      expect(received).toEqual([]);
+    } finally {
+      server.close();
+    }
+  });
+});

@@ -1,9 +1,7 @@
 import type { ReactNode } from "react";
 import type { ExtraMode, SoloMode } from "../../games/types";
-import { ComingSoonBadge } from "../game/badges";
 import {
   ArrowRightIcon,
-  BookIcon,
   CampaignIcon,
   ClockIcon,
   CoachIcon,
@@ -15,87 +13,129 @@ import {
   UserIcon,
   UsersIcon,
 } from "../icons";
-import { SetupHeader, SetupLayout } from "../setup";
-import { Button, type CoreTone, SelectableCard } from "../ui";
+import { BriefingCard, HowToPlayButton, SetupBriefing, SetupSection } from "../setup";
+import { type CoreTone, SelectableCard, TONE_COLOR, TONE_TEXT } from "../ui";
+
+// ── The game's main screen ──────────────────────────────────────────────
+//
+// The cover of the solo Briefing: the same hero (art, title, the game's line,
+// How to Play in the corner), then the three ways to play as the Briefing's
+// own cards (`BriefingCard`: "Mode 01…" beside its "Level 01…" AI cards) and the
+// records as rows. Opening Singleplayer keeps the hero where it is.
 
 // A mode card's whole identity, per kind. The solo card is the game's solo
 // group (`SoloMode`), the other its `ExtraMode`; nothing about either
 // is per game, so every game showing a kind shows the identical card.
 const MODE_CARDS: Record<
   ExtraMode,
-  { label: string; icon: ReactNode; tone: CoreTone; description: string }
+  { label: string; icon: ReactNode; tone: CoreTone; description: string; line: string }
 > = {
   singleplayer: {
     label: "Singleplayer",
-    icon: <UserIcon className="h-7 w-7" />,
+    icon: <UserIcon className="h-3.5 w-3.5" />,
     tone: "sky",
     description: "Play a game on your own",
+    line: "On your own",
   },
   trainer: {
     label: "Trainer",
-    icon: <TrainerIcon className="h-7 w-7" />,
+    icon: <TrainerIcon className="h-3.5 w-3.5" />,
     tone: "amber",
     description: "Practice on your own and sharpen your skills",
+    line: "Practice",
   },
   companion: {
     label: "Companion",
-    icon: <CompanionIcon className="h-7 w-7" />,
+    icon: <CompanionIcon className="h-3.5 w-3.5" />,
     tone: "rose",
     description: "Help with a game played at a table or on BGA",
+    line: "At the table",
   },
   solver: {
     label: "Solver",
-    icon: <SolverIcon className="h-7 w-7" />,
+    icon: <SolverIcon className="h-3.5 w-3.5" />,
     tone: "accent",
     description: "Analyse a game: odds, proofs and misplays",
+    line: "Analysis",
   },
   coach: {
     label: "Coach",
-    icon: <CoachIcon className="h-7 w-7" />,
+    icon: <CoachIcon className="h-3.5 w-3.5" />,
     tone: "amber",
     description: "Play the AI with hints and graded moves",
+    line: "Hints · grades",
   },
   "score-sheet": {
     label: "Score Sheet",
-    icon: <ScoreSheetIcon className="h-7 w-7" />,
+    icon: <ScoreSheetIcon className="h-3.5 w-3.5" />,
     tone: "rose",
     description: "Score a game played at your table",
+    line: "At the table",
   },
   campaign: {
     label: "Campaign",
-    icon: <CampaignIcon className="h-7 w-7" />,
+    icon: <CampaignIcon className="h-3.5 w-3.5" />,
     tone: "accent",
     description: "Work through scenarios that unlock as you win",
+    line: "Scenarios",
   },
 };
 
-const NOT_WIRED = () => {};
+const MULTIPLAYER = {
+  label: "Multiplayer",
+  icon: <UsersIcon className="h-4 w-4" />,
+  tone: "emerald" as CoreTone,
+  description: "Create a room and play online with friends",
+  line: "Online room",
+};
 
-/** A mode card the game doesn't offer yet: a real `<button disabled>` (no hover, focus or click) badged "Coming soon". */
-function ComingSoonCard({ delay, children }: { delay: number; children: ReactNode }) {
+type ModeCard = (typeof MODE_CARDS)[ExtraMode];
+
+/** One way to play, as a briefing card. Without `onClick` it isn't built yet: a real `<button disabled>` stamped "Coming soon". */
+function ModeButton({
+  card,
+  index,
+  onClick,
+}: {
+  card: ModeCard;
+  index: number;
+  onClick?: () => void;
+}) {
   return (
-    <div className="relative grid">
-      {children}
-      <div
-        className="animate-card-fade-up absolute top-3 right-3"
-        style={{ animationDelay: `${delay}ms` }}
-      >
-        <ComingSoonBadge />
-      </div>
-    </div>
+    <BriefingCard
+      kind="mode"
+      index={index}
+      name={card.label}
+      description={card.description}
+      meta={
+        <span className={`flex items-center gap-1.5 ${TONE_TEXT[card.tone]}`}>
+          {card.icon}
+          {card.line}
+        </span>
+      }
+      accentColor={TONE_COLOR[card.tone]}
+      onClick={onClick}
+      unavailable={!onClick}
+    />
   );
 }
 
 interface ModeSelectProps {
   title: string;
+  /** Small caps line over the title ("2–8 players · 15 min"). */
+  eyebrow?: ReactNode;
+  /** The game's one-line description; `null` for none. */
+  blurb?: ReactNode;
+  /** Hero art; `null` for none. */
+  art?: string | null;
   soloMode: SoloMode;
   /** The mode beside `soloMode`. */
   extraMode: ExtraMode;
-  /** Opens the extra mode; absent = not wired yet (disabled, badged "Coming soon"). */
+  /** Opens the extra mode; absent = not wired yet (disabled, stamped "Coming soon"). */
   onExtra?: () => void;
   onSolo: () => void;
   onMultiplayer: () => void;
-  /** No online rooms yet: the same Multiplayer card, inert and greyed, badged "Coming soon". */
+  /** No online rooms yet: the same Multiplayer card, inert, stamped "Coming soon". */
   multiplayerComingSoon?: boolean;
   onRules?: () => void;
   onMatchHistory: () => void;
@@ -104,6 +144,9 @@ interface ModeSelectProps {
 
 export function ModeSelect({
   title,
+  eyebrow,
+  blurb,
+  art,
   soloMode,
   extraMode,
   onExtra,
@@ -114,89 +157,36 @@ export function ModeSelect({
   onMatchHistory,
   onTournament,
 }: ModeSelectProps) {
-  const solo = MODE_CARDS[soloMode];
-  const extra = MODE_CARDS[extraMode];
-
-  const soloCard = (delay: number) => (
-    <SelectableCard
-      tone={solo.tone}
-      icon={solo.icon}
-      title={solo.label}
-      description={solo.description}
-      onClick={onSolo}
-      animationDelay={delay}
-    />
-  );
-  const extraCard = (delay: number) =>
-    onExtra ? (
-      <SelectableCard
-        tone={extra.tone}
-        icon={extra.icon}
-        title={extra.label}
-        description={extra.description}
-        onClick={onExtra}
-        animationDelay={delay}
-      />
-    ) : (
-      <ComingSoonCard delay={delay}>
-        <SelectableCard
-          tone={extra.tone}
-          icon={extra.icon}
-          title={extra.label}
-          description={extra.description}
-          onClick={NOT_WIRED}
-          disabled
-          animationDelay={delay}
-        />
-      </ComingSoonCard>
-    );
+  // Always [other mode, Singleplayer, Multiplayer]: a game whose solo group
+  // is Trainer / Companion / Solver shows that first and Singleplayer (its
+  // extra mode) in the middle.
+  const solo = { card: MODE_CARDS[soloMode], onClick: onSolo };
+  const extra = { card: MODE_CARDS[extraMode], onClick: onExtra };
+  const modes = [
+    ...(soloMode === "singleplayer" ? [extra, solo] : [solo, extra]),
+    { card: MULTIPLAYER, onClick: multiplayerComingSoon ? undefined : onMultiplayer },
+  ];
 
   return (
-    <SetupLayout>
-      <SetupHeader title={title} />
+    <SetupBriefing
+      title={title}
+      eyebrow={eyebrow}
+      blurb={blurb}
+      art={art}
+      actions={onRules ? <HowToPlayButton onClick={onRules} /> : null}
+    >
+      <SetupSection label="How do you want to play">
+        <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-3">
+          {modes.map((m, i) => (
+            <ModeButton key={m.card.label} card={m.card} index={i} onClick={m.onClick} />
+          ))}
+        </div>
+      </SetupSection>
 
-      {onRules && (
-        <Button
-          variant="secondary"
-          size="xs"
-          shape="pill"
-          onClick={onRules}
-          className="animate-card-fade-up -mt-6 mb-8 hover:border-amber-400/40 hover:text-amber-300"
+      <SetupSection label="Your records">
+        <div
+          className={`grid w-full grid-cols-1 gap-2 sm:gap-3 ${onTournament ? "sm:grid-cols-2" : ""}`}
         >
-          <BookIcon className="h-3.5 w-3.5" />
-          How to Play
-        </Button>
-      )}
-
-      {/* Primary actions, always [other mode, Singleplayer, Multiplayer]: a
-          game whose solo group is Trainer / Companion / Solver shows that first
-          and Singleplayer (its extra mode) in the middle. */}
-      <div className="mx-auto grid w-full max-w-3xl grid-cols-1 gap-5 sm:grid-cols-3">
-        {soloMode === "singleplayer" ? (
-          <>
-            {extraCard(0)}
-            {soloCard(60)}
-          </>
-        ) : (
-          <>
-            {soloCard(0)}
-            {extraCard(60)}
-          </>
-        )}
-        {/* One Multiplayer card for every game; disabled while the game has no rooms. */}
-        {multiplayerComingSoon ? (
-          <ComingSoonCard delay={120}>
-            <MultiplayerCard onClick={onMultiplayer} disabled />
-          </ComingSoonCard>
-        ) : (
-          <MultiplayerCard onClick={onMultiplayer} />
-        )}
-      </div>
-
-      {/* Secondary actions — separated with breathing room */}
-      <div className="mx-auto mt-10 w-full max-w-3xl">
-        <div className="mb-4 h-px bg-gradient-to-r from-transparent via-line to-transparent" />
-        <div className={`grid w-full grid-cols-1 gap-3 ${onTournament ? "sm:grid-cols-2" : ""}`}>
           <SelectableCard
             orientation="horizontal"
             tone="emerald"
@@ -205,7 +195,6 @@ export function ModeSelect({
             description="Review your past games"
             trailing={<ArrowRightIcon className="h-4 w-4" />}
             onClick={onMatchHistory}
-            animationDelay={180}
           />
           {onTournament && (
             <SelectableCard
@@ -216,25 +205,10 @@ export function ModeSelect({
               description="Watch AI strategies battle each other"
               trailing={<ArrowRightIcon className="h-4 w-4" />}
               onClick={onTournament}
-              animationDelay={240}
             />
           )}
         </div>
-      </div>
-    </SetupLayout>
-  );
-}
-
-function MultiplayerCard({ onClick, disabled }: { onClick: () => void; disabled?: boolean }) {
-  return (
-    <SelectableCard
-      tone="emerald"
-      icon={<UsersIcon className="h-7 w-7" />}
-      title="Multiplayer"
-      description="Create a room and play online with friends"
-      onClick={onClick}
-      disabled={disabled}
-      animationDelay={120}
-    />
+      </SetupSection>
+    </SetupBriefing>
   );
 }

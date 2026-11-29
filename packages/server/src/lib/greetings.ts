@@ -14,6 +14,11 @@
 // per-greeting join: a newer spotlight outranks an older unseen one, so someone
 // who was away for three of them comes back to the current news rather than a
 // backlog.
+//
+// Both are group NEWS, so they greet only members who were here when it
+// happened: a spotlight published before the viewer's account existed, or the
+// intro's "skill profiles are live" launch for someone who joined after the
+// launch, is history to them, not news (Julian, Nov 2026, met both on day one).
 
 import { type Greeting, GreetingSchema, SpotlightPayloadSchema } from "@boardgames/core/protocol";
 import { z } from "zod";
@@ -79,6 +84,20 @@ const ViewerRowSchema = z.object({
   greeting_seen_id: z.number().nullable(),
 });
 
+/** When skill profiles launched (the intro card announces it), as SQLite UTC text. */
+export const SKILL_PROFILES_LAUNCHED_AT = "2026-08-17 00:00:00";
+
+const JoinedRowSchema = z.object({ joined: z.string().nullable() });
+
+/** When the viewer's account was made, as SQLite UTC text ("YYYY-MM-DD HH:MM:SS"). */
+async function memberSince(viewerId: string): Promise<string | null> {
+  const { rows } = await getDb().execute({
+    sql: `SELECT datetime("createdAt") AS joined FROM "user" WHERE id = ?`,
+    args: [viewerId],
+  });
+  return rows.length > 0 ? parseRow(JoinedRowSchema, rows[0], "user.joined").joined : null;
+}
+
 // Acknowledgements are idempotent and monotonic in both arms: the intro keeps
 // its first timestamp, and the seen id only ever moves forward, so a stale tab
 // acking an older spotlight can't re-open a newer one.
@@ -126,23 +145,26 @@ export async function nextGreetingFor(
   state: StoredSkillState | null,
 ): Promise<Greeting | null> {
   const db = getDb();
-  const [profile, latest] = await Promise.all([
+  const [profile, latest, joined] = await Promise.all([
     db.execute({
       sql: "SELECT skill_intro_seen_at, greeting_seen_id FROM user_profiles WHERE user_id = ? LIMIT 1",
       args: [viewerId],
     }),
     latestGreeting(),
+    memberSince(viewerId),
   ]);
+  // No join date on record: treat everything as old news rather than guess.
+  const before = (publishedAt: string) => joined !== null && joined < publishedAt;
   const seen =
     profile.rows.length > 0
       ? parseRows(ViewerRowSchema, profile.rows, "user_profiles.greeting")[0]
       : { skill_intro_seen_at: null, greeting_seen_id: null };
 
   const highlight = state?.players[viewerId]?.highlights[0];
-  if (seen.skill_intro_seen_at === null && highlight) {
+  if (seen.skill_intro_seen_at === null && highlight && before(SKILL_PROFILES_LAUNCHED_AT)) {
     return GreetingSchema.parse({ kind: "skill-intro", highlight });
   }
-  if (latest && (seen.greeting_seen_id ?? 0) < latest.id) {
+  if (latest && (seen.greeting_seen_id ?? 0) < latest.id && before(latest.created_at)) {
     return GreetingSchema.parse({
       kind: "spotlight",
       id: latest.id,

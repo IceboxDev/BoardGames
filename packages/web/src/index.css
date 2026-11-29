@@ -415,6 +415,11 @@
 @utility min-h-below-nav {
   min-height: calc(100dvh - var(--layout-nav-h));
 }
+/* Reserve N lines of the element's own line height: a clamped text keeps one
+   box whether it runs to one line or to N (briefing card descriptions). */
+@utility min-h-lines-* {
+  min-height: calc(--value(integer) * 1lh);
+}
 @utility w-board-rail {
   width: var(--layout-board-rail-w);
 }

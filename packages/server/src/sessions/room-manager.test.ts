@@ -42,11 +42,11 @@ function seat(slots: RoomSlot[], slug: string, seatOrder?: number[]) {
 
 describe("seatRoom", () => {
   it("seats filled slots in order and records who holds each human seat", () => {
-    const { seats, slotOfSeat } = seat([human("Ana"), ai("random"), human("Bo")], "durak");
+    const { seats, slotOfSeat } = seat([human("Ana"), ai("heuristic-v1"), human("Bo")], "durak");
     expect(slotOfSeat).toEqual([0, 1, 2]);
     expect(seats).toEqual([
       { kind: "human", userId: "user-0", name: "Ana" },
-      { kind: "ai", strategy: "random", userId: null, name: null },
+      { kind: "ai", strategy: "heuristic-v1", userId: null, name: null },
       { kind: "human", userId: "user-2", name: "Bo" },
     ]);
   });

@@ -1,32 +1,48 @@
+import { DECRYPTO_AI_MODELS } from "@boardgames/core/games/decrypto/ai/models";
 import { decryptoManifest } from "@boardgames/core/games/decrypto/manifest";
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { PvAISetupScreen } from "../../../components/setup";
 import { Checkbox, SegmentedControl } from "../../../components/ui";
+import { type DecryptoSetupPrefs, readSetup, type SoloMode, saveSetup } from "../logic/preferences";
 
-// The strategy axis is the AI difficulty tier driving every AI seat — the
-// server maps the tier id to a concrete provider model (env-configurable).
+// The strategy axis is the RIVALS' tier; the teammate's tier is its own
+// option ("same" by default), so a learner can have a strong partner against
+// gentle rivals — or the reverse. Everything is remembered for next time.
 
-export type SoloMode = "standard" | "interceptor";
+export type { SoloMode } from "../logic/preferences";
 
-export default function SetupScreen({
-  onStart,
-}: {
-  onStart: (mode: SoloMode, modelId: string, timerEnabled: boolean) => void;
-}) {
-  const [mode, setMode] = useState<SoloMode>("standard");
-  const [timerEnabled, setTimerEnabled] = useState(false);
+const SAME = "same";
+
+export default function SetupScreen({ onStart }: { onStart: (setup: DecryptoSetupPrefs) => void }) {
+  const [saved] = useState(readSetup);
+  const [mode, setMode] = useState<SoloMode>(saved?.mode ?? "standard");
+  const [teammate, setTeammate] = useState<string>(saved?.teammate ?? SAME);
+  const [timerEnabled, setTimerEnabled] = useState(saved?.timerEnabled ?? false);
 
   return (
     <PvAISetupScreen
       title="Decrypto"
       manifest={decryptoManifest}
+      initialStrategy={saved?.rivals}
       // The table size follows the mode below, not a stepper.
       playerCounts={[mode === "interceptor" ? 3 : 4]}
       eyebrow={mode === "standard" ? "Solo · you + 3 AI" : "Solo · you vs 2 AI"}
-      summary={({ strategy }) =>
-        `${mode === "standard" ? "2v2 with an AI teammate" : "Interceptor"} · ${strategy?.label ?? ""} AI · ${timerEnabled ? "30 s clue timer" : "no timer"}`
+      aiAside={
+        mode === "standard"
+          ? "The rival team plays at this level; pick your teammate's below"
+          : "The transmitting team plays at this level"
       }
-      onStart={(_playerCount, modelId) => onStart(mode, modelId, timerEnabled)}
+      onStart={(_playerCount, rivals) => {
+        const prefs: DecryptoSetupPrefs = {
+          mode,
+          rivals,
+          teammate: teammate === SAME ? null : teammate,
+          timerEnabled,
+        };
+        saveSetup(prefs);
+        onStart(prefs);
+      }}
       options={[
         {
           id: "mode",
@@ -34,7 +50,7 @@ export default function SetupScreen({
           span: "l",
           note:
             mode === "standard"
-              ? "You and an AI teammate hold four keywords against a full AI team. You encrypt on odd rounds; your teammate encrypts on even ones."
+              ? "You and an AI teammate hold four keywords against a full AI team. You encrypt on odd rounds; your teammate encrypts on even ones. First game? Pick Scout and keep the timer off."
               : "The official 3-player variant: a two-AI team transmits codes and you intercept from their public clue history alone. Two tokens in five rounds wins.",
           control: (
             <SegmentedControl
@@ -50,15 +66,47 @@ export default function SetupScreen({
           ),
         },
         {
+          id: "teammate",
+          label: "Your teammate",
+          span: "m",
+          disabled: mode === "interceptor",
+          note: "Decodes your clues and can give you its read when you guess.",
+          control: (
+            <SegmentedControl
+              options={[
+                { value: SAME, label: "Same" },
+                ...DECRYPTO_AI_MODELS.map((m) => ({ value: m.id, label: m.label })),
+              ]}
+              value={mode === "interceptor" ? SAME : teammate}
+              onChange={setTeammate}
+              selectionMode="toggle"
+              size="sm"
+            />
+          ),
+        },
+        {
           id: "timer",
           label: "Clue timer",
-          span: "m",
+          span: "s",
           control: (
             <Checkbox
               label="30-second clue timer"
               checked={timerEnabled}
               onChange={(e) => setTimerEnabled(e.target.checked)}
             />
+          ),
+        },
+        {
+          id: "practice",
+          label: "Practice",
+          span: "s",
+          control: (
+            <Link
+              to="/play/decrypto/solo/drills"
+              className="text-sm text-accent-400 underline-offset-2 hover:underline"
+            >
+              Intercept drills →
+            </Link>
           ),
         },
       ]}

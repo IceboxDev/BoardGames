@@ -54,7 +54,8 @@
     "./purchases/*": "./src/purchases/*.ts",
     "./tournament/*": "./src/tournament/*.ts",
     "./trainers/*": "./src/trainers/*.ts",
-    "./trainers/geography/*": "./src/trainers/geography/*.ts"
+    "./trainers/geography/*": "./src/trainers/geography/*.ts",
+    "./wrapped/*": "./src/wrapped/*.ts"
   },
   "scripts": {
     "typecheck": "tsc -b --noEmit",

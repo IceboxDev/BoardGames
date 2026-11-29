@@ -12,6 +12,7 @@ const ALL: OutstandingItem[] = [
   { kind: "purchase-vote", pollId: 1, title: "Winter haul", votesLeft: 1, votesTotal: 3 },
   { kind: "host-details", dateKey: "2026-11-29", title: null, missing: ["time", "address"] },
   { kind: "collection" },
+  { kind: "avatar" },
 ];
 
 describe("outstandingLabel", () => {

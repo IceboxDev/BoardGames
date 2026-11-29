@@ -18,9 +18,17 @@ export default function DecryptoLobbyConfig({ value, onChange, isHost }: LobbyCo
         disabled={!isHost}
         onChange={(e) => onChange({ ...config, timerEnabled: e.target.checked })}
       />
+      <Checkbox
+        label="90-second guess timer (a house rule: when it runs out, the team's dials are sent as they stand)"
+        checked={config.guessTimerEnabled}
+        disabled={!isHost}
+        onChange={(e) => onChange({ ...config, guessTimerEnabled: e.target.checked })}
+      />
       <p className="text-3xs leading-snug text-fg-muted">
-        Fill all four seats for the standard 2v2 game, or three to play the Interceptor variant (the
-        third seat intercepts alone).
+        Four to eight seats play two teams (seats alternate White and Black after the first four);
+        three play the Interceptor variant (the third seat intercepts alone). With two or more
+        people guessing together, everyone present must agree on the code before it is sent. If
+        someone drops, the others can hand their seat to an AI after 45 s until they return.
       </p>
     </div>
   );

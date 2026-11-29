@@ -48,6 +48,15 @@ export const qk = {
   // persister exclusion (App.tsx) — a nag must re-evaluate every app open,
   // never hydrate from disk.
   greetings: () => ["greetings"] as const,
+  // Board Games Wrapped. Root "wrapped" is excluded from the persister: the
+  // resume point must come from the server.
+  wrappedIndex: () => ["wrapped"] as const,
+  wrappedStory: (year: number) => ["wrapped", year] as const,
+  adminWrapped: () => ["admin", "wrapped"] as const,
+  adminWrappedPreview: (year: number, userId: string) =>
+    ["admin", "wrapped", year, userId] as const,
+  adminWrappedCards: (year: number, userId: string) =>
+    ["admin", "wrapped", year, userId, "cards"] as const,
   purchaseVote: () => ["purchase-vote"] as const,
   adminPurchaseVote: () => ["admin", "purchase-vote"] as const,
   adminArrivals: () => ["admin", "arrivals"] as const,

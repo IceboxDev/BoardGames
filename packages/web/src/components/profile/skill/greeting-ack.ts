@@ -26,6 +26,8 @@ export function greetingKey(g: AppGreeting): string {
       return `night-invite:${g.date}`;
     case "onboarding":
       return "onboarding";
+    case "wrapped":
+      return `wrapped:${g.year}`;
   }
 }
 
@@ -48,6 +50,8 @@ export function ackBody(g: AppGreeting, action: GreetingAckAction): AppGreetingA
       // The host acks the tour itself with how far it got; this is the
       // fallback for a generic close (counted as the first card).
       return { kind: "onboarding", action, reached: 1 };
+    case "wrapped":
+      return { kind: "wrapped", year: g.year, action };
   }
 }
 
@@ -72,5 +76,7 @@ export function greetingView(g: AppGreeting): { page: PageViewPage; detail?: str
       return { page: "night-invite", detail: g.date };
     case "onboarding":
       return { page: "onboarding" };
+    case "wrapped":
+      return { page: "wrapped-cover", detail: String(g.year) };
   }
 }

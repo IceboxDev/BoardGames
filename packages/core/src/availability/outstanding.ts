@@ -99,10 +99,11 @@ const KIND_ORDER: Record<OutstandingItem["kind"], number> = {
   "stale-votes": 5,
   "purchase-vote": 6,
   collection: 7,
+  avatar: 8,
 };
 
 export function sortOutstanding(items: readonly OutstandingItem[]): OutstandingItem[] {
-  // Nightless items (the purchase poll, the collection) go after every night.
+  // Nightless items (the purchase poll, the collection, the picture) go after every night.
   const night = (i: OutstandingItem) => ("dateKey" in i ? i.dateKey : "\uffff");
   return [...items].sort((a, b) => {
     const na = night(a);

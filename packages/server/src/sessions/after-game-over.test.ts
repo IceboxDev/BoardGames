@@ -25,7 +25,7 @@ vi.mock("../games/registry.ts", async (importOriginal) => {
       return {
         ...game,
         // No pause after the AI's move: the table plays out in milliseconds.
-        createMachine: () => durakMachine.provide({ delays: { aiDelay: 0 } }),
+        createMachine: () => durakMachine.provide({ delays: { aiDelay: 0, settleDelay: 0 } }),
         afterGameOver: (ended) => hook.impl?.(ended) ?? Promise.resolve(),
       };
     },
@@ -97,7 +97,7 @@ async function startTable(human: ReturnType<typeof autoplayer>) {
     gameSlug: "durak",
     seats: [
       { kind: "human", userId: "member-1", name: "Member" },
-      { kind: "ai", strategy: "random", userId: null, name: null },
+      { kind: "ai", strategy: "heuristic-v1", userId: null, name: null },
     ],
     players: [{ ws: human.ws, playerIndex: 0, connected: true }],
     rawConfig: {},

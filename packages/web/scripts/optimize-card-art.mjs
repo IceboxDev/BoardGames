@@ -68,6 +68,11 @@ const GAMES = {
   // screen"): a transparent figure drawn at most 288 px tall, so 640 px
   // covers 2× DPR. Shown only while the site hibernates.
   goodbye: { src: "goodbye", outDir: "assets/goodbye", budgetKb: 256 },
+  // Board Games Wrapped (root PROMPTS.md, "Board Games Wrapped"): the
+  // closing poster's backdrop (drawn at most ~800 px wide, 1600 covers the
+  // 1080 px share card) and one emblem per player personality (≤ 160 px on
+  // screen, 512 px for the share card).
+  wrapped: { src: "wrapped", outDir: "assets/wrapped", budgetKb: 2 * 1024 },
 };
 
 const args = process.argv.slice(2);

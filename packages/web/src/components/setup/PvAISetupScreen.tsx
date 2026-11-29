@@ -18,7 +18,7 @@ import { type SetupOption, SetupOptions } from "./SetupOptions";
 /** An AI option on the setup screen — the manifest's own description of it. */
 export type StrategyOption = StrategyInfo;
 
-/** What the summary and the options can depend on. */
+/** What the options can depend on. */
 export interface SetupState {
   playerCount: number;
   strategy: StrategyInfo | undefined;
@@ -42,13 +42,9 @@ export interface PvAISetupScreenProps {
   blurb?: ReactNode;
   /** Small caps line above the title; defaults to "Solo · you + n AI". */
   eyebrow?: ReactNode;
-  /** The footer's line; defaults to the AI and the table size. */
-  summary?: (state: SetupState) => ReactNode;
   startLabel?: ReactNode;
-  /** The word in front of each AI card's number. */
-  fileWord?: string;
-  /** The chosen AI card's stamp. */
-  stamp?: string;
+  /** The line beside "Choose the AI"; defaults to who plays at the chosen level. */
+  aiAside?: ReactNode;
 }
 
 const aiCount = (players: number) => `${players - 1} AI`;
@@ -63,10 +59,8 @@ export function PvAISetupScreen({
   initialStrategy,
   blurb,
   eyebrow,
-  summary,
   startLabel,
-  fileWord,
-  stamp,
+  aiAside,
 }: PvAISetupScreenProps) {
   const playerCounts = useMemo(
     () =>
@@ -139,22 +133,15 @@ export function PvAISetupScreen({
       title={title}
       eyebrow={eyebrow ?? `Solo · you + ${aiCount(playerCount)}`}
       blurb={blurb}
-      footer={
-        <SetupFooter
-          summary={
-            summary
-              ? summary(state)
-              : `${playerCount} players · ${ais === 1 ? "" : `${ais} × `}${strategy?.label ?? ""}`
-          }
-          startLabel={startLabel}
-          onStart={handleStart}
-        />
-      }
+      footer={<SetupFooter startLabel={startLabel} onStart={handleStart} />}
     >
       <SetupSection
         label="Choose the AI"
         aside={
-          ais === 1 ? "Your opponent plays at this level" : `All ${ais} AI seats play at this level`
+          aiAside ??
+          (ais === 1
+            ? "Your opponent plays at this level"
+            : `All ${ais} AI seats play at this level`)
         }
       >
         <SetupChoiceCards
@@ -167,8 +154,6 @@ export function PvAISetupScreen({
           }))}
           value={effectiveId}
           onChange={setSelectedId}
-          fileWord={fileWord}
-          stamp={stamp}
         />
       </SetupSection>
       {allOptions.length > 0 && (

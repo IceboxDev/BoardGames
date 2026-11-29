@@ -14,14 +14,44 @@ export interface Card {
 }
 
 // ---------------------------------------------------------------------------
+// Table options (the manifest's config)
+// ---------------------------------------------------------------------------
+
+/** Podkidnoy = throw-in Durak; Perevodnoy adds the transfer. */
+export const DURAK_VARIANTS = ["podkidnoy", "perevodnoy"] as const;
+export type DurakVariant = (typeof DURAK_VARIANTS)[number];
+
+/** Who may add cards to a bout: everyone but the defender, or only the defender's two neighbours. */
+export const THROW_IN_RULES = ["all", "neighbours"] as const;
+export type ThrowInRule = (typeof THROW_IN_RULES)[number];
+
+export interface DurakConfig {
+  variant: DurakVariant;
+  throwIn: ThrowInRule;
+  /** The first bout of the game holds at most five attack cards. */
+  firstBoutFive: boolean;
+}
+
+// ---------------------------------------------------------------------------
 // Game state
 // ---------------------------------------------------------------------------
 
-export type GamePhase = "idle" | "attacking" | "defending" | "throwing-in" | "game-over";
+/**
+ * One bout, as turns:
+ *  - `attack`   the lead attacker opens with one or more cards of one rank;
+ *  - `defend`   the defender beats an open card, takes, or (Perevodnoy) transfers;
+ *  - `throw`    every card is beaten: the throwers, in order, may add cards of a
+ *               rank on the table, or pass — all passing ends the bout beaten off;
+ *  - `pile-on`  the defender is taking: each thrower once may add more before
+ *               the defender picks the table up.
+ */
+export type GamePhase = "attack" | "defend" | "throw" | "pile-on" | "game-over";
 
 export interface BoutPair {
   attack: Card;
   defense: Card | null;
+  /** Who laid the attack card. */
+  by: number;
 }
 
 export type PlayerType = "human" | "ai";
@@ -34,7 +64,17 @@ export interface Player {
   aiStrategy?: AIStrategyId;
 }
 
+/** How the bout before this one ended — what the table animates away. */
+export interface LastBout {
+  bout: number;
+  pairs: BoutPair[];
+  defender: number;
+  /** The defender picked the cards up (else they were beaten off to the discard). */
+  taken: boolean;
+}
+
 export interface GameState {
+  config: DurakConfig;
   phase: GamePhase;
   players: Player[];
   drawPile: Card[];
@@ -42,24 +82,51 @@ export interface GameState {
   trumpSuit: Suit;
   discardPile: Card[];
   table: BoutPair[];
+  /** The lead attacker (after a transfer: the player who transferred). */
   attackerIndex: number;
   defenderIndex: number;
-  /** Captured at bout start — limits max attack cards for this bout */
-  defenderStartHandSize: number;
+  /** Most attack cards this bout may hold: min(6 — 5 in the first bout —, the defender's hand at its start). */
+  boutLimit: number;
+  /** Whose say it is in `throw` / `pile-on`; null otherwise. */
+  thrower: number | null;
+  /** Throwers who passed since the table last changed. */
+  passed: number[];
+  /** Bouts finished so far. */
   turnCount: number;
+  /** Card ids every player has seen in each seat's hand (taken from the table, the drawn trump). */
+  known: number[][];
+  /** Seats in the order they went out. */
+  outOrder: number[];
   /** Index of the losing player, or null if draw */
   durak: number | null;
+  lastBout: LastBout | null;
+  /** Per seat: bouts defended, bouts taken, cards picked up, transfers. */
+  stats: SeatStats[];
+  /** After the deal and after every bout: each seat's hand size. */
+  handHistory: number[][];
   actionLog: ActionLogEntry[];
+}
+
+export interface SeatStats {
+  defended: number;
+  taken: number;
+  cardsPickedUp: number;
+  transfers: number;
 }
 
 // ---------------------------------------------------------------------------
 // Actions
 // ---------------------------------------------------------------------------
 
+/**
+ * `attack` lays cards on the table: the opening (one rank) or a throw-in
+ * (ranks already on the table). `cardIds` is sorted ascending. `transfer` is
+ * the defender passing the attack on with cards of the attack's rank.
+ */
 export type Action =
-  | { type: "attack"; cardId: number }
+  | { type: "attack"; cardIds: number[] }
   | { type: "defend"; attackIndex: number; cardId: number }
-  | { type: "throw-in"; cardId: number }
+  | { type: "transfer"; cardIds: number[] }
   | { type: "take" }
   | { type: "pass" };
 
@@ -67,20 +134,26 @@ export type Action =
 // AI
 // ---------------------------------------------------------------------------
 
-export type AIStrategyId = "random" | "heuristic-v1";
+export type AIStrategyId = "random" | "heuristic-v1" | "counter" | "shark";
 
 export interface AIStrategy {
-  pickAction(state: GameState, legalActions: Action[], player: number): Action;
+  /** `rng` is seeded by the caller, so a game replays exactly. */
+  pickAction(state: GameState, player: number, rng: () => number): Action;
 }
 
 export const AI_STRATEGY_LABELS: Record<AIStrategyId, string> = {
   random: "Random",
-  "heuristic-v1": "Heuristic v1",
+  "heuristic-v1": "Rookie",
+  counter: "Card Counter",
+  shark: "Shark",
 };
 
 export const AI_STRATEGY_DESCRIPTIONS: Record<AIStrategyId, string> = {
-  random: "Plays random legal moves. Good for testing.",
-  "heuristic-v1": "Plays low cards first, saves trumps. A solid beginner opponent.",
+  random: "Plays random legal moves.",
+  "heuristic-v1": "Sheds its lowest cards and hoards trumps. Remembers nothing.",
+  counter: "Remembers every card it has seen go by and glances a few deals ahead.",
+  shark:
+    "Imagines hundreds of deals that fit everything it has seen and plays each move out to the end.",
 };
 
 // ---------------------------------------------------------------------------
@@ -88,25 +161,39 @@ export const AI_STRATEGY_DESCRIPTIONS: Record<AIStrategyId, string> = {
 // ---------------------------------------------------------------------------
 
 export interface DurakPlayerView {
+  config: DurakConfig;
   phase: GamePhase;
+  /** The viewer's seat (-1 = spectator). */
+  me: number;
   hand: Card[];
   trumpCard: Card;
   trumpSuit: Suit;
   table: BoutPair[];
   drawPileCount: number;
-  discardPileCount: number;
-  topDiscardCard: Card | null;
+  /** Every card beaten off so far — everyone saw them go. */
+  discardPile: Card[];
   players: {
     index: number;
     type: PlayerType;
     handCount: number;
     isOut: boolean;
     aiStrategy?: AIStrategyId;
+    /** Cards everyone knows this seat holds. */
+    known: Card[];
   }[];
   attackerIndex: number;
   defenderIndex: number;
+  boutLimit: number;
+  thrower: number | null;
+  passed: number[];
   turnCount: number;
+  outOrder: number[];
   durak: number | null;
+  lastBout: LastBout | null;
+  stats: SeatStats[];
+  handHistory: number[][];
+  /** Every hand face up — only once the game is over. */
+  finalHands: Card[][] | null;
   actionLog: ActionLogEntry[];
 }
 
@@ -124,17 +211,23 @@ export type ActionLogAction =
   | "attack"
   | "defend"
   | "throw-in"
+  | "transfer"
   | "take"
   | "pass"
   | "bout-won"
-  | "bout-lost";
+  | "bout-lost"
+  | "out";
 
 export interface ActionLogEntry {
   turn: number;
   playerIndex: number;
   action: ActionLogAction;
   card?: Card;
+  /** Every card laid by an attack / throw-in / transfer. */
+  cards?: Card[];
   attackCard?: Card; // for defend — which attack card was beaten
+  /** For `transfer`: the new defender. */
+  to?: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -154,10 +247,10 @@ export const RANK_LABELS: Record<Rank, string> = {
 };
 
 export const SUIT_SYMBOLS: Record<Suit, string> = {
-  hearts: "\u2665",
-  diamonds: "\u2666",
-  clubs: "\u2663",
-  spades: "\u2660",
+  hearts: "♥",
+  diamonds: "♦",
+  clubs: "♣",
+  spades: "♠",
 };
 
 export const SUIT_COLORS: Record<Suit, "red" | "black"> = {
@@ -171,3 +264,4 @@ export const ALL_SUITS: Suit[] = ["hearts", "diamonds", "clubs", "spades"];
 export const ALL_RANKS: Rank[] = [6, 7, 8, 9, 10, 11, 12, 13, 14];
 
 export const HAND_SIZE = 6;
+export const DECK_SIZE = 36;

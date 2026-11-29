@@ -35,9 +35,6 @@ export default function Connect4({ source }: GameComponentProps) {
         title="Connect 4"
         manifest={connect4Manifest}
         eyebrow="Solo · against the AI"
-        summary={({ strategy }) =>
-          `vs ${strategy?.label ?? ""} · ${config.board.replace("x", "×")} · ${config.bestOf === 1 ? "single game" : `best of ${config.bestOf}`}${config.popOut ? " · PopOut" : ""}`
-        }
         onStart={(_count, strategy) => flow.start({ strategy, config })}
         options={connect4OptionFields({
           value: config,

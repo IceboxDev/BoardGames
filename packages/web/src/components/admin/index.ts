@@ -17,3 +17,4 @@ export { SkillRatingsCard } from "./SkillRatingsCard";
 export type { AdminUser } from "./types";
 export { UserRow } from "./UserRow";
 export { UsersTable } from "./UsersTable";
+export { WrappedAdminCard } from "./WrappedAdminCard";

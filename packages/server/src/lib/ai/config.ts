@@ -28,7 +28,8 @@ export type AiFeature =
   | "descriptions"
   | "skills"
   | "probe"
-  | "agent";
+  | "agent"
+  | "wrapped";
 
 export type AiTransportId = "sync" | "stream" | "openai-background";
 
@@ -45,6 +46,8 @@ const FEATURE_ROLES: Record<AiFeature, AiRole> = {
   skills: "smart",
   probe: "fast",
   agent: "smart",
+  // One playful line per member's year in review, written once per draft.
+  wrapped: "balanced",
 };
 
 const MODEL_ENV: Partial<Record<AiFeature, string>> = {
@@ -54,6 +57,7 @@ const MODEL_ENV: Partial<Record<AiFeature, string>> = {
   avatar: "AI_MODEL_AVATAR",
   descriptions: "AI_MODEL_DESCRIPTIONS",
   skills: "AI_MODEL_SKILLS",
+  wrapped: "AI_MODEL_WRAPPED",
 };
 
 function env(name: string): string | undefined {

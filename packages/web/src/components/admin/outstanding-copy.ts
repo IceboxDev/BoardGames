@@ -47,6 +47,8 @@ export function outstandingLabel(item: OutstandingItem): { title: string; detail
       };
     case "collection":
       return { title: "Declare their game collection", detail: "Nothing on their shelf yet" };
+    case "avatar":
+      return { title: "Add a profile picture", detail: "Shows as a blank everywhere" };
   }
 }
 
@@ -71,6 +73,8 @@ function reminderLine(item: OutstandingItem): string {
       return `Add the ${missingWords(item.missing)} for the night you host on ${nightName(item)}`;
     case "collection":
       return "Add the games you own to your collection";
+    case "avatar":
+      return "Add a profile picture (Edit profile, or generate one there)";
   }
 }
 

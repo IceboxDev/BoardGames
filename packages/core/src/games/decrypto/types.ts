@@ -35,6 +35,10 @@ export const MAX_NOTE_LENGTH = 40;
 export const STANDARD_MAX_ROUNDS = 8;
 export const INTERCEPTOR_MAX_ROUNDS = 5;
 export const TOKENS_TO_WIN = 2;
+/** Most seats at one table: two teams of four (the rulebook's 3–8 players). */
+export const MAX_SEATS = 8;
+/** A team member's guess at one rival keyword in the tiebreak. */
+export const MAX_KEYWORD_GUESS_LENGTH = 40;
 
 /** One team's public/secret transmission of a single round. */
 export interface Transmission {
@@ -64,6 +68,26 @@ export interface Transmission {
   encryptNote: ClueNote | null;
   decodeNote: GuessNote | null;
   interceptNote: GuessNote | null;
+  /**
+   * A team with two or more people commits a guess only when every person
+   * present agrees: the code someone proposed and who has agreed to it.
+   */
+  proposals: { decode: Proposal | null; intercept: Proposal | null };
+  /** An AI teammate's read, asked for by a person on its team (team-only). */
+  advice: { decode: Advice | null; intercept: Advice | null };
+}
+
+/** A code put forward for the team's guess, and the people who agreed to it. */
+export interface Proposal {
+  code: Code;
+  agreed: number[];
+}
+
+/** What an AI teammate would guess, with its reasons. `code` is null while it thinks. */
+export interface Advice {
+  by: number;
+  code: Code | null;
+  note: GuessNote | null;
 }
 
 export interface RoundRecord {
@@ -96,6 +120,7 @@ export interface TeamState {
 }
 
 export type DecryptoEndReason =
+  | "keywords"
   | "interceptions"
   | "miscommunications"
   | "points"
@@ -110,11 +135,26 @@ export interface DecryptoResult {
   /** Interceptions minus miscommunications, per team. */
   points: [number, number];
   rounds: number;
+  /** The rulebook's last tiebreak: each team named the rival's four keywords. */
+  tiebreak?: KeywordTiebreak;
+}
+
+export interface KeywordTiebreak {
+  /** Per team: the four words it named for the RIVAL's keywords. */
+  guesses: [string[], string[]];
+  /** Per team: how many of the rival's keywords it named. */
+  correct: [number, number];
 }
 
 export interface DecryptoContext {
   variant: DecryptoVariant;
+  /** Seats at the table: 3 (Interceptor variant) or 4–8 (two teams). */
+  seatCount: number;
   timerEnabled: boolean;
+  /** A 90-second limit on each team's guess (a room option; off by default). */
+  guessTimerEnabled: boolean;
+  /** Absolute ms timestamp the guess timer expires at, or null. */
+  guessDeadlineTs: number | null;
   seed: number;
   rng: Rng;
   humanPlayers: number[];
@@ -134,6 +174,19 @@ export interface DecryptoContext {
   /** Seats of people who pressed Continue on the reveal on screen (cleared per reveal). */
   revealAcks: number[];
   result: DecryptoResult | null;
+  /**
+   * Points were level at the end: each team names the rival's keywords.
+   * Null outside the tiebreak; a team's entry is null until it answers.
+   */
+  tiebreak: {
+    tied: DecryptoResult;
+    guesses: [string[] | null, string[] | null];
+    deadlineTs: number | null;
+  } | null;
+  /** People whose connection dropped, and since when (rooms only). */
+  away: { seat: number; since: number }[];
+  /** Seats an AI is playing for a person who left. */
+  standIns: number[];
   beats: DecryptoBeats;
 }
 
@@ -148,7 +201,13 @@ export type DecryptoAction =
   | { kind: "chat"; text: string }
   | { kind: "note"; digit: Digit; text: string }
   /** A person has read the reveal; it moves on once every person has. */
-  | { kind: "continue" };
+  | { kind: "continue" }
+  /** Ask an AI teammate how it would read the clues (team-only answer). */
+  | { kind: "ask-teammate"; purpose: GuessPurpose }
+  /** Hand a person who left to an AI stand-in until they come back. */
+  | { kind: "hand-over"; seat: number }
+  /** The tiebreak: the team's four words for the rival's keywords. */
+  | { kind: "name-keywords"; words: [string, string, string, string] };
 
 const ClueSchema = z.string().trim().min(1).max(MAX_CLUE_LENGTH);
 
@@ -169,6 +228,13 @@ export const NoteActionSchema = z.object({
   text: z.string().trim().max(MAX_NOTE_LENGTH),
 });
 
+const KeywordGuessSchema = z.string().trim().max(MAX_KEYWORD_GUESS_LENGTH);
+
+export const NameKeywordsActionSchema = z.object({
+  kind: z.literal("name-keywords"),
+  words: z.tuple([KeywordGuessSchema, KeywordGuessSchema, KeywordGuessSchema, KeywordGuessSchema]),
+});
+
 /** Pacing delays, ms. Overridable via START so tests run at millisecond scale. */
 export interface DecryptoBeats {
   roundStart: number;
@@ -178,6 +244,12 @@ export interface DecryptoBeats {
   clueTimeout: number;
   /** A reveal waits for every person to continue — at most this long (an idle seat can't stall the room). */
   revealTimeout: number;
+  /** The optional guess timer. */
+  guessTimeout: number;
+  /** The keyword tiebreak waits at most this long, then takes each team's notes. */
+  tiebreakTimeout: number;
+  /** How long a person is gone before their seat may be handed to the AI. */
+  handover: number;
 }
 
 export const DEFAULT_BEATS: DecryptoBeats = {
@@ -188,13 +260,19 @@ export const DEFAULT_BEATS: DecryptoBeats = {
   roundEnd: 1500,
   clueTimeout: 30_000,
   revealTimeout: 60_000,
+  guessTimeout: 90_000,
+  tiebreakTimeout: 120_000,
+  handover: 45_000,
 };
 
 export type DecryptoMachineEvent =
   | {
       type: "START";
       variant?: DecryptoVariant;
+      /** Seats at the table (standard: 4–8; defaults to 4, or 3 for the variant). */
+      seatCount?: number;
       timerEnabled?: boolean;
+      guessTimerEnabled?: boolean;
       humanPlayers?: number[];
       /** Per seat; null/absent entries are humans. */
       aiModels?: (string | null)[];
@@ -202,6 +280,7 @@ export type DecryptoMachineEvent =
       beats?: Partial<DecryptoBeats>;
     }
   | { type: "PLAYER_ACTION"; player: number; action: DecryptoAction }
+  | { type: "SEAT_CONNECTION"; seat: number; connected: boolean }
   | { type: "RESET" };
 
 // ---------------------------------------------------------------------------
@@ -215,6 +294,7 @@ export type DecryptoViewPhase =
   | "guessing"
   | "reveal"
   | "roundEnd"
+  | "tiebreak"
   | "gameOver";
 
 export interface SeatView {
@@ -224,6 +304,12 @@ export interface SeatView {
   model: string | null;
   /** True while this seat is an encryptor of a live (unresolved) transmission. */
   isEncryptor: boolean;
+  /** A person whose connection dropped (rooms). */
+  away: boolean;
+  /** When others may hand this seat to the AI (ms timestamp), while away and not yet handed over. */
+  handoverAt: number | null;
+  /** An AI is playing this seat until its person returns. */
+  standIn: boolean;
 }
 
 export interface TransmissionView {
@@ -247,6 +333,12 @@ export interface TransmissionView {
     intercepted: boolean;
     miscommunicated: boolean;
   } | null;
+  /** The viewer's team's open proposal for its live guess, if any. */
+  myProposal: (Proposal & { needed: number[] }) | null;
+  /** The viewer's team's AI teammate's read, if asked. */
+  myAdvice: Advice | null;
+  /** Whether the viewer may ask an AI teammate for its read now. */
+  canAskTeammate: boolean;
 }
 
 /**
@@ -315,9 +407,24 @@ export interface DecryptoPlayerView {
   rivalNotes: [string, string, string, string];
   timerEnabled: boolean;
   clueTimerDeadlineTs: number | null;
-  myPending: { encrypt: boolean; decode: boolean; intercept: boolean; continue: boolean };
+  myPending: {
+    encrypt: boolean;
+    decode: boolean;
+    intercept: boolean;
+    continue: boolean;
+    /** The tiebreak waits for the viewer's team to name the rival's keywords. */
+    nameKeywords: boolean;
+  };
   /** During a reveal: the people it is still waiting for. */
   revealWaiting: number[];
+  guessTimerEnabled: boolean;
+  guessDeadlineTs: number | null;
+  /** The keyword tiebreak, while it runs: what the viewer's team named, and whether each team answered. */
+  tiebreak: {
+    mine: string[] | null;
+    answered: [boolean, boolean];
+    deadlineTs: number | null;
+  } | null;
   /** Full disclosure at game over. */
   result: (DecryptoResult & { keywords: [string[] | null, string[] | null] }) | null;
 }

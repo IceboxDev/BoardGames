@@ -10,38 +10,33 @@ import { type SoloStart, useSessionFlow } from "../../hooks/useSessionFlow";
 import type { GameComponentProps } from "../types";
 import GameBoard from "./components/GameBoard";
 import GameOverScreen from "./components/GameOverScreen";
-import SetupScreen, { type SoloMode } from "./components/SetupScreen";
-
-interface DecryptoSetup {
-  mode: SoloMode;
-  modelId: string;
-  timerEnabled: boolean;
-}
+import SetupScreen from "./components/SetupScreen";
+import type { DecryptoSetupPrefs } from "./logic/preferences";
 
 /**
- * Standard: you (White 1) with an AI teammate against an AI team. Interceptor:
- * a two-AI team transmits and you intercept from seat 2.
+ * Standard: you (White 1) with an AI teammate (its own level, or the
+ * rivals') against an AI team. Interceptor: a two-AI team transmits and you
+ * intercept from seat 2.
  */
-function toSoloStart({ mode, modelId, timerEnabled }: DecryptoSetup): SoloStart {
-  const ai: SeatRequest = { kind: "ai", strategy: modelId };
-  const config: DecryptoConfig = { timerEnabled };
+function toSoloStart({ mode, rivals, teammate, timerEnabled }: DecryptoSetupPrefs): SoloStart {
+  const rival: SeatRequest = { kind: "ai", strategy: rivals };
+  const partner: SeatRequest = { kind: "ai", strategy: teammate ?? rivals };
+  const config: DecryptoConfig = { timerEnabled, guessTimerEnabled: false };
   return mode === "interceptor"
-    ? { seats: [ai, ai, { kind: "human" }], config }
-    : { seats: [{ kind: "human" }, ai, ai, ai], config };
+    ? { seats: [rival, rival, { kind: "human" }], config }
+    : { seats: [{ kind: "human" }, partner, rival, rival], config };
 }
 
 export default function Decrypto({ source }: GameComponentProps) {
-  const flow = useSessionFlow<DecryptoPlayerView, DecryptoAction, DecryptoResult, DecryptoSetup>(
-    source,
-    { toSoloStart },
-  );
+  const flow = useSessionFlow<
+    DecryptoPlayerView,
+    DecryptoAction,
+    DecryptoResult,
+    DecryptoSetupPrefs
+  >(source, { toSoloStart });
 
   if (flow.phase === "setup") {
-    return (
-      <SetupScreen
-        onStart={(mode, modelId, timerEnabled) => flow.start({ mode, modelId, timerEnabled })}
-      />
-    );
+    return <SetupScreen onStart={(setup) => flow.start(setup)} />;
   }
   if (!flow.view) return <BoardFallback />;
 

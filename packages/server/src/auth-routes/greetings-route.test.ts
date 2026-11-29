@@ -359,6 +359,21 @@ describe("GET /api/greetings ladder", () => {
     expect([stale, gameless].includes(first.greeting.arrivalId)).toBe(false);
   });
 
+  it("never shows a member an arrival published before they joined", async () => {
+    const closed = await poll({ closed: true });
+    await arrival(closed, [{ slug: "azul", purchaser: M1 }], "datetime('now', '-5 days')");
+    await client.execute({
+      sql: `UPDATE "user" SET "createdAt" = ? WHERE id = ?`,
+      args: [new Date(Date.now() - 2 * 86_400_000).toISOString(), M2],
+    });
+    const a = app({ id: M2, onlineMode: "both" });
+    expect((await greeting(a)).greeting).toBeNull();
+
+    const fresh = await arrival(closed, [{ slug: "catan", purchaser: M1 }]);
+    const next = await greeting(a);
+    expect(next.greeting?.kind === "arrival" && next.greeting.arrivalId).toBe(fresh);
+  });
+
   it("carries purchasers by name and voters as faces only", async () => {
     const closed = await poll({ closed: true });
     await vote(closed, M1, "azul");

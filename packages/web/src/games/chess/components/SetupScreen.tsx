@@ -40,9 +40,6 @@ export default function SetupScreen({ onStart }: { onStart: (setup: ChessSetup) 
       manifest={chessManifest}
       initialStrategy={saved?.strategy}
       eyebrow="Solo · against the engine"
-      summary={({ strategy }) =>
-        `${COLOUR_WORD[color]} · vs ${strategy?.label ?? ""} · ${clockWord(timeControl)} · takebacks ${takebacks ? "on" : "off"}`
-      }
       onStart={(_n, strategy) => {
         const setup = { strategy, color, timeControl, takebacks };
         saveSetup(setup);
@@ -104,17 +101,6 @@ export default function SetupScreen({ onStart }: { onStart: (setup: ChessSetup) 
       ]}
     />
   );
-}
-
-const COLOUR_WORD: Record<ColorChoice, string> = {
-  w: "White",
-  random: "Random colour",
-  b: "Black",
-};
-
-function clockWord(control: TimeControl | null): string {
-  if (!control) return "untimed";
-  return `${control.initialMs / 60_000}+${control.incrementMs / 1000}`;
 }
 
 /** The line the game starts after: its position, its moves, its folder's name. */

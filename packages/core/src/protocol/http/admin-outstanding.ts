@@ -47,6 +47,8 @@ export const OutstandingItemSchema = z.discriminatedUnion("kind", [
   }),
   /** They have never declared which games they own. */
   z.object({ kind: z.literal("collection") }),
+  /** They have no profile picture: every seat, roster and calendar chip shows a blank. */
+  z.object({ kind: z.literal("avatar") }),
 ]);
 export type OutstandingItem = z.infer<typeof OutstandingItemSchema>;
 export type OutstandingKind = OutstandingItem["kind"];

@@ -503,91 +503,73 @@
   box-shadow: 0 1px 2px #000a;
 }
 
-/* Tapes: one per window, every round reserved so nothing moves */
+/* Tapes: the four as one grid, a row per revealed round (a round's clues
+   side by side, as on the rulebook's note sheet). The box is the desk's
+   fixed share; the grid scrolls inside it, newest round in view, and the
+   text wraps at a size you can read — a clue is never cut short. */
 .dc-tapes {
   flex: 1;
   min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #a2896a55 transparent;
+  padding: 0 0.9rem 0 0;
+}
+/* A narrow gutter carries the round numbers once for the whole row, so the
+   four tapes keep their full width for the clues. */
+.dc-tapes-grid {
+  position: relative;
+  min-height: 100%;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.45rem;
-  padding: 0 0.9rem;
-  margin-top: -0.3rem;
+  grid-template-columns: 0.9rem repeat(4, minmax(0, 1fr));
+  column-gap: 0.45rem;
 }
-.dc-tape {
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  filter: drop-shadow(0 3px 4px #000a);
-}
-.dc-tape-paper {
-  min-height: 0;
-  flex: 1;
-  display: grid;
-  grid-template-rows: repeat(var(--dc-rows, 8), minmax(0, 1fr));
-  align-content: stretch;
-  /* The tape's own height sets its type size: every round's row is reserved,
-     so the text grows with the room each row actually has. */
-  container: dc-tape / size;
-  overflow: hidden;
-  padding: 0.65rem 0.2rem 0.1rem 0.8rem;
-  background:
-    var(--dc-art-tape-teletype) 0 0 / 100% auto repeat-y,
-    var(--dc-paper);
-}
-.dc-tape-foot {
-  flex: none;
-  height: 0.7rem;
-  background: var(--dc-art-tape-torn-end) center bottom / 100% auto no-repeat;
-}
-.dc-tape-line {
-  display: flex;
-  align-items: baseline;
-  gap: 0.15rem;
-  min-height: 0;
-  align-self: center;
-  font-family: var(--dc-type);
-  /* Two lines must fit one row: (paper height − padding) ÷ rows × 0.4 — and
-     the longest word must fit the paper's width whole (a Courier character is
-     0.6em wide, 0.57em with the tracking; cqw is the paper's content box, so
-     only the round number's ~0.85rem comes off). */
-  font-size: max(
-    0.52rem,
-    min(
-      clamp(0.62rem, calc((100cqh - 0.8rem) / var(--dc-rows, 8) * 0.4), 1.15rem),
-      calc((100cqw - 1.05rem) / (var(--dc-long, 1) * 0.6))
-    )
-  );
-  letter-spacing: -0.03em;
-  line-height: 1.15em;
-  color: var(--dc-ink);
-}
-.dc-tape-line .rd {
-  flex: none;
-  width: 0.9em;
+.dc-tape-rd {
+  grid-column: 1;
+  align-self: start;
+  padding-top: 0.5rem;
+  text-align: right;
   font-family: var(--dc-cond);
-  font-size: 0.75em;
+  font-size: 0.7rem;
   font-weight: 600;
   color: #a2896a;
 }
+/* Each column's paper: a button the height of the grid, under its lines. */
+.dc-tape-col {
+  grid-row: 1 / -1;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  background:
+    var(--dc-art-tape-teletype) 0 0 / 100% auto repeat-y,
+    var(--dc-paper);
+  box-shadow: 0 3px 4px #000a;
+}
+.dc-tape-col:focus-visible {
+  outline: 2px solid var(--dc-brass);
+  outline-offset: -2px;
+}
+.dc-tape-line {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  gap: 0.25rem;
+  padding: 0.45rem 0.3rem 0.25rem 0.45rem;
+  border-bottom: 1px solid #2a262214;
+  pointer-events: none;
+  font-family: var(--dc-type);
+  font-size: clamp(0.72rem, 0.62rem + 0.25vw, 0.86rem);
+  letter-spacing: -0.04em;
+  line-height: 1.2;
+  color: var(--dc-ink);
+}
 .dc-tape-line .cl {
   min-width: 0;
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  /* Lines break between words — the font shrinks to fit the longest one (a
-     12-letter "Transylvania" stays whole). Only a word too long even at the
-     floor hyphenates, never leaving fewer than three letters either side. */
-  overflow-wrap: normal;
+  /* Break between words; a single word wider than the tape hyphenates. */
+  overflow-wrap: break-word;
   hyphens: auto;
-  hyphenate-limit-chars: 7 3 3;
-}
-.dc-tape-line.blank .cl {
-  flex: 1;
-  height: 1px;
-  align-self: center;
-  background: #2a262214;
+  hyphenate-limit-chars: 6 3 3;
 }
 .dc-tape-line.live .cl {
   color: #8e1f1c;
@@ -597,22 +579,11 @@
   animation: dc-print 260ms var(--dc-ease-out) 120ms both;
 }
 
-/* A short tape (a laptop's shallow desk, the phone) can't fit two lines a
-   row: one line, as large as the row allows, cut with an ellipsis. */
-@container dc-tape (max-height: 12rem) {
-  .dc-tape-line {
-    font-size: max(
-      0.52rem,
-      min(
-        clamp(0.6rem, calc((100cqh - 0.8rem) / var(--dc-rows, 8) * 0.66), 0.95rem),
-        calc((100cqw - 1.05rem) / (var(--dc-long, 1) * 0.6))
-      )
-    );
-  }
-  .dc-tape-line .cl {
-    -webkit-line-clamp: 1;
-    hyphens: manual;
-  }
+/* Nothing to do while the AI thinks: the pencilled guesses glow as an invitation. */
+.dc-screen.invite .dc-note {
+  box-shadow:
+    inset 0 0 0 1px #f3dca099,
+    0 0 0.6rem #f3dca055;
 }
 
 /* ── Transmission slot (fixed height) ──────────────────────────────── */
@@ -777,11 +748,11 @@
 /* Strip and dials */
 .dc-strip {
   flex: none;
-  height: 3.6rem;
+  height: 3.9rem;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   align-items: center;
-  padding: 0.7rem 0.4rem;
+  padding: 0.4rem 0.4rem;
   background:
     var(--dc-art-strip-teletype) 0 50% / auto 100% repeat-x,
     var(--dc-paper);
@@ -822,10 +793,11 @@
   overflow: hidden;
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  /* Three lines: an AI's four-word clue ("Dome with a telescope") reads whole. */
+  -webkit-line-clamp: 3;
   font-weight: 700;
-  font-size: 1.1rem;
-  line-height: 1.05rem;
+  font-size: 0.95rem;
+  line-height: 1rem;
   text-align: center;
 }
 .dc-strip.print .dc-strip-cell {
@@ -1171,7 +1143,8 @@
   flex-direction: column;
   gap: 0.5rem;
   padding: 0.6rem 0.8rem;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
   background:
     var(--dc-art-paper-typing) 0 0 / 256px repeat,
     var(--dc-paper);
@@ -1517,12 +1490,19 @@
   }
   .dc-tapes {
     padding: 0 0.6rem;
-    height: 10rem;
+    height: 11rem;
     flex: none;
   }
-  .dc-tape-paper {
-    grid-template-rows: repeat(var(--dc-rows, 8), minmax(0, 1fr));
-    padding-top: 0.55rem;
+  .dc-tapes {
+    padding-right: 0.5rem;
+  }
+  .dc-tapes-grid {
+    grid-template-columns: 0.7rem repeat(4, minmax(0, 1fr));
+    column-gap: 0.3rem;
+  }
+  .dc-tape-line {
+    font-size: 0.74rem;
+    padding: 0.25rem 0.2rem 0.2rem 0.3rem;
   }
   .dc-wells {
     width: 3.7rem;
@@ -1735,6 +1715,26 @@
   font-size: 0.95rem;
   line-height: 1.5;
   color: var(--color-fg-secondary);
+}
+.dc-ps-record {
+  margin: 0;
+  max-width: 34rem;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: var(--color-fg-muted);
+}
+.dc-ps-record b {
+  color: var(--color-fg-secondary);
+}
+.dc-ps-drills {
+  align-self: center;
+  font-size: 0.85rem;
+  color: var(--color-fg-secondary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.dc-ps-drills:hover {
+  color: var(--color-fg-strong);
 }
 .dc-ps-turn b {
   color: var(--color-fg-strong);
@@ -2301,7 +2301,9 @@
   .dc-ps-acts {
     flex-wrap: nowrap;
   }
-  .dc-ps-turn {
+  .dc-ps-turn,
+  .dc-ps-record,
+  .dc-ps-acts > .dc-ps-drills {
     display: none;
   }
   .dc-ps-acts > * {
@@ -2528,5 +2530,171 @@
   .dc-dial-knob,
   .dc-key {
     transition: none;
+  }
+}
+
+/* ── Play aids: rules, advice, agreement, presence, auto-continue ─── */
+.dc-ops-rules {
+  margin-left: auto;
+  align-self: flex-start;
+  padding: 0.15rem 0.5rem;
+  border-radius: 0.3rem;
+  font-size: 0.75rem;
+  color: var(--color-fg-secondary);
+  box-shadow: inset 0 0 0 1px #ffffff1f;
+}
+.dc-ops-rules:hover {
+  color: var(--color-fg-strong);
+}
+.dc-ty-foot {
+  position: relative;
+  gap: 0.75rem;
+}
+.dc-ty-rules {
+  flex: none;
+  font-family: var(--dc-type);
+  font-size: 0.8rem;
+  color: #2a2622aa;
+}
+.dc-ty-rules summary {
+  cursor: pointer;
+  text-decoration: underline dotted;
+  list-style: none;
+}
+.dc-ty-rules summary::-webkit-details-marker {
+  display: none;
+}
+.dc-ty-rules[open] ul {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  z-index: 5;
+  width: min(26rem, 90vw);
+  margin: 0 0 0.3rem;
+  padding: 0.6rem 0.8rem 0.6rem 1.6rem;
+  list-style: disc;
+  background: var(--dc-paper);
+  color: var(--dc-ink);
+  box-shadow: 0 6px 16px #000a;
+  border-radius: 0.3rem;
+}
+.dc-ty-rules li + li {
+  margin-top: 0.25rem;
+}
+.dc-advice {
+  box-shadow:
+    inset 3px 0 0 var(--dc-brass),
+    inset 0 0 0 1px #ffffff10;
+  overflow-y: auto;
+}
+.dc-advice .dc-last-top {
+  font-family: var(--dc-type);
+  font-weight: 700;
+  font-size: 1.05rem;
+  color: var(--color-fg-strong);
+}
+.dc-advice-why {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: 0.8rem;
+  line-height: 1.25;
+}
+.dc-advice-why b {
+  color: var(--color-fg-strong);
+}
+.dc-advice-why span {
+  color: var(--color-fg-muted);
+}
+.dc-advice-use,
+.dc-ask,
+.dc-handover {
+  flex: none;
+  min-height: 2.2rem;
+  padding: 0.25rem 0.7rem;
+  border: 0;
+  border-radius: 0.35rem;
+  cursor: pointer;
+  font-family: var(--dc-cond);
+  font-weight: 600;
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #3b2a12;
+  background: linear-gradient(180deg, #f3dca0, var(--dc-brass));
+  box-shadow: 0 1px 2px #000a;
+}
+.dc-advice-use {
+  margin-top: auto;
+}
+.dc-advice-use:focus-visible,
+.dc-ask:focus-visible,
+.dc-handover:focus-visible {
+  outline: 2px solid #f3dca0;
+  outline-offset: 2px;
+}
+.dc-handover.wait {
+  display: inline-block;
+  cursor: default;
+  color: var(--color-fg-secondary);
+  background: #00000030;
+  box-shadow: inset 0 0 0 1px #ffffff14;
+  text-transform: none;
+  letter-spacing: 0;
+  font-family: inherit;
+  font-weight: 400;
+}
+.dc-op .dc-handover {
+  grid-column: 1 / -1;
+  justify-self: start;
+  margin-top: 0.3rem;
+}
+.dc-presence {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: center;
+}
+.dc-key-stack {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.dc-key-stack > .dc-key {
+  width: 100%;
+}
+.dc-auto {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.75rem;
+  color: var(--color-fg-muted);
+  cursor: pointer;
+}
+.dc-auto input {
+  accent-color: var(--dc-brass);
+}
+.dc-vtable tr.why td {
+  padding-top: 0;
+  font-size: 0.78rem;
+  line-height: 1.25;
+  color: #2a2622bb;
+}
+.dc-vtable tr.why div + div {
+  margin-top: 0.15rem;
+}
+
+/* A phone has no room for "· yours" beside the tray name. */
+@container dc-desk (max-width: 560px) {
+  .dc-tray-name em {
+    display: none;
+  }
+  .dc-tray-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }

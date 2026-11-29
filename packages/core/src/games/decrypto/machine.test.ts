@@ -425,16 +425,23 @@ describe("decrypto machine — AI notes", () => {
     },
   };
 
-  it("keeps every AI note, and shows them only once the game is over", async () => {
+  it("keeps every AI note: a team reads its own at once, the rival's only at game over", async () => {
     useAgent(noted);
     const actor = startActor({ humanPlayers: [], aiModels: ["smart", "smart", "smart", "smart"] });
-    await waitFor(actor, (s) => s.context.history.length === 1);
+    await waitFor(actor, (s) => s.context.history.length === 2);
     const live = decryptoSpec.getPlayerView(actor.getSnapshot(), 0);
     for (const r of live.roundSummaries) {
       for (const t of r.transmissions) {
-        expect(t.encryptNote).toBeNull();
-        expect(t.decodeNote).toBeNull();
-        expect(t.interceptNote).toBeNull();
+        if (t.team === 0) {
+          // White's own clues and decode: White's own thinking.
+          expect(t.encryptNote).not.toBeNull();
+          expect(t.decodeNote).not.toBeNull();
+          expect(t.interceptNote).toBeNull();
+        } else {
+          expect(t.encryptNote).toBeNull();
+          expect(t.decodeNote).toBeNull();
+          if (r.round > 1) expect(t.interceptNote?.purpose).toBe("intercept");
+        }
       }
     }
     const stored = actor.getSnapshot().context.history[0]?.transmissions[0];
@@ -474,6 +481,241 @@ describe("decrypto machine — AI notes", () => {
     await waitFor(actor, (s) => s.context.history.length === 1);
     const t = actor.getSnapshot().context.history[0]?.transmissions[0];
     expect(t?.decodeNote?.standIn).toBe(true);
+    actor.stop();
+  });
+});
+
+describe("decrypto machine — tables of 5 to 8", () => {
+  it("seats White 1, White 2, Black 1, Black 2, then alternates, and plays to the end", async () => {
+    useAgent(scriptedAgent);
+    const actor = startActor({ humanPlayers: [], seatCount: 7, aiModels: Array(7).fill("smart") });
+    const ctx = actor.getSnapshot().context;
+    expect(ctx.seatCount).toBe(7);
+    expect(ctx.teams[0].players).toEqual([0, 1, 4, 6]);
+    expect(ctx.teams[1].players).toEqual([2, 3, 5]);
+    await waitForGameOver(actor);
+    const outcome = decryptoSpec.getOutcome(actor.getSnapshot());
+    expect(outcome && outcome.kind === "teams" ? outcome.teamOf : []).toEqual([
+      0, 0, 1, 1, 0, 1, 0,
+    ]);
+    actor.stop();
+  });
+});
+
+describe("decrypto machine — a team of people agrees on its guess", () => {
+  it("commits only when both people transmit the same code; a changed dial resets it", async () => {
+    useAgent(scriptedAgent);
+    // Black (2, 3) intercepts White in round 2 with two people; White is AI.
+    const actor = startActor({
+      humanPlayers: [2, 3],
+      aiModels: ["smart", "smart", null, null],
+    });
+    // Round 1: Black's people decode their own (seat 2 encrypts → seat 3 decodes alone).
+    await waitForPhase(actor, "clueWriting");
+    expect(send(actor, 2, { kind: "submit-clues", clues: ["a1", "b1", "c1"] }).ok).toBe(true);
+    // White's transmission: no interception in round 1, nothing for Black.
+    await waitFor(actor, (s) => phaseOf(s) === "guessing" && s.context.txIdx === 1);
+    const code1 = actor.getSnapshot().context.current[1]?.code as Code;
+    expect(send(actor, 3, { kind: "submit-guess", purpose: "decode", code: code1 }).ok).toBe(true);
+    await waitFor(actor, (s) => s.context.round === 2 && phaseOf(s) === "clueWriting");
+    // Round 2: seat 3 encrypts for Black.
+    expect(send(actor, 3, { kind: "submit-clues", clues: ["a2", "b2", "c2"] }).ok).toBe(true);
+    await waitFor(actor, (s) => phaseOf(s) === "guessing" && s.context.txIdx === 0);
+    const code: Code = [1, 2, 3];
+    expect(send(actor, 2, { kind: "submit-guess", purpose: "intercept", code }).ok).toBe(true);
+    let tx = actor.getSnapshot().context.current[0];
+    expect(tx?.interceptGuess).toBeNull();
+    expect(tx?.proposals.intercept?.agreed).toEqual([2]);
+    const view = decryptoSpec.getPlayerView(actor.getSnapshot(), 3);
+    expect(view.transmissions[0]?.myProposal?.needed).toEqual([2, 3]);
+    // Seat 3 turns a dial: the agreement lapses.
+    expect(send(actor, 3, { kind: "set-draft", purpose: "intercept", slot: 0, digit: 4 }).ok).toBe(
+      true,
+    );
+    expect(actor.getSnapshot().context.current[0]?.proposals.intercept).toBeNull();
+    send(actor, 2, { kind: "submit-guess", purpose: "intercept", code });
+    send(actor, 3, { kind: "submit-guess", purpose: "intercept", code });
+    tx = actor.getSnapshot().context.current[0];
+    expect(tx?.interceptGuess ?? actor.getSnapshot().context.history.length).toBeTruthy();
+    actor.stop();
+  });
+
+  it("a person who leaves no longer blocks the agreement", async () => {
+    useAgent(scriptedAgent);
+    const actor = startActor({ humanPlayers: [2, 3], aiModels: ["smart", "smart", null, null] });
+    await waitForPhase(actor, "clueWriting");
+    send(actor, 2, { kind: "submit-clues", clues: ["a1", "b1", "c1"] });
+    await waitFor(actor, (s) => phaseOf(s) === "guessing" && s.context.txIdx === 1);
+    const code1 = actor.getSnapshot().context.current[1]?.code as Code;
+    send(actor, 3, { kind: "submit-guess", purpose: "decode", code: code1 });
+    await waitFor(actor, (s) => s.context.round === 2 && phaseOf(s) === "clueWriting");
+    send(actor, 3, { kind: "submit-clues", clues: ["a2", "b2", "c2"] });
+    await waitFor(actor, (s) => phaseOf(s) === "guessing" && s.context.txIdx === 0);
+    send(actor, 2, { kind: "submit-guess", purpose: "intercept", code: [1, 2, 3] });
+    expect(actor.getSnapshot().context.current[0]?.interceptGuess).toBeNull();
+    actor.send({ type: "SEAT_CONNECTION", seat: 3, connected: false });
+    await waitFor(
+      actor,
+      (s) => (s.context.current[0]?.interceptGuess ?? null) !== null || s.context.txIdx > 0,
+    );
+    actor.stop();
+  });
+});
+
+describe("decrypto machine — a dropped person and the AI stand-in", () => {
+  it("lets the others hand the seat over after the wait, and gives it back on return", async () => {
+    useAgent(scriptedAgent);
+    const actor = startActor({
+      humanPlayers: [0, 2],
+      aiModels: [null, "smart", null, "smart"],
+      beats: { ...FAST, handover: 0 },
+    });
+    await waitForPhase(actor, "clueWriting");
+    // Seat 2 (Black's encryptor) drops; seat 0 sends its clues.
+    actor.send({ type: "SEAT_CONNECTION", seat: 2, connected: false });
+    send(actor, 0, { kind: "submit-clues", clues: ["x1", "y1", "z1"] });
+    expect(phaseOf(actor.getSnapshot())).toBe("clueWriting");
+    expect(send(actor, 1, { kind: "hand-over", seat: 2 }).ok).toBe(false); // an AI can't
+    expect(send(actor, 0, { kind: "hand-over", seat: 2 }).ok).toBe(true);
+    expect(actor.getSnapshot().context.standIns).toEqual([2]);
+    // The stand-in writes Black's clues and the round moves on.
+    await waitFor(actor, (s) => phaseOf(s) === "guessing");
+    expect(actor.getSnapshot().context.current[1]?.clues).not.toBeNull();
+    actor.send({ type: "SEAT_CONNECTION", seat: 2, connected: true });
+    const ctx = actor.getSnapshot().context;
+    expect(ctx.standIns).toEqual([]);
+    expect(ctx.humanPlayers).toContain(2);
+    expect(ctx.aiModels[2]).toBeNull();
+    actor.stop();
+  });
+
+  it("refuses a hand-over before the wait is up", async () => {
+    useAgent(scriptedAgent);
+    const actor = startActor({ humanPlayers: [0, 2], aiModels: [null, "smart", null, "smart"] });
+    await waitForPhase(actor, "clueWriting");
+    actor.send({ type: "SEAT_CONNECTION", seat: 2, connected: false });
+    const refused = send(actor, 0, { kind: "hand-over", seat: 2 });
+    expect(refused.ok).toBe(false);
+    expect(refused.reason).toMatch(/more to come back/);
+    actor.stop();
+  });
+});
+
+describe("decrypto machine — asking the AI teammate", () => {
+  it("answers the team with its read, once per guess, and never commits it", async () => {
+    useAgent(scriptedAgent);
+    // Seat 0 (person) and seat 1 (AI) are White; White intercepts Black in round 2.
+    const actor = startActor({ humanPlayers: [0], aiModels: [null, "smart", "smart", "smart"] });
+    await waitForPhase(actor, "clueWriting");
+    send(actor, 0, { kind: "submit-clues", clues: ["p1", "q1", "r1"] });
+    // Round 2: the AI teammate encrypts White's; seat 0 decodes it, then intercepts Black.
+    await waitFor(actor, (s) => s.context.round === 2 && phaseOf(s) === "guessing");
+    const white = actor.getSnapshot().context.current[0]?.code as Code;
+    send(actor, 0, { kind: "submit-guess", purpose: "decode", code: white });
+    await waitFor(actor, (s) => phaseOf(s) === "reveal");
+    send(actor, 0, { kind: "continue" });
+    await waitFor(actor, (s) => phaseOf(s) === "guessing" && s.context.txIdx === 1);
+    const before = decryptoSpec.getPlayerView(actor.getSnapshot(), 0).transmissions[1];
+    expect(before?.canAskTeammate).toBe(true);
+    expect(send(actor, 0, { kind: "ask-teammate", purpose: "intercept" }).ok).toBe(true);
+    await waitFor(actor, (s) => (s.context.current[1]?.advice.intercept?.code ?? null) !== null);
+    const tx = actor.getSnapshot().context.current[1];
+    expect(tx?.advice.intercept?.by).toBe(1);
+    expect(tx?.interceptGuess).toBeNull();
+    const view = decryptoSpec.getPlayerView(actor.getSnapshot(), 0).transmissions[1];
+    expect(view?.myAdvice?.code).toEqual(tx?.code);
+    expect(view?.canAskTeammate).toBe(false);
+    // Black's people (none here) never see White's advice.
+    expect(
+      decryptoSpec.getPlayerView(actor.getSnapshot(), 2).transmissions[1]?.myAdvice,
+    ).toBeNull();
+    actor.stop();
+  });
+});
+
+describe("decrypto machine — the guess timer", () => {
+  it("commits the team's draft, blanks filled, when time runs out", async () => {
+    useAgent(scriptedAgent);
+    const actor = startActor({
+      humanPlayers: [1],
+      aiModels: ["smart", null, "smart", "smart"],
+      guessTimerEnabled: true,
+      beats: { ...FAST, guessTimeout: 30 },
+    });
+    await waitFor(actor, (s) => phaseOf(s) === "guessing" && s.context.txIdx === 0);
+    expect(decryptoSpec.getPlayerView(actor.getSnapshot(), 1).guessDeadlineTs).not.toBeNull();
+    send(actor, 1, { kind: "set-draft", purpose: "decode", slot: 1, digit: 4 });
+    await waitFor(
+      actor,
+      (s) =>
+        s.context.txIdx > 0 ||
+        s.context.round > 1 ||
+        (s.context.current[0]?.decodeGuess ?? null) !== null,
+    );
+    const guess =
+      actor.getSnapshot().context.current[0]?.decodeGuess ??
+      actor.getSnapshot().context.history[0]?.transmissions[0]?.decodeGuess;
+    expect(guess).toEqual([1, 4, 2]);
+    actor.stop();
+  });
+});
+
+describe("decrypto machine — the keyword tiebreak", () => {
+  it("level on points: each team names the rival's keywords, most named wins", async () => {
+    useAgent({
+      ...scriptedAgent,
+      // White names Black's keywords exactly; Black names nothing.
+      nameKeywords: async (input) =>
+        input.model === "smart" ? ["", "", "", ""] : ["", "", "", ""],
+    });
+    const actor = startActor({ humanPlayers: [0], aiModels: [null, "smart", "smart", "smart"] });
+    // Drive White's person to a points tie by playing perfectly alongside the AIs.
+    const keywordsOf = (team: 0 | 1) => actor.getSnapshot().context.teams[team].keywords ?? [];
+    while (
+      !decryptoSpec.isGameOver(actor.getSnapshot()) &&
+      phaseOf(actor.getSnapshot()) !== "tiebreak"
+    ) {
+      await waitFor(
+        actor,
+        (s) =>
+          decryptoSpec.isGameOver(s) ||
+          phaseOf(s) === "tiebreak" ||
+          (phaseOf(s) === "clueWriting" &&
+            s.context.current.some((t) => t.encryptor === 0 && t.clues === null)) ||
+          (phaseOf(s) === "guessing" && decryptoSpec.getPlayerView(s, 0).myPending.decode) ||
+          (phaseOf(s) === "guessing" && decryptoSpec.getPlayerView(s, 0).myPending.intercept),
+      );
+      const snap = actor.getSnapshot();
+      const ctx = snap.context;
+      if (phaseOf(snap) === "clueWriting") {
+        const t = ctx.current.find((x) => x.encryptor === 0);
+        send(actor, 0, {
+          kind: "submit-clues",
+          clues: (t?.code ?? [1, 2, 3]).map((d, i) => `k${d} r${ctx.round} s${i}`),
+        });
+      } else if (phaseOf(snap) === "guessing") {
+        const t = ctx.current[ctx.txIdx] as { code: Code };
+        const purpose = decryptoSpec.getPlayerView(snap, 0).myPending.decode
+          ? "decode"
+          : "intercept";
+        send(actor, 0, { kind: "submit-guess", purpose, code: t.code });
+      }
+    }
+    expect(phaseOf(actor.getSnapshot())).toBe("tiebreak");
+    const view = decryptoSpec.getPlayerView(actor.getSnapshot(), 0);
+    expect(view.myPending.nameKeywords).toBe(true);
+    expect(view.result).toBeNull();
+    const black = keywordsOf(1);
+    expect(
+      send(actor, 0, {
+        kind: "name-keywords",
+        words: [`${black[0]}s`, (black[1] ?? "").toUpperCase(), "nope", ""],
+      }).ok,
+    ).toBe(true);
+    await waitForGameOver(actor);
+    const result = decryptoSpec.getResult(actor.getSnapshot());
+    expect(result).toMatchObject({ reason: "keywords", winner: 0 });
+    expect(result?.tiebreak?.correct).toEqual([2, 0]);
     actor.stop();
   });
 });

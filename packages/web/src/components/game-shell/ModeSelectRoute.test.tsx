@@ -8,6 +8,7 @@ import ModeSelectRoute from "./ModeSelectRoute";
 const useGameShellMock = vi.fn();
 vi.mock("../../hooks/useGameShell", () => ({
   useGameShell: () => useGameShellMock(),
+  useOptionalGameShell: () => useGameShellMock(),
 }));
 
 // Every playable game's mode picker is the same screen; only these differ:
@@ -80,9 +81,7 @@ describe("mode picker — one contract for every game", () => {
     const [extra, solo] = mode === "singleplayer" ? [a, b] : [b, a];
     const wired = def.extraModePath !== undefined;
     expect(extra.disabled).toBe(!wired);
-    expect(within(extra.parentElement as HTMLElement).queryByText("Coming soon") !== null).toBe(
-      !wired,
-    );
+    expect(within(extra).queryByText("Coming soon") !== null).toBe(!wired);
     expect(solo.disabled).toBe(false);
 
     // The one Multiplayer card — same copy everywhere, disabled + badged when

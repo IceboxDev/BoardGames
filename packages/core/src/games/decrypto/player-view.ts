@@ -1,11 +1,15 @@
 import {
+  canAskTeammate,
   chatAllowed,
   currentTransmission,
   eligibleSeats,
+  guessVoters,
+  handoverAt,
+  isAway,
   isGuessCommitted,
   maxRounds,
   pendingClueTransmissions,
-  playerCount,
+  presentHumans,
   revealedCluesFor,
   teamOf,
 } from "./rules";
@@ -14,6 +18,7 @@ import type {
   DecryptoPlayerView,
   DecryptoViewPhase,
   Digit,
+  GuessPurpose,
   RevealedClueView,
   RoundSummaryView,
   SeatView,
@@ -40,6 +45,16 @@ function transmissionViewFor(
   const interceptEligible =
     tx.interceptRequired && eligibleSeats(ctx, tx, "intercept").includes(seat);
 
+  const myTeam = teamOf(ctx, seat);
+  const ownPurpose: GuessPurpose | null =
+    myTeam === null
+      ? null
+      : myTeam === tx.team
+        ? "decode"
+        : tx.interceptRequired
+          ? "intercept"
+          : null;
+  const proposal = !revealed && ownPurpose ? tx.proposals[ownPurpose] : null;
   const myDraft = revealed
     ? null
     : decodeEligible && !isGuessCommitted(tx, "decode")
@@ -68,10 +83,36 @@ function transmissionViewFor(
           miscommunicated: tx.resolved?.miscommunicated ?? false,
         }
       : null,
+    myProposal:
+      proposal && ownPurpose ? { ...proposal, needed: guessVoters(ctx, tx, ownPurpose) } : null,
+    myAdvice: ownPurpose && !revealed ? tx.advice[ownPurpose] : null,
+    canAskTeammate: !revealed && ownPurpose !== null && canAskTeammate(ctx, seat, ownPurpose),
   };
 }
 
-function roundSummaries(ctx: DecryptoContext, gameOver: boolean): RoundSummaryView[] {
+/**
+ * Whose AI notes a viewer may read before the game is over: their own
+ * team's — its clues and decode on its own transmissions, its interception
+ * of the rival's. That is the team's own thinking, never the rival's.
+ */
+function ownNotes(
+  t: Transmission,
+  viewerTeam: Team | null,
+): Pick<RoundSummaryView["transmissions"][number], "encryptNote" | "decodeNote" | "interceptNote"> {
+  const ours = viewerTeam !== null && t.team === viewerTeam;
+  const theirs = viewerTeam !== null && t.team !== viewerTeam;
+  return {
+    encryptNote: ours ? t.encryptNote : null,
+    decodeNote: ours ? t.decodeNote : null,
+    interceptNote: theirs ? t.interceptNote : null,
+  };
+}
+
+function roundSummaries(
+  ctx: DecryptoContext,
+  gameOver: boolean,
+  viewerTeam: Team | null = null,
+): RoundSummaryView[] {
   const summarize = (transmissions: Transmission[]) =>
     transmissions
       .filter((t) => t.resolved !== null)
@@ -86,11 +127,15 @@ function roundSummaries(ctx: DecryptoContext, gameOver: boolean): RoundSummaryVi
         interceptGuess: t.interceptGuess,
         intercepted: t.resolved?.intercepted ?? false,
         miscommunicated: t.resolved?.miscommunicated ?? false,
-        // An encrypt note names the keyword behind every clue: notes stay
-        // secret from everyone until the game is over.
-        encryptNote: gameOver ? t.encryptNote : null,
-        decodeNote: gameOver ? t.decodeNote : null,
-        interceptNote: gameOver ? t.interceptNote : null,
+        // An encrypt note names the keyword behind every clue: before the
+        // game is over a viewer reads only their own team's notes.
+        ...(gameOver
+          ? {
+              encryptNote: t.encryptNote,
+              decodeNote: t.decodeNote,
+              interceptNote: t.interceptNote,
+            }
+          : ownNotes(t, viewerTeam)),
       }));
   const rows: RoundSummaryView[] = ctx.history.map((record) => ({
     round: record.round,
@@ -122,13 +167,16 @@ export function buildPlayerView(
   const gameOver = phase === "gameOver" && ctx.result !== null;
 
   const seats: SeatView[] = [];
-  for (let i = 0; i < playerCount(ctx.variant); i++) {
+  for (let i = 0; i < ctx.seatCount; i++) {
     seats.push({
       seat: i,
       team: teamOf(ctx, i) ?? 0,
       isAi: ctx.aiModels[i] != null,
       model: ctx.aiModels[i] ?? null,
       isEncryptor: ctx.current.some((t) => t.encryptor === i && !t.skipped && t.resolved === null),
+      away: isAway(ctx, i),
+      handoverAt: handoverAt(ctx, i),
+      standIn: ctx.standIns.includes(i),
     });
   }
 
@@ -136,6 +184,12 @@ export function buildPlayerView(
   const myPending = {
     continue:
       phase === "reveal" && ctx.humanPlayers.includes(seat) && !ctx.revealAcks.includes(seat),
+    nameKeywords:
+      phase === "tiebreak" &&
+      ctx.tiebreak !== null &&
+      isMember &&
+      ctx.humanPlayers.includes(seat) &&
+      ctx.tiebreak.guesses[team] === null,
     encrypt:
       phase === "clueWriting" && pendingClueTransmissions(ctx).some((t) => t.encryptor === seat),
     decode:
@@ -180,14 +234,24 @@ export function buildPlayerView(
     transmissions: ctx.current.map((t) => transmissionViewFor(ctx, t, seat)),
     txIdx: ctx.txIdx,
     noteSheet: noteSheetFor(ctx),
-    roundSummaries: roundSummaries(ctx, gameOver),
+    roundSummaries: roundSummaries(ctx, gameOver, isMember ? team : null),
     chat,
     rivalNotes: isMember ? [...ctx.teams[team].rivalNotes] : ["", "", "", ""],
     timerEnabled: ctx.timerEnabled,
     clueTimerDeadlineTs: ctx.clueTimerDeadlineTs,
     myPending,
     revealWaiting:
-      phase === "reveal" ? ctx.humanPlayers.filter((s) => !ctx.revealAcks.includes(s)) : [],
+      phase === "reveal" ? presentHumans(ctx).filter((s) => !ctx.revealAcks.includes(s)) : [],
+    guessTimerEnabled: ctx.guessTimerEnabled,
+    guessDeadlineTs: phase === "guessing" ? ctx.guessDeadlineTs : null,
+    tiebreak:
+      phase === "tiebreak" && ctx.tiebreak
+        ? {
+            mine: isMember ? ctx.tiebreak.guesses[team] : null,
+            answered: [ctx.tiebreak.guesses[0] !== null, ctx.tiebreak.guesses[1] !== null],
+            deadlineTs: ctx.tiebreak.deadlineTs,
+          }
+        : null,
     result:
       gameOver && ctx.result
         ? {

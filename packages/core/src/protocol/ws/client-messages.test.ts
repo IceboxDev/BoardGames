@@ -21,6 +21,18 @@ describe("ClientMessageSchema", () => {
     ).not.toThrow();
   });
 
+  it("accepts resume-session by slug, and rejects one without a valid slug", () => {
+    expect(() =>
+      ClientMessageSchema.parse({ type: "resume-session", gameSlug: "connect-4" }),
+    ).not.toThrow();
+    const missing = ClientMessageSchema.safeParse({ type: "resume-session" });
+    expect(missing.success).toBe(false);
+    expect(missing.error?.issues[0]?.path).toEqual(["gameSlug"]);
+    expect(
+      ClientMessageSchema.safeParse({ type: "resume-session", gameSlug: "Not A Slug!" }).success,
+    ).toBe(false);
+  });
+
   it("accepts every room message", () => {
     expect(() =>
       ClientMessageSchema.parse({ type: "create-room", gameSlug: "set", playerName: "Alice" }),

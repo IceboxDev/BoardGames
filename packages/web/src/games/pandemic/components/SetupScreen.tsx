@@ -35,9 +35,9 @@ const PLAYER_OPTIONS = [2, 3, 4].map((n) => ({
 }));
 
 const DIFFICULTIES = [
-  { id: "4", label: "Introductory", description: "A gentler introduction.", tier: "Easy" },
-  { id: "5", label: "Standard", description: "The intended challenge.", tier: "Medium" },
-  { id: "6", label: "Heroic", description: "Near-impossible odds.", tier: "Hard" },
+  { id: "4", label: "Introductory", description: "A gentler introduction." },
+  { id: "5", label: "Standard", description: "The intended challenge." },
+  { id: "6", label: "Heroic", description: "Near-impossible odds." },
 ] as const;
 
 export default function SetupScreen({ onStart }: SetupScreenProps) {
@@ -54,19 +54,12 @@ export default function SetupScreen({ onStart }: SetupScreenProps) {
     setPreviewRoles(previewShuffle(ALL_ROLE_IDS).slice(0, numPlayers));
   }, [numPlayers]);
 
-  const level = DIFFICULTIES.find((d) => d.id === String(difficulty));
-
   return (
     <SetupBriefing
       title="Pandemic"
       eyebrow="Solo · you control every role"
       blurb="Cooperative disease-fighting board game. Cure four diseases before they overwhelm the world."
-      footer={
-        <SetupFooter
-          summary={`${numPlayers} roles · ${level?.label ?? ""} · ${difficulty} epidemics`}
-          onStart={() => onStart({ numPlayers, difficulty })}
-        />
-      }
+      footer={<SetupFooter onStart={() => onStart({ numPlayers, difficulty })} />}
     >
       <SetupSection label="Difficulty">
         <SetupChoiceCards
@@ -75,7 +68,6 @@ export default function SetupScreen({ onStart }: SetupScreenProps) {
             id: d.id,
             label: d.label,
             description: d.description,
-            tier: d.tier,
             meta: <span className="text-fg-muted">{d.id} epidemics</span>,
           }))}
           value={String(difficulty)}

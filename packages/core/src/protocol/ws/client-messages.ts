@@ -50,6 +50,18 @@ const LeaveSessionSchema = z.object({
   sessionId: z.string(),
 });
 
+/**
+ * Get back into this member's solo game of `gameSlug` after the socket it ran
+ * on went away (a reload, a locked phone, a wifi blip). The server keeps a
+ * solo game parked for a grace period; it answers `session-resumed` with the
+ * whole game, or `no-resumable-session`. The game is found by the socket's
+ * account, never by an id the client names.
+ */
+const ResumeSessionSchema = z.object({
+  type: z.literal("resume-session"),
+  gameSlug: GameSlugSchema,
+});
+
 // ── Room ───────────────────────────────────────────────────────────────
 
 const CreateRoomSchema = z.object({
@@ -145,6 +157,7 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
   CreateSessionSchema,
   ActionSchema,
   LeaveSessionSchema,
+  ResumeSessionSchema,
   CreateRoomSchema,
   JoinRoomSchema,
   LeaveRoomSchema,
@@ -172,6 +185,7 @@ export {
   LeaveSessionSchema,
   PingSchema,
   RematchRoomSchema,
+  ResumeSessionSchema,
   ShuffleSeatsSchema,
   StartRoomSchema,
   SwapSeatsSchema,

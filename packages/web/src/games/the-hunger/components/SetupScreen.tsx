@@ -25,9 +25,6 @@ export default function SetupScreen({ onStart }: Props) {
       defaultPlayerCount={3}
       eyebrow="Solo · one night until sunrise"
       startLabel="Start the hunt"
-      summary={({ playerCount, strategy }) =>
-        `${playerCount} players · ${playerCount - 1} × ${strategy?.label ?? ""} · ${mode === "elder" ? `Elder${safe ? ", Beginners safe" : ""}` : "Rookie"}`
-      }
       onStart={(playerCount, strategy) =>
         onStart({ playerCount, strategy, mode, beginnerSafeMountains: safe })
       }

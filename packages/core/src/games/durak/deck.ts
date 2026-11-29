@@ -1,4 +1,4 @@
-import type { Card, Rank, Suit } from "./types";
+import type { Card, Suit } from "./types";
 import { ALL_RANKS, ALL_SUITS } from "./types";
 
 export function buildDeck(): Card[] {
@@ -34,21 +34,37 @@ export function sortHand(hand: Card[], trumpSuit: Suit): Card[] {
   });
 }
 
-/** Find the player with the lowest trump card. Returns player index, or 0 if nobody has trump. */
+/**
+ * The player with the lowest trump leads the first bout. When nobody holds a
+ * trump (possible at two players), the lowest card leads, ties broken by suit.
+ */
 export function findFirstAttacker(hands: Card[][], trumpSuit: Suit): number {
-  let lowestRank: Rank | null = null;
-  let lowestPlayer = 0;
-
-  for (let i = 0; i < hands.length; i++) {
-    for (const card of hands[i]) {
-      if (card.suit === trumpSuit) {
-        if (lowestRank === null || card.rank < lowestRank) {
-          lowestRank = card.rank;
-          lowestPlayer = i;
+  const lowest = (pick: (c: Card) => boolean): number | null => {
+    let best: Card | null = null;
+    let seat: number | null = null;
+    for (let i = 0; i < hands.length; i++) {
+      for (const card of hands[i]) {
+        if (!pick(card)) continue;
+        if (
+          best === null ||
+          card.rank < best.rank ||
+          (card.rank === best.rank && SUIT_ORDER[card.suit] < SUIT_ORDER[best.suit])
+        ) {
+          best = card;
+          seat = i;
         }
       }
     }
-  }
+    return seat;
+  };
+  return lowest((c) => c.suit === trumpSuit) ?? lowest(() => true) ?? 0;
+}
 
-  return lowestPlayer;
+/** The lowest trump in a hand, the card a first attacker shows. */
+export function lowestTrump(hand: readonly Card[], trumpSuit: Suit): Card | null {
+  let best: Card | null = null;
+  for (const card of hand) {
+    if (card.suit === trumpSuit && (best === null || card.rank < best.rank)) best = card;
+  }
+  return best;
 }

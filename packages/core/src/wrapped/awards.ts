@@ -1,0 +1,223 @@
+// The group's awards: one winner per award, each won on a number that clears a
+// minimum (nobody is "Host of the Year" for hosting once). Awards are handed
+// out in priority order and a member holds at most two, so the honours spread
+// round the table instead of piling onto the most active player.
+
+import { formatNumber, minutesLabel, percent, plural } from "./facts.ts";
+import type { MemberMetrics } from "./metrics.ts";
+
+export type AwardDef = {
+  id: string;
+  name: string;
+  /** One line under the name, about the winner. */
+  blurb: string;
+  /** The number the award is won on; null = not in the running. */
+  value: (m: MemberMetrics) => number | null;
+  /** Higher wins unless false. */
+  higherIsBetter?: boolean;
+  /** The minimum value to be in the running. */
+  min: number;
+  label: (m: MemberMetrics) => string;
+};
+
+export const AWARDS: readonly AwardDef[] = [
+  {
+    id: "iron-regular",
+    name: "Iron Regular",
+    blurb: "Came to more game nights than anyone.",
+    value: (m) => m.nightsAttended,
+    min: 3,
+    label: (m) => plural(m.nightsAttended, "night"),
+  },
+  {
+    id: "champion",
+    name: "Champion",
+    blurb: "Won more games than anyone else.",
+    value: (m) => m.wins,
+    min: 3,
+    label: (m) => plural(m.wins, "win"),
+  },
+  {
+    id: "host",
+    name: "Host of the Year",
+    blurb: "Opened their home to the table most often.",
+    value: (m) => m.nightsHosted,
+    min: 2,
+    label: (m) => plural(m.nightsHosted, "night hosted", "nights hosted"),
+  },
+  {
+    id: "speed-voter",
+    name: "Fastest Finger",
+    blurb: "First to vote once a night opened.",
+    value: (m) => m.voteDelayMedianMin,
+    higherIsBetter: false,
+    min: 0,
+    label: (m) => `${minutesLabel(m.voteDelayMedianMin ?? 0)} typical`,
+  },
+  {
+    id: "giant-slayer",
+    name: "Giant Slayer",
+    blurb: "Won the game nobody gave them a chance in.",
+    value: (m) => (m.upset ? m.upset.chance : null),
+    higherIsBetter: false,
+    min: 0,
+    label: (m) => `${Math.max(1, percent(m.upset?.chance ?? 0))} % odds`,
+  },
+  {
+    id: "explorer",
+    name: "The Explorer",
+    blurb: "Learned the most new games.",
+    value: (m) => m.newToMe.length,
+    min: 3,
+    label: (m) => plural(m.newToMe.length, "new game"),
+  },
+  {
+    id: "teacher",
+    name: "The Teacher",
+    blurb: "Offered to teach more games than anyone.",
+    value: (m) => m.teach,
+    min: 3,
+    label: (m) => plural(m.teach, "teach vote"),
+  },
+  {
+    id: "sharpshooter",
+    name: "Sharpshooter",
+    blurb: "The best win rate at the table.",
+    value: (m) => (m.wins + m.losses + m.draws >= 8 ? m.winRate : null),
+    min: 0.01,
+    label: (m) => `${percent(m.winRate ?? 0)} % won`,
+  },
+  {
+    id: "kingmaker",
+    name: "Kingmaker",
+    blurb: "Their vote decided what got played.",
+    value: (m) => m.kingmaker,
+    min: 2,
+    label: (m) => plural(m.kingmaker, "deciding vote"),
+  },
+  {
+    id: "oracle",
+    name: "The Oracle",
+    blurb: "Voted for what ended up on the table.",
+    value: (m) => (m.voteHitChances >= 5 ? m.voteHits / m.voteHitChances : null),
+    min: 0.01,
+    label: (m) => `${percent(m.voteHits / Math.max(1, m.voteHitChances))} % hit rate`,
+  },
+  {
+    id: "always-free",
+    name: "Always Free",
+    blurb: "Marked the most days available.",
+    value: (m) => m.canDays + m.maybeDays,
+    min: 10,
+    label: (m) => plural(m.canDays + m.maybeDays, "day"),
+  },
+  {
+    id: "marathoner",
+    name: "Marathoner",
+    blurb: "Spent the most hours at the table.",
+    value: (m) => m.minutesAtTable,
+    min: 600,
+    label: (m) => plural(Math.round(m.minutesAtTable / 60), "hour"),
+  },
+  {
+    id: "on-fire",
+    name: "On Fire",
+    blurb: "The longest winning streak of the year.",
+    value: (m) => m.winStreak,
+    min: 3,
+    label: (m) => `${m.winStreak} in a row`,
+  },
+  {
+    id: "social-butterfly",
+    name: "Social Butterfly",
+    blurb: "Shared a table with the most different people.",
+    value: (m) => m.tablemates,
+    min: 5,
+    label: (m) => plural(m.tablemates, "person", "people"),
+  },
+  {
+    id: "scholar",
+    name: "The Scholar",
+    blurb: "Answered the most trainer questions.",
+    value: (m) => m.trainerReviews,
+    min: 100,
+    label: (m) => `${formatNumber(m.trainerReviews)} answers`,
+  },
+  {
+    id: "online-ace",
+    name: "Online Ace",
+    blurb: "Won the most games on the site.",
+    value: (m) => m.onlineWins,
+    min: 3,
+    label: (m) => plural(m.onlineWins, "online win"),
+  },
+  {
+    id: "curator",
+    name: "The Curator",
+    blurb: "Their shelf fed the most games.",
+    value: (m) => m.shelfPlays,
+    min: 3,
+    label: (m) => plural(m.shelfPlays, "play"),
+  },
+  {
+    id: "early-bird",
+    name: "First In",
+    blurb: "First to say yes to a night, most often.",
+    value: (m) => m.firstToRsvp,
+    min: 2,
+    label: (m) => plural(m.firstToRsvp, "first yes", "first yeses"),
+  },
+  {
+    id: "night-owl",
+    name: "Night Owl",
+    blurb: "Most at home on the site after dark.",
+    value: (m) => {
+      const total = m.hours.reduce((s, v) => s + v, 0);
+      if (total < 50) return null;
+      const late = m.hours
+        .slice(22)
+        .concat(m.hours.slice(0, 4))
+        .reduce((s, v) => s + v, 0);
+      return late / total;
+    },
+    min: 0.15,
+    label: () => "after 22:00",
+  },
+];
+
+export const MAX_AWARDS_PER_MEMBER = 2;
+
+export type AwardWinner = { awardId: string; name: string; userId: string; valueLabel: string };
+
+export function assignAwards(members: readonly MemberMetrics[]): AwardWinner[] {
+  const held = new Map<string, number>();
+  const winners: AwardWinner[] = [];
+  for (const award of AWARDS) {
+    const field = members
+      .map((m) => ({ m, v: award.value(m) }))
+      .filter((e): e is { m: MemberMetrics; v: number } => {
+        if (e.v === null || !Number.isFinite(e.v)) return false;
+        return award.higherIsBetter === false ? e.v >= award.min : e.v >= award.min && e.v > 0;
+      })
+      .sort((a, b) => {
+        const d = award.higherIsBetter === false ? a.v - b.v : b.v - a.v;
+        return d !== 0 ? d : a.m.userId < b.m.userId ? -1 : 1;
+      });
+    // Fewer than two people in the running is not a contest.
+    if (field.length < 2) continue;
+    const pick = field.find((e) => (held.get(e.m.userId) ?? 0) < MAX_AWARDS_PER_MEMBER);
+    if (!pick) continue;
+    held.set(pick.m.userId, (held.get(pick.m.userId) ?? 0) + 1);
+    winners.push({
+      awardId: award.id,
+      name: award.name,
+      userId: pick.m.userId,
+      valueLabel: award.label(pick.m),
+    });
+  }
+  return winners;
+}
+
+export function awardDef(id: string): AwardDef | undefined {
+  return AWARDS.find((a) => a.id === id);
+}

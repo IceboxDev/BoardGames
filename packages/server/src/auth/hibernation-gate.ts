@@ -54,6 +54,7 @@ export const HIBERNATION_POLICY: Readonly<Record<string, HibernationClass>> = {
   "/api/skills": "frozen",
   "/api/greetings": "frozen",
   "/api/arrivals": "frozen",
+  "/api/wrapped": "frozen",
   "/api/purchase-vote": "frozen",
   "/api/collection": "frozen",
   "/api/announcements": "frozen",

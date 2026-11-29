@@ -1,8 +1,10 @@
+import { DecryptoReplayLogSchema, playerRecord } from "@boardgames/core/games/decrypto/record";
 import {
   BulkSaveResultsBodySchema,
   BulkSaveResultsResponseSchema,
   type CompanionRecord,
   CompanionRecordListSchema,
+  DecryptoRecordSchema,
   GameResultListSchema,
   GameResultsQuerySchema,
   isCompanionRecordSlug,
@@ -118,6 +120,25 @@ persistenceRoutes.delete("/:slug/results", async (c) => {
     args: [slug],
   });
   return c.json(OkResponseSchema.parse({ ok: true }));
+});
+
+/** How many of a member's latest Decrypto games their record covers. */
+const DECRYPTO_RECORD_GAMES = 30;
+
+// A member's Decrypto record (decode / leak / intercept rates) over their
+// latest finished games, read from the games' replay logs.
+persistenceRoutes.get("/decrypto/record", async (c) => {
+  const matches = await listMatches("decrypto", c.get("user").id, DECRYPTO_RECORD_GAMES);
+  const games = (
+    await Promise.all(
+      matches.map(async (m) => {
+        if (m.viewerSeat === null) return null;
+        const parsed = DecryptoReplayLogSchema.safeParse(await getMatchLog("decrypto", m.id));
+        return parsed.success ? { log: parsed.data, seat: m.viewerSeat } : null;
+      }),
+    )
+  ).filter((g) => g !== null);
+  return c.json(DecryptoRecordSchema.parse(playerRecord(games)));
 });
 
 persistenceRoutes.get("/:slug/replays", zQuery(ReplayListQuerySchema), async (c) => {

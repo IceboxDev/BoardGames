@@ -137,6 +137,9 @@ export const GUEST_MERGE_COVERAGE = {
     // A Clocktower game / D&D session the member ran from their own device:
     // a guest stub never signs in to run one.
     "companion_records.user_id",
+    // Wrapped: guests get no story (they are not members), so none to move;
+    // a merged member's next build counts the guest's nights as theirs.
+    "wrapped_stories.user_id",
     // Chess opening trainer: a linked lichess account, its imported games and
     // the repertoires built from them — a guest stub never signs in to link one.
     "chess_lichess_links.user_id",

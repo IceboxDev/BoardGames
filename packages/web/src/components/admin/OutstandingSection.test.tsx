@@ -113,7 +113,7 @@ describe("OutstandingSection", () => {
     expect(await screen.findByRole("button", { name: "Copied" })).toBeInTheDocument();
   });
 
-  it("adds a note, ticks it off into the done list and refreshes the table's count", async () => {
+  it("adds a note and ticks it off into the done list", async () => {
     const user = userEvent.setup();
     fetchOutstanding.mockResolvedValue({ members: { u1: { items: [], openNotes: 0 } } });
     createNote.mockImplementation(async (_u, text) => {
@@ -135,7 +135,7 @@ describe("OutstandingSection", () => {
     expect(updateNote).toHaveBeenCalledWith("u1", 7, { done: true });
     expect(await screen.findByRole("button", { name: "Done (1)" })).toBeInTheDocument();
     await waitFor(() =>
-      expect(invalidate).toHaveBeenCalledWith({ queryKey: qk.adminOutstanding() }),
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: qk.adminMemberNotes("u1") }),
     );
   });
 

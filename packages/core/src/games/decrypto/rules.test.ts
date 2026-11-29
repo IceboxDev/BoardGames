@@ -31,7 +31,10 @@ function makeCtx(overrides: Partial<DecryptoContext> = {}): DecryptoContext {
   const rng = createRng(42);
   const base: DecryptoContext = {
     variant: "standard",
+    seatCount: 4,
     timerEnabled: false,
+    guessTimerEnabled: false,
+    guessDeadlineTs: null,
     seed: 42,
     rng,
     humanPlayers: [0],
@@ -45,6 +48,9 @@ function makeCtx(overrides: Partial<DecryptoContext> = {}): DecryptoContext {
     history: [],
     revealAcks: [],
     result: null,
+    tiebreak: null,
+    away: [],
+    standIns: [],
     beats: DEFAULT_BEATS,
   };
   const ctx = { ...base, ...overrides };

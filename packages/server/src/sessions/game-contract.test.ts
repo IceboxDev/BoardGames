@@ -46,8 +46,8 @@ function tableFor(spec: AnyGameMachineSpec, seats: number): StartSeat[] {
   const { slug } = spec.manifest;
   // Lost Cities' AIs are all tree searches — people on both sides keep it quick.
   if (slug === "lost-cities") return [{ kind: "human" }, { kind: "human" }];
-  // Decrypto: the person takes the last seat (the interceptor at three; the
-  // second Black encryptor at four), so the model-free fallback AI covers the rest.
+  // Decrypto: the person takes the last seat (the interceptor at three, a
+  // Black seat at four to eight), so the model-free fallback AI covers the rest.
   if (slug === "decrypto") {
     const ai: StartSeat = { kind: "ai", strategy: spec.manifest.strategies[0]?.id ?? "" };
     return [...Array.from({ length: seats - 1 }, () => ai), { kind: "human" }];
@@ -91,6 +91,13 @@ const decryptoMove: MoveFinder = (spec, actor, seat, rng) => {
   const legal = randomLegal(spec, actor, seat, rng);
   if (legal !== null) return legal;
   const snapshot = actor.getSnapshot();
+  // Level on points: the keyword tiebreak takes four free-text words.
+  if (decryptoPhase(snapshot) === "tiebreak") {
+    const view = spec.getPlayerView(snapshot, seat) as { myPending: { nameKeywords: boolean } };
+    return view.myPending.nameKeywords
+      ? { kind: "name-keywords", words: ["quux", "quuy", "quuz", "quuw"] }
+      : null;
+  }
   if (decryptoPhase(snapshot) !== "clueWriting") return null;
   const ctx = snapshot.context as {
     current: { encryptor: number; clues: unknown; skipped: boolean }[];

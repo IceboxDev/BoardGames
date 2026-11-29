@@ -124,6 +124,8 @@ const SERVER_GAMES: readonly ServerGame[] = [
   },
   {
     spec: decryptoSpec,
+    // A dropped person can be handed to an AI stand-in (`rules.ts` presence).
+    observesConnections: true,
     // Checked per session: AI can be suspended and resumed at runtime.
     createMachine: () =>
       aiAvailable() ? withDecryptoAgent(openAiDecryptoAgent) : decryptoSpec.machine,

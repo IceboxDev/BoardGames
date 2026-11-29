@@ -24,6 +24,7 @@ import { Button } from "../components/ui/Button.tsx";
 import { PageMain } from "../components/ui/PageShell.tsx";
 import { Section } from "../components/ui/Section.tsx";
 import { Stack } from "../components/ui/Stack.tsx";
+import { WrappedBanner } from "../components/wrapped/WrappedBanner.tsx";
 import { useCurrentUser } from "../hooks/useCurrentUser.ts";
 import { fetchProfile, fetchProfileMatches } from "../lib/profile.ts";
 import { qk } from "../lib/query-keys.ts";
@@ -116,6 +117,8 @@ export default function PlayerProfilePage() {
           />
 
           <NextNightCard nextNight={profile.nextNight} firstName={firstName} isSelf={isSelf} />
+
+          {isSelf && <WrappedBanner />}
 
           {/* min-w-0 on the grid items: grid tracks size to an item's
               intrinsic width, and a nowrap/truncate line inside would blow the

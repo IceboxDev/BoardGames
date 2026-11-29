@@ -16,6 +16,7 @@ import {
   type DecryptoAiAgent,
   type EncryptInput,
   type GuessInput,
+  type NameKeywordsInput,
   noteOf,
 } from "./ai/agent";
 import { fallbackDecryptoAgent, fallbackGuess } from "./ai/fallback";
@@ -30,15 +31,19 @@ import {
 } from "./notes";
 import { buildPlayerView } from "./player-view";
 import {
+  adviserFor,
   allCluesDone,
   allGuessesDone,
   applyChat,
   applyDraft,
   applyGuess,
+  applyNameKeywords,
   applyNote,
+  applyProposal,
   applySubmitClues,
   buildRoundTransmissions,
   buildTeams,
+  canAskTeammate,
   chatAllowed,
   checkClueLegality,
   codesEqual,
@@ -47,16 +52,26 @@ import {
   defaultTeamPlayers,
   eligibleSeats,
   evaluateRoundEnd,
+  forcePendingGuesses,
   guessDrivenByAi,
+  handOver,
+  handOverProblem,
   isAiSeat,
   isValidCode,
   legalActionsFor,
+  markAway,
+  markBack,
+  needsKeywordTiebreak,
   pendingClueTransmissions,
   pendingGuessPurposes,
   playerCount,
+  presentHumans,
+  resolveTiebreak,
   resolveTransmission,
   revealedCluesFor,
+  settleProposal,
   teamOf,
+  tiebreakHumanTeams,
 } from "./rules";
 import type {
   Code,
@@ -74,6 +89,9 @@ import {
   ChatActionSchema,
   DEFAULT_BEATS,
   MAX_CLUE_LENGTH,
+  MAX_KEYWORD_GUESS_LENGTH,
+  MAX_SEATS,
+  NameKeywordsActionSchema,
   NoteActionSchema,
   SubmitCluesActionSchema,
 } from "./types";
@@ -223,6 +241,62 @@ function pendingAiGuessPurposes(ctx: DecryptoContext): GuessPurpose[] {
   return pendingGuessPurposes(tx).filter((purpose) => guessDrivenByAi(ctx, tx, purpose));
 }
 
+/** Guesses on the live transmission a person still owes. */
+function pendingHumanGuessPurposes(ctx: DecryptoContext): GuessPurpose[] {
+  const tx = currentTransmission(ctx);
+  if (!tx) return [];
+  return pendingGuessPurposes(tx).filter((purpose) => !guessDrivenByAi(ctx, tx, purpose));
+}
+
+/** Purposes whose AI teammate was asked for its read and hasn't answered. */
+function pendingAdvice(ctx: DecryptoContext): GuessPurpose[] {
+  const tx = currentTransmission(ctx);
+  if (!tx) return [];
+  return (["decode", "intercept"] as GuessPurpose[]).filter(
+    (p) => tx.advice[p] !== null && tx.advice[p]?.code === null,
+  );
+}
+
+interface AiAdviceResult {
+  round: number;
+  txIdx: number;
+  purpose: GuessPurpose;
+  code: Code;
+  note: GuessNote | null;
+}
+
+/**
+ * What a team's interceptions took each rival column to mean: the latest AI
+ * column read per digit, else the team's own pencilled note.
+ */
+export function columnReadsFor(ctx: DecryptoContext, team: Team): (string | null)[] {
+  const reads: (string | null)[] = [null, null, null, null];
+  const rounds = [...ctx.history.map((r) => r.transmissions), ctx.current];
+  for (const transmissions of rounds) {
+    for (const t of transmissions) {
+      if (t.team === team) continue;
+      t.interceptNote?.columns?.forEach((c, i) => {
+        if (c) reads[i] = c;
+      });
+    }
+  }
+  return reads.map((r, i) => r ?? (ctx.teams[team].rivalNotes[i] || null));
+}
+
+/** The tiebreak answer of an all-AI team when its agent can't name the words. */
+function fallbackKeywordNames(ctx: DecryptoContext, team: Team): string[] {
+  return columnReadsFor(ctx, team).map((r) => (r ?? "").split(/[,;/]/)[0]?.trim() ?? "");
+}
+
+function cleanKeywordNames(raw: unknown): string[] | null {
+  if (!Array.isArray(raw)) return null;
+  const words = raw
+    .slice(0, 4)
+    .map((w) => (typeof w === "string" ? w.trim().slice(0, MAX_KEYWORD_GUESS_LENGTH) : ""));
+  while (words.length < 4) words.push("");
+  return words;
+}
+
 interface AiClueResult {
   team: Team;
   /** Null = the agent failed to produce legal clues in time → skip the transmission. */
@@ -248,13 +322,31 @@ function withGuessNote(
   return { ...ctx, current: ctx.current.map((t) => (t === tx ? { ...t, [key]: note } : t)) };
 }
 
+/**
+ * After who-is-here changes, a proposal may now have everyone present behind
+ * it: commit it. Returns the presence patch plus any committed guesses.
+ */
+function settleAll(
+  ctx: DecryptoContext,
+  patch: Partial<DecryptoContext>,
+): Partial<DecryptoContext> {
+  let next = ctx;
+  for (const purpose of ["decode", "intercept"] as GuessPurpose[]) {
+    next = { ...next, ...settleProposal(next, purpose) };
+  }
+  return { ...patch, current: next.current };
+}
+
 // ---------------------------------------------------------------------------
 // Machine
 // ---------------------------------------------------------------------------
 
 const initialContext: DecryptoContext = {
   variant: "standard",
+  seatCount: 4,
   timerEnabled: false,
+  guessTimerEnabled: false,
+  guessDeadlineTs: null,
   seed: 0,
   rng: () => 0,
   humanPlayers: [0],
@@ -285,6 +377,9 @@ const initialContext: DecryptoContext = {
   history: [],
   revealAcks: [],
   result: null,
+  tiebreak: null,
+  away: [],
+  standIns: [],
   beats: DEFAULT_BEATS,
 };
 
@@ -338,6 +433,73 @@ function aiActors(agent: DecryptoAiAgent) {
         );
       },
     ),
+
+    // A person asked their AI teammate how it reads the clues: the same guess
+    // call that teammate would make, shown to the team as advice.
+    computeAdvice: fromPromise(
+      async ({ input }: { input: { ctx: DecryptoContext } }): Promise<AiAdviceResult[]> => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        const ctx = input.ctx;
+        const tx = currentTransmission(ctx);
+        if (!tx) return [];
+        return Promise.all(
+          pendingAdvice(ctx).map(async (purpose) => {
+            const by = tx.advice[purpose]?.by ?? eligibleSeats(ctx, tx, purpose)[0] ?? 0;
+            const guessInput = {
+              ...buildGuessInput(ctx, tx, purpose),
+              model: modelForSeat(ctx, by),
+            };
+            const raw: unknown = await raceWithFallback<unknown>(
+              () => agent.guess(guessInput),
+              () => {
+                const code = fallbackGuess(guessInput);
+                return { code, note: standInGuessNote(purpose, code) };
+              },
+              AI_GUESS_DEADLINE_MS,
+            );
+            const answered = codeOf(raw);
+            const code = sanitizeGuess(ctx, tx, purpose, answered);
+            const note = isValidCode(answered)
+              ? parseGuessNote(noteOf(raw))
+              : standInGuessNote(purpose, code);
+            return { round: ctx.round, txIdx: ctx.txIdx, purpose, code, note };
+          }),
+        );
+      },
+    ),
+
+    // The keyword tiebreak for teams with no person on them.
+    computeAiKeywords: fromPromise(
+      async ({
+        input,
+      }: {
+        input: { ctx: DecryptoContext };
+      }): Promise<{ team: Team; words: string[] }[]> => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        const ctx = input.ctx;
+        const tiebreak = ctx.tiebreak;
+        if (!tiebreak) return [];
+        const teams = ([0, 1] as Team[]).filter((t) => tiebreak.guesses[t] === null);
+        const humanTeams = tiebreakHumanTeams(ctx);
+        return Promise.all(
+          teams
+            .filter((t) => !humanTeams.includes(t))
+            .map(async (team) => {
+              const seat = ctx.teams[team].players[0] ?? 0;
+              const nameInput: NameKeywordsInput = {
+                model: modelForSeat(ctx, seat),
+                rivalRevealedClues: revealedCluesFor(ctx, (1 - team) as Team),
+                columnReads: columnReadsFor(ctx, team),
+              };
+              const named = agent.nameKeywords;
+              const raw = named
+                ? await raceOrNull(() => named.call(agent, nameInput), AI_GUESS_DEADLINE_MS)
+                : null;
+              return { team, words: cleanKeywordNames(raw) ?? fallbackKeywordNames(ctx, team) };
+            }),
+        );
+      },
+    ),
   };
 }
 
@@ -364,6 +526,8 @@ export const decryptoMachine = setup({
     roundEndBeat: ({ context }) => context.beats.roundEnd,
     clueTimeout: ({ context }) => context.beats.clueTimeout,
     revealTimeout: ({ context }) => context.beats.revealTimeout,
+    guessTimeout: ({ context }) => context.beats.guessTimeout,
+    tiebreakTimeout: ({ context }) => context.beats.tiebreakTimeout,
   },
 
   // The deterministic fallback until the server binds its model-backed agent
@@ -379,6 +543,29 @@ export const decryptoMachine = setup({
       return tx === null || allGuessesDone(tx);
     },
     noAiGuessesPending: ({ context }) => pendingAiGuessPurposes(context).length === 0,
+    aiGuessesPending: ({ context }) => pendingAiGuessPurposes(context).length > 0,
+    aiCluesPending: ({ context }) => pendingAiClueTransmissions(context).length > 0,
+    advicePending: ({ context }) => pendingAdvice(context).length > 0,
+    guessTimerOn: ({ context }) =>
+      context.guessTimerEnabled && pendingHumanGuessPurposes(context).length > 0,
+    isAskTeammate: ({ context, event }) =>
+      event.type === "PLAYER_ACTION" &&
+      event.action.kind === "ask-teammate" &&
+      canAskTeammate(context, event.player, event.action.purpose),
+    isHandOver: ({ context, event }) =>
+      event.type === "PLAYER_ACTION" &&
+      event.action.kind === "hand-over" &&
+      handOverProblem(context, event.player, event.action.seat, Date.now()) === null,
+    isNameKeywords: ({ context, event }) =>
+      event.type === "PLAYER_ACTION" &&
+      event.action.kind === "name-keywords" &&
+      context.tiebreak !== null &&
+      (() => {
+        const team = teamOf(context, event.player);
+        return team !== null && context.tiebreak.guesses[team] === null;
+      })(),
+    tiebreakAnswered: ({ context }) => context.tiebreak?.guesses.every((g) => g !== null) === true,
+    inTiebreak: ({ context }) => context.tiebreak !== null,
     hasNextTransmission: ({ context }) => context.txIdx + 1 < context.current.length,
     // The 30s timer arms only in the two-team game, only when exactly one
     // encryptor is still writing, and only when that encryptor is HUMAN — an
@@ -404,10 +591,11 @@ export const decryptoMachine = setup({
       event.type === "PLAYER_ACTION" &&
       event.action.kind === "continue" &&
       context.humanPlayers.includes(event.player),
-    noHumans: ({ context }) => context.humanPlayers.length === 0,
-    everyoneContinued: ({ context }) =>
-      context.humanPlayers.length > 0 &&
-      context.humanPlayers.every((s) => context.revealAcks.includes(s)),
+    noHumans: ({ context }) => presentHumans(context).length === 0,
+    everyoneContinued: ({ context }) => {
+      const present = presentHumans(context);
+      return present.length > 0 && present.every((s) => context.revealAcks.includes(s));
+    },
   },
 
   actions: {
@@ -416,7 +604,11 @@ export const decryptoMachine = setup({
       return safeApply("decrypto", () => {
         const variant: DecryptoContext["variant"] =
           event.variant === "interceptor" ? "interceptor" : "standard";
-        const seats = playerCount(variant);
+        const asked = Math.trunc(Number(event.seatCount ?? playerCount(variant)));
+        const seats =
+          variant === "interceptor"
+            ? playerCount(variant)
+            : Math.min(MAX_SEATS, Math.max(playerCount(variant), asked || 0));
         const seed = event.seed ?? randomSeed();
         const rng = createRng(seed);
         const humanPlayers = (event.humanPlayers ?? [0]).filter(
@@ -431,12 +623,15 @@ export const decryptoMachine = setup({
         });
         return {
           variant,
+          seatCount: seats,
           timerEnabled: event.timerEnabled === true,
+          guessTimerEnabled: event.guessTimerEnabled === true,
+          guessDeadlineTs: null,
           seed,
           rng,
           humanPlayers,
           aiModels,
-          teams: buildTeams({ variant, teamPlayers: defaultTeamPlayers(variant), rng }),
+          teams: buildTeams({ variant, teamPlayers: defaultTeamPlayers(variant, seats), rng }),
           round: 0,
           current: [],
           txIdx: 0,
@@ -445,6 +640,9 @@ export const decryptoMachine = setup({
           history: [],
           revealAcks: [],
           result: null,
+          tiebreak: null,
+          away: [],
+          standIns: [],
           beats: { ...DEFAULT_BEATS, ...event.beats },
         };
       });
@@ -474,7 +672,7 @@ export const decryptoMachine = setup({
           return applyDraft(context, event.player, action.purpose, action.slot, action.digit);
         }
         if (action.kind === "submit-guess") {
-          return applyGuess(context, event.player, action.purpose, action.code);
+          return applyProposal(context, event.player, action.purpose, action.code);
         }
         return {};
       });
@@ -607,14 +805,140 @@ export const decryptoMachine = setup({
 
     advanceTransmission: assign(({ context }) => ({ txIdx: context.txIdx + 1 })),
 
+    setGuessDeadline: assign(({ context }) => ({
+      guessDeadlineTs:
+        context.guessTimerEnabled && pendingHumanGuessPurposes(context).length > 0
+          ? Date.now() + context.beats.guessTimeout
+          : null,
+    })),
+
+    clearGuessDeadline: assign({ guessDeadlineTs: null }),
+
+    forceGuesses: assign(({ context }) =>
+      safeApply("decrypto", () => ({ ...forcePendingGuesses(context), guessDeadlineTs: null })),
+    ),
+
+    markAsking: assign(({ context, event }) => {
+      if (event.type !== "PLAYER_ACTION" || event.action.kind !== "ask-teammate") return {};
+      const tx = currentTransmission(context);
+      if (!tx) return {};
+      const purpose = event.action.purpose;
+      const by = adviserFor(context, tx, purpose);
+      if (by === null) return {};
+      const advice = { ...tx.advice, [purpose]: { by, code: null, note: null } };
+      return { current: context.current.map((t) => (t === tx ? { ...t, advice } : t)) };
+    }),
+
+    recordAdvice: assign(({ context, event }) => {
+      const output = (event as { output?: AiAdviceResult[] }).output ?? [];
+      let current = context.current;
+      for (const item of output) {
+        if (item.round !== context.round || item.txIdx !== context.txIdx) continue;
+        current = current.map((t, i) => {
+          const old = t.advice[item.purpose];
+          if (i !== context.txIdx || !old) return t;
+          const advice = {
+            ...t.advice,
+            [item.purpose]: { ...old, code: item.code, note: item.note },
+          };
+          return { ...t, advice };
+        });
+      }
+      return { current };
+    }),
+
+    // A failed advice call drops the request, so the person may ask again.
+    dropAdvice: assign(({ context }) => ({
+      current: context.current.map((t, i) =>
+        i !== context.txIdx
+          ? t
+          : {
+              ...t,
+              advice: {
+                decode: t.advice.decode?.code === null ? null : t.advice.decode,
+                intercept: t.advice.intercept?.code === null ? null : t.advice.intercept,
+              },
+            },
+      ),
+    })),
+
+    seatConnection: assign(({ context, event }) => {
+      if (event.type !== "SEAT_CONNECTION") return {};
+      return safeApply("decrypto", () => {
+        const patch = event.connected
+          ? markBack(context, event.seat)
+          : markAway(context, event.seat, Date.now());
+        return settleAll({ ...context, ...patch }, patch);
+      });
+    }),
+
+    handOverSeat: assign(({ context, event }) => {
+      if (event.type !== "PLAYER_ACTION" || event.action.kind !== "hand-over") return {};
+      const seat = event.action.seat;
+      return safeApply("decrypto", () => {
+        const patch = handOver(context, seat, DEFAULT_DECRYPTO_MODEL);
+        return settleAll({ ...context, ...patch }, patch);
+      });
+    }),
+
+    nameKeywords: assign(({ context, event }) => {
+      if (event.type !== "PLAYER_ACTION" || event.action.kind !== "name-keywords") return {};
+      const words = event.action.words;
+      return safeApply("decrypto", () => applyNameKeywords(context, event.player, words));
+    }),
+
+    recordAiKeywords: assign(({ context, event }) => {
+      const output = (event as { output?: { team: Team; words: string[] }[] }).output ?? [];
+      if (!context.tiebreak) return {};
+      const guesses = [...context.tiebreak.guesses] as [string[] | null, string[] | null];
+      for (const item of output) if (guesses[item.team] === null) guesses[item.team] = item.words;
+      return { tiebreak: { ...context.tiebreak, guesses } };
+    }),
+
+    // Time's up: a team that hasn't answered names what it pencilled in.
+    closeTiebreak: assign(({ context }) => {
+      if (!context.tiebreak) return {};
+      const guesses = context.tiebreak.guesses.map(
+        (g, team) => g ?? [...context.teams[team as Team].rivalNotes],
+      ) as [string[], string[]];
+      return { tiebreak: { ...context.tiebreak, guesses } };
+    }),
+
+    finishTiebreak: assign(({ context }) => {
+      const tiebreak = context.tiebreak;
+      if (!tiebreak) return {};
+      const guesses = tiebreak.guesses.map((g) => g ?? ["", "", "", ""]) as [string[], string[]];
+      return {
+        tiebreak: null,
+        result: resolveTiebreak(tiebreak.tied, guesses, [
+          context.teams[0].keywords,
+          context.teams[1].keywords,
+        ]),
+      };
+    }),
+
     // Moves the round into history and clears `current` (revealedCluesFor
     // scans both, so leaving it would double-count the note sheet).
-    finalizeRound: assign(({ context }) => ({
-      history: [...context.history, { round: context.round, transmissions: context.current }],
-      current: [],
-      txIdx: 0,
-      result: evaluateRoundEnd(context),
-    })),
+    finalizeRound: assign(({ context }) => {
+      const result = evaluateRoundEnd(context);
+      const base = {
+        history: [...context.history, { round: context.round, transmissions: context.current }],
+        current: [],
+        txIdx: 0,
+      };
+      if (!needsKeywordTiebreak(context, result) || result === null) return { ...base, result };
+      // Points are level: the rulebook's last tiebreak — each team names the
+      // rival's four keywords — before a shared victory.
+      return {
+        ...base,
+        result: null,
+        tiebreak: {
+          tied: result,
+          guesses: [null, null] as [string[] | null, string[] | null],
+          deadlineTs: Date.now() + context.beats.roundEnd + context.beats.tiebreakTimeout,
+        },
+      };
+    }),
   },
 }).createMachine({
   id: "decrypto",
@@ -635,7 +959,9 @@ export const decryptoMachine = setup({
         PLAYER_ACTION: [
           { guard: "isChat", actions: "appendChat" },
           { guard: "isNote", actions: "setNote" },
+          { guard: "isHandOver", actions: "handOverSeat" },
         ],
+        SEAT_CONNECTION: { actions: "seatConnection" },
         START: { target: "active", actions: "initGame" },
         RESET: { target: "idle" },
       },
@@ -646,9 +972,11 @@ export const decryptoMachine = setup({
           after: { roundStartBeat: { target: "clueWriting" } },
         },
 
+        // Neither region is final: the input region leaves for `resolving`
+        // once every clue is in, so a seat handed to the AI mid-phase still
+        // wakes the AI region (an `idle` that re-checks for AI work).
         clueWriting: {
           type: "parallel",
-          onDone: { target: "resolving" },
           states: {
             input: {
               initial: "fresh",
@@ -671,14 +999,17 @@ export const decryptoMachine = setup({
                     clueTimeout: { target: "done", actions: "skipLateTransmission" },
                   },
                 },
-                done: { type: "final", entry: "clearClueDeadline" },
+                done: {
+                  entry: "clearClueDeadline",
+                  always: { target: "#decrypto.active.resolving" },
+                },
               },
             },
             ai: {
               initial: "maybeThinking",
               states: {
                 maybeThinking: {
-                  always: { guard: "noAiCluesPending", target: "aiDone" },
+                  always: { guard: "noAiCluesPending", target: "idle" },
                   after: { aiBeat: { target: "computing" } },
                 },
                 computing: {
@@ -689,7 +1020,7 @@ export const decryptoMachine = setup({
                     onError: { target: "maybeThinking", actions: "recordFallbackClues" },
                   },
                 },
-                aiDone: { type: "final" },
+                idle: { always: { guard: "aiCluesPending", target: "maybeThinking" } },
               },
             },
           },
@@ -699,9 +1030,12 @@ export const decryptoMachine = setup({
         resolving: {
           initial: "guessing",
           states: {
+            // As in clue writing, the input region leaves for the reveal once
+            // every guess is in; the AI and advice regions are never final.
             guessing: {
               type: "parallel",
-              onDone: { target: "reveal" },
+              entry: "setGuessDeadline",
+              exit: "clearGuessDeadline",
               states: {
                 input: {
                   initial: "open",
@@ -710,16 +1044,21 @@ export const decryptoMachine = setup({
                   },
                   states: {
                     open: {
-                      always: { guard: "allGuessesDone", target: "done" },
+                      always: {
+                        guard: "allGuessesDone",
+                        target: "#decrypto.active.resolving.reveal",
+                      },
+                      after: {
+                        guessTimeout: { guard: "guessTimerOn", actions: "forceGuesses" },
+                      },
                     },
-                    done: { type: "final" },
                   },
                 },
                 ai: {
                   initial: "maybeThinking",
                   states: {
                     maybeThinking: {
-                      always: { guard: "noAiGuessesPending", target: "aiDone" },
+                      always: { guard: "noAiGuessesPending", target: "idle" },
                       after: { aiBeat: { target: "computing" } },
                     },
                     computing: {
@@ -730,7 +1069,22 @@ export const decryptoMachine = setup({
                         onError: { target: "maybeThinking", actions: "commitFallbackGuesses" },
                       },
                     },
-                    aiDone: { type: "final" },
+                    idle: { always: { guard: "aiGuessesPending", target: "maybeThinking" } },
+                  },
+                },
+                advice: {
+                  initial: "idle",
+                  on: { PLAYER_ACTION: { guard: "isAskTeammate", actions: "markAsking" } },
+                  states: {
+                    idle: { always: { guard: "advicePending", target: "asking" } },
+                    asking: {
+                      invoke: {
+                        src: "computeAdvice",
+                        input: ({ context }) => ({ ctx: context }),
+                        onDone: { target: "idle", actions: "recordAdvice" },
+                        onError: { target: "idle", actions: "dropAdvice" },
+                      },
+                    },
                   },
                 },
               },
@@ -770,8 +1124,33 @@ export const decryptoMachine = setup({
           after: {
             roundEndBeat: [
               { guard: "gameDecided", target: "#decrypto.gameOver" },
+              { guard: "inTiebreak", target: "tiebreak" },
               { target: "roundStart" },
             ],
+          },
+        },
+
+        // Points level after the last round: each team names the rival's four
+        // keywords (people type them; an all-AI team's AI names them).
+        tiebreak: {
+          on: {
+            PLAYER_ACTION: { guard: "isNameKeywords", actions: "nameKeywords" },
+          },
+          invoke: {
+            src: "computeAiKeywords",
+            input: ({ context }) => ({ ctx: context }),
+            onDone: { actions: "recordAiKeywords" },
+          },
+          always: {
+            guard: "tiebreakAnswered",
+            target: "#decrypto.gameOver",
+            actions: "finishTiebreak",
+          },
+          after: {
+            tiebreakTimeout: {
+              target: "#decrypto.gameOver",
+              actions: ["closeTiebreak", "finishTiebreak"],
+            },
           },
         },
       },
@@ -800,6 +1179,7 @@ export function phaseOf(snapshot: DecryptoSnapshot): DecryptoViewPhase {
     const active = (value as { active: unknown }).active;
     if (active === "roundStart") return "roundStart";
     if (active === "roundEnd") return "roundEnd";
+    if (active === "tiebreak") return "tiebreak";
     if (typeof active === "object" && active !== null) {
       if ("clueWriting" in active) return "clueWriting";
       if ("resolving" in active) {
@@ -875,6 +1255,35 @@ function validateDecryptoAction(
     return acceptAction(toEvent(player, { kind: "note", digit, text }));
   }
 
+  if (kind === "ask-teammate") {
+    const purpose = raw.action.purpose;
+    if (purpose !== "decode" && purpose !== "intercept") return rejectAction("unknown guess");
+    if (phase !== "guessing" || !canAskTeammate(ctx, player, purpose)) {
+      return rejectAction("there is no AI teammate to ask right now");
+    }
+    return acceptAction(toEvent(player, { kind: "ask-teammate", purpose }));
+  }
+
+  if (kind === "hand-over") {
+    const seat = raw.action.seat;
+    if (typeof seat !== "number" || !Number.isInteger(seat)) return rejectAction("pick a seat");
+    const problem = handOverProblem(ctx, player, seat, Date.now());
+    if (problem) return rejectAction(problem);
+    return acceptAction(toEvent(player, { kind: "hand-over", seat }));
+  }
+
+  if (kind === "name-keywords") {
+    const parsed = parseActionSync(NameKeywordsActionSchema, raw.action);
+    if (!parsed.ok) return rejectAction(parsed.reason);
+    if (phase !== "tiebreak" || !ctx.tiebreak) return rejectAction("there is no tiebreak now");
+    const team = teamOf(ctx, player);
+    if (team === null || !ctx.humanPlayers.includes(player)) {
+      return rejectAction("only a team member can answer");
+    }
+    if (ctx.tiebreak.guesses[team] !== null) return rejectAction("your team has already answered");
+    return acceptAction(toEvent(player, { kind: "name-keywords", words: parsed.value.words }));
+  }
+
   // Enumerable actions: the client may only pick a move the engine offered,
   // and the event is rebuilt from the engine's own object.
   const legal = legalActionsFor(ctx, phase, player);
@@ -895,6 +1304,8 @@ interface DecryptoReplayLog {
   playerCount: number;
   scores: [number, number];
   winner?: Team;
+  /** Per seat, the AI tier that played it at the end, or null for a person. */
+  aiModels: (string | null)[];
 }
 
 /** The machine with its AI seats bound to `agent` — how the server gives each session its model. */
@@ -916,7 +1327,9 @@ export const decryptoSpec: GameMachineSpec<
   buildStart: ({ seats, config, seed }) => ({
     type: "START",
     variant: seats.length === 3 ? "interceptor" : "standard",
+    seatCount: seats.length,
     timerEnabled: config.timerEnabled,
+    guessTimerEnabled: config.guessTimerEnabled,
     humanPlayers: humanSeats(seats),
     aiModels: seatStrategies(seats),
     seed,
@@ -952,7 +1365,7 @@ export const decryptoSpec: GameMachineSpec<
   getOutcome(snapshot) {
     const ctx = snapshot.context;
     if (!snapshot.matches("gameOver") || ctx.result === null) return null;
-    const seats = Array.from({ length: playerCount(ctx.variant) }, (_, seat) => seat);
+    const seats = Array.from({ length: ctx.seatCount }, (_, seat) => seat);
     return {
       kind: "teams",
       teamOf: seats.map((seat) => teamOf(ctx, seat) ?? 0),
@@ -977,9 +1390,10 @@ export const decryptoSpec: GameMachineSpec<
       rounds: ctx.history,
       chat: ctx.chat,
       result: ctx.result,
-      playerCount: playerCount(ctx.variant),
+      playerCount: ctx.seatCount,
       scores: ctx.result.points,
       winner: ctx.result.winner,
+      aiModels: [...ctx.aiModels],
     };
   },
 };

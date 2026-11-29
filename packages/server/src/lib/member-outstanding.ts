@@ -31,6 +31,7 @@ const MemberRowSchema = z.object({
   id: z.string(),
   role: z.string().nullable(),
   onlineMode: z.string().nullable(),
+  image: z.string().nullable(),
 });
 const RsvpRowSchema = z.object({
   date_key: z.string(),
@@ -104,7 +105,7 @@ export async function computeOutstanding(
     declaredRes,
   ] = await Promise.all([
     db.execute(
-      `SELECT id, role, "onlineMode" AS onlineMode FROM "user"
+      `SELECT id, role, "onlineMode" AS onlineMode, image FROM "user"
         WHERE (internal IS NULL OR internal = 0) AND (guest IS NULL OR guest = 0)
           AND (banned IS NULL OR banned = 0)`,
     ),
@@ -243,6 +244,12 @@ export async function computeOutstanding(
   );
   for (const m of members) {
     if (m.onlineMode !== "online" && !declared.has(m.id)) push(m.id, [{ kind: "collection" }]);
+  }
+
+  // Everyone shows up as a picture somewhere (seats, rosters, the calendar),
+  // online-only members and admins included.
+  for (const m of members) {
+    if (!m.image?.trim()) push(m.id, [{ kind: "avatar" }]);
   }
 
   const openNotes = new Map(

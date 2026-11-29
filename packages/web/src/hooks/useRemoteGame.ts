@@ -1,7 +1,7 @@
 import type { GameOutcome } from "@boardgames/core/machines/outcome";
 import type { SeatRequest } from "@boardgames/core/machines/seats";
 import { useCallback, useState } from "react";
-import type { ConnectionStatus, GameSession } from "../lib/ws-client";
+import type { ConnectionStatus, GameSession, ResumedStart } from "../lib/ws-client";
 
 /**
  * `TAction` is the game's legal-action type: the server lists them in
@@ -30,6 +30,10 @@ export interface RemoteGameState<TView, TAction, TResult> {
   error: string | null;
   /** Transport-level error (socket down / send dropped). */
   connectionError: string | null;
+  /** Asking the server whether a parked game of this slug is waiting (solo routes). */
+  resuming: boolean;
+  /** The game came back from the server after a reload or a drop: how it was started. */
+  resumedStart: ResumedStart | null;
   /** Play one of `legalActions`; `seat` claims a human seat when one person holds several. */
   send: (action: TAction, seat?: number) => void;
   /** Start a game: who sits where (this player holds every human seat) and the options. */
@@ -69,7 +73,7 @@ export function useRemoteGame<TView = unknown, TAction = unknown, TResult = unkn
   return {
     view: isSoloGame ? session.playerView : null,
     legalActions: isSoloGame ? session.legalActions : [],
-    phase: started ? "active" : "idle",
+    phase: started || (isSoloGame && session.resumedStart) ? "active" : "idle",
     activePlayer: session.activePlayer,
     playerIndex: session.playerIndex,
     isMyTurn: session.activePlayer === session.playerIndex,
@@ -81,6 +85,8 @@ export function useRemoteGame<TView = unknown, TAction = unknown, TResult = unkn
     isAiThinking: isSoloGame && session.aiThinking,
     error: session.error,
     connectionError: session.connectionError,
+    resuming: session.resuming,
+    resumedStart: isSoloGame ? session.resumedStart : null,
     send: session.sendAction,
     start,
     reset,

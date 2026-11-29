@@ -1,78 +1,87 @@
 import type { Card as CardData, Suit } from "@boardgames/core/games/durak/types";
-import { RANK_LABELS } from "@boardgames/core/games/durak/types";
+import { SUIT_SYMBOLS } from "@boardgames/core/games/durak/types";
+import type { CSSProperties } from "react";
 import { cardChrome } from "../../../components/card-fan/card-chrome";
-import { getCardSvg } from "../card-svg";
+import { cn } from "../../../lib/cn";
+import cardBackUrl from "../assets/card-back.webp";
+import { cardSpoken, cardSvg } from "../logic/cards";
 
-interface CardProps {
+interface FaceProps {
   card: CardData;
-  trumpSuit?: Suit;
-  onClick?: () => void;
-  disabled?: boolean;
-  selected?: boolean;
-  glowing?: boolean;
-  size?: "sm" | "md" | "lg" | "hand";
+  className?: string;
+  style?: CSSProperties;
+  ariaLabel?: string;
 }
 
-const SIZE_CLASSES = {
-  sm: "h-20 w-14",
-  md: "h-28 w-20",
-  lg: "h-36 w-24",
-  hand: "w-full aspect-card",
-};
-
-export default function Card({
-  card,
-  trumpSuit,
-  onClick,
-  disabled = false,
-  selected = false,
-  glowing = false,
-  size = "md",
-}: CardProps) {
-  const sizeClass = SIZE_CLASSES[size];
-  const isTrump = trumpSuit != null && card.suit === trumpSuit;
-  const src = getCardSvg(card.rank, card.suit);
-
+/** A card's face: the printed card on white stock. Sized by the caller. */
+export function CardFace({ card, className, style, ariaLabel }: FaceProps) {
   return (
-    <button
-      type="button"
-      onClick={disabled ? undefined : onClick}
-      disabled={disabled}
+    <div
+      role="img"
+      aria-label={ariaLabel ?? cardSpoken(card)}
+      className={cn("relative overflow-hidden rounded-card-md bg-white shadow-lg", className)}
+      style={style}
+    >
+      <img
+        src={cardSvg(card.rank, card.suit)}
+        alt=""
+        className="absolute inset-y-0 left-[4%] h-full w-[92%] object-fill"
+        draggable={false}
+      />
+    </div>
+  );
+}
+
+/** A card's back. Sized by the caller. */
+export function CardBack({ className, style }: { className?: string; style?: CSSProperties }) {
+  return (
+    <img
+      src={cardBackUrl}
+      alt=""
+      aria-hidden="true"
+      draggable={false}
+      className={cn("rounded-card-md object-cover shadow-md", className)}
+      style={style}
+    />
+  );
+}
+
+interface HandCardProps {
+  card: CardData;
+  trumpSuit: Suit;
+  selected?: boolean;
+  glowing?: boolean;
+  dimmed?: boolean;
+}
+
+/** A card in the hand fan: the face plus the fan's selection chrome and a trump pip. */
+export default function HandCard({ card, trumpSuit, selected, glowing, dimmed }: HandCardProps) {
+  const isTrump = card.suit === trumpSuit;
+  return (
+    <div
       className={cardChrome({
-        size: sizeClass,
-        selected,
-        glowClass: glowing ? "ring-2 ring-emerald-400/80 shadow-lg shadow-emerald-500/30" : "",
-        disabled,
-        hover: onClick ? "lift" : "none",
+        size: "w-full aspect-card",
+        selected: !!selected,
+        glowClass: glowing ? "ring-2 ring-emerald-400/80 shadow-glow-emerald" : "",
+        disabled: !!dimmed,
+        hover: "none",
         className: "bg-white px-[4%]",
       })}
     >
       <img
-        src={src}
-        alt={`${RANK_LABELS[card.rank]} of ${card.suit}`}
+        src={cardSvg(card.rank, card.suit)}
+        alt={cardSpoken(card)}
         className="h-full w-full object-fill"
         draggable={false}
       />
-
       {isTrump && (
-        <div className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-amber-400 text-5xs font-bold text-amber-900 shadow">
-          T
-        </div>
+        <span
+          title="Trump"
+          className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-amber-400 text-2xs font-bold leading-none text-amber-950 shadow"
+        >
+          {SUIT_SYMBOLS[card.suit]}
+        </span>
       )}
-    </button>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Face-down card
-// ---------------------------------------------------------------------------
-
-export function CardBack({ size = "md" }: { size?: "sm" | "md" | "lg" | "hand" }) {
-  return (
-    <div
-      className={`${SIZE_CLASSES[size]} flex items-center justify-center rounded-lg border border-gray-600 bg-gradient-to-br from-indigo-900 to-indigo-950 shadow-md`}
-    >
-      <div className="text-lg text-accent-400/50">&#x2660;</div>
     </div>
   );
 }

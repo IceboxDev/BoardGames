@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { StartSeat } from "@boardgames/core/machines/seats";
+import type { SeatRequest, StartSeat } from "@boardgames/core/machines/seats";
 import type { AnyGameMachineSpec } from "@boardgames/core/machines/types";
 import type { WSContext } from "hono/ws";
 import type { AnyActorRef } from "xstate";
@@ -44,6 +44,20 @@ function generateId(): string {
  */
 const MAX_SESSIONS_PER_SOCKET = 8;
 
+/**
+ * How long a solo game waits for its player after the socket it ran on closed
+ * (a reload, a phone locking, a laptop sleeping, a wifi blip) before it is
+ * thrown away. Longer than a room's grace: nobody else is waiting on a solo
+ * game, it only holds memory, and a laptop lid closed over lunch should not
+ * cost a 30-minute game. `SOLO_RECONNECT_GRACE_MS` overrides it.
+ */
+export const SOLO_RECONNECT_GRACE_MS = graceFromEnv(process.env.SOLO_RECONNECT_GRACE_MS);
+
+function graceFromEnv(raw: string | undefined): number {
+  const ms = raw === undefined ? Number.NaN : Number(raw);
+  return Number.isFinite(ms) && ms >= 0 ? ms : 10 * 60_000;
+}
+
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
@@ -75,6 +89,15 @@ interface ActiveSession {
   startedAtMs: number;
   /** Which run of games this one continues (`recentLogsFor`). */
   chainKey: string;
+  /**
+   * Solo only: the seats and options the client asked for, handed back on a
+   * resume so the client's Play Again can repeat them.
+   */
+  soloStart?: { readonly seats: readonly SeatRequest[]; readonly config: unknown };
+  /** Solo only: armed while the player's socket is gone (`parkSoloSession`). */
+  parkTimer: ReturnType<typeof setTimeout> | null;
+  /** The saved match, once the game is over and saved — for a resume's result screen. */
+  replayId?: number;
 }
 
 const sessions = new Map<string, ActiveSession>();
@@ -250,6 +273,8 @@ async function runAfterGameOver(
  * orphaned entries in `sessions`.
  */
 function destroySession(active: ActiveSession, reason?: string): void {
+  if (active.parkTimer) clearTimeout(active.parkTimer);
+  active.parkTimer = null;
   if (reason) {
     sendToAllPlayers(active, () => ({
       type: "error",
@@ -308,6 +333,7 @@ function subscribeSession(active: ActiveSession): void {
         let replayId: number | undefined;
         try {
           replayId = await persistMatch(active, snapshot);
+          active.replayId = replayId;
         } catch (err) {
           console.error(`[persistMatch] ${active.gameSlug} failed:`, err);
         }
@@ -411,6 +437,7 @@ async function startSession(params: {
   rawConfig: unknown;
   players: PlayerConnection[];
   roomCode?: string;
+  soloStart?: ActiveSession["soloStart"];
 }): Promise<StartResult> {
   const game = getServerGame(params.gameSlug);
   if (!game) return { ok: false, reason: `Unknown game: ${params.gameSlug}` };
@@ -449,6 +476,8 @@ async function startSession(params: {
     ...(params.roomCode ? { roomCode: params.roomCode } : {}),
     startedAtMs: Date.now(),
     chainKey,
+    ...(params.soloStart ? { soloStart: params.soloStart } : {}),
+    parkTimer: null,
   };
   sessions.set(active.id, active);
   for (const p of active.players) {
@@ -483,11 +512,22 @@ function handleCreateSession(
       : { kind: "human", userId, name: null },
   );
   const firstHuman = seats.findIndex((s) => s.kind === "human");
+  // A new game replaces this member's earlier one of the same game: the one
+  // parked from a closed socket, or one still bound to this socket.
+  if (userId) {
+    for (const old of soloSessionsOf(userId, msg.gameSlug)) {
+      if (old.players.every((p) => !p.connected || p.ws === ws)) {
+        gameLog(old.gameSlug, old.id, "solo session replaced by a new game");
+        destroySession(old);
+      }
+    }
+  }
   void startSession({
     gameSlug: msg.gameSlug,
     seats,
     rawConfig: msg.config,
     players: [{ ws, playerIndex: Math.max(0, firstHuman), connected: true }],
+    soloStart: { seats: msg.seats, config: msg.config },
   }).then((started) => {
     if (!started.ok) send(ws, { type: "error", message: started.reason });
   });
@@ -502,6 +542,129 @@ export function startRoomSession(params: {
   roomCode: string;
 }): Promise<StartResult> {
   return startSession(params);
+}
+
+// ---------------------------------------------------------------------------
+// Solo games outlive their socket
+// ---------------------------------------------------------------------------
+
+/** The account that owns a solo game: its human seat's. */
+function soloOwner(active: ActiveSession): string | null {
+  if (active.roomCode) return null;
+  return active.seats.find((s) => s.kind === "human")?.userId ?? null;
+}
+
+/** This member's solo games of one slug, the most recently started first. */
+function soloSessionsOf(userId: string, gameSlug: string): ActiveSession[] {
+  return [...sessions.values()]
+    .filter((s) => s.gameSlug === gameSlug && soloOwner(s) === userId)
+    .sort((a, b) => b.startedAtMs - a.startedAtMs);
+}
+
+/**
+ * The solo game's socket closed. The game keeps running — the machine and its
+ * AI live here, and every send to a disconnected player is skipped — and waits
+ * `SOLO_RECONNECT_GRACE_MS` for its player to `resume-session`. A game with no
+ * account behind it can never be found again, so it ends at once.
+ */
+function parkSoloSession(active: ActiveSession, ws: WSContext): void {
+  const player = active.players.find((p) => p.ws === ws);
+  if (player) player.connected = false;
+  if (active.players.some((p) => p.connected)) return;
+  if (!soloOwner(active)) {
+    destroySession(active);
+    return;
+  }
+  if (active.parkTimer) clearTimeout(active.parkTimer);
+  gameLog(active.gameSlug, active.id, "solo session parked (socket closed)", {
+    graceMs: SOLO_RECONNECT_GRACE_MS,
+  });
+  active.parkTimer = setTimeout(() => {
+    active.parkTimer = null;
+    if (!sessions.has(active.id) || active.players.some((p) => p.connected)) return;
+    gameLog(active.gameSlug, active.id, "solo session ended (nobody came back)");
+    destroySession(active);
+  }, SOLO_RECONNECT_GRACE_MS);
+  active.parkTimer.unref?.();
+}
+
+/**
+ * Bind this member's solo game of `gameSlug` to this socket and send the
+ * whole game. A parked game is preferred; a game still bound to another socket
+ * is taken over (a phone back from sleep, whose old socket the server never saw
+ * close) and that socket is told.
+ */
+function handleResumeSession(
+  ws: WSContext,
+  msg: Extract<ClientToServerMessage, { type: "resume-session" }>,
+): void {
+  const userId = wsAuth.get(ws);
+  const candidates = userId ? soloSessionsOf(userId, msg.gameSlug) : [];
+  const active =
+    candidates.find((s) => s.players.every((p) => !p.connected)) ??
+    candidates.find((s) => s.players.some((p) => p.ws === ws)) ??
+    candidates[0];
+  const player = active?.players[0];
+  if (!active || !player) {
+    send(ws, { type: "no-resumable-session", gameSlug: msg.gameSlug });
+    return;
+  }
+
+  if (active.parkTimer) clearTimeout(active.parkTimer);
+  active.parkTimer = null;
+  if (player.ws !== ws) {
+    wsSessions.get(player.ws)?.delete(active.id);
+    if (player.connected) {
+      send(player.ws, {
+        type: "error",
+        sessionId: active.id,
+        message: "This game was opened in another window.",
+      });
+    }
+  }
+  player.ws = ws;
+  player.connected = true;
+  const wsSet = wsSessions.get(ws) ?? new Set();
+  wsSet.add(active.id);
+  wsSessions.set(ws, wsSet);
+
+  const snapshot = active.actor.getSnapshot();
+  const over = active.spec.isGameOver(snapshot);
+  const activePlayer = active.spec.getActivePlayer(snapshot);
+  gameLog(active.gameSlug, active.id, "solo session resumed", { over });
+  send(ws, {
+    type: "session-resumed",
+    sessionId: active.id,
+    gameSlug: active.gameSlug,
+    playerIndex: player.playerIndex,
+    seats: [...(active.soloStart?.seats ?? seatRequestsOf(active.seats))],
+    config: active.soloStart?.config ?? {},
+    playerView: active.spec.getPlayerView(snapshot, player.playerIndex),
+    legalActions: over ? [] : active.spec.getLegalActions(snapshot, player.playerIndex),
+    activePlayer,
+    phase: phaseOf(snapshot),
+    aiThinking: !over && active.seats[activePlayer]?.kind === "ai",
+    gameOver: over
+      ? {
+          result: active.spec.getResult(snapshot),
+          outcome: active.spec.getOutcome(snapshot),
+          ...(active.replayId === undefined ? {} : { replayId: active.replayId }),
+        }
+      : null,
+  });
+}
+
+function seatRequestsOf(seats: readonly SessionSeat[]): SeatRequest[] {
+  return seats.map((s) =>
+    s.kind === "ai" ? { kind: "ai", strategy: s.strategy } : { kind: "human" },
+  );
+}
+
+/** Test seam: whether a session is still held, and whether anyone is on it. */
+export function soloSessionStateForTests(sessionId: string): "gone" | "parked" | "bound" {
+  const active = sessions.get(sessionId);
+  if (!active) return "gone";
+  return active.players.some((p) => p.connected) ? "bound" : "parked";
 }
 
 // ---------------------------------------------------------------------------
@@ -737,6 +900,9 @@ export function handleWsMessage(ws: WSContext, msg: ClientToServerMessage): void
     case "leave-session":
       handleLeaveSession(ws, msg);
       break;
+    case "resume-session":
+      handleResumeSession(ws, msg);
+      break;
     default:
       // Room messages are handled by the room manager — delegate from server.ts
       return;
@@ -783,7 +949,8 @@ export function shutdownAllSessions(reason: string): number {
 }
 
 /**
- * A socket went away. A solo game ends with it. A room game only marks the
+ * A socket went away. A solo game is parked for its player to come back to
+ * (`parkSoloSession`). A room game only marks the
  * seat disconnected: the room manager owns the room's lifetime, keeps it open
  * through a reconnect grace period and ends the session with `endSession`.
  */
@@ -796,7 +963,10 @@ export function handleWsClose(ws: WSContext): void {
     const active = sessions.get(id);
     if (!active) continue;
     if (!active.roomCode) {
-      destroySession(active);
+      // A finished game has nothing to come back to (its replay is saved):
+      // returning to the solo page should land on setup, not the old debrief.
+      if (active.spec.isGameOver(active.actor.getSnapshot())) destroySession(active);
+      else parkSoloSession(active, ws);
       continue;
     }
     dropRoomPlayer(active, ws);

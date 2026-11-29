@@ -1,7 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
-import { cn } from "../../lib/cn";
-import { SelectableCard } from "../ui/SelectableCard";
-import { DIFFICULTY, type DifficultyTier } from "./difficulty";
+import { BriefingCard, type BriefingCardKind } from "./BriefingCard";
+import { type DifficultyTier, rungColor } from "./ladder";
 
 // ── One row of choice cards ─────────────────────────────────────────────
 //
@@ -12,16 +11,19 @@ import { DIFFICULTY, type DifficultyTier } from "./difficulty";
 // every card in the row is the same size whichever is chosen), and a tier
 // line in the tier's colour. The chosen card carries a corner stamp.
 //
-// Built on SelectableCard's `stripe` chrome: the stripe is the tier colour.
+// Each card is a `BriefingCard`, the same card the game's main screen lists
+// its modes with, so the two rows have one geometry.
 
 export interface SetupChoice {
   id: string;
   label: ReactNode;
   description?: ReactNode;
-  /** Colours the stripe and names the tier on the card's last line. */
+  /** Names the tier on the card's last line (the colour comes from the card's position). */
   tier?: DifficultyTier;
   /** Replaces the tier line (e.g. Pandemic's epidemic count). */
   meta?: ReactNode;
+  /** Stripe colour for a seat card (Sky Team's sides); level cards take their rung's colour. */
+  accentColor?: string;
 }
 
 export interface SetupChoiceCardsProps {
@@ -30,10 +32,8 @@ export interface SetupChoiceCardsProps {
   choices: readonly SetupChoice[];
   value: string;
   onChange: (id: string) => void;
-  /** The word in front of each card's number ("Level 01"). */
-  fileWord?: string;
-  /** The chosen card's stamp. */
-  stamp?: string;
+  /** What the cards pick: "level" (AI levels, difficulties) or "seat". */
+  kind?: Extract<BriefingCardKind, "level" | "seat">;
 }
 
 export function SetupChoiceCards({
@@ -41,8 +41,7 @@ export function SetupChoiceCards({
   choices,
   value,
   onChange,
-  fileWord = "Level",
-  stamp = "Chosen",
+  kind = "level",
 }: SetupChoiceCardsProps) {
   const dense = choices.length > 4;
   const style = { "--setup-cols": choices.length } as CSSProperties;
@@ -54,58 +53,20 @@ export function SetupChoiceCards({
     >
       {choices.map((choice, index) => {
         const selected = choice.id === value;
-        const tier = choice.tier ? DIFFICULTY[choice.tier] : null;
+        const color = kind === "level" ? rungColor(index) : choice.accentColor;
         return (
-          <SelectableCard
+          <BriefingCard
             key={choice.id}
-            variant="stripe"
-            accentColor={tier?.accentColor}
-            padding="sm"
+            kind={kind}
+            index={index}
+            name={choice.label}
+            description={choice.description}
+            meta={choice.meta ?? (choice.tier && <span style={{ color }}>{choice.tier}</span>)}
+            accentColor={color}
             selected={selected}
             onClick={() => onChange(choice.id)}
-            className="min-w-0 text-left"
-          >
-            <span className="contents">
-              {selected && (
-                <span
-                  aria-hidden="true"
-                  className="absolute -right-9 top-3 rotate-[32deg] bg-accent-500 px-10 py-0.5 text-3xs font-bold uppercase tracking-label text-on-accent"
-                >
-                  {stamp}
-                </span>
-              )}
-              <span className="text-3xs uppercase tracking-label text-fg-muted">
-                {fileWord} {String(index + 1).padStart(2, "0")}
-              </span>
-              <span
-                className={cn(
-                  "mt-0.5 block truncate font-bold tracking-tight text-fg-strong",
-                  dense ? "text-sm sm:text-base" : "text-base sm:text-lg",
-                )}
-              >
-                {choice.label}
-              </span>
-              {choice.description && (
-                <span
-                  className={cn(
-                    "mt-1 text-fg-secondary",
-                    dense
-                      ? "line-clamp-3 min-h-[3.75em] text-xs leading-snug"
-                      : "line-clamp-2 min-h-[2.9em] text-sm leading-snug sm:line-clamp-3 sm:min-h-[4.35em]",
-                    !selected && "max-sm:hidden",
-                  )}
-                >
-                  {choice.description}
-                </span>
-              )}
-              <span className="mt-2 block text-3xs font-semibold uppercase tracking-label">
-                {choice.meta ??
-                  (tier && choice.tier ? (
-                    <span style={{ color: tier.accentColor }}>{choice.tier}</span>
-                  ) : null)}
-              </span>
-            </span>
-          </SelectableCard>
+            dense={dense}
+          />
         );
       })}
     </fieldset>

@@ -19,9 +19,12 @@ import {
 import { GameScreen } from "../../../components/game-layout";
 import { artUrl, artVars } from "../logic/art";
 import {
+  aiWait,
   draftComplete,
   firstBlankRound,
+  fmtClock,
   fmtCode,
+  idleViewer,
   lastReveal,
   operatorName,
   teamName,
@@ -30,8 +33,9 @@ import {
 import { revealedOf, type Tone, verdictFor } from "../logic/verdict";
 import { CodeScreen } from "./desk/CodeScreen";
 import { Lamp, Nixie, TokenTray } from "./desk/Instruments";
-import { History, Operators } from "./desk/Rails";
+import { HandOver, History, Operators } from "./desk/Rails";
 import {
+  AdviceCard,
   CodeCard,
   DialRow,
   InfoCard,
@@ -39,6 +43,7 @@ import {
   LastCard,
   StatusLamps,
   Strip,
+  TiebreakSheet,
   TypingSheet,
 } from "./desk/Slot";
 import { VerdictBoard, VerdictLines, VerdictStamp } from "./desk/Verdict";
@@ -83,6 +88,46 @@ function useNarrowDesk(): [RefObject<HTMLDivElement | null>, boolean] {
   return [ref, narrow];
 }
 
+/** A touch screen with no fine pointer: dials are tapped, not keyed. */
+function useCoarsePointer(): boolean {
+  const query = "(pointer: coarse)";
+  const [coarse, setCoarse] = useState(
+    () => typeof window !== "undefined" && window.matchMedia?.(query).matches === true,
+  );
+  useEffect(() => {
+    const mql = window.matchMedia?.(query);
+    if (!mql) return;
+    const on = () => setCoarse(mql.matches);
+    mql.addEventListener("change", on);
+    return () => mql.removeEventListener("change", on);
+  }, []);
+  return coarse;
+}
+
+/** Seconds since `key` last changed — how long the table has waited on this step. */
+function useElapsed(key: string): number {
+  const since = useRef({ key, at: Date.now() });
+  if (since.current.key !== key) since.current = { key, at: Date.now() };
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  return Math.max(0, (now - since.current.at) / 1000);
+}
+
+const AUTO_CONTINUE_KEY = "decrypto.autoContinue";
+/** After this long a read reveal moves on by itself, when the player asked for that. */
+const AUTO_CONTINUE_MS = 4000;
+
+function readAutoContinue(): boolean {
+  try {
+    return window.localStorage.getItem(AUTO_CONTINUE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
 function useCountdown(deadlineTs: number | null): number | null {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -100,6 +145,13 @@ export default function GameBoard({ view, playerNames, images, onAction, error }
   const [active, setActive] = useState(0);
   const [focusLine, setFocusLine] = useState<number | null>(null);
   const secs = useCountdown(view.clueTimerDeadlineTs);
+  const guessSecs = useCountdown(view.guessDeadlineTs);
+  const tieSecs = useCountdown(view.tiebreak?.deadlineTs ?? null);
+  const touch = useCoarsePointer();
+  const [autoContinue, setAutoContinue] = useState(readAutoContinue);
+  const waitingOn = aiWait(view);
+  const elapsed = useElapsed(`${view.round}-${view.phase}-${view.txIdx}`);
+  const idle = idleViewer(view);
   const vars = useMemo(() => artVars() as CSSProperties, []);
 
   const tx = view.transmissions[view.txIdx] ?? null;
@@ -140,8 +192,23 @@ export default function GameBoard({ view, playerNames, images, onAction, error }
     }
   };
 
-  // The reveal stays up until everyone has read it: Continue (or Enter) moves on.
+  // The reveal stays up until everyone has read it: Continue (or Enter) moves on —
+  // or, for a player who turned it on, by itself after a few seconds.
   const continueReveal = () => onAction({ kind: "continue" });
+  const toggleAuto = (on: boolean) => {
+    setAutoContinue(on);
+    try {
+      window.localStorage.setItem(AUTO_CONTINUE_KEY, on ? "1" : "0");
+    } catch {
+      // Private mode: the choice lasts this page only.
+    }
+  };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: one timer per reveal on screen
+  useEffect(() => {
+    if (!autoContinue || !view.myPending.continue) return;
+    const id = setTimeout(() => onAction({ kind: "continue" }), AUTO_CONTINUE_MS);
+    return () => clearTimeout(id);
+  }, [autoContinue, view.myPending.continue, view.round, view.txIdx]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: onAction is stable for the board's life
   useEffect(() => {
     if (!view.myPending.continue) return;
@@ -229,6 +296,7 @@ export default function GameBoard({ view, playerNames, images, onAction, error }
         team === view.team ? undefined : (digit, text) => onAction({ kind: "note", digit, text })
       }
       notesLocked={notesLocked}
+      invite={idle}
     />
   );
   const screenTeams: Team[] = interceptorOnly ? [0] : view.team === 0 ? [0, 1] : [1, 0];
@@ -272,7 +340,11 @@ export default function GameBoard({ view, playerNames, images, onAction, error }
         <Strip
           clues={null}
           printKey="idle"
-          placeholder="The line is quiet — the encryptors are writing"
+          placeholder={
+            waitingOn
+              ? `${waitingOn.name} is writing · ${fmtClock(elapsed)} (usually about ${waitingOn.seconds} s). Meanwhile, pencil your guesses at their keywords into the sealed windows.`
+              : "The line is quiet — the encryptors are writing"
+          }
         />
       );
     const otherTx = view.transmissions.find((t) => t.encryptor !== view.seat && !t.clues);
@@ -317,7 +389,7 @@ export default function GameBoard({ view, playerNames, images, onAction, error }
         />
       );
     mid = revealing ? (
-      <VerdictBoard view={view} tx={tx} />
+      <VerdictBoard view={view} tx={tx} names={(seat) => operatorName(view, seat, playerNames)} />
     ) : (
       <>
         <Strip
@@ -335,6 +407,7 @@ export default function GameBoard({ view, playerNames, images, onAction, error }
           editable={editable}
           setActive={setActive}
           onPick={pick}
+          touch={touch}
         />
       </>
     );
@@ -359,7 +432,7 @@ export default function GameBoard({ view, playerNames, images, onAction, error }
             ? "Locked in"
             : mine && view.myPending.decode
               ? "Your call — set the three dials"
-              : `${teamNames(view, t, playerNames, tx.encryptor)} decoding…`,
+              : `${teamNames(view, t, playerNames, tx.encryptor)} decoding…${waitingOn && elapsed >= 3 ? ` ${fmtClock(elapsed)}` : ""}`,
         },
         tx.interceptRequired
           ? {
@@ -369,7 +442,7 @@ export default function GameBoard({ view, playerNames, images, onAction, error }
                 ? "Locked in"
                 : !mine && view.myPending.intercept
                   ? "Your call — read their tapes"
-                  : `${teamNames(view, other, playerNames)} intercepting…`,
+                  : `${teamNames(view, other, playerNames)} intercepting…${waitingOn && elapsed >= 3 ? ` ${fmtClock(elapsed)}` : ""}`,
             }
           : {
               label: `${teamName(view, other)} intercept`,
@@ -379,11 +452,43 @@ export default function GameBoard({ view, playerNames, images, onAction, error }
       ];
     }
     let key: ReactNode;
-    if (editable) {
+    const proposal = tx.myProposal;
+    const others = proposal
+      ? proposal.needed.filter((s) => s !== view.seat && !proposal.agreed.includes(s))
+      : [];
+    if (editable && proposal?.agreed.includes(view.seat) && others.length > 0) {
+      key = (
+        <div className="dc-keyplate">
+          {fmtCode(proposal.code)} — waiting for{" "}
+          {others.map((s) => operatorName(view, s, playerNames)).join(", ")} to agree
+        </div>
+      );
+    } else if (editable) {
+      // Read the code back on the key itself: what Enter is about to send.
+      const verb = !proposal ? "Transmit" : "Agree on";
+      const teamOfPeople =
+        proposal !== null ||
+        view.seats.filter(
+          (s) =>
+            !s.isAi &&
+            !s.away &&
+            (purpose === "decode"
+              ? s.team === tx.team && s.seat !== tx.encryptor
+              : s.team !== tx.team),
+        ).length > 1;
       key = (
         // biome-ignore lint/correctness/noRestrictedElements: the desk's painted transmit key, a game piece
-        <button type="button" className="dc-key" disabled={!complete} onClick={submitGuess}>
-          Transmit answer <kbd>↵</kbd>
+        <button
+          type="button"
+          className="dc-key"
+          disabled={!complete}
+          onClick={submitGuess}
+          title={teamOfPeople ? "Your teammates must agree on the same code" : undefined}
+        >
+          {complete
+            ? `${teamOfPeople && !proposal ? "Propose" : verb} ${fmtCode(draft)}`
+            : "Transmit answer"}{" "}
+          <kbd>↵</kbd>
         </button>
       );
     } else if (revealing) {
@@ -393,10 +498,21 @@ export default function GameBoard({ view, playerNames, images, onAction, error }
           : "Round closes next";
       const waiting = view.revealWaiting.map((s) => operatorName(view, s, playerNames));
       key = view.myPending.continue ? (
-        // biome-ignore lint/correctness/noRestrictedElements: the desk's painted transmit key, a game piece
-        <button type="button" className="dc-key" onClick={continueReveal} title={next}>
-          Continue <kbd>↵</kbd>
-        </button>
+        <div className="dc-key-stack">
+          {/* biome-ignore lint/correctness/noRestrictedElements: the desk's painted transmit key, a game piece */}
+          <button type="button" className="dc-key" onClick={continueReveal} title={next}>
+            Continue <kbd>↵</kbd>
+          </button>
+          <label className="dc-auto">
+            {/* biome-ignore lint/correctness/noRestrictedElements: a tiny toggle engraved under the key */}
+            <input
+              type="checkbox"
+              checked={autoContinue}
+              onChange={(e) => toggleAuto(e.target.checked)}
+            />
+            Move on by itself after {AUTO_CONTINUE_MS / 1000} s
+          </label>
+        </div>
       ) : (
         <div className="dc-keyplate">
           {waiting.length > 0 ? `Waiting for ${waiting.join(", ")}` : next}
@@ -414,10 +530,94 @@ export default function GameBoard({ view, playerNames, images, onAction, error }
         </div>
       );
     }
+    // Ask the AI teammate how it reads the clues (the person still decides).
+    const adviser = tx.myAdvice
+      ? operatorName(view, tx.myAdvice.by, playerNames)
+      : (() => {
+          const ai = view.seats.find(
+            (s) =>
+              s.isAi &&
+              (purpose === "decode"
+                ? s.team === tx.team && s.seat !== tx.encryptor
+                : s.team !== tx.team && s.team === view.team),
+          );
+          return ai ? operatorName(view, ai.seat, playerNames) : "your AI teammate";
+        })();
     right = (
       <>
         <StatusLamps rows={rows} />
+        {guessSecs !== null && !revealing && (
+          <div className="dc-timer">
+            {artUrl("icon-timer") && <img src={artUrl("icon-timer")} alt="" />}
+            <Nixie value={guessSecs} label="Seconds" hot={guessSecs <= 15} />
+          </div>
+        )}
+        {editable && tx.canAskTeammate && (
+          // biome-ignore lint/correctness/noRestrictedElements: a small brass key beside the transmit key, a game piece
+          <button
+            type="button"
+            className="dc-ask"
+            onClick={() => purpose && onAction({ kind: "ask-teammate", purpose })}
+          >
+            Ask {adviser} for its read
+          </button>
+        )}
         {key}
+      </>
+    );
+    if (editable && tx.myAdvice) {
+      const advice = tx.myAdvice;
+      const code = advice.code;
+      left = (
+        <AdviceCard
+          name={adviser}
+          advice={advice}
+          clues={tx.clues}
+          onUse={
+            code && purpose
+              ? () => {
+                  code.forEach((d, i) => {
+                    onAction({ kind: "set-draft", purpose, slot: i as 0 | 1 | 2, digit: d });
+                  });
+                }
+              : null
+          }
+        />
+      );
+    }
+  } else if (view.phase === "tiebreak" && view.tiebreak) {
+    const tb = view.tiebreak;
+    left = <InfoCard eyebrow="Tiebreak" title="Points are level" text="Name their keywords" />;
+    mid = (
+      <TiebreakSheet
+        formId={formId}
+        prefill={view.rivalNotes}
+        sent={tb.mine}
+        onSubmit={(words) => onAction({ kind: "name-keywords", words })}
+      />
+    );
+    right = (
+      <>
+        <StatusLamps
+          rows={([0, 1] as Team[]).map((t) => ({
+            label: `${teamName(view, t)} answer`,
+            state: tb.answered[t] ? "done" : "work",
+            text: tb.answered[t] ? "Named" : t === view.team ? "Your team's call" : "Thinking…",
+          }))}
+        />
+        {tieSecs !== null && (
+          <div className="dc-timer">
+            <Nixie value={tieSecs} label="Seconds" hot={tieSecs <= 15} />
+          </div>
+        )}
+        {view.myPending.nameKeywords ? (
+          // biome-ignore lint/correctness/noRestrictedElements: the desk's painted transmit key, a game piece
+          <button type="submit" form={formId} className="dc-key">
+            Name them <kbd>↵</kbd>
+          </button>
+        ) : (
+          <div className="dc-keyplate">Waiting for the other team</div>
+        )}
       </>
     );
   } else {
@@ -463,6 +663,7 @@ export default function GameBoard({ view, playerNames, images, onAction, error }
             playerNames={playerNames}
             images={images}
             onChat={(text) => onAction({ kind: "chat", text })}
+            onHandOver={(seat) => onAction({ kind: "hand-over", seat })}
           />
         </div>
       }
@@ -505,10 +706,28 @@ export default function GameBoard({ view, playerNames, images, onAction, error }
           >
             {screenTeams.map(screen)}
           </div>
+          {view.seats.some((x) => x.away && !x.standIn && x.seat !== view.seat) && (
+            // A dropped person stalls the table: offer the hand-over on the desk
+            // itself (on a phone the operators rail is behind a button).
+            <div className="dc-presence" role="status">
+              {view.seats
+                .filter((x) => x.away && !x.standIn && x.seat !== view.seat)
+                .map((x) => (
+                  <HandOver
+                    key={x.seat}
+                    view={view}
+                    seat={x.seat}
+                    name={operatorName(view, x.seat, playerNames)}
+                    onHandOver={(seat) => onAction({ kind: "hand-over", seat })}
+                  />
+                ))}
+            </div>
+          )}
           <div className="dc-slot">
             <div className="dc-slot-col left">
               {left}
-              {!revealing && <LastCard view={view} last={last} />}
+              {/* The teammate's read takes the whole column while it's on the table. */}
+              {!revealing && !(editable && tx?.myAdvice) && <LastCard view={view} last={last} />}
             </div>
             <div className="dc-slot-col">{mid}</div>
             <div className="dc-slot-col right">{right}</div>

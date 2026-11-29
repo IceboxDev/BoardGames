@@ -45,6 +45,7 @@ export const GREETING_KINDS = [
   "arrival",
   "night-invite",
   "onboarding",
+  "wrapped",
 ] as const;
 export const GreetingKindSchema = z.enum(GREETING_KINDS);
 export type GreetingKind = z.infer<typeof GreetingKindSchema>;
@@ -218,6 +219,19 @@ export const ActivityMetaSchemas = {
     subjectUserId: z.string().optional(),
     /** The welcome tour: the furthest card reached (since 2026-10-09). */
     reached: z.number().int().optional(),
+    /** Wrapped: the edition's year (since 2026-11-26). */
+    year: z.number().int().optional(),
+  }),
+  /** Watched their Wrapped to the end. */
+  "wrapped-finished": z.object({ year: z.number().int(), slides: z.number().int() }),
+  /** Saved or shared their Wrapped card. */
+  "wrapped-shared": z.object({ year: z.number().int() }),
+  /** Admin built, published or retracted an edition. */
+  "wrapped-admin": z.object({
+    year: z.number().int(),
+    action: z.enum(["build", "publish", "retract", "verdict", "card-add", "card-remove"]),
+    stories: z.number().int().optional(),
+    targetUserId: z.string().optional(),
   }),
 
   // ── Collection ──
@@ -354,6 +368,8 @@ export const PAGE_VIEW_PAGES = [
   "profile-purchases",
   "profile-nights",
   "profile-skill",
+  "wrapped", // detail: year
+  "wrapped-group", // detail: year
   // Game shell (detail: game slug)
   "play", // the mode picker
   "play-rules",
@@ -390,6 +406,7 @@ export const PAGE_VIEW_PAGES = [
   "arrival", // detail: arrival id
   "night-invite", // detail: date key
   "onboarding", // the welcome tour, shown once to a new member
+  "wrapped-cover", // detail: year — the year-in-review greeting
   "purchase-vote-result", // LEGACY — the card was replaced by arrivals
 ] as const;
 export type PageViewPage = (typeof PAGE_VIEW_PAGES)[number];

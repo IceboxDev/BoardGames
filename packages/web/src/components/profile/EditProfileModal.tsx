@@ -286,6 +286,7 @@ export function EditProfileModal({ userId, initial, onClose }: EditProfileModalP
             <InventoryGrid
               selected={favorites}
               onToggle={(slug) => toggleSlug(favorites, setFavorites, PROFILE_FAVORITES_MAX, slug)}
+              countLabel="favorites"
             />
           </div>
         )}
@@ -300,6 +301,7 @@ export function EditProfileModal({ userId, initial, onClose }: EditProfileModalP
             <InventoryGrid
               selected={wishlist}
               onToggle={(slug) => toggleSlug(wishlist, setWishlist, PROFILE_WISHLIST_MAX, slug)}
+              countLabel="on wishlist"
             />
           </div>
         )}

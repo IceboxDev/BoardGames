@@ -24,9 +24,6 @@ export default function SetupScreen({ onStart }: { onStart: (setup: BughouseSetu
       title="Chess Bughouse"
       manifest={bughouseManifest}
       eyebrow="Solo · you + 3 AI on two boards"
-      summary={({ strategy }) =>
-        `${seat === 0 ? "Board A · White" : "Board A · Black"} · 3 × ${strategy?.label ?? ""}`
-      }
       onStart={(_n, strategy) => onStart({ strategy, seat, timeControl })}
       options={[
         {

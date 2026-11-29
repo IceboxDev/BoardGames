@@ -21,9 +21,6 @@ export default function SetupScreen({ onStart }: { onStart: (setup: GoSoloSetup)
       title="Go"
       manifest={goManifest}
       eyebrow="Solo · against the AI"
-      summary={({ strategy }) =>
-        `${color === "random" ? "Random colour" : color === "black" ? "Black" : "White"} · vs ${strategy?.label ?? ""} · ${options.size}×${options.size}${options.handicap ? ` · ${options.handicap} stones` : ""}`
-      }
       onStart={(_n, strategy) => onStart({ strategy, color, options })}
       options={[
         {

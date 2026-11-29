@@ -1,312 +1,192 @@
-import type { Action, DurakPlayerView } from "@boardgames/core/games/durak/types";
-import { useCallback, useMemo, useState } from "react";
+import type { Action, Card, DurakPlayerView } from "@boardgames/core/games/durak/types";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActionLog } from "../../../components/action-log";
-import { CardDeck } from "../../../components/CardDeck";
 import { GameScreen } from "../../../components/game-layout";
-import { PromptRow } from "../../../components/game-layout/PromptRow";
-import { type PlayerEntry, PlayerListPanel } from "../../../components/SidePanel";
 import { Button } from "../../../components/ui/Button";
-import { DEBUG_LAYOUT } from "../../../lib/debug";
-import cardBackUrl from "../assets/card-back.png";
-import { getCardSvg } from "../card-svg";
 import { mapDurakLog } from "../log-mapper";
+import { cardsShort } from "../logic/cards";
+import { inSentence, seatLabels } from "../logic/names";
+import {
+  attackFromSelection,
+  defendTargets,
+  handMode,
+  playableIds,
+  toggleCard,
+  transferFromSelection,
+  transferIds,
+} from "../logic/selection";
+import CardTracker from "./CardTracker";
 import PlayerHand from "./PlayerHand";
-import Table from "./Table";
+import DurakTable from "./table/DurakTable";
 
 interface GameBoardProps {
   view: DurakPlayerView;
   legalActions: Action[];
-  playerIndex: number;
-  isMyTurn: boolean;
+  /** Who sits where (a room's names, the AIs' labels). */
+  names: readonly (string | null)[];
+  images: readonly (string | null)[];
   isAiThinking: boolean;
   onAction: (action: Action) => void;
+}
+
+/** The seat a transfer would pass the attack to. */
+function nextDefender(view: DurakPlayerView): number {
+  const n = view.players.length;
+  for (let k = 1; k < n; k++) {
+    const seat = (view.defenderIndex + k) % n;
+    if (!view.players[seat].isOut) return seat;
+  }
+  return view.defenderIndex;
 }
 
 export default function GameBoard({
   view,
   legalActions,
-  playerIndex,
-  isMyTurn,
+  names,
+  images,
   isAiThinking,
   onAction,
 }: GameBoardProps) {
-  const [selectedCardId, setSelectedCardId] = useState<number | null>(null);
+  const [selected, setSelected] = useState<number[]>([]);
+  const labels = useMemo(() => seatLabels(view, names), [view, names]);
+  const mode = handMode(view, legalActions);
+  const playable = useMemo(() => playableIds(legalActions), [legalActions]);
 
-  const isDefending = view.phase === "defending" && isMyTurn;
+  // A new decision (or someone else's move) starts the selection over.
+  const decisionKey = `${view.phase}:${view.table.length}:${view.thrower}:${view.defenderIndex}:${view.turnCount}`;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset on every new decision
+  useEffect(() => setSelected([]), [decisionKey]);
 
-  // Can pass?
-  const canPass = legalActions.some((a) => a.type === "pass");
-  // Can take?
-  const canTake = legalActions.some((a) => a.type === "take");
-
-  // When defending: find which attack indices the selected card can defend
-  const selectedDefendTargets = useMemo(() => {
-    if (!isDefending || selectedCardId === null) return new Set<number>();
-    const targets = new Set<number>();
-    for (const a of legalActions) {
-      if (a.type === "defend" && a.cardId === selectedCardId) {
-        targets.add(a.attackIndex);
-      }
-    }
-    return targets;
-  }, [isDefending, selectedCardId, legalActions]);
-
-  const handleCardSelect = useCallback(
-    (cardId: number | null) => {
-      if (cardId === null) {
-        setSelectedCardId(null);
-        return;
-      }
-
-      if (isDefending) {
-        // In defend mode: select card, then click table slot
-        setSelectedCardId(cardId);
-        // If only one undefended card, auto-target it
-        const undefendedIndices = view.table
-          .map((p, i) => (p.defense === null ? i : -1))
-          .filter((i) => i >= 0);
-        if (undefendedIndices.length === 1) {
-          const action = legalActions.find(
-            (a) =>
-              a.type === "defend" && a.cardId === cardId && a.attackIndex === undefendedIndices[0],
-          );
-          if (action) {
-            onAction(action);
-            setSelectedCardId(null);
-            return;
-          }
-        }
-      } else {
-        // Attack / throw-in: select card (confirm via action bar)
-        setSelectedCardId((prev) => (prev === cardId ? null : cardId));
-      }
+  const send = useCallback(
+    (action: Action | null) => {
+      if (!action) return;
+      onAction(action);
+      setSelected([]);
     },
-    [isDefending, legalActions, onAction, view.table],
+    [onAction],
   );
 
-  // Can the selected card be played (attack / throw-in)?
-  const canPlaySelected =
-    !isDefending &&
-    selectedCardId !== null &&
-    legalActions.some((a) => "cardId" in a && a.cardId === selectedCardId);
+  const attack = attackFromSelection(view, legalActions, selected);
+  const transfer = transferFromSelection(view, legalActions, selected);
+  const targets = mode === "defend" ? defendTargets(legalActions, selected) : [];
+  const canTransfer = mode === "defend" && transferIds(legalActions).size > 0;
+  const transferOne = (): Action | null => {
+    if (transfer) return transfer;
+    const only = [...transferIds(legalActions)];
+    return only.length === 1 ? { type: "transfer", cardIds: only } : null;
+  };
 
-  const handleConfirmPlay = useCallback(() => {
-    if (selectedCardId === null) return;
-    const action = legalActions.find(
-      (a) => a.type !== "defend" && "cardId" in a && a.cardId === selectedCardId,
-    );
-    if (action) {
-      onAction(action);
-      setSelectedCardId(null);
-    }
-  }, [selectedCardId, legalActions, onAction]);
-
-  const handleClickUndefended = useCallback(
-    (attackIndex: number) => {
-      if (selectedCardId === null) return;
-      const action = legalActions.find(
-        (a) => a.type === "defend" && a.cardId === selectedCardId && a.attackIndex === attackIndex,
-      );
-      if (action) {
-        onAction(action);
-        setSelectedCardId(null);
+  const clickCard = (card: Card) => {
+    const next = toggleCard(view, legalActions, selected, card);
+    // Defending: a card that beats exactly one open card, and can't transfer, plays at once.
+    if (mode === "defend" && next.length === 1 && next[0] === card.id) {
+      const beats = defendTargets(legalActions, next);
+      const open = view.table.filter((p) => p.defense === null).length;
+      if (beats.length === 1 && open === 1 && !transferIds(legalActions).has(card.id)) {
+        send({ type: "defend", attackIndex: beats[0], cardId: card.id });
+        return;
       }
-    },
-    [selectedCardId, legalActions, onAction],
+    }
+    setSelected(next);
+  };
+
+  const dropCard = (card: Card, point: { x: number; y: number }) => {
+    const el = document.elementFromPoint(point.x, point.y)?.closest<HTMLElement>("[data-drop]");
+    const drop = el?.dataset.drop;
+    if (!drop) return;
+    if (drop.startsWith("beat-")) {
+      const attackIndex = Number(drop.slice(5));
+      const ok = legalActions.some(
+        (a) => a.type === "defend" && a.cardId === card.id && a.attackIndex === attackIndex,
+      );
+      if (ok) send({ type: "defend", attackIndex, cardId: card.id });
+      return;
+    }
+    if (drop === "transfer") {
+      const ids = selected.includes(card.id) ? selected : [card.id];
+      send(transferFromSelection(view, legalActions, ids));
+      return;
+    }
+    if (mode === "lead" || mode === "throw" || mode === "pile-on") {
+      const withCard = selected.includes(card.id) ? selected : [...selected, card.id];
+      send(
+        attackFromSelection(view, legalActions, withCard) ??
+          attackFromSelection(view, legalActions, [card.id]),
+      );
+    }
+  };
+
+  const throwing = mode === "throw" || mode === "pile-on";
+  const passLabel =
+    mode === "pile-on" ? `Let ${inSentence(labels[view.defenderIndex])} take` : "Done";
+  const chosen = view.hand.filter((c) => selected.includes(c.id));
+  const takeCount = view.table.reduce((n, p) => n + (p.defense ? 2 : 1), 0);
+
+  const buttons = (
+    <div className="flex items-center justify-center gap-2">
+      {attack && (
+        <Button variant="success" size="xs" onClick={() => send(attack)}>
+          {mode === "lead" ? "Attack" : "Throw in"} {cardsShort(chosen)}
+        </Button>
+      )}
+      {mode === "defend" && transfer && (
+        <Button variant="primary" size="xs" onClick={() => send(transfer)}>
+          Pass on {cardsShort(chosen)} to {labels[nextDefender(view)]}
+        </Button>
+      )}
+      {throwing && (
+        <Button variant="secondary" size="xs" onClick={() => send({ type: "pass" })}>
+          {passLabel}
+        </Button>
+      )}
+      {mode === "defend" && (
+        <Button variant="danger" size="xs" onClick={() => send({ type: "take" })}>
+          Take {takeCount} card{takeCount === 1 ? "" : "s"}
+        </Button>
+      )}
+      {selected.length > 0 && (
+        <Button variant="ghost" size="xs" onClick={() => setSelected([])}>
+          Clear
+        </Button>
+      )}
+    </div>
   );
 
   return (
     <GameScreen
-      sidebar={<ActionLog blocks={mapDurakLog(view.actionLog, view.players)} />}
-      leftSidebarLabel="Players"
-      leftSidebar={
-        <PlayerListPanel
-          turnCount={view.turnCount + 1}
-          players={view.players.map((p): PlayerEntry => {
-            const isMe = p.index === playerIndex;
-            return {
-              index: p.index,
-              label: isMe ? "You" : `AI ${p.index}`,
-              handCount: isMe ? view.hand.length : p.handCount,
-              alive: !p.isOut,
-              isActive: view.attackerIndex === p.index || view.defenderIndex === p.index,
-              role:
-                view.attackerIndex === p.index
-                  ? "attacker"
-                  : view.defenderIndex === p.index
-                    ? "defender"
-                    : undefined,
-            };
-          })}
-        />
-      }
+      background="bg-surface-950"
+      leftSidebarTitle="Card count"
+      leftSidebarLabel="Cards"
+      leftSidebar={<CardTracker view={view} labels={labels} />}
+      sidebar={<ActionLog blocks={mapDurakLog(view.actionLog, labels)} />}
       fan={
         <PlayerHand
           hand={view.hand}
           trumpSuit={view.trumpSuit}
-          legalActions={legalActions}
-          selectedCardId={selectedCardId}
-          onSelectCard={handleCardSelect}
-          disabled={!isMyTurn}
+          playable={playable}
+          selected={selected}
+          onClick={clickCard}
+          onDrop={dropCard}
+          disabled={mode === "wait"}
         />
       }
-      fanActions={
-        canPlaySelected ? (
-          <div className="flex items-center justify-center gap-2">
-            <Button variant="success" size="xs" onClick={handleConfirmPlay}>
-              {view.phase === "throwing-in" ? "Throw In" : "Attack"}
-            </Button>
-            {canPass && (
-              <Button
-                variant="secondary"
-                size="xs"
-                onClick={() => {
-                  onAction({ type: "pass" });
-                  setSelectedCardId(null);
-                }}
-              >
-                {view.phase === "throwing-in" ? "Done" : "Pass"}
-              </Button>
-            )}
-          </div>
-        ) : isMyTurn && (canPass || canTake) ? (
-          <div className="flex items-center justify-center gap-2">
-            {canPass && (
-              <Button
-                variant="secondary"
-                size="xs"
-                onClick={() => {
-                  onAction({ type: "pass" });
-                  setSelectedCardId(null);
-                }}
-              >
-                {view.phase === "throwing-in" ? "Done" : "Pass"}
-              </Button>
-            )}
-            {canTake && (
-              <Button
-                variant="danger"
-                size="xs"
-                onClick={() => {
-                  onAction({ type: "take" });
-                  setSelectedCardId(null);
-                }}
-              >
-                Take Cards
-              </Button>
-            )}
-          </div>
-        ) : (
-          <PromptRow
-            title={isMyTurn ? "Your turn" : isAiThinking ? "AI" : "Opponent"}
-            tone={isMyTurn ? "active" : "waiting"}
-            pulse={isAiThinking || !isMyTurn}
-            message={
-              isAiThinking
-                ? "Thinking..."
-                : !isMyTurn
-                  ? view.phase === "attacking"
-                    ? "Attacking..."
-                    : view.phase === "defending"
-                      ? "Defending..."
-                      : view.phase === "throwing-in"
-                        ? "Adding cards..."
-                        : "Waiting..."
-                  : view.phase === "defending"
-                    ? "Select a card, then click the attack to beat"
-                    : "Play a card to attack"
-            }
-          />
-        )
-      }
+      fanActions={mode === "wait" ? null : buttons}
     >
-      <div className="flex min-h-0 flex-1 gap-3">
-        {/* Main board column */}
-        <div
-          className={`flex min-h-0 flex-1 flex-col gap-2${DEBUG_LAYOUT ? " border-2 border-dashed border-orange-400/40" : ""}`}
-        >
-          {/* Table — fills available space */}
-          <div className="flex min-h-0 flex-1 items-center justify-center">
-            <Table
-              table={view.table}
-              trumpSuit={view.trumpSuit}
-              isDefending={isDefending && selectedCardId !== null}
-              onClickUndefended={
-                isDefending && selectedCardId !== null && selectedDefendTargets.size > 0
-                  ? handleClickUndefended
-                  : undefined
-              }
-            />
-          </div>
-        </div>
-
-        {/* Deck column */}
-        <div
-          className={`flex w-36 shrink-0 flex-col items-center justify-center gap-6${DEBUG_LAYOUT ? " border-2 border-dashed border-purple-400/40" : ""}`}
-        >
-          <div className="flex flex-col items-center gap-1">
-            <span className="text-3xs font-bold uppercase tracking-widest text-fg-muted">Draw</span>
-            <CardDeck
-              count={view.drawPileCount}
-              size="lg"
-              renderBack={(cls) => (
-                <div className={`${cls} overflow-hidden`}>
-                  <img
-                    src={cardBackUrl}
-                    alt=""
-                    className="h-full w-full object-cover"
-                    draggable={false}
-                  />
-                </div>
-              )}
-              trump={{
-                render: (cls) => (
-                  <div className={`${cls} overflow-hidden bg-white px-[4%]`}>
-                    <img
-                      src={getCardSvg(view.trumpCard.rank, view.trumpCard.suit)}
-                      alt="Trump card"
-                      className="h-full w-full object-fill"
-                      draggable={false}
-                    />
-                  </div>
-                ),
-              }}
-            />
-          </div>
-          <div className="flex flex-col items-center gap-1">
-            <span className="text-3xs font-bold uppercase tracking-widest text-fg-muted">
-              Discard
-            </span>
-            <CardDeck
-              count={view.discardPileCount}
-              size="lg"
-              renderBack={(cls) => (
-                <div className={`${cls} overflow-hidden`}>
-                  <img
-                    src={cardBackUrl}
-                    alt=""
-                    className="h-full w-full object-cover"
-                    draggable={false}
-                  />
-                </div>
-              )}
-              renderTop={
-                view.topDiscardCard
-                  ? ((topCard) => (cls: string) => (
-                      <div className={`${cls} overflow-hidden bg-white px-[4%]`}>
-                        <img
-                          src={getCardSvg(topCard.rank, topCard.suit)}
-                          alt="Top discard"
-                          className="h-full w-full object-fill"
-                          draggable={false}
-                        />
-                      </div>
-                    ))(view.topDiscardCard)
-                  : undefined
-              }
-            />
-          </div>
-        </div>
+      <div className="flex min-h-0 flex-1 flex-col">
+        <DurakTable
+          view={view}
+          labels={labels}
+          images={images}
+          isAiThinking={isAiThinking}
+          targets={targets}
+          onTarget={(attackIndex) => {
+            if (selected.length === 1) {
+              send({ type: "defend", attackIndex, cardId: selected[0] });
+            }
+          }}
+          transferTo={canTransfer ? labels[nextDefender(view)] : null}
+          onTransfer={() => send(transferOne())}
+        />
       </div>
     </GameScreen>
   );

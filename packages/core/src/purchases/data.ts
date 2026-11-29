@@ -1921,6 +1921,19 @@ export const PURCHASES: readonly PurchaseRecord[] = [
         sourceUrl:
           "https://www.kickstarter.com/projects/thunderworks/stonespine-architects-invasion-expansion/posts/4841186",
       },
+      {
+        id: "stonespine-architects-invasion-e03",
+        occurredOn: "2026-11-23",
+        type: "campaign-update",
+        title: "Mass production nearly done — freight planning next",
+        details:
+          "The factory expects to finish mass production within a few weeks; assembly follows " +
+          "in December, shipping to fulfilment hubs Jan–Feb and delivery to backers in March " +
+          "2027, unchanged. Retail moved from April to May 2027 so backers get theirs first. " +
+          "Add-ons close Dec 1; address changes are open until Feb 1, 2027.",
+        sourceUrl:
+          "https://www.kickstarter.com/projects/thunderworks/stonespine-architects-invasion-expansion/posts/4868472",
+      },
     ],
   },
   {

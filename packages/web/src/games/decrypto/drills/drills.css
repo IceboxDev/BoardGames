@@ -1,0 +1,8 @@
+/* Intercept drills: the clues are printed in the desk's teletype face. */
+@import "@fontsource/courier-prime/400.css";
+@import "@fontsource/courier-prime/700.css";
+
+.drill-type {
+  font-family: "Courier Prime", var(--font-mono);
+  overflow-wrap: anywhere;
+}

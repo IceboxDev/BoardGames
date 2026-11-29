@@ -1,6 +1,7 @@
 import type { RevealedClueView, Team } from "@boardgames/core/games/decrypto/types";
 import { MAX_NOTE_LENGTH } from "@boardgames/core/games/decrypto/types";
 import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Drawer } from "../../../../components/ui";
 
 // A team's code screen: four numbered windows (the keywords behind red film,
 // or sealed for the enemy's) and, hanging under each window, its teletype
@@ -22,15 +23,17 @@ interface CodeScreenProps {
   lit: readonly boolean[];
   /** Per window, a small tag ("1st") — the encryptor's order. */
   badges?: readonly (string | null)[] | null;
-  /** First round whose tape line is still blank. */
-  fromRound: number;
-  maxRounds: number;
+  /** Kept for callers; the tapes now size themselves to the revealed rounds. */
+  fromRound?: number;
+  maxRounds?: number;
   hidden?: boolean;
   /** The team's pencilled guesses at these (sealed) keywords, editable when `onNote` is set. */
   notes?: readonly string[];
   onNote?: (digit: 1 | 2 | 3 | 4, text: string) => void;
   /** Why the notes can't be written right now (the encryptor's lockout). */
   notesLocked?: string | null;
+  /** Nothing else to do (the AI is thinking): light the note fields up as an invitation. */
+  invite?: boolean;
 }
 
 /**
@@ -86,14 +89,6 @@ const MAX_NOTE = MAX_NOTE_LENGTH;
 
 const NO_FRESH: ReadonlySet<string> = new Set();
 
-/**
- * The clue's longest word, in characters. The tape's type is monospaced, so
- * CSS can size a line to fit its longest word whole: lines wrap only between
- * words, never mid-word (no "Corporatio-n").
- */
-function longestWord(clue: string): number {
-  return Math.max(1, ...clue.split(/\s+/).map((w) => [...w].length));
-}
 const lineKey = (e: RevealedClueView) => `${e.round}-${e.clue}`;
 
 /**
@@ -122,44 +117,112 @@ function useFreshLines(entries: readonly RevealedClueView[]): ReadonlySet<string
   return fresh;
 }
 
-function Tape({
-  entries,
-  fromRound,
-  maxRounds,
+/**
+ * The four tapes as one grid, a row per revealed round: a round's clues sit
+ * side by side whatever keyword they went to (the rulebook's note sheet), the
+ * text wraps at a readable size, and the grid scrolls inside the desk's fixed
+ * box (newest round in view) — the desk never moves. Tapping a tape opens
+ * its whole list.
+ */
+function Tapes({
+  tapes,
+  onOpen,
 }: {
-  entries: readonly RevealedClueView[];
-  fromRound: number;
-  maxRounds: number;
+  tapes: readonly (readonly RevealedClueView[])[];
+  onOpen: (index: number) => void;
 }) {
-  const fresh = useFreshLines(entries);
-  const blanks: number[] = [];
-  for (let r = fromRound; r <= maxRounds; r++) blanks.push(r);
+  const all = tapes.flat();
+  const fresh = useFreshLines(all);
+  const rows = Math.max(1, ...all.map((e) => e.round));
+  const scroller = useRef<HTMLDivElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new round scrolls into view
+  useEffect(() => {
+    const el = scroller.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [rows, all.length]);
   return (
-    <div className="dc-tape" style={{ "--dc-rows": maxRounds } as CSSProperties}>
-      <div className="dc-tape-paper">
-        {entries.map((e) => {
-          const key = lineKey(e);
-          return (
-            <div
-              key={key}
-              className={`dc-tape-line${fresh.has(key) ? " fresh" : ""}`}
-              title={`Round ${e.round}`}
-              style={{ "--dc-long": longestWord(e.clue) } as CSSProperties}
-            >
-              <span className="rd">{e.round}</span>
-              <span className="cl">{e.clue}</span>
-            </div>
-          );
-        })}
-        {blanks.map((r) => (
-          <div key={`blank-${r}`} className="dc-tape-line blank" aria-hidden>
-            <span className="rd">{r}</span>
-            <span className="cl" />
-          </div>
+    <div className="dc-tapes" ref={scroller}>
+      <div
+        className="dc-tapes-grid"
+        style={{ gridTemplateRows: `repeat(${rows}, auto) 1fr` } as CSSProperties}
+      >
+        {[0, 1, 2, 3].map((i) => (
+          // biome-ignore lint/correctness/noRestrictedElements: the paper tape itself opens its full list, a game piece
+          <button
+            key={`paper-${i}`}
+            type="button"
+            className="dc-tape-col"
+            style={{ gridColumn: i + 2 }}
+            aria-label={`Every clue for keyword ${i + 1}`}
+            onClick={() => onOpen(i)}
+          />
         ))}
+        {Array.from({ length: rows }, (_, r) => (
+          <span
+            // biome-ignore lint/suspicious/noArrayIndexKey: a round's place is its number
+            key={`round-${r}`}
+            className="dc-tape-rd"
+            style={{ gridRow: r + 1 }}
+            aria-hidden
+          >
+            {r + 1}
+          </span>
+        ))}
+        {[0, 1, 2, 3].flatMap((i) =>
+          Array.from({ length: rows }, (_, r) => {
+            const round = r + 1;
+            const e = (tapes[i] ?? []).find((x) => x.round === round);
+            return (
+              <div
+                key={`${i}-${round}`}
+                className={`dc-tape-line${e ? "" : " blank"}${e && fresh.has(lineKey(e)) ? " fresh" : ""}`}
+                style={{ gridColumn: i + 2, gridRow: round }}
+                title={e ? `Round ${round}: ${e.clue}` : undefined}
+              >
+                <span className="cl">{e?.clue ?? ""}</span>
+              </div>
+            );
+          }),
+        )}
       </div>
-      <div className="dc-tape-foot" aria-hidden />
     </div>
+  );
+}
+
+/** One keyword's whole tape, large — what a phone's narrow tape can't show at a glance. */
+function TapeSheet({
+  digit,
+  word,
+  note,
+  entries,
+  onClose,
+}: {
+  digit: number;
+  word: string | null;
+  note: string | null;
+  entries: readonly RevealedClueView[];
+  onClose: () => void;
+}) {
+  return (
+    <Drawer
+      side="bottom"
+      onClose={onClose}
+      eyebrow={`Keyword ${digit}`}
+      title={word ?? (note ? `Your guess: ${note}` : "Their sealed keyword")}
+    >
+      {entries.length === 0 ? (
+        <p className="text-sm text-fg-muted">No clue has been revealed for this keyword yet.</p>
+      ) : (
+        <ol className="flex flex-col gap-2">
+          {entries.map((e) => (
+            <li key={lineKey(e)} className="flex items-baseline gap-3">
+              <span className="w-16 shrink-0 text-xs text-fg-muted">Round {e.round}</span>
+              <span className="text-lg text-fg-strong">{e.clue}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </Drawer>
   );
 }
 
@@ -171,16 +234,16 @@ export function CodeScreen({
   tapes,
   lit,
   badges,
-  fromRound,
-  maxRounds,
   hidden,
   notes,
   onNote,
   notesLocked = null,
+  invite = false,
 }: CodeScreenProps) {
+  const [openTape, setOpenTape] = useState<number | null>(null);
   return (
     <section
-      className={`dc-screen ${team === 0 ? "w" : "b"}${hidden ? " hidden" : ""}`}
+      className={`dc-screen ${team === 0 ? "w" : "b"}${hidden ? " hidden" : ""}${invite && onNote && !notesLocked ? " invite" : ""}`}
       aria-label={label}
     >
       <div className="dc-screen-body">
@@ -214,11 +277,16 @@ export function CodeScreen({
           ))}
         </div>
       </div>
-      <div className="dc-tapes">
-        {[0, 1, 2, 3].map((i) => (
-          <Tape key={i} entries={tapes[i] ?? []} fromRound={fromRound} maxRounds={maxRounds} />
-        ))}
-      </div>
+      <Tapes tapes={tapes} onOpen={setOpenTape} />
+      {openTape !== null && (
+        <TapeSheet
+          digit={openTape + 1}
+          word={words?.[openTape] ?? null}
+          note={notes?.[openTape] || null}
+          entries={tapes[openTape] ?? []}
+          onClose={() => setOpenTape(null)}
+        />
+      )}
     </section>
   );
 }

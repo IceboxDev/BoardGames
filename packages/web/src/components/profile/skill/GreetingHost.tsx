@@ -39,6 +39,8 @@ import {
 import { PurchaseVoteReminderModal } from "../../purchase-vote/PurchaseVoteGreetingCards.tsx";
 import { PurchaseVoteModal } from "../../purchase-vote/PurchaseVoteModal.tsx";
 import { Select } from "../../ui/Select.tsx";
+import { WrappedExperience } from "../../wrapped/WrappedExperience.tsx";
+import { WrappedGreeting } from "../../wrapped/WrappedGreeting.tsx";
 import { ackBody, greetingKey, greetingView } from "./greeting-ack.ts";
 import { SkillIntroModalView } from "./SkillIntroModal.tsx";
 import { SpotlightModalView } from "./SpotlightModal.tsx";
@@ -60,6 +62,9 @@ export default function GreetingHost({ userId }: { userId: string }) {
   const [voteOpenedBy, setVoteOpenedBy] = useState<GreetingKind | null>(null);
   const voteOpen = voteOpenedBy !== null;
   const pinnedVotes = useRef(new Map<string, PurchaseVoteAnnounceGreeting>());
+  // A Wrapped story the member started from its greeting. Owned here so the
+  // ack (and the refetch it causes) can't unmount the story mid-play.
+  const [wrappedYear, setWrappedYear] = useState<number | null>(null);
 
   const greetingQuery = useQuery({
     queryKey: qk.greetings(),
@@ -70,7 +75,9 @@ export default function GreetingHost({ userId }: { userId: string }) {
   });
   const served = greetingQuery.data?.greeting ?? null;
   const greeting =
-    served !== null && !dismissed.has(greetingKey(served)) && !voteOpen ? served : null;
+    served !== null && !dismissed.has(greetingKey(served)) && !voteOpen && wrappedYear === null
+      ? served
+      : null;
   const show = greeting !== null;
 
   // Activity beacon: a greeting actually rendering is a real "view" — mirrors
@@ -126,6 +133,9 @@ export default function GreetingHost({ userId }: { userId: string }) {
       <PurchaseVoteModal onClose={() => setVoteOpenedBy(null)} via={greetingVia(voteOpenedBy)} />
     );
   }
+  if (wrappedYear !== null) {
+    return <WrappedExperience year={wrappedYear} onClose={() => setWrappedYear(null)} />;
+  }
   if (!greeting) return null;
 
   const accentHex = profileQuery.data?.profile.accentHex;
@@ -156,6 +166,22 @@ export default function GreetingHost({ userId }: { userId: string }) {
           finish("finished", reached);
           navigate("/offline?edit=1", { state: activityNavState(greetingVia("onboarding")) });
         }}
+      />
+    );
+  }
+
+  if (greeting.kind === "wrapped") {
+    return (
+      <WrappedGreeting
+        year={greeting.year}
+        firstName={user?.name?.split(" ")[0] || null}
+        onStart={() => {
+          dismiss(greetingKey(greeting));
+          ackMutation.mutate(ackBody(greeting, "cta"));
+          setWrappedYear(greeting.year);
+        }}
+        onLater={close("later")}
+        onDone={() => setWrappedYear(null)}
       />
     );
   }

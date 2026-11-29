@@ -22,6 +22,7 @@ const SHORT: Readonly<Record<GreetingKind, string>> = {
   arrival: "the arrivals announcement",
   "night-invite": "the private-night invitation",
   onboarding: "the welcome tour",
+  wrapped: "their Wrapped",
 };
 
 /** "the group spotlight about Melanie" — as specific as the row allows. */
@@ -72,6 +73,8 @@ export function ctaFallbackDestination(
       return undefined;
     case "onboarding":
       return "the calendar";
+    case "wrapped":
+      return "their year in review";
   }
 }
 
@@ -84,6 +87,7 @@ export const GREETING_SHOWN_PAGE: Readonly<Record<GreetingKind, PageViewPage>> =
   arrival: "arrival",
   "night-invite": "night-invite",
   onboarding: "onboarding",
+  wrapped: "wrapped-cover",
 };
 
 /** The greeting a "shown" page view is about, if it is one. */

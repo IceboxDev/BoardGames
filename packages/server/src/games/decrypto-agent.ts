@@ -2,6 +2,7 @@ import type {
   DecryptoAiAgent,
   EncryptInput,
   GuessInput,
+  NameKeywordsInput,
 } from "@boardgames/core/games/decrypto/ai/agent";
 import { fallbackClues, fallbackGuess } from "@boardgames/core/games/decrypto/ai/fallback";
 import {
@@ -17,6 +18,7 @@ import {
 } from "@boardgames/core/games/decrypto/notes";
 import { checkClueLegality, isValidCode } from "@boardgames/core/games/decrypto/rules";
 import type { Code } from "@boardgames/core/games/decrypto/types";
+import { z } from "zod";
 import { type AiRole, causeChain, structuredGenerate, tierModel } from "../lib/ai";
 import { mastermindEncryptNoted, mastermindGuessNoted } from "./decrypto-mastermind";
 import {
@@ -250,6 +252,51 @@ export async function guessAs(tier: string, input: GuessInput): Promise<Code> {
 }
 
 // ---------------------------------------------------------------------------
+// The keyword tiebreak
+// ---------------------------------------------------------------------------
+
+const NAME_KEYWORDS_JSON_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["keywords"],
+  properties: {
+    keywords: {
+      type: "array",
+      minItems: 4,
+      maxItems: 4,
+      items: { type: "string" },
+      description: "Your single best word for each of the rival's keywords 1–4, in order.",
+    },
+  },
+} as const;
+
+const RawNameKeywordsSchema = z.object({ keywords: z.array(z.string()).min(1).max(4) });
+
+/** The rulebook's last tiebreak: name the rival's four keywords from their clues. */
+export async function nameKeywords(input: NameKeywordsInput): Promise<string[]> {
+  const columns = [1, 2, 3, 4].map((digit) => {
+    const clues = input.rivalRevealedClues
+      .filter((c) => c.digit === digit)
+      .map((c) => `"${c.clue}" (round ${c.round})`);
+    const read = input.columnReads[digit - 1];
+    return `Keyword ${digit}: ${clues.length ? clues.join(", ") : "no clues revealed"}${read ? ` — your earlier read: ${read}` : ""}`;
+  });
+  const raw = await structuredGenerate({
+    feature: "decrypto",
+    label: "decrypto-keywords",
+    modelOverride: modelForTier(input.model),
+    system:
+      "You play Decrypto. The game is tied on points, so each team must name the opposing team's four secret keywords. Each keyword is a single common noun (e.g. OCEAN, TIGER, CANDLE). Every clue below was given for the keyword with that number. Name the one word you think each keyword most likely is — a single word, not a description.",
+    user: columns.join("\n"),
+    schemaName: "decrypto_keywords",
+    jsonSchema: NAME_KEYWORDS_JSON_SCHEMA,
+    budgetMs: GUESS_BUDGET_MS,
+    reasoningEffort: "low",
+  });
+  return RawNameKeywordsSchema.parse(raw).keywords;
+}
+
+// ---------------------------------------------------------------------------
 // The agent
 // ---------------------------------------------------------------------------
 
@@ -284,5 +331,9 @@ export const openAiDecryptoAgent = {
       const code = fallbackGuess(input);
       return { code, note: standInGuessNote(input.purpose, code) };
     }
+  },
+
+  async nameKeywords(input): Promise<string[]> {
+    return nameKeywords(input);
   },
 } satisfies DecryptoAiAgent;

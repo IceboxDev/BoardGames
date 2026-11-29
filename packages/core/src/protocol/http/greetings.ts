@@ -79,8 +79,20 @@ export type AppArrivalGreeting = z.infer<typeof AppArrivalGreetingSchema>;
 export const OnboardingGreetingSchema = z.object({ kind: z.literal("onboarding") });
 export type OnboardingGreeting = z.infer<typeof OnboardingGreetingSchema>;
 
+/**
+ * "Your year in review is here": a published Wrapped edition the viewer has a
+ * story in and hasn't opened. Its cover asks to start; "Later" brings it back
+ * on the next visit, up to three times — after that it waits on the profile.
+ */
+export const WrappedGreetingSchema = z.object({
+  kind: z.literal("wrapped"),
+  year: z.number().int().min(2000).max(2100),
+});
+export type WrappedGreeting = z.infer<typeof WrappedGreetingSchema>;
+
 export const AppGreetingSchema = z.discriminatedUnion("kind", [
   OnboardingGreetingSchema,
+  WrappedGreetingSchema,
   ...GreetingSchema.options,
   PurchaseVoteAnnounceGreetingSchema,
   NightInviteGreetingSchema,
@@ -131,6 +143,11 @@ export const AppGreetingAckBodySchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("night-invite"),
     date: NightKeySchema,
+    action: GreetingAckActionSchema,
+  }),
+  z.object({
+    kind: z.literal("wrapped"),
+    year: z.number().int().min(2000).max(2100),
     action: GreetingAckActionSchema,
   }),
 ]);

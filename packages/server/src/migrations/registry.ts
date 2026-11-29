@@ -76,6 +76,7 @@ import { duetCampaigns } from "./0068-duet-campaigns.ts";
 import { siteHibernation } from "./0069-site-hibernation.ts";
 import { nonDrinker } from "./0070-non-drinker.ts";
 import { adminMemberNotes } from "./0071-admin-member-notes.ts";
+import { wrapped } from "./0072-wrapped.ts";
 import type { Migration } from "./types.ts";
 
 export const migrations: readonly Migration[] = [
@@ -150,6 +151,7 @@ export const migrations: readonly Migration[] = [
   siteHibernation,
   nonDrinker,
   adminMemberNotes,
+  wrapped,
 ];
 
 /**

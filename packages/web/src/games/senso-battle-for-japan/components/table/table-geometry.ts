@@ -10,21 +10,27 @@
 //
 // Components import from this file and never inline a number.
 
-import type { BoardRect } from "../../../../components/board";
+import {
+  feltPoint,
+  feltRadius,
+  type OvalTable,
+  outwardNormal,
+  type PlatePosition,
+  type Point,
+  platePositions,
+  rectAround,
+  relativeSeat,
+  ringPoint,
+  type Size,
+  seatAngle,
+} from "../../../../components/card-table";
 import type { MapOrientation } from "../board/geometry";
 
 export type TableOrientation = MapOrientation;
 
-export interface Point {
-  x: number;
-  y: number;
-}
-export interface Size {
-  w: number;
-  h: number;
-}
+export type { Point, Size };
 
-export interface TableLayout {
+export interface TableLayout extends OvalTable {
   orientation: TableOrientation;
   canvas: Size;
   /** CSS aspect-ratio string for the width-fit wrapper. */
@@ -126,85 +132,16 @@ export const TABLE_LAYOUTS: Record<TableOrientation, TableLayout> = {
   portrait: PORTRAIT,
 };
 
-export interface SeatPosition {
-  /** Position around the table, 0 = the anchor seat at the bottom. */
-  k: number;
-  /** Screen-space angle in degrees (y down): 90 = bottom, increasing clockwise. */
-  angle: number;
-  plate: Point;
+export interface SeatPosition extends PlatePosition {
   slot: Point;
 }
 
-/** Where `seat` sits relative to `me` (a spectator, `me === -1`, watches from seat 0). */
-export function relativeSeat(seat: number, me: number, n: number): number {
-  const anchor = me >= 0 ? me : 0;
-  return (((seat - anchor) % n) + n) % n;
-}
-
-/** The anchor at 90° (bottom), then evenly clockwise. */
-export function seatAngle(k: number, n: number): number {
-  return (90 + (k * 360) / n) % 360;
-}
-
-const rad = (deg: number) => (deg * Math.PI) / 180;
-
-/** The point on the cloth's edge at `angle`. */
-export function feltPoint(layout: TableLayout, angle: number): Point {
-  return {
-    x: layout.centre.x + layout.felt.rx * Math.cos(rad(angle)),
-    y: layout.centre.y + layout.felt.ry * Math.sin(rad(angle)),
-  };
-}
-
-/** The unit normal pointing out of the cloth at `angle`. */
-export function outwardNormal(layout: TableLayout, angle: number): Point {
-  const nx = Math.cos(rad(angle)) / layout.felt.rx;
-  const ny = Math.sin(rad(angle)) / layout.felt.ry;
-  const len = Math.hypot(nx, ny);
-  return { x: nx / len, y: ny / len };
-}
-
-/**
- * One position per seat. The slot sits on the slot ring at the seat's angle.
- * The plate sits outside the cloth: the cloth-edge point pushed along the
- * outward normal by the plate's support distance, so whatever the angle the
- * whole plate lies beyond the tangent line — a plain plate ring would cut
- * into the cloth on the diagonal seats of a five-player table.
- */
+/** One position per seat: the shared plate ring, plus a slot on the slot ring at the seat's angle. */
 export function seatPositions(layout: TableLayout, n: number): SeatPosition[] {
-  const out: SeatPosition[] = [];
-  for (let k = 0; k < n; k++) {
-    const angle = seatAngle(k, n);
-    const edge = feltPoint(layout, angle);
-    const normal = outwardNormal(layout, angle);
-    const support =
-      (layout.plate.w / 2) * Math.abs(normal.x) +
-      (layout.plate.h / 2) * Math.abs(normal.y) +
-      layout.platePad;
-    out.push({
-      k,
-      angle,
-      plate: {
-        x: Math.round(edge.x + normal.x * support),
-        y: Math.round(edge.y + normal.y * support),
-      },
-      slot: {
-        x: Math.round(layout.centre.x + layout.slotRing.rx * Math.cos(rad(angle))),
-        y: Math.round(layout.centre.y + layout.slotRing.ry * Math.sin(rad(angle))),
-      },
-    });
-  }
-  return out;
+  return platePositions(layout, n).map((p) => ({
+    ...p,
+    slot: ringPoint(layout, layout.slotRing, p.angle),
+  }));
 }
 
-/** The rect of size `size` centred on `centre`. */
-export function rectAround(centre: Point, size: Size): BoardRect {
-  return { x: centre.x - size.w / 2, y: centre.y - size.h / 2, w: size.w, h: size.h };
-}
-
-/** Normalised ellipse radius of a point: < 1 inside the cloth, > 1 outside. */
-export function feltRadius(layout: TableLayout, p: Point): number {
-  const dx = (p.x - layout.centre.x) / layout.felt.rx;
-  const dy = (p.y - layout.centre.y) / layout.felt.ry;
-  return Math.hypot(dx, dy);
-}
+export { feltPoint, feltRadius, outwardNormal, rectAround, relativeSeat, seatAngle };

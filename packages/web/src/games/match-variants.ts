@@ -436,6 +436,25 @@ const VARIANTS: Record<string, GameVariantConfig> = {
   // (or leave blank for the default ruleset).
   // Trivial Pursuit: which box (edition) and which language the cards were in.
   // Classic + English first, so a fresh match defaults to "Classic · English".
+  // Durak's two table rules: who may throw cards in on an attack, and whether
+  // a defender may pass the attack on with a card of the same rank
+  // (Perevodnoy) or must beat or take (Podkidnoy). Stored as one scenario,
+  // "Everyone throws in · No passing".
+  durak: {
+    label: "Throw-ins",
+    mode: "single",
+    options: [
+      { value: "Everyone throws in", label: "Everyone can throw in" },
+      { value: "Neighbours throw in", label: "Only the defender's neighbours" },
+    ],
+    secondary: {
+      label: "Passing the attack",
+      options: [
+        { value: "No passing", label: "No passing (Podkidnoy)" },
+        { value: "Passing", label: "Same rank passes it on (Perevodnoy)" },
+      ],
+    },
+  },
   "trivial-pursuit": {
     label: "Edition",
     mode: "single",

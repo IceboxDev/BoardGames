@@ -56,7 +56,8 @@ describe("admin outstanding overview", () => {
        VALUES (?, ?, ?, 0, '2020-01-01', '2020-01-01', ?, 0, ?)`,
       [id, `Name ${id}`, `${id}@example.com`, role, onlineMode],
     );
-    // Everyone has declared a collection unless a test removes it.
+    // Everyone has a picture and has declared a collection unless a test removes it.
+    await exec(`UPDATE "user" SET image = '/avatars/x.webp' WHERE id = ?`, [id]);
     await exec("INSERT INTO user_inventory (user_id, game_slugs_json) VALUES (?, '[\"azul\"]')", [
       id,
     ]);
@@ -214,6 +215,17 @@ describe("admin outstanding overview", () => {
     expect(members.auto?.items.map((i) => i.kind)).toEqual(["purchase-vote", "collection"]);
     expect(members[ADMIN]?.items).toEqual([]);
     expect(members.online?.items).toEqual([]);
+  });
+
+  it("asks everyone without a profile picture for one, online-only members included", async () => {
+    await addUser("online", "user", "online");
+    await exec(`UPDATE "user" SET image = NULL WHERE id IN ('auto', 'online')`);
+    await exec(`UPDATE "user" SET image = '  ' WHERE id = 'manual'`);
+
+    const members = await overview();
+    expect(members.auto?.items).toEqual([{ kind: "avatar" }]);
+    expect(members.online?.items).toEqual([{ kind: "avatar" }]);
+    expect(members.manual?.items).toEqual([{ kind: "avatar" }]);
   });
 
   it("creates, edits, ticks and deletes notes, and counts the open ones", async () => {

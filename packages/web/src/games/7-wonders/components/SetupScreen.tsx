@@ -16,9 +16,6 @@ export default function SetupScreen({ onStart }: SetupScreenProps) {
     <PvAISetupScreen
       title="7 Wonders"
       manifest={sevenWondersManifest}
-      summary={({ playerCount, strategy }) =>
-        `${playerCount} players · ${playerCount - 1} × ${strategy?.label ?? ""}${edifice ? " · Edifice" : ""}`
-      }
       onStart={(playerCount, strategy) => onStart({ playerCount, strategy, edifice })}
       options={[
         {

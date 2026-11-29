@@ -193,6 +193,7 @@ export function DialRow({
   editable,
   setActive,
   onPick,
+  touch = false,
 }: {
   view: DecryptoPlayerView;
   tx: TransmissionView;
@@ -201,6 +202,8 @@ export function DialRow({
   editable: boolean;
   setActive: (slot: number) => void;
   onPick: (slot: 0 | 1 | 2, digit: Digit) => void;
+  /** A touch screen: no keys to press, so the hint says tap. */
+  touch?: boolean;
 }) {
   const resolved = tx.resolved;
   const mine = tx.team === view.team;
@@ -242,7 +245,7 @@ export function DialRow({
     }
     return (
       <div className="dc-cap dim">
-        {editable ? (active === slot ? "Press 1–4" : "Set a digit") : "?"}
+        {editable ? (touch ? "Tap a digit" : active === slot ? "Press 1–4" : "Set a digit") : "?"}
       </div>
     );
   };
@@ -390,6 +393,20 @@ export function TypingSheet({
         ) : (
           <span className="dc-ty-hint">Enter moves down a line · Enter on the last transmits</span>
         )}
+        <details className="dc-ty-rules">
+          <summary>Clue rules</summary>
+          <ul>
+            <li>
+              Any word or phrase, up to {MAX_CLUE_LENGTH} letters — but never your keyword itself.
+            </li>
+            <li>Never reuse a clue your team has already given.</li>
+            <li>
+              Not allowed: the keyword translated or spelled differently, a rhyme or sound of it,
+              its number, or anything about its letters.
+            </li>
+            <li>Every clue is public once sent: the rivals collect them, keyword by keyword.</li>
+          </ul>
+        </details>
       </div>
     </form>
   );
@@ -414,5 +431,114 @@ export function StatusLamps({ rows }: { rows: readonly LampRow[] }) {
         </div>
       ))}
     </div>
+  );
+}
+
+/**
+ * An AI teammate's read of the clues, asked for by the person deciding: its
+ * code and a reason per clue, with "Use it" to set the dials. It is advice —
+ * the person still transmits.
+ */
+export function AdviceCard({
+  name,
+  advice,
+  clues,
+  onUse,
+}: {
+  name: string;
+  advice: { code: readonly number[] | null; note: { picks: { why: string | null }[] } | null };
+  clues: readonly string[] | null;
+  onUse: (() => void) | null;
+}) {
+  if (!advice.code) {
+    return (
+      <div className="dc-last dc-advice" aria-live="polite">
+        <span className="dc-engr">{name}'s read</span>
+        <span>Thinking it over…</span>
+      </div>
+    );
+  }
+  return (
+    <div className="dc-last dc-advice" aria-live="polite">
+      <span className="dc-engr">{name}'s read</span>
+      <div className="dc-last-top">{fmtCode(advice.code)}</div>
+      <ul className="dc-advice-why">
+        {advice.code.map((d, i) => {
+          const why = advice.note?.picks[i]?.why;
+          return (
+            // biome-ignore lint/suspicious/noArrayIndexKey: one line per clue, in code order
+            <li key={i} title={why ?? undefined}>
+              <b>{d}</b> {clues?.[i] ?? ""}
+              {why ? <span> — {why}</span> : null}
+            </li>
+          );
+        })}
+      </ul>
+      {onUse && (
+        // biome-ignore lint/correctness/noRestrictedElements: a small brass key on the desk's card, a game piece
+        <button type="button" className="dc-advice-use" onClick={onUse}>
+          Set the dials to it
+        </button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The keyword tiebreak: four lines for the rival's keywords, pre-filled from
+ * the team's pencilled guesses. The transmit key submits this form by its id.
+ */
+export function TiebreakSheet({
+  formId,
+  prefill,
+  sent,
+  onSubmit,
+}: {
+  formId: string;
+  prefill: readonly string[];
+  sent: readonly string[] | null;
+  onSubmit: (words: [string, string, string, string]) => void;
+}) {
+  const [words, setWords] = useState<string[]>(() => [0, 1, 2, 3].map((i) => prefill[i] ?? ""));
+  return (
+    <form
+      id={formId}
+      className="dc-typer"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!sent) onSubmit(words.map((w) => w.trim()) as [string, string, string, string]);
+      }}
+    >
+      {[0, 1, 2, 3].map((i) => (
+        <div key={i} className="dc-ty-line">
+          <span className="dc-ty-head">
+            <b>{i + 1}</b>their keyword
+          </span>
+          {sent ? (
+            <span className="dc-ty-in">{sent[i] || "—"}</span>
+          ) : (
+            // biome-ignore lint/correctness/noRestrictedElements: a typewriter line on the painted sheet, not a form field
+            <input
+              className="dc-ty-in"
+              value={words[i] ?? ""}
+              maxLength={40}
+              placeholder="your guess"
+              aria-label={`Their keyword ${i + 1}`}
+              autoComplete="off"
+              onChange={(e) => {
+                const next = [...words];
+                next[i] = e.target.value;
+                setWords(next);
+              }}
+            />
+          )}
+        </div>
+      ))}
+      <div className="dc-ty-foot">
+        <span className="dc-ty-hint">
+          Points are level. Name their four keywords: the team that names more wins.
+        </span>
+      </div>
+    </form>
   );
 }

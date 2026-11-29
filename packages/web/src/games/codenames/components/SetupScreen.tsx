@@ -1,5 +1,4 @@
 import { codenamesManifest } from "@boardgames/core/games/codenames/manifest";
-import { LANGUAGE_LABELS } from "@boardgames/core/games/codenames/words/index";
 import { useState } from "react";
 import { PvAISetupScreen } from "../../../components/setup";
 import { SegmentedControl } from "../../../components/ui";
@@ -17,11 +16,6 @@ const ROLE_NOTE: Record<SoloRole, string> = {
   operative: "You guess your AI spymaster's clues.",
   spymaster: "You give clues to your AI operatives.",
 };
-
-const timers = (o: TableOptions) =>
-  o.clueTimerSec || o.guessTimerSec
-    ? `clue ${o.clueTimerSec || "∞"}s · guess ${o.guessTimerSec || "∞"}s`
-    : "no timers";
 
 // Solo: you play for Red — as its spymaster (an AI operative guesses) or as
 // its operative (an AI spymaster clues for you) — against an all-AI Blue team.
@@ -41,12 +35,7 @@ export default function SetupScreen({ onStart }: { onStart: (setup: CodenamesSet
       manifest={codenamesManifest}
       playerCounts={[4]}
       eyebrow="Solo briefing · Red team"
-      fileWord="File"
-      stamp="Assigned"
       startLabel="Begin mission"
-      summary={({ strategy }) =>
-        `Red ${role} · 3 × ${strategy?.label ?? ""} · ${LANGUAGE_LABELS[options.language]} · ${timers(options)}`
-      }
       onStart={(players, modelId) => onStart({ ...options, role, players, modelId })}
       options={[
         {

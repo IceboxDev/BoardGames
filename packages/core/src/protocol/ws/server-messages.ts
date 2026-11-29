@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { GameOutcomeSchema } from "../../machines/outcome.ts";
+import { SeatRequestSchema } from "../../machines/seats.ts";
 import { GameSlugSchema } from "../common.ts";
 import { RoomSlotSchema, RoomStateSchema } from "./room.ts";
 
@@ -50,6 +51,40 @@ const GameOverSchema = z.object({
   playerView: z.unknown(),
   playerIndex: z.number().int().min(0).optional(),
   replayId: z.number().int().optional(),
+});
+
+/**
+ * A parked solo game, back on this socket (answer to `resume-session`): the
+ * whole game as it stands, so the client can land straight on the board — or
+ * on the result, when it ended while nobody was watching. `seats` and
+ * `config` are what the game was started with, so Play Again can repeat it.
+ */
+const SessionResumedSchema = z.object({
+  type: z.literal("session-resumed"),
+  sessionId: z.string(),
+  gameSlug: GameSlugSchema,
+  playerIndex: z.number().int().min(0),
+  seats: z.array(SeatRequestSchema).min(1),
+  config: z.unknown(),
+  playerView: z.unknown(),
+  legalActions: z.array(z.unknown()),
+  activePlayer: z.number().int().min(-1),
+  phase: z.string(),
+  aiThinking: z.boolean(),
+  /** Set when the game is over: what `game-over` would have said. */
+  gameOver: z
+    .object({
+      result: z.unknown(),
+      outcome: GameOutcomeSchema.nullable(),
+      replayId: z.number().int().optional(),
+    })
+    .nullable(),
+});
+
+/** Answer to `resume-session` when this member has no solo game of that slug to go back to. */
+const NoResumableSessionSchema = z.object({
+  type: z.literal("no-resumable-session"),
+  gameSlug: GameSlugSchema,
 });
 
 const ErrorSchema = z.object({
@@ -136,6 +171,8 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
   StateUpdateSchema,
   AiThinkingSchema,
   GameOverSchema,
+  SessionResumedSchema,
+  NoResumableSessionSchema,
   ErrorSchema,
   RoomCreatedSchema,
   RoomJoinedSchema,
@@ -159,6 +196,7 @@ export {
   GameOverSchema,
   GameSlugSchema,
   GameStartedSchema,
+  NoResumableSessionSchema,
   PlayerDisconnectedSchema,
   PlayerReconnectedSchema,
   PongSchema,
@@ -169,5 +207,6 @@ export {
   RoomStateSchema,
   RoomUpdatedSchema,
   SessionCreatedSchema,
+  SessionResumedSchema,
   StateUpdateSchema,
 };

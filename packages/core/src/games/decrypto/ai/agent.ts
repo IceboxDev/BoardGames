@@ -82,11 +82,22 @@ export interface NotedGuess {
   note?: unknown;
 }
 
+/** The keyword tiebreak: name the rival's four keywords from their revealed clues. */
+export interface NameKeywordsInput {
+  model: string;
+  /** The RIVAL's revealed clue↔digit history. */
+  rivalRevealedClues: RevealedClue[];
+  /** What this team's interceptions took each rival column to mean, digit order (null = no read). */
+  columnReads: (string | null)[];
+}
+
 export interface DecryptoAiAgent {
   /** A bare triple, or the triple with its note. */
   encrypt(input: EncryptInput): Promise<[string, string, string] | NotedClues>;
   /** A bare code, or the code with its note. */
   guess(input: GuessInput): Promise<Code | NotedGuess>;
+  /** Four words for the rival's keywords (digit order). Optional: the machine falls back to the column reads. */
+  nameKeywords?(input: NameKeywordsInput): Promise<string[]>;
 }
 
 /** The clues of an agent's answer, whichever shape it came in. */

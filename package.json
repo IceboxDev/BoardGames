@@ -22,6 +22,7 @@
     "lint:styles": "node scripts/lint-styles.mjs",
     "lint:tests": "node scripts/lint-tests.mjs",
     "lint:styles:baseline": "node scripts/lint-styles.mjs --check-baseline",
+    "check:briefing": "node scripts/check-briefing-geometry.mjs",
     "lint:fix": "biome check --write packages/",
     "format": "biome format --write packages/",
     "typecheck": "pnpm -r typecheck",

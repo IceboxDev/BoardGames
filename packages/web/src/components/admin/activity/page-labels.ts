@@ -31,6 +31,11 @@ const ADMIN_TAB_NAMES: Readonly<Record<string, string>> = {
 };
 
 /** A greeting card being shown: "Saw the group spotlight about Melanie". */
+/** " 2026" for a Wrapped edition's detail; nothing for anything else. */
+function yearSuffix(detail: string | undefined): string {
+  return detail && /^\d{4}$/.test(detail) ? ` ${detail}` : "";
+}
+
 function shown(page: PageViewPage): PageLabel {
   return (detail, ctx) => {
     const kind = greetingKindOfShownPage(page);
@@ -52,6 +57,8 @@ export const PAGE_LABELS: Readonly<Record<PageViewPage, PageLabel>> = {
   "profile-purchases": (id, ctx) => `Viewed ${whose(ctx, id)} purchases`,
   "profile-nights": (id, ctx) => `Viewed ${whose(ctx, id)} game nights`,
   "profile-skill": (id, ctx) => `Viewed ${whose(ctx, id)} skill page`,
+  wrapped: (year) => `Watched their Wrapped${yearSuffix(year)}`,
+  "wrapped-group": (year) => `Watched the group's Wrapped${yearSuffix(year)}`,
 
   play: (slug, ctx) => `Opened ${game(ctx, slug)}`,
   "play-rules": (slug, ctx) => `Read the ${game(ctx, slug)} rules`,
@@ -91,6 +98,7 @@ export const PAGE_LABELS: Readonly<Record<PageViewPage, PageLabel>> = {
   arrival: shown("arrival"),
   "night-invite": shown("night-invite"),
   onboarding: shown("onboarding"),
+  "wrapped-cover": shown("wrapped-cover"),
   "purchase-vote-result": () => "Saw the purchase-vote results",
 };
 

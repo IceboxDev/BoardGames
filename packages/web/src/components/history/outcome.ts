@@ -36,6 +36,7 @@ import { coopMaxScoreForSlug, isSingleWinnerFfa, isWinDrawLossFfa } from "../../
 import { isVillainousSlug } from "../../games/villainous/villains";
 import { dateKey } from "../../lib/offline-availability";
 import { isDndSlug } from "./dnd";
+import { DURAK_SLUG, describeDurakError } from "./durak-record";
 import {
   describeSensoFfaError,
   describeSensoTeamsError,
@@ -230,6 +231,7 @@ export function describeOutcomeError(
       if (gameSlug === TRIVIAL_PURSUIT_SLUG) return describeTrivialPursuitTeamsError(outcome);
       return describeGenericTeamsError(outcome);
     case "last-standing":
+      if (gameSlug === DURAK_SLUG) return describeDurakError(outcome);
       if (outcome.players.length < 2) return "Add at least two players";
       if (outcome.players.every((p) => p.eliminationOrder !== undefined))
         return "At least one player must survive";

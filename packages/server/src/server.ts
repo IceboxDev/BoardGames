@@ -68,6 +68,7 @@ import { adminSiteRoutes, siteStatusRoutes } from "./auth-routes/site.ts";
 import { skillsRoutes } from "./auth-routes/skills.ts";
 import { userAvailabilityRoutes } from "./auth-routes/user-availability.ts";
 import { userInventoryRoutes } from "./auth-routes/user-inventory.ts";
+import { adminWrappedRoutes, wrappedRoutes } from "./auth-routes/wrapped.ts";
 import { probeDb } from "./db.ts";
 import { goReviewRoutes } from "./games/go-review-routes.ts";
 import { getRegisteredSlugs } from "./games/registry.ts";
@@ -259,6 +260,7 @@ app.route("/api/admin", adminQuizReportRoutes);
 app.route("/api/admin", adminQuizDeskRoutes);
 app.route("/api/admin", adminAiCallRoutes);
 app.route("/api/admin", adminSiteRoutes);
+app.route("/api/admin", adminWrappedRoutes);
 app.route("/api/admin/calendar", adminCalendarLocksRoutes);
 app.route("/api/admin/history", adminMatchHistoryRoutes);
 app.route("/api/admin/skills", adminSkillsRoutes);
@@ -318,6 +320,15 @@ app.use("/api/greetings/*", requireAuth);
 app.route("/api/greetings", greetingsRoutes);
 app.use("/api/onboarding/*", requireAuth);
 app.route("/api/onboarding", onboardingRoutes);
+
+// Board Games Wrapped: an offline-group feature, the viewer's own story only.
+app.use(
+  "/api/wrapped/*",
+  requireAuth,
+  requireOffline,
+  rateLimit({ name: "wrapped-write", windowMs: 60_000, max: 60, skipSafeMethods: true }),
+);
+app.route("/api/wrapped", wrappedRoutes);
 
 // Arrival photos: plain requireAuth like the greeting that links to them.
 app.use("/api/arrivals/*", requireAuth);

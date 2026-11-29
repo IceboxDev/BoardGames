@@ -129,6 +129,8 @@ const router = createBrowserRouter(
         <Route path="/u/:userId/collection" lazy={page(() => import("./pages/GamesManagerPage"))} />
         <Route path="/u/:userId/nights" lazy={page(() => import("./pages/PlayerNightsPage"))} />
         <Route path="/u/:userId/skill" lazy={page(() => import("./pages/PlayerSkillPage"))} />
+        <Route path="/wrapped/:year" lazy={page(() => import("./pages/WrappedPage"))} />
+        <Route path="/wrapped/:year/group" lazy={page(() => import("./pages/WrappedPage"))} />
       </Route>
 
       {/* Online-gated branch: dashboard + per-game shell. `<Layout>` owns the
@@ -149,6 +151,12 @@ const router = createBrowserRouter(
             lazy={page(() => import("./trainers/geography/GeographyTrainer"))}
           />
           <Route path="go/review/*" lazy={page(() => import("./games/go/review/ReviewPage"))} />
+          {/* Decrypto's intercept drills: bundled data, no game session, so they
+              sit beside the per-game shell instead of under its socket. */}
+          <Route
+            path="play/decrypto/solo/drills"
+            lazy={page(() => import("./games/decrypto/drills/DrillsPage"))}
+          />
           <Route
             path="play/:slug"
             lazy={named(() => import("./hooks/useGameShell"), "GameShellLayout")}
@@ -222,6 +230,7 @@ export default function App() {
           shouldDehydrateQuery: (q) =>
             defaultShouldDehydrateQuery(q) &&
             q.queryKey[0] !== "greetings" &&
+            q.queryKey[0] !== "wrapped" &&
             // Site hibernation must come from the server on every open: a
             // stale "awake" from disk would flash the old site.
             q.queryKey[0] !== "site" &&

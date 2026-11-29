@@ -1,8 +1,31 @@
 import { createRng, randomSeed } from "../../lib/rng";
 import { buildDeck, findFirstAttacker, shuffleInPlace } from "./deck";
-import { canBeat, getMaxBoutCards, getTableRanks } from "./rules";
-import type { Action, AIStrategyId, Card, GameState, Player } from "./types";
+import {
+  boutLimitFor,
+  canBeat,
+  checkAction,
+  getTableRanks,
+  nextActivePlayer,
+  roomLeft,
+  throwableCards,
+  throwerOrder,
+} from "./rules";
+import type {
+  Action,
+  ActionLogEntry,
+  AIStrategyId,
+  Card,
+  DurakConfig,
+  GameState,
+  Player,
+} from "./types";
 import { HAND_SIZE } from "./types";
+
+export const DEFAULT_CONFIG: DurakConfig = {
+  variant: "podkidnoy",
+  throwIn: "all",
+  firstBoutFive: true,
+};
 
 // ---------------------------------------------------------------------------
 // Initial state
@@ -13,34 +36,36 @@ export function createInitialState(
   playerCount: number,
   strategies: (AIStrategyId | null)[],
   seed: number = randomSeed(),
+  config: DurakConfig = DEFAULT_CONFIG,
 ): GameState {
   const deck = buildDeck();
   shuffleInPlace(deck, createRng(seed));
 
   const players: Player[] = [];
   for (let i = 0; i < playerCount; i++) {
-    const hand = deck.splice(0, HAND_SIZE);
     players.push({
       index: i,
-      type: strategies[i] === null ? "human" : "ai",
-      hand,
+      type: strategies[i] === null || strategies[i] === undefined ? "human" : "ai",
+      hand: deck.splice(0, HAND_SIZE),
       isOut: false,
       aiStrategy: strategies[i] ?? undefined,
     });
   }
 
-  // The top card of the remaining deck determines trump suit.
-  // It goes under the draw pile (last card drawn).
+  // The next card fixes trump and goes face up under the stock: the last card drawn.
   const trumpCard = deck.shift();
   if (!trumpCard) throw new Error("Deck is empty after dealing — cannot determine trump");
   deck.push(trumpCard);
 
-  const hands = players.map((p) => p.hand);
-  const attackerIndex = findFirstAttacker(hands, trumpCard.suit);
+  const attackerIndex = findFirstAttacker(
+    players.map((p) => p.hand),
+    trumpCard.suit,
+  );
   const defenderIndex = nextActivePlayer(players, attackerIndex);
 
-  return {
-    phase: "attacking",
+  const state: GameState = {
+    config,
+    phase: "attack",
     players,
     drawPile: deck,
     trumpCard,
@@ -49,33 +74,45 @@ export function createInitialState(
     table: [],
     attackerIndex,
     defenderIndex,
-    defenderStartHandSize: players[defenderIndex].hand.length,
+    boutLimit: 0,
+    thrower: null,
+    passed: [],
     turnCount: 0,
+    known: players.map(() => []),
+    outOrder: [],
     durak: null,
+    lastBout: null,
+    stats: players.map(() => ({ defended: 0, taken: 0, cardsPickedUp: 0, transfers: 0 })),
+    handHistory: [players.map((p) => p.hand.length)],
     actionLog: [],
+  };
+  state.boutLimit = boutLimitFor(state, players[defenderIndex].hand.length);
+  return state;
+}
+
+// ---------------------------------------------------------------------------
+// Cloning
+// ---------------------------------------------------------------------------
+
+/** A deep copy. Cards are never mutated, so they are shared. */
+export function cloneState(state: GameState, keepLog = true): GameState {
+  return {
+    ...state,
+    players: state.players.map((p) => ({ ...p, hand: p.hand.slice() })),
+    drawPile: state.drawPile.slice(),
+    discardPile: state.discardPile.slice(),
+    table: state.table.map((p) => ({ ...p })),
+    passed: state.passed.slice(),
+    known: state.known.map((k) => k.slice()),
+    outOrder: state.outOrder.slice(),
+    stats: state.stats.map((s) => ({ ...s })),
+    handHistory: keepLog ? state.handHistory.slice() : [],
+    actionLog: keepLog ? state.actionLog.slice() : [],
   };
 }
 
-// ---------------------------------------------------------------------------
-// Player cycling
-// ---------------------------------------------------------------------------
-
-/** Next player who is still in the game (not isOut), wrapping around. */
-function nextActivePlayer(players: Player[], fromIndex: number): number {
-  const n = players.length;
-  for (let offset = 1; offset < n; offset++) {
-    const idx = (fromIndex + offset) % n;
-    if (!players[idx].isOut) return idx;
-  }
-  return fromIndex;
-}
-
-// ---------------------------------------------------------------------------
-// Apply action (immutable wrapper)
-// ---------------------------------------------------------------------------
-
 export function applyActionPure(state: GameState, action: Action): GameState {
-  const next = structuredClone(state);
+  const next = cloneState(state);
   applyAction(next, action);
   return next;
 }
@@ -84,22 +121,36 @@ export function applyActionPure(state: GameState, action: Action): GameState {
 // Apply action (mutating)
 // ---------------------------------------------------------------------------
 
+/** Applies a legal action; throws on an illegal one, leaving the state untouched. */
 export function applyAction(state: GameState, action: Action): void {
+  const seat =
+    state.phase === "attack"
+      ? state.attackerIndex
+      : state.phase === "defend"
+        ? state.defenderIndex
+        : (state.thrower ?? -1);
+  const problem = checkAction(state, seat, action);
+  if (problem) throw new Error(`Illegal ${action.type} by seat ${seat}: ${problem}`);
+  applyUnchecked(state, seat, action);
+}
+
+/** Applies an action already known to be legal (search playouts). */
+export function applyUnchecked(state: GameState, seat: number, action: Action): void {
   switch (action.type) {
     case "attack":
-      handleAttack(state, action.cardId);
+      handleAttack(state, seat, action.cardIds);
       break;
     case "defend":
       handleDefend(state, action.attackIndex, action.cardId);
       break;
-    case "throw-in":
-      handleThrowIn(state, action.cardId);
+    case "transfer":
+      handleTransfer(state, action.cardIds);
       break;
     case "take":
       handleTake(state);
       break;
     case "pass":
-      handlePass(state);
+      handlePass(state, seat);
       break;
   }
 }
@@ -108,166 +159,108 @@ export function applyAction(state: GameState, action: Action): void {
 // Action handlers
 // ---------------------------------------------------------------------------
 
-function findCardInHand(player: Player, cardId: number): Card {
-  const card = player.hand.find((c) => c.id === cardId);
-  if (!card) throw new Error(`Card ${cardId} not in player ${player.index}'s hand`);
-  return card;
+function log(state: GameState, entry: Omit<ActionLogEntry, "turn">): void {
+  state.actionLog.push({ turn: state.turnCount, ...entry });
 }
 
-function removeCardFromHand(player: Player, cardId: number): Card {
+function takeFromHand(state: GameState, seat: number, cardId: number): Card {
+  const player = state.players[seat];
   const idx = player.hand.findIndex((c) => c.id === cardId);
-  if (idx === -1) throw new Error(`Card ${cardId} not in player ${player.index}'s hand`);
+  if (idx === -1) throw new Error(`Card ${cardId} not in player ${seat}'s hand`);
+  const known = state.known[seat];
+  const k = known.indexOf(cardId);
+  if (k !== -1) known.splice(k, 1);
   return player.hand.splice(idx, 1)[0];
 }
 
-function handleAttack(state: GameState, cardId: number): void {
-  const attacker = state.players[state.attackerIndex];
-  const card = findCardInHand(attacker, cardId);
-
-  if (state.table.length > 0) {
-    if (!state.table.every((p) => p.defense !== null)) {
-      throw new Error("Cannot attack while there are undefended cards on the table");
-    }
-    const maxCards = getMaxBoutCards(state);
-    if (state.table.length >= maxCards) {
-      throw new Error("Table card limit reached — cannot play more attack cards");
-    }
-    const ranks = getTableRanks(state.table);
-    if (!ranks.has(card.rank)) {
-      throw new Error(`Card rank ${card.rank} does not match any rank on the table`);
-    }
-  }
-
-  removeCardFromHand(attacker, cardId);
-  state.table.push({ attack: card, defense: null });
-  state.actionLog.push({
-    turn: state.turnCount,
-    playerIndex: state.attackerIndex,
-    action: "attack",
-    card,
+function handleAttack(state: GameState, seat: number, cardIds: readonly number[]): void {
+  const opening = state.phase === "attack";
+  const pileOn = state.phase === "pile-on";
+  const cards = cardIds.map((id) => takeFromHand(state, seat, id));
+  for (const card of cards) state.table.push({ attack: card, defense: null, by: seat });
+  log(state, {
+    playerIndex: seat,
+    action: opening ? "attack" : "throw-in",
+    card: cards[0],
+    cards,
   });
-  state.phase = "defending";
+
+  if (pileOn) {
+    // Each thrower has one say while the defender is taking.
+    state.passed.push(seat);
+    advancePileOn(state);
+    return;
+  }
+  state.phase = "defend";
+  state.thrower = null;
 }
 
 function handleDefend(state: GameState, attackIndex: number, cardId: number): void {
-  if (attackIndex < 0 || attackIndex >= state.table.length) {
-    throw new Error(`Invalid attack index ${attackIndex}`);
-  }
   const pair = state.table[attackIndex];
-  if (pair.defense !== null) {
-    throw new Error(`Attack at index ${attackIndex} is already defended`);
-  }
-
-  const defender = state.players[state.defenderIndex];
-  const card = findCardInHand(defender, cardId);
-  if (!canBeat(pair.attack, card, state.trumpSuit)) {
-    throw new Error(`Card ${cardId} cannot beat the attack card at index ${attackIndex}`);
-  }
-
-  removeCardFromHand(defender, cardId);
-  state.actionLog.push({
-    turn: state.turnCount,
+  const card = takeFromHand(state, state.defenderIndex, cardId);
+  if (!canBeat(pair.attack, card, state.trumpSuit)) throw new Error("does not beat");
+  pair.defense = card;
+  log(state, {
     playerIndex: state.defenderIndex,
     action: "defend",
     card,
     attackCard: pair.attack,
   });
-  pair.defense = card;
-
-  // Check if all pairs are now defended
   if (state.table.every((p) => p.defense !== null)) {
-    // Attacker can throw in more or pass
-    // But first check if attacker CAN throw in (has matching ranks and limit not reached)
-    const maxCards = getMaxBoutCards(state);
-    if (state.table.length >= maxCards) {
-      // Limit reached — auto-resolve successful defense
-      resolveBout(state, true);
-      return;
-    }
-
-    const attacker = state.players[state.attackerIndex];
-    const ranks = getTableRanks(state.table);
-    const canThrowIn = attacker.hand.some((c) => ranks.has(c.rank));
-
-    if (!canThrowIn || attacker.hand.length === 0) {
-      // Nothing to throw in — auto-resolve successful defense
-      resolveBout(state, true);
-      return;
-    }
-
-    state.phase = "attacking";
+    // Everything is beaten: new ranks are on the table, so everyone is asked again.
+    state.phase = "throw";
+    state.passed = [];
+    advanceThrow(state);
   }
-  // If there are still undefended pairs, stay in "defending"
+}
+
+function handleTransfer(state: GameState, cardIds: readonly number[]): void {
+  const from = state.defenderIndex;
+  const to = nextActivePlayer(state.players, from);
+  const cards = cardIds.map((id) => takeFromHand(state, from, id));
+  for (const card of cards) state.table.push({ attack: card, defense: null, by: from });
+  state.stats[from].transfers++;
+  log(state, { playerIndex: from, action: "transfer", card: cards[0], cards, to });
+  state.attackerIndex = from;
+  state.defenderIndex = to;
+  state.boutLimit = boutLimitFor(state, state.players[to].hand.length);
+  state.phase = "defend";
 }
 
 function handleTake(state: GameState): void {
-  state.actionLog.push({
-    turn: state.turnCount,
-    playerIndex: state.defenderIndex,
-    action: "take",
-  });
-  // Defender gives up — switch to throwing-in so attacker can add more cards
-  const attacker = state.players[state.attackerIndex];
-  const maxCards = getMaxBoutCards(state);
-  const ranks = getTableRanks(state.table);
-  const canThrowIn =
-    attacker.hand.length > 0 &&
-    state.table.length < maxCards &&
-    attacker.hand.some((c) => ranks.has(c.rank));
-
-  if (canThrowIn) {
-    state.phase = "throwing-in";
-  } else {
-    // Nothing to add — immediately resolve failed defense
-    resolveBout(state, false);
-  }
+  log(state, { playerIndex: state.defenderIndex, action: "take" });
+  state.phase = "pile-on";
+  state.passed = [];
+  advancePileOn(state);
 }
 
-function handleThrowIn(state: GameState, cardId: number): void {
-  const attacker = state.players[state.attackerIndex];
-  const maxCards = getMaxBoutCards(state);
-  if (state.table.length >= maxCards) {
-    throw new Error("Table card limit reached — cannot throw in more cards");
-  }
-  const card = findCardInHand(attacker, cardId);
-  const ranks = getTableRanks(state.table);
-  if (!ranks.has(card.rank)) {
-    throw new Error(`Card rank ${card.rank} does not match any rank on the table`);
-  }
-
-  removeCardFromHand(attacker, cardId);
-  state.table.push({ attack: card, defense: null });
-  state.actionLog.push({
-    turn: state.turnCount,
-    playerIndex: state.attackerIndex,
-    action: "throw-in",
-    card,
-  });
-
-  // Check if limit is now reached — auto-resolve if so
-  if (state.table.length >= maxCards || attacker.hand.length === 0) {
-    resolveBout(state, false);
-  }
-  // Otherwise stay in throwing-in
+function handlePass(state: GameState, seat: number): void {
+  log(state, { playerIndex: seat, action: "pass" });
+  state.passed.push(seat);
+  if (state.phase === "throw") advanceThrow(state);
+  else advancePileOn(state);
 }
 
-function handlePass(state: GameState): void {
-  if (state.phase === "attacking" && state.table.length === 0) {
-    throw new Error("Cannot pass without playing at least one attack card");
+/** The first thrower, in order, who has not passed and can add a card. */
+function nextThrower(state: GameState): number | null {
+  if (roomLeft(state) === 0) return null;
+  for (const seat of throwerOrder(state)) {
+    if (state.passed.includes(seat)) continue;
+    if (throwableCards(state, seat).length > 0) return seat;
   }
+  return null;
+}
 
-  state.actionLog.push({
-    turn: state.turnCount,
-    playerIndex: state.attackerIndex,
-    action: "pass",
-  });
-  if (state.phase === "attacking") {
-    // Attacker done — all pairs were defended — successful defense
-    resolveBout(state, true);
-  } else if (state.phase === "throwing-in") {
-    // Attacker done throwing in — failed defense
-    resolveBout(state, false);
-  }
+function advanceThrow(state: GameState): void {
+  const seat = nextThrower(state);
+  if (seat === null) resolveBout(state, true);
+  else state.thrower = seat;
+}
+
+function advancePileOn(state: GameState): void {
+  const seat = nextThrower(state);
+  if (seat === null) resolveBout(state, false);
+  else state.thrower = seat;
 }
 
 // ---------------------------------------------------------------------------
@@ -275,94 +268,105 @@ function handlePass(state: GameState): void {
 // ---------------------------------------------------------------------------
 
 function resolveBout(state: GameState, successfulDefense: boolean): void {
+  const defender = state.defenderIndex;
+  state.lastBout = {
+    bout: state.turnCount,
+    pairs: state.table,
+    defender,
+    taken: !successfulDefense,
+  };
   state.turnCount++;
-
-  state.actionLog.push({
-    turn: state.turnCount,
-    playerIndex: successfulDefense ? state.defenderIndex : state.attackerIndex,
+  log(state, {
+    playerIndex: defender,
     action: successfulDefense ? "bout-won" : "bout-lost",
   });
 
   if (successfulDefense) {
-    // All table cards go to discard
     for (const pair of state.table) {
       state.discardPile.push(pair.attack);
       if (pair.defense) state.discardPile.push(pair.defense);
     }
+    state.stats[defender].defended++;
   } else {
-    // Defender takes all table cards
-    const defender = state.players[state.defenderIndex];
+    const hand = state.players[defender].hand;
+    const known = state.known[defender];
+    let picked = 0;
     for (const pair of state.table) {
-      defender.hand.push(pair.attack);
-      if (pair.defense) defender.hand.push(pair.defense);
+      for (const card of pair.defense ? [pair.attack, pair.defense] : [pair.attack]) {
+        hand.push(card);
+        known.push(card.id);
+        picked++;
+      }
     }
+    state.stats[defender].taken++;
+    state.stats[defender].cardsPickedUp += picked;
   }
 
   state.table = [];
+  state.thrower = null;
+  state.passed = [];
 
-  // Replenish hands (attacker first, then other players in order, defender last)
   replenishHands(state);
 
-  // Mark players with empty hands as out (only when draw pile is also empty)
   if (state.drawPile.length === 0) {
-    for (const player of state.players) {
+    // Out in seat order from the lead attacker, so a tie reads the way it was drawn.
+    for (let offset = 0; offset < state.players.length; offset++) {
+      const seat = (state.attackerIndex + offset) % state.players.length;
+      const player = state.players[seat];
       if (!player.isOut && player.hand.length === 0) {
         player.isOut = true;
+        state.outOrder.push(seat);
+        log(state, { playerIndex: seat, action: "out" });
       }
     }
   }
 
-  // Check game over
-  const activePlayers = state.players.filter((p) => !p.isOut);
-  if (activePlayers.length <= 1) {
+  // Search playouts start with no history and keep none.
+  if (state.handHistory.length > 0) {
+    state.handHistory.push(state.players.map((p) => p.hand.length));
+  }
+
+  const active = state.players.filter((p) => !p.isOut);
+  if (active.length <= 1) {
     state.phase = "game-over";
-    if (activePlayers.length === 1) {
-      state.durak = activePlayers[0].index;
-    } else {
-      // All players out simultaneously — draw
-      state.durak = null;
-    }
+    state.durak = active.length === 1 ? active[0].index : null;
     return;
   }
 
-  // Advance attacker/defender
-  if (successfulDefense && !state.players[state.defenderIndex].isOut) {
-    // Defender becomes the new attacker
-    state.attackerIndex = state.defenderIndex;
+  if (successfulDefense && !state.players[defender].isOut) {
+    state.attackerIndex = defender;
   } else {
-    // Player after defender becomes the new attacker — the defender either
-    // lost the bout (and their turn) or beat it with their last card and is out.
-    state.attackerIndex = nextActivePlayer(state.players, state.defenderIndex);
+    // The defender either took (and loses the turn) or went out beating it.
+    state.attackerIndex = nextActivePlayer(state.players, defender);
   }
   state.defenderIndex = nextActivePlayer(state.players, state.attackerIndex);
-
-  state.defenderStartHandSize = state.players[state.defenderIndex].hand.length;
-  state.phase = "attacking";
+  state.boutLimit = boutLimitFor(state, state.players[state.defenderIndex].hand.length);
+  state.phase = "attack";
 }
 
+/** Attacker first, then round the table, the defender last. */
 function replenishHands(state: GameState): void {
   if (state.drawPile.length === 0) return;
-
-  // Attacker draws first
-  drawUpTo(state, state.attackerIndex);
-
-  // Other players in order (excluding attacker and defender)
   const n = state.players.length;
+  drawUpTo(state, state.attackerIndex);
   for (let offset = 1; offset < n; offset++) {
     const idx = (state.attackerIndex + offset) % n;
-    if (idx === state.defenderIndex) continue;
-    if (state.players[idx].isOut) continue;
+    if (idx === state.defenderIndex || state.players[idx].isOut) continue;
     drawUpTo(state, idx);
   }
-
-  // Defender draws last
   drawUpTo(state, state.defenderIndex);
 }
 
-function drawUpTo(state: GameState, playerIndex: number): void {
-  const player = state.players[playerIndex];
+function drawUpTo(state: GameState, seat: number): void {
+  const player = state.players[seat];
   while (player.hand.length < HAND_SIZE && state.drawPile.length > 0) {
-    // biome-ignore lint/style/noNonNullAssertion: drawPile.length > 0 guarantees shift() returns a card
-    player.hand.push(state.drawPile.shift()!);
+    const card = state.drawPile.shift();
+    if (!card) break;
+    player.hand.push(card);
+    // The face-up trump is the last card drawn: everyone sees who gets it.
+    if (card.id === state.trumpCard.id) state.known[seat].push(card.id);
   }
 }
+
+/** The ranks open to a throw-in right now — re-exported for UIs. */
+export { getTableRanks };

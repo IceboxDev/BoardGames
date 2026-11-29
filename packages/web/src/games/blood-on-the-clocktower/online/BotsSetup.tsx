@@ -1,4 +1,3 @@
-import { EDITION_NAME } from "@boardgames/core/games/blood-on-the-clocktower/characters";
 import {
   type BotcConfig,
   botcManifest,
@@ -57,17 +56,12 @@ export function BotsSetup({
       title="Blood on the Clocktower"
       eyebrow="Solo · every other seat a stand-in bot"
       blurb="The online game alone: run it as the Storyteller for a bot town, or play in the town under a bot Storyteller. The bots play by the rules, not to win."
-      footer={
-        <SetupFooter
-          summary={`${role === "player" ? "A player in the town" : "The Storyteller"} · ${players} players · ${EDITION_NAME[config.edition]}`}
-          onStart={start}
-        />
-      }
+      footer={<SetupFooter onStart={start} />}
     >
       <SetupSection label="Your seat">
         <SetupChoiceCards
           label="Your seat"
-          fileWord="Seat"
+          kind="seat"
           choices={[
             {
               id: "player",

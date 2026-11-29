@@ -36,11 +36,13 @@ import { Select } from "../ui/Select";
 import { Surface } from "../ui/Surface";
 import { Textarea } from "../ui/Textarea";
 import { isDndSlug } from "./dnd";
+import { DURAK_SLUG } from "./durak-record";
 import { ClocktowerForm } from "./forms/ClocktowerForm";
 import { CoopForm } from "./forms/CoopForm";
 import { DecryptoForm } from "./forms/DecryptoForm";
 import { DndForm } from "./forms/DndForm";
 import { DungeonMayhemForm } from "./forms/DungeonMayhemForm";
+import { DurakForm } from "./forms/DurakForm";
 import { FreeForAllForm } from "./forms/FreeForAllForm";
 import { JaipurForm } from "./forms/JaipurForm";
 import { JustOneForm } from "./forms/JustOneForm";
@@ -521,7 +523,13 @@ export function RecordMatchModal({ state, onClose, onSaved }: Props) {
               />
             ))}
           {kind === "last-standing" &&
-            (gameSlug === "dungeon-mayhem" ? (
+            (gameSlug === DURAK_SLUG ? (
+              <DurakForm
+                users={allUsers}
+                value={outcome as MatchOutcomeLastStanding}
+                onChange={setOutcome}
+              />
+            ) : gameSlug === "dungeon-mayhem" ? (
               <DungeonMayhemForm
                 users={allUsers}
                 value={outcome as MatchOutcomeLastStanding}

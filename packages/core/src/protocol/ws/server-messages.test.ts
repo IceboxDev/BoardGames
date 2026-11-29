@@ -118,6 +118,59 @@ describe("ServerMessageSchema", () => {
     ).not.toThrow();
   });
 
+  it("accepts session-resumed, live and finished", () => {
+    const live = {
+      type: "session-resumed",
+      sessionId: "s-1",
+      gameSlug: "connect-4",
+      playerIndex: 0,
+      seats: [{ kind: "human" }, { kind: "ai", strategy: "perfect" }],
+      config: { board: "7x6" },
+      playerView: {},
+      legalActions: [{ kind: "drop", column: 3 }],
+      activePlayer: 1,
+      phase: "aiTurn",
+      aiThinking: true,
+      gameOver: null,
+    };
+    expect(() => ServerMessageSchema.parse(live)).not.toThrow();
+    expect(() =>
+      ServerMessageSchema.parse({
+        ...live,
+        legalActions: [],
+        aiThinking: false,
+        gameOver: { result: { winner: 0 }, outcome: null, replayId: 7 },
+      }),
+    ).not.toThrow();
+  });
+
+  it("rejects a session-resumed without its seats or game-over slot", () => {
+    const bad = ServerMessageSchema.safeParse({
+      type: "session-resumed",
+      sessionId: "s-1",
+      gameSlug: "connect-4",
+      playerIndex: 0,
+      seats: [],
+      config: {},
+      playerView: {},
+      legalActions: [],
+      activePlayer: 0,
+      phase: "playing",
+      aiThinking: false,
+    });
+    expect(bad.success).toBe(false);
+    const paths = bad.error?.issues.map((i) => i.path.join(".")) ?? [];
+    expect(paths).toContain("seats");
+    expect(paths).toContain("gameOver");
+  });
+
+  it("accepts no-resumable-session and rejects it without a slug", () => {
+    expect(() =>
+      ServerMessageSchema.parse({ type: "no-resumable-session", gameSlug: "decrypto" }),
+    ).not.toThrow();
+    expect(ServerMessageSchema.safeParse({ type: "no-resumable-session" }).success).toBe(false);
+  });
+
   it("rejects unknown discriminator", () => {
     expect(() => ServerMessageSchema.parse({ type: "nope", sessionId: "s-1" })).toThrow();
   });

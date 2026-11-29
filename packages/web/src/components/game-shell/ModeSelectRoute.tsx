@@ -1,5 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import { useGameShell } from "../../hooks/useGameShell";
+import { gameFactsLine } from "../../lib/game-facts";
 import { ModeSelect } from "../multiplayer";
 
 /**
@@ -19,6 +20,9 @@ export default function ModeSelectRoute() {
   return (
     <ModeSelect
       title={def.title}
+      eyebrow={gameFactsLine(def.bgg)}
+      blurb={def.descriptions?.tight ?? null}
+      art={def.thumbnail ?? null}
       soloMode={def.soloMode ?? "singleplayer"}
       extraMode={def.extraMode}
       onExtra={def.extraModePath ? () => navigate(`/play/${slug}/${def.extraModePath}`) : undefined}

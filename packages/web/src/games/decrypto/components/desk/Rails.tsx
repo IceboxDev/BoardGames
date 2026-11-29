@@ -4,6 +4,8 @@ import type {
   RoundSummaryView,
   Team,
 } from "@boardgames/core/games/decrypto/types";
+import { useEffect, useState } from "react";
+import rulesUrl from "../../assets/rules.pdf";
 import { artUrl } from "../../logic/art";
 import { fmtCode, hasHumanTeammate, operatorName, seatActivity, teamName } from "../../logic/desk";
 import { verdictFor } from "../../logic/verdict";
@@ -62,6 +64,8 @@ function phaseLine(view: DecryptoPlayerView): string {
       return `Revealing ${who}'s code`;
     case "roundEnd":
       return "Round closing";
+    case "tiebreak":
+      return "Tiebreak · naming keywords";
     case "gameOver":
       return "Game over";
     default:
@@ -69,16 +73,54 @@ function phaseLine(view: DecryptoPlayerView): string {
   }
 }
 
+/**
+ * A dropped person: the countdown until the others may hand their seat to
+ * the AI, then the button. Seen by the other people at the table.
+ */
+export function HandOver({
+  view,
+  seat,
+  name,
+  onHandOver,
+}: {
+  view: DecryptoPlayerView;
+  seat: number;
+  name: string;
+  onHandOver: (seat: number) => void;
+}) {
+  const entry = view.seats.find((s) => s.seat === seat);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  const me = view.seats.find((s) => s.seat === view.seat);
+  if (!entry?.away || entry.standIn || entry.handoverAt === null || !me || me.isAi) return null;
+  const left = Math.ceil((entry.handoverAt - now) / 1000);
+  return left > 0 ? (
+    <span className="dc-handover wait">
+      {name} left — the AI can take over in {left} s
+    </span>
+  ) : (
+    // biome-ignore lint/correctness/noRestrictedElements: a small brass key on the desk, a game piece
+    <button type="button" className="dc-handover" onClick={() => onHandOver(seat)}>
+      Hand {name}'s seat to the AI
+    </button>
+  );
+}
+
 export function Operators({
   view,
   playerNames,
   images,
   onChat,
+  onHandOver,
 }: {
   view: DecryptoPlayerView;
   playerNames: readonly (string | null)[];
   images: readonly (string | null)[];
   onChat: (text: string) => void;
+  onHandOver: (seat: number) => void;
 }) {
   const teams: Team[] = view.team === 0 ? [0, 1] : [1, 0];
   return (
@@ -92,6 +134,15 @@ export function Operators({
           </div>
           <div className="text-xs text-fg-secondary">{phaseLine(view)}</div>
         </div>
+        <a
+          className="dc-ops-rules"
+          href={rulesUrl}
+          target="_blank"
+          rel="noreferrer"
+          title="The rulebook (PDF)"
+        >
+          Rules
+        </a>
       </div>
 
       {teams.map((team) => {
@@ -125,6 +176,7 @@ export function Operators({
                     <div className="dc-op-name">
                       {name}
                       {role && <span>{role}</span>}
+                      {s.standIn && <span className="enc">AI stand-in</span>}
                       {s.isEncryptor && <span className="enc">encryptor</span>}
                     </div>
                     <div className="dc-op-act">
@@ -135,6 +187,7 @@ export function Operators({
                         </>
                       )}
                     </div>
+                    <HandOver view={view} seat={s.seat} name={name} onHandOver={onHandOver} />
                   </div>
                 );
               })}

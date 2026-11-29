@@ -1,11 +1,13 @@
 import type { DecryptoPlayerView, Team } from "@boardgames/core/games/decrypto/types";
 import { type CSSProperties, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import type { GameOverAction } from "../../../components/game-over";
 import { Button, SegmentedControl } from "../../../components/ui";
 import { type ArtName, artBg, artUrl, artVars } from "../logic/art";
 import { fmtCode, teamName } from "../logic/desk";
 import { reviewRounds, tierLines } from "../logic/review";
 import { KeywordBoard, RoundTape, type TapeDetail, TierLegend } from "./desk/Review";
+import { RecordLine } from "./RecordLine";
 import "./desk/desk.css";
 
 // The debrief, as a poster: the painted scene of how the game ended, a big
@@ -21,6 +23,7 @@ const REASON_TEXT: Record<string, string> = {
   shared: "A shared victory — perfectly matched",
   "interceptor-tokens": "Two tokens inside five rounds",
   survived: "The team survived all five rounds",
+  keywords: "Level on points — settled by naming the rival's keywords",
 };
 
 type Insight = { kind: string; tone: "dc-r" | "dc-a" | "dc-g"; round: number; text: string };
@@ -119,6 +122,8 @@ function verdictLines(view: DecryptoPlayerView): [string, string, string] {
       return [loser, "loses", "the line"];
     case "survived":
       return [winner, "survives", "the wire"];
+    case "keywords":
+      return [winner, "names", "the keywords"];
     default:
       return [winner, "wins on", "points"];
   }
@@ -170,9 +175,22 @@ export default function GameOverScreen({
   const [l1, l2, l3] = verdictLines(view);
   const turn = insights(view)[0];
   const teams: Team[] = view.variant === "interceptor" ? [0] : view.team === 0 ? [0, 1] : [1, 0];
-  const tokenTeams: Team[] = view.variant === "interceptor" ? [0, 1] : teams;
+  const interceptorGame = view.variant === "interceptor";
+  // The Interceptor variant has one pool of tokens — the interceptor's.
+  const tokenTeams: Team[] = interceptorGame ? [1] : teams;
   const names = { 0: teamName(view, 0), 1: teamName(view, 1) } as Record<Team, string>;
-  const you = winner === undefined ? "Shared victory" : won ? "Your team wins" : "Your team loses";
+  const soloInterceptor = interceptorGame && view.team === 1;
+  const you =
+    winner === undefined
+      ? "Shared victory"
+      : soloInterceptor
+        ? won
+          ? "You win"
+          : "You lose"
+        : won
+          ? "Your team wins"
+          : "Your team loses";
+  const tiebreak = result.tiebreak;
 
   return (
     <div
@@ -188,8 +206,17 @@ export default function GameOverScreen({
             <span>{l1}</span> <em>{l2}</em> <span>{l3}</span>
           </h1>
           <p className="dc-ps-you">
-            <b>{you}.</b> {REASON_TEXT[result.reason] ?? result.reason}. Points{" "}
-            {result.points.join(" : ")}.
+            <b>{you}.</b> {REASON_TEXT[result.reason] ?? result.reason}.
+            {!interceptorGame && <> Points {result.points.join(" : ")}.</>}
+            {tiebreak && (
+              <>
+                {" "}
+                Keywords named: {names[0]} {tiebreak.correct[0]} of 4 (
+                {tiebreak.guesses[0].filter(Boolean).join(", ") || "none"}), {names[1]}{" "}
+                {tiebreak.correct[1]} of 4 (
+                {tiebreak.guesses[1].filter(Boolean).join(", ") || "none"}).
+              </>
+            )}
           </p>
           <div className="dc-ps-tokens">
             {tokenTeams.map((t) => (
@@ -201,18 +228,23 @@ export default function GameOverScreen({
                   <TokenStack
                     count={view.tokens[t]?.interceptions ?? 0}
                     art="token-interception"
-                    label="interceptions"
+                    label={interceptorGame ? "tokens" : "interceptions"}
                   />
-                  <span>{view.tokens[t]?.interceptions ?? 0} intercepted</span>
+                  <span>
+                    {view.tokens[t]?.interceptions ?? 0}{" "}
+                    {interceptorGame ? "of 2 tokens" : "intercepted"}
+                  </span>
                 </span>
-                <span className="row">
-                  <TokenStack
-                    count={view.tokens[t]?.miscommunications ?? 0}
-                    art="token-miscommunication"
-                    label="misreads"
-                  />
-                  <span>{view.tokens[t]?.miscommunications ?? 0} misread</span>
-                </span>
+                {!interceptorGame && (
+                  <span className="row">
+                    <TokenStack
+                      count={view.tokens[t]?.miscommunications ?? 0}
+                      art="token-miscommunication"
+                      label="misreads"
+                    />
+                    <span>{view.tokens[t]?.miscommunications ?? 0} misread</span>
+                  </span>
+                )}
               </div>
             ))}
           </div>
@@ -224,6 +256,7 @@ export default function GameOverScreen({
               {turn.text}
             </p>
           )}
+          <RecordLine />
           <div className="dc-ps-acts">
             {actions.map((a) => (
               <Button
@@ -234,6 +267,9 @@ export default function GameOverScreen({
                 {a.label}
               </Button>
             ))}
+            <Link className="dc-ps-drills" to="/play/decrypto/solo/drills">
+              Practise intercepting →
+            </Link>
           </div>
         </section>
 

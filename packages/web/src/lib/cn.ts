@@ -19,6 +19,7 @@ import { extendTailwindMerge } from "tailwind-merge";
 //   - rounded:        rounded-card-* / rounded-ui-*   (index.css radius roles)
 //   - aspect:         aspect-card, aspect-photo
 //   - width/height:   the layout constants (w-board-rail, h-fan, …)
+//   - min-height:     min-h-below-nav, min-h-lines-1…4 (reserved text lines)
 //   - max-width:      max-w-modal-full*
 //
 // Color tokens (`text-fg-strong`, `border-line`, `bg-fill`, …) need no entry:
@@ -51,7 +52,7 @@ const twMerge = extendTailwindMerge({
       aspect: [{ aspect: ["card", "photo"] }],
       w: [{ w: ["board-rail", "history-rail", "explorer-rail"] }],
       h: [{ h: ["nav", "fan", "actions", "table-header"] }],
-      "min-h": [{ "min-h": ["below-nav"] }],
+      "min-h": [{ "min-h": ["below-nav", "lines-1", "lines-2", "lines-3", "lines-4"] }],
       pt: [{ pt: ["nav"] }],
       top: [{ top: ["below-nav"] }],
       "max-w": [{ "max-w": ["modal-full", "modal-full-xl", "modal-full-2xl"] }],

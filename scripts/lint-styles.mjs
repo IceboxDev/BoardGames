@@ -16,6 +16,11 @@
 //     • DANGER COLOR — app chrome (everything under packages/web/src except
 //       games/) uses the rose danger tone, never Tailwind red-*. Files where
 //       red is a *literal* color (card art, the calendar fire) are allowlisted.
+//     • BRIEFING CARD — SelectableCard's `stripe` variant is the briefing
+//       card's chrome, used only by components/setup/BriefingCard.tsx. A
+//       screen that wants a card in a briefing row uses <BriefingCard> (or
+//       <SetupChoiceCards>); a second hand-built stripe card is how the mode
+//       cards and the AI cards came out different heights (2026-11-26).
 //
 //   RATCHET (baseline in scripts/style-baseline.json — fail only on NEW hits):
 //     • no-gray-palette      use surface-*/fg-* tokens, not gray/slate/zinc/neutral.
@@ -125,6 +130,8 @@ const RED_RE =
 // Any positive numeric z or bracket z. `z-0` (the bottom) is not a layer.
 const STACK_RE = /\bz-(?:[1-9]\d*)\b|\bz-\[/;
 const CARD_ASPECT_RE = /aspect-\[2\/3\]/;
+const STRIPE_CARD_RE = /variant=["{]+["']?stripe/;
+const STRIPE_CARD_HOME = new Set(["components/setup/BriefingCard.tsx"]);
 
 // ── Ratchet rules ─────────────────────────────────────────────────────────
 
@@ -463,6 +470,9 @@ for (const file of walk(WEB)) {
     if (CARD_ASPECT_RE.test(line)) {
       strictViolations.push({ rel, line: i + 1, rule: "card-aspect", text: line.trim() });
     }
+    if (!STRIPE_CARD_HOME.has(rel) && STRIPE_CARD_RE.test(line)) {
+      strictViolations.push({ rel, line: i + 1, rule: "briefing-card", text: line.trim() });
+    }
     if (!isGame && !RED_ALLOWLIST.has(rel) && RED_RE.test(line)) {
       strictViolations.push({ rel, line: i + 1, rule: "red", text: line.trim() });
     }
@@ -524,7 +534,9 @@ if (strictViolations.length > 0) {
         ? "use the named z layers: z-lift / z-raised(-2/-3) locally, z-nav / z-overlay / z-modal / z-tooltip / z-takeover above (index.css owns the order)"
         : v.rule === "card-aspect"
           ? "use aspect-card (index.css) — a playing card's ratio is one token"
-          : "use the rose danger tone, not Tailwind red-* (allowlist literal-red files in scripts/lint-styles.mjs)";
+          : v.rule === "briefing-card"
+            ? "use <BriefingCard> / <SetupChoiceCards> (components/setup) — the stripe card has one home, so every briefing row keeps one geometry"
+            : "use the rose danger tone, not Tailwind red-* (allowlist literal-red files in scripts/lint-styles.mjs)";
     console.error(`  ${v.rel}:${v.line}  [${v.rule}] ${hint}`);
     console.error(`    ${v.text}`);
   }

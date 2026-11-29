@@ -1,5 +1,5 @@
 import { createContext, type ReactNode, useContext, useMemo } from "react";
-import { Navigate, Outlet, useParams } from "react-router-dom";
+import { Navigate, Outlet, useLocation, useParams } from "react-router-dom";
 import { games } from "../games/registry";
 import type { PlayableGame } from "../games/types";
 import { type GameSession, useGameSession } from "../lib/ws-client";
@@ -105,7 +105,14 @@ function GameShellLayoutInner({ def, children }: { def: PlayableGame; children?:
 
   // Single session per /play/:slug mount. Both `useRemoteGame` (solo
   // projection) and `useMultiplayerRoom` (room projection) read from it.
-  const session = useGameSession<unknown, unknown, unknown>();
+  // On the solo routes the socket asks for this member's parked solo game of
+  // this slug, so a reload or a dropped connection lands back in the game.
+  const { pathname } = useLocation();
+  const soloBase = `/play/${def.slug}/solo`;
+  const onSoloRoute = pathname === soloBase || pathname.startsWith(`${soloBase}/`);
+  const session = useGameSession<unknown, unknown, unknown>({
+    resumeSlug: onSoloRoute ? def.slug : null,
+  });
   const game = useRemoteGame<unknown, unknown, unknown>(def.slug, session);
   const mp = useMultiplayerRoom<unknown, unknown, unknown>(def.slug, session);
 

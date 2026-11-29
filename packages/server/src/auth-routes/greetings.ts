@@ -59,6 +59,7 @@ import {
 import { ensureSkillState } from "../lib/skill-ratings.ts";
 import { greetingUserIds } from "../lib/spotlight-payload.ts";
 import { playerRefs } from "../lib/user-refs.ts";
+import { ackWrapped, pendingWrapped } from "../lib/wrapped/store.ts";
 
 export const greetingsRoutes = authedApp();
 
@@ -124,6 +125,18 @@ greetingsRoutes.get("/", async (c) => {
       AppGreetingResponseSchema.parse({
         greeting: invite,
         players: await playerRefs(new Set([invite.hostUserId])),
+      }),
+    );
+  }
+
+  // 2½. The year in review. Below the invite (a seat can be lost; Wrapped
+  // waits), above everything that recurs: it is once a year.
+  const wrapped = await pendingWrapped(getDb(), viewer.id);
+  if (wrapped) {
+    return c.json(
+      AppGreetingResponseSchema.parse({
+        greeting: { kind: "wrapped", year: wrapped.year },
+        players: {},
       }),
     );
   }
@@ -208,6 +221,9 @@ greetingsRoutes.post("/ack", zJsonBody(AppGreetingAckBodySchema), async (c) => {
     case "skill-intro":
       await ackSkillIntro(viewer.id);
       break;
+    case "wrapped":
+      await ackWrapped(getDb(), viewer.id, body.year, body.action);
+      break;
     case "spotlight":
       await ackSpotlight(viewer.id, body.id);
       subjectUserId = await spotlightSubject(body.id);
@@ -226,6 +242,7 @@ greetingsRoutes.post("/ack", zJsonBody(AppGreetingAckBodySchema), async (c) => {
     ...("date" in body ? { date: body.date } : {}),
     ...("id" in body ? { greetingId: body.id } : {}),
     ...("reached" in body ? { reached: body.reached } : {}),
+    ...("year" in body ? { year: body.year } : {}),
     // "Dismissed the group spotlight about Melanie" needs the subject.
     ...(subjectUserId ? { subjectUserId } : {}),
   });

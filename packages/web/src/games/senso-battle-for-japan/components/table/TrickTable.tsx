@@ -1,7 +1,7 @@
 import type { CardId, SensoPlayerView } from "@boardgames/core/games/senso-battle-for-japan/types";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { CardPreview, useHoverPreview } from "../../../../components/card-fan";
-import { cn } from "../../../../lib/cn";
+import { ScaledTable } from "../../../../components/card-table";
 import { activeSeatOf } from "../../logic/active-seat";
 import { cardSpokenLabel } from "../../logic/cards";
 import { seatShortLabel } from "../../logic/seat-labels";
@@ -35,12 +35,6 @@ interface Props {
   className?: string;
 }
 
-/** The largest uniform scale at which the canvas fits the box. */
-function fitScale(box: { w: number; h: number }, canvas: { w: number; h: number }): number {
-  if (box.w <= 0 || box.h <= 0) return 1;
-  return Math.min(box.w / canvas.w, box.h / canvas.h);
-}
-
 /**
  * The conflict table: a fixed design canvas (a photographed tabletop) scaled
  * uniformly to its box. Seats sit around the cloth in seat order, clockwise,
@@ -54,25 +48,6 @@ export default function TrickTable({ view, names, fit = "box", orientation, clas
   const n = view.players.length;
   const positions = useMemo(() => seatPositions(layout, n), [layout, n]);
   const kOf = (seat: number) => relativeSeat(seat, view.me, n);
-
-  // Measure the box and scale the canvas into it. jsdom reports 0×0 → scale 1.
-  const boxRef = useRef<HTMLDivElement>(null);
-  const [box, setBox] = useState({ w: 0, h: 0 });
-  useLayoutEffect(() => {
-    const el = boxRef.current;
-    if (!el) return;
-    const read = () => setBox({ w: el.clientWidth, h: el.clientHeight });
-    read();
-    if (typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(read);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  const scale = fitScale(box, layout.canvas);
-  const offset = {
-    x: Math.max(0, (box.w - layout.canvas.w * scale) / 2),
-    y: Math.max(0, (box.h - layout.canvas.h * scale) / 2),
-  };
 
   // The trick on the cloth: while settling, the completed trick stays down.
   const settling = view.phase === "trick-settle" && view.completedTrick !== null;
@@ -99,86 +74,75 @@ export default function TrickTable({ view, names, fit = "box", orientation, clas
   // Holding the pointer on a played card opens the same large preview as the hand.
   const preview = useHoverPreview<CardId>();
 
-  const canvasStyle = {
-    width: layout.canvas.w,
-    height: layout.canvas.h,
-    transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})`,
-    transformOrigin: "0 0",
-  };
-
   return (
-    <div
-      ref={boxRef}
-      data-testid="trick-table"
-      className={cn(
-        "relative overflow-hidden",
-        fit === "box" ? "min-h-0 flex-1" : "w-full",
-        className,
-      )}
-      style={fit === "width" ? { aspectRatio: layout.aspect } : undefined}
+    <ScaledTable
+      canvas={layout.canvas}
+      fit={fit}
+      className={className}
+      testId="trick-table"
+      overlay={
+        <CardPreview onClose={preview.close}>
+          {preview.preview ? (
+            <SensoCard
+              card={preview.preview}
+              size="hand"
+              trump={view.trumpSuit}
+              ariaLabel={`${cardSpokenLabel(preview.preview)}, preview`}
+            />
+          ) : null}
+        </CardPreview>
+      }
     >
-      <div className="absolute left-0 top-0" style={canvasStyle}>
-        <TableFelt layout={layout} />
-        <TableCentre
-          layout={layout}
-          round={view.round}
-          trump={view.trumpSuit}
-          advantageRow={view.advantageRow}
-          activeIndex={(view.round - 1) % 4}
-          status={status}
-        />
-        {view.players.map((p) => {
-          const pos = positions[kOf(p.index)];
-          if (!pos) return null;
-          const play = plays.find((t) => t.seat === p.index) ?? null;
-          const order = play ? plays.indexOf(play) + 1 : null;
-          const handCount = p.index === view.me ? view.hand.length : p.handCount;
-          return (
-            <div key={p.index} data-seat={p.index} className="contents">
-              <SeatPlate
-                layout={layout}
-                at={pos.plate}
-                clan={p.clan}
-                label={seatShortLabel(view, p.index, names)}
-                handCount={handCount}
-                tricksWon={p.tricksWon}
-                isMe={p.index === view.me}
-                isFirstPlayer={p.index === view.firstPlayer}
-                isLeader={p.index === view.leader && !settling}
-                isActive={p.index === activeSeat && !settling}
-                isWinner={winner === p.index}
-                reduce={reduce}
-              />
-              <CardSlot
-                layout={layout}
-                at={pos.slot}
-                from={pos.plate}
-                card={play?.card ?? null}
-                cardKey={play ? `${view.round}:${play.card}` : null}
-                order={order}
-                trump={view.trumpSuit}
-                playedBy={seatShortLabel(view, p.index, names)}
-                isWinner={winner === p.index}
-                sweeping={sweeping}
-                winnerPlate={winnerPlate}
-                reduce={reduce}
-                onHoverStart={play ? () => preview.arm(play.card) : undefined}
-                onHoverEnd={preview.cancel}
-              />
-            </div>
-          );
-        })}
-      </div>
-      <CardPreview onClose={preview.close}>
-        {preview.preview ? (
-          <SensoCard
-            card={preview.preview}
-            size="hand"
-            trump={view.trumpSuit}
-            ariaLabel={`${cardSpokenLabel(preview.preview)}, preview`}
-          />
-        ) : null}
-      </CardPreview>
-    </div>
+      <TableFelt layout={layout} />
+      <TableCentre
+        layout={layout}
+        round={view.round}
+        trump={view.trumpSuit}
+        advantageRow={view.advantageRow}
+        activeIndex={(view.round - 1) % 4}
+        status={status}
+      />
+      {view.players.map((p) => {
+        const pos = positions[kOf(p.index)];
+        if (!pos) return null;
+        const play = plays.find((t) => t.seat === p.index) ?? null;
+        const order = play ? plays.indexOf(play) + 1 : null;
+        const handCount = p.index === view.me ? view.hand.length : p.handCount;
+        return (
+          <div key={p.index} data-seat={p.index} className="contents">
+            <SeatPlate
+              layout={layout}
+              at={pos.plate}
+              clan={p.clan}
+              label={seatShortLabel(view, p.index, names)}
+              handCount={handCount}
+              tricksWon={p.tricksWon}
+              isMe={p.index === view.me}
+              isFirstPlayer={p.index === view.firstPlayer}
+              isLeader={p.index === view.leader && !settling}
+              isActive={p.index === activeSeat && !settling}
+              isWinner={winner === p.index}
+              reduce={reduce}
+            />
+            <CardSlot
+              layout={layout}
+              at={pos.slot}
+              from={pos.plate}
+              card={play?.card ?? null}
+              cardKey={play ? `${view.round}:${play.card}` : null}
+              order={order}
+              trump={view.trumpSuit}
+              playedBy={seatShortLabel(view, p.index, names)}
+              isWinner={winner === p.index}
+              sweeping={sweeping}
+              winnerPlate={winnerPlate}
+              reduce={reduce}
+              onHoverStart={play ? () => preview.arm(play.card) : undefined}
+              onHoverEnd={preview.cancel}
+            />
+          </div>
+        );
+      })}
+    </ScaledTable>
   );
 }

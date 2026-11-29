@@ -1,10 +1,6 @@
-import {
-  MotionConfigContext,
-  type Transition,
-  useReducedMotion,
-  type Variants,
-} from "framer-motion";
-import { useContext, useEffect, useState } from "react";
+import type { Transition, Variants } from "framer-motion";
+import { useEffect, useState } from "react";
+import { useTableReducedMotion } from "../../../../components/card-table";
 import type { Point } from "./table-geometry";
 
 // The conflict table's choreography, as data.
@@ -70,18 +66,7 @@ export function ringVariants(reduce: boolean): Variants {
   };
 }
 
-/**
- * Whether to draw the table static. framer's `useReducedMotion` reads only
- * the OS setting; a surrounding `<MotionConfig reducedMotion="always">`
- * (tests, headless screenshots) must win too.
- */
-export function useTableReducedMotion(): boolean {
-  // `MotionConfigContext` DEFAULTS to "never", so "never" cannot mean "ignore
-  // the OS": only an explicit "always" overrides the user's preference.
-  const { reducedMotion } = useContext(MotionConfigContext);
-  const os = useReducedMotion() ?? false;
-  return reducedMotion === "always" || os;
-}
+export { useTableReducedMotion };
 
 /**
  * True `SWEEP_DELAY_MS` after `settleKey` becomes non-null, false again the

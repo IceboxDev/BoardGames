@@ -23,9 +23,6 @@ export default function SetupScreen({ onStart }: { onStart: (setup: DuetSetup) =
       manifest={duetManifest}
       playerCounts={[2]}
       eyebrow="Solo · you + an AI partner"
-      fileWord="File"
-      stamp="Assigned"
-      summary={({ strategy }) => `Partner: ${strategy?.label ?? ""} · ${timerTokens} turns`}
       onStart={(_players, modelId) => onStart({ ...options, timerTokens, modelId })}
       options={[
         ...tableOptionFields(options, setOptions),

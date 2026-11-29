@@ -22,11 +22,11 @@ export default function ScenarioPicker({ selectedSlug, onSelect }: Props) {
         return (
           <section
             key={color}
-            className="flex min-h-0 flex-col gap-2 rounded-2xl border border-line bg-surface-900/40 p-3"
+            className="flex min-h-0 flex-col gap-2 rounded-card-2xl border border-line bg-surface-900/40 p-3"
           >
             <header className="flex flex-col gap-1 border-b border-line pb-2">
               <span
-                className={`inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-0.5 text-3xs font-bold uppercase tracking-wider ring-1 ring-inset ${theme.pill}`}
+                className={`inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-0.5 text-3xs font-bold uppercase tracking-pill ring-1 ring-inset ${theme.pill}`}
               >
                 <span
                   className={`inline-block h-1.5 w-1.5 rounded-full ${theme.dot}`}
@@ -39,7 +39,7 @@ export default function ScenarioPicker({ selectedSlug, onSelect }: Props) {
               </span>
             </header>
 
-            <div className="flex min-h-0 flex-1 flex-col gap-2">
+            <div className="-mr-1 flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pr-1">
               {cards.map((card) => (
                 <ScenarioCardTile
                   key={card.slug}
@@ -71,9 +71,10 @@ function ScenarioCardTile({
   // `flex-1` lets the card share the column's height equally with its
   // siblings, so a 3-card column (Heroic) and a 7-card column (Exceptional)
   // both stretch all the way down — no orphan whitespace at the bottom.
-  // `min-h-0` is required so flex-1 actually shrinks below content size.
+  // It never shrinks below its own content (`min-h-12 shrink-0`): a short
+  // column scrolls instead of squashing its rows into each other.
   const baseCls =
-    "group relative flex min-h-0 flex-1 flex-col justify-center overflow-hidden rounded-lg border bg-surface-800/60 px-3 py-2.5 text-left transition-all duration-150";
+    "group relative flex min-h-12 flex-1 shrink-0 flex-col justify-center overflow-hidden rounded-card-lg border bg-surface-800/60 px-3 py-2.5 text-left transition-all duration-150";
 
   const stateCls = !available
     ? "border-line opacity-50 cursor-not-allowed"
@@ -93,7 +94,7 @@ function ScenarioCardTile({
       />
 
       <div className="flex items-center gap-3">
-        <span className="font-mono text-base font-black tracking-wider text-fg-strong sm:text-lg">
+        <span className="font-mono text-base font-black tracking-label text-fg-strong sm:text-lg">
           {card.airportCode}
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -107,7 +108,7 @@ function ScenarioCardTile({
         {available ? (
           selected ? (
             <span
-              className="shrink-0 rounded-full bg-fg-strong/15 px-1.5 py-0.5 text-4xs font-bold uppercase tracking-wider text-white ring-1 ring-inset ring-line-strong"
+              className="shrink-0 rounded-full bg-fg-strong/15 px-1.5 py-0.5 text-4xs font-bold uppercase tracking-pill text-fg-strong ring-1 ring-inset ring-line-strong"
               aria-hidden="true"
             >
               ✓
@@ -115,7 +116,7 @@ function ScenarioCardTile({
           ) : null
         ) : (
           <span
-            className="shrink-0 rounded bg-surface-700/60 px-1.5 py-0.5 text-5xs font-semibold uppercase tracking-wider text-fg-secondary ring-1 ring-inset ring-line"
+            className="shrink-0 rounded-ui-md bg-surface-700/60 px-1.5 py-0.5 text-5xs font-semibold uppercase tracking-pill text-fg-secondary ring-1 ring-inset ring-line"
             aria-hidden="true"
           >
             Soon

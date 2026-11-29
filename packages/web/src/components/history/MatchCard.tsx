@@ -33,6 +33,7 @@ import { Button } from "../ui/Button";
 import { MicroLabel } from "../ui/Label";
 import { AvatarBubble } from "./AvatarBubble";
 import { conditionMeta, isDndSlug, resolutionOf } from "./dnd";
+import { DURAK_SLUG, durakNote } from "./durak-record";
 import {
   describeSensoTiebreak,
   isSensoSlug,
@@ -782,10 +783,13 @@ function LastStandingInline({
   const bestRank = ranks.length > 0 ? Math.min(...ranks) : undefined;
   const isChipLeader = (p: MatchOutcomeLastStanding["players"][number]) =>
     p.survivorRank === undefined || p.survivorRank === bestRank;
-  const standingTitle = (p: MatchOutcomeLastStanding["players"][number]) =>
-    p.survivorRank === undefined
+  const standingTitle = (p: MatchOutcomeLastStanding["players"][number]) => {
+    const durak = gameSlug === DURAK_SLUG ? durakNote(p) : null;
+    if (durak) return `${p.displayName} — ${durak}`;
+    return p.survivorRank === undefined
       ? p.displayName
       : `${p.displayName} — #${p.survivorRank}${gameSlug === "poker" ? " in chips" : ""}`;
+  };
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
       <span className="inline-flex -space-x-1.5">
@@ -809,6 +813,7 @@ function LastStandingInline({
                 name={p.displayName}
                 tone="neutral"
                 isMe={p.userId === currentUserId}
+                title={standingTitle(p)}
               />
             ))}
           </span>

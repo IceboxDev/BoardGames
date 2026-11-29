@@ -75,8 +75,8 @@ describe("prepareStart", () => {
       prepareStart(
         spec("durak"),
         [
-          { kind: "ai", strategy: "random" },
-          { kind: "ai", strategy: "random" },
+          { kind: "ai", strategy: "heuristic-v1" },
+          { kind: "ai", strategy: "heuristic-v1" },
         ],
         {},
       ).ok,
@@ -94,13 +94,13 @@ describe("prepareStart", () => {
   it("never lets client options override the seating", () => {
     const started = prepareStart(
       spec("durak"),
-      [{ kind: "human" }, { kind: "ai", strategy: "random" }],
+      [{ kind: "human" }, { kind: "ai", strategy: "heuristic-v1" }],
       { playerCount: 5, strategies: [null, null, null, null, null], type: "RESET" },
     );
     expect(started.ok && started.event).toMatchObject({
       type: "START",
       playerCount: 2,
-      strategies: [null, "random"],
+      strategies: [null, "heuristic-v1"],
     });
   });
 });

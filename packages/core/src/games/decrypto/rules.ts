@@ -84,16 +84,26 @@ export function buildTeams(input: SetupInput): [TeamState, TeamState] {
   return [team(0), team(1)];
 }
 
-/** Seat layout convention: standard = [0,1] vs [2,3]; variant = [0,1] vs interceptor seat 2. */
-export function defaultTeamPlayers(variant: DecryptoVariant): [number[], number[]] {
-  return variant === "interceptor"
-    ? [[0, 1], [2]]
-    : [
-        [0, 1],
-        [2, 3],
-      ];
+/**
+ * The team of each seat index at a standard table, fixed whatever the table's
+ * size so a seat's name never changes: White 1, White 2, Black 1, Black 2,
+ * then White 3, Black 3, White 4, Black 4. Four seats is the classic
+ * [0,1] v [2,3]; eight is two teams of four.
+ */
+export const TEAM_BY_SEAT: readonly Team[] = [0, 0, 1, 1, 0, 1, 0, 1];
+
+/** Seat layout: standard = the teams of `TEAM_BY_SEAT`; variant = [0,1] vs interceptor seat 2. */
+export function defaultTeamPlayers(
+  variant: DecryptoVariant,
+  seats: number = playerCount(variant),
+): [number[], number[]] {
+  if (variant === "interceptor") return [[0, 1], [2]];
+  const teams: [number[], number[]] = [[], []];
+  for (let seat = 0; seat < seats; seat++) teams[TEAM_BY_SEAT[seat] ?? 0].push(seat);
+  return teams;
 }
 
+/** The base table size of a variant (standard tables seat 4–8). */
 export function playerCount(variant: DecryptoVariant): number {
   return variant === "interceptor" ? 3 : 4;
 }
@@ -128,6 +138,8 @@ export function buildRoundTransmissions(ctx: DecryptoContext, round: number): Tr
     encryptNote: null,
     decodeNote: null,
     interceptNote: null,
+    proposals: { decode: null, intercept: null },
+    advice: { decode: null, intercept: null },
   }));
 }
 
@@ -243,6 +255,114 @@ export function guessDrivenByAi(
 
 export function isAiSeat(ctx: DecryptoContext, seat: number): boolean {
   return !ctx.humanPlayers.includes(seat);
+}
+
+export function isAway(ctx: DecryptoContext, seat: number): boolean {
+  return ctx.away.some((a) => a.seat === seat);
+}
+
+/** The people at the table now (a dropped connection doesn't count). */
+export function presentHumans(ctx: DecryptoContext): number[] {
+  return ctx.humanPlayers.filter((seat) => !isAway(ctx, seat));
+}
+
+/** The people who must agree before a team's guess for `purpose` is committed. */
+export function guessVoters(
+  ctx: DecryptoContext,
+  tx: Transmission,
+  purpose: GuessPurpose,
+): number[] {
+  const present = presentHumans(ctx);
+  return eligibleSeats(ctx, tx, purpose).filter((seat) => present.includes(seat));
+}
+
+/**
+ * The AI teammate a person may ask for its read on `purpose`: an AI seat
+ * eligible for the same guess (an AI decides alone only when no person can).
+ */
+export function adviserFor(
+  ctx: DecryptoContext,
+  tx: Transmission,
+  purpose: GuessPurpose,
+): number | null {
+  const seats = eligibleSeats(ctx, tx, purpose);
+  if (!seats.some((seat) => ctx.humanPlayers.includes(seat))) return null;
+  return seats.find((seat) => isAiSeat(ctx, seat)) ?? null;
+}
+
+/** Whether `seat` may ask its AI teammate about `purpose` on the live transmission. */
+export function canAskTeammate(ctx: DecryptoContext, seat: number, purpose: GuessPurpose): boolean {
+  const tx = currentTransmission(ctx);
+  if (!tx || tx.skipped || tx.clues === null || isGuessCommitted(tx, purpose)) return false;
+  if (purpose === "intercept" && !tx.interceptRequired) return false;
+  if (!eligibleSeats(ctx, tx, purpose).includes(seat) || isAiSeat(ctx, seat)) return false;
+  return adviserFor(ctx, tx, purpose) !== null && tx.advice[purpose] === null;
+}
+
+// ---------------------------------------------------------------------------
+// Presence (rooms): a person who drops may be handed to an AI stand-in
+// ---------------------------------------------------------------------------
+
+/** The AI level a stand-in plays at: the table's own, else `fallback`. */
+export function standInTier(ctx: DecryptoContext, fallback: string): string {
+  const tier = ctx.aiModels.find((m, seat) => m != null && !ctx.standIns.includes(seat));
+  return tier ?? fallback;
+}
+
+export function markAway(ctx: DecryptoContext, seat: number, now: number): CtxPatch {
+  const person = ctx.humanPlayers.includes(seat) || ctx.standIns.includes(seat);
+  if (!person || isAway(ctx, seat)) return {};
+  return { away: [...ctx.away, { seat, since: now }] };
+}
+
+/** The person is back: their seat is theirs again (a stand-in's move in flight may still land). */
+export function markBack(ctx: DecryptoContext, seat: number): CtxPatch {
+  const away = ctx.away.filter((a) => a.seat !== seat);
+  if (!ctx.standIns.includes(seat)) return { away };
+  const aiModels = ctx.aiModels.slice();
+  aiModels[seat] = null;
+  return {
+    away,
+    aiModels,
+    standIns: ctx.standIns.filter((s) => s !== seat),
+    humanPlayers: [...ctx.humanPlayers, seat].sort((a, b) => a - b),
+  };
+}
+
+/** When `seat` may be handed to the AI, or null when its person isn't away. */
+export function handoverAt(ctx: DecryptoContext, seat: number): number | null {
+  if (ctx.standIns.includes(seat)) return null;
+  const away = ctx.away.find((a) => a.seat === seat);
+  return away ? away.since + ctx.beats.handover : null;
+}
+
+/** Why `by` can't hand `seat` to the AI at `now`, or null. */
+export function handOverProblem(
+  ctx: DecryptoContext,
+  by: number,
+  seat: number,
+  now: number,
+): string | null {
+  if (ctx.result !== null && ctx.tiebreak === null) return "the game is over";
+  if (!ctx.humanPlayers.includes(by) || isAway(ctx, by)) {
+    return "only a person at the table can do that";
+  }
+  if (seat === by || !ctx.humanPlayers.includes(seat)) return "pick someone else's seat";
+  const at = handoverAt(ctx, seat);
+  if (at === null) return "that player is still here";
+  if (now < at) return `give them ${Math.ceil((at - now) / 1000)} s more to come back`;
+  return null;
+}
+
+/** An AI (at the table's level) plays `seat` until its person returns. */
+export function handOver(ctx: DecryptoContext, seat: number, fallbackTier: string): CtxPatch {
+  const aiModels = ctx.aiModels.slice();
+  aiModels[seat] = standInTier(ctx, fallbackTier);
+  return {
+    aiModels,
+    humanPlayers: ctx.humanPlayers.filter((s) => s !== seat),
+    standIns: [...ctx.standIns, seat],
+  };
 }
 
 /**
@@ -428,7 +548,11 @@ export function applyDraft(
   const key = purpose === "decode" ? "decodeDraft" : "interceptDraft";
   const draft = [...tx[key]] as DraftCode;
   draft[slot] = digit;
-  const current = ctx.current.map((t, i) => (i === ctx.txIdx ? { ...t, [key]: draft } : t));
+  // A changed draft is a new idea: any agreement to the old code lapses.
+  const proposals = { ...tx.proposals, [purpose]: null };
+  const current = ctx.current.map((t, i) =>
+    i === ctx.txIdx ? { ...t, [key]: draft, proposals } : t,
+  );
   return { current };
 }
 
@@ -454,6 +578,154 @@ export function applyGuess(
     i === ctx.txIdx ? { ...t, [key]: [...code] as Code } : t,
   );
   return { current };
+}
+
+/**
+ * A person transmits the team's answer. Alone (or the only person present on
+ * the guess) it commits at once; with teammates at the table it is a
+ * proposal, committed once every person present agrees to the same code.
+ */
+export function applyProposal(
+  ctx: DecryptoContext,
+  seat: number,
+  purpose: GuessPurpose,
+  code: Code,
+): CtxPatch {
+  const tx = currentTransmission(ctx);
+  if (!tx || tx.skipped || tx.clues === null) throw new Error("nothing to guess right now");
+  const voters = guessVoters(ctx, tx, purpose);
+  if (voters.length <= 1) return applyGuess(ctx, seat, purpose, code);
+  if (!eligibleSeats(ctx, tx, purpose).includes(seat)) {
+    throw new Error("you are not part of this guess");
+  }
+  if (isGuessCommitted(tx, purpose)) throw new Error("your team already committed its guess");
+  if (!isValidCode(code)) throw new Error("a code is three different digits from 1 to 4");
+  const old = tx.proposals[purpose];
+  const agreed = old && codesEqual(old.code, code) ? [...new Set([...old.agreed, seat])] : [seat];
+  const proposals = { ...tx.proposals, [purpose]: { code: [...code] as Code, agreed } };
+  const patched: DecryptoContext = {
+    ...ctx,
+    current: ctx.current.map((t, i) => (i === ctx.txIdx ? { ...t, proposals } : t)),
+  };
+  return settleProposal(patched, purpose);
+}
+
+/** Commit a proposal everyone present has agreed to (also after someone leaves). */
+export function settleProposal(ctx: DecryptoContext, purpose: GuessPurpose): CtxPatch {
+  const tx = currentTransmission(ctx);
+  const proposal = tx?.proposals[purpose];
+  if (!tx || !proposal || isGuessCommitted(tx, purpose)) return { current: ctx.current };
+  const voters = guessVoters(ctx, tx, purpose);
+  if (!voters.every((seat) => proposal.agreed.includes(seat))) return { current: ctx.current };
+  const by = proposal.agreed.find((seat) => eligibleSeats(ctx, tx, purpose).includes(seat));
+  if (by === undefined) return { current: ctx.current };
+  return applyGuess(ctx, by, purpose, proposal.code);
+}
+
+/**
+ * The guess timer ran out: every guess still owed by people is committed —
+ * an agreed proposal, else the team's draft with any blank dial filled by
+ * the digits left over (in order).
+ */
+export function forcePendingGuesses(ctx: DecryptoContext): CtxPatch {
+  const tx = currentTransmission(ctx);
+  if (!tx) return {};
+  let patch: DecryptoContext = ctx;
+  for (const purpose of pendingGuessPurposes(tx)) {
+    if (guessDrivenByAi(patch, tx, purpose)) continue;
+    const live = currentTransmission(patch) as Transmission;
+    const seat = eligibleSeats(patch, live, purpose)[0];
+    if (seat === undefined) continue;
+    const proposal = live.proposals[purpose];
+    const draft = purpose === "decode" ? live.decodeDraft : live.interceptDraft;
+    const code = proposal ? proposal.code : completeDraft(draft);
+    patch = { ...patch, ...applyGuess(patch, seat, purpose, code) };
+  }
+  return { current: patch.current };
+}
+
+/** A draft with its blanks filled by the unused digits, in order. */
+export function completeDraft(draft: DraftCode): Code {
+  const used = new Set<Digit>();
+  const out: (Digit | null)[] = draft.map((d) => {
+    if (d === null || used.has(d)) return null;
+    used.add(d);
+    return d;
+  });
+  const spare = ([1, 2, 3, 4] as Digit[]).filter((d) => !used.has(d));
+  return out.map((d) => d ?? (spare.shift() as Digit)) as Code;
+}
+
+// ---------------------------------------------------------------------------
+// The keyword tiebreak (rulebook: points level → name the rival's keywords)
+// ---------------------------------------------------------------------------
+
+/** The comparison form of a named keyword: letters and digits, lowercase, no plural "s". */
+export function keywordForm(word: string): string {
+  const bare = word
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, "");
+  return bare.length > 3 && bare.endsWith("s") ? bare.slice(0, -1) : bare;
+}
+
+/** How many of `keywords` the four `guesses` name (each keyword counts once). */
+export function keywordsNamed(guesses: readonly string[], keywords: readonly string[]): number {
+  const wanted = keywords.map(keywordForm);
+  const hit = new Set<number>();
+  for (const guess of guesses) {
+    const form = keywordForm(guess);
+    if (!form) continue;
+    const i = wanted.findIndex((w, idx) => w === form && !hit.has(idx));
+    if (i >= 0) hit.add(i);
+  }
+  return hit.size;
+}
+
+/** The final result once both teams have named the rival's keywords. */
+export function resolveTiebreak(
+  tied: DecryptoResult,
+  guesses: [string[], string[]],
+  keywords: [readonly string[] | null, readonly string[] | null],
+): DecryptoResult {
+  const correct: [number, number] = [
+    keywordsNamed(guesses[0], keywords[1] ?? []),
+    keywordsNamed(guesses[1], keywords[0] ?? []),
+  ];
+  const tiebreak = { guesses, correct };
+  const { winner: _ignored, ...base } = tied;
+  if (correct[0] > correct[1]) return { ...base, winner: 0, reason: "keywords", tiebreak };
+  if (correct[1] > correct[0]) return { ...base, winner: 1, reason: "keywords", tiebreak };
+  return { ...base, reason: "shared", tiebreak };
+}
+
+/** Whether a finished round's result is a points tie the keyword tiebreak must settle. */
+export function needsKeywordTiebreak(ctx: DecryptoContext, result: DecryptoResult | null): boolean {
+  return ctx.variant === "standard" && result !== null && result.reason === "shared";
+}
+
+/** Teams whose people answer the tiebreak (an all-AI team's answer comes from its AI). */
+export function tiebreakHumanTeams(ctx: DecryptoContext): Team[] {
+  return ([0, 1] as Team[]).filter((t) =>
+    ctx.teams[t].players.some((seat) => ctx.humanPlayers.includes(seat)),
+  );
+}
+
+export function applyNameKeywords(
+  ctx: DecryptoContext,
+  seat: number,
+  words: readonly string[],
+): CtxPatch {
+  const team = teamOf(ctx, seat);
+  if (!ctx.tiebreak) throw new Error("there is no tiebreak to answer");
+  if (team === null || !ctx.humanPlayers.includes(seat)) {
+    throw new Error("only a team member can answer");
+  }
+  if (ctx.tiebreak.guesses[team] !== null) throw new Error("your team has already answered");
+  const guesses = [...ctx.tiebreak.guesses] as [string[] | null, string[] | null];
+  guesses[team] = words.map((w) => w.trim()).slice(0, 4);
+  return { tiebreak: { ...ctx.tiebreak, guesses } };
 }
 
 /**

@@ -103,12 +103,16 @@ export async function nextUnseenArrival(viewerId: string): Promise<ArrivalWithGa
   const { rows } = await getDb().execute({
     sql: `SELECT ${ARRIVAL_COLUMNS} FROM purchase_arrivals a
            WHERE a.published_at > datetime('now', ?)
+             -- Group news greets only members who were here when it happened:
+             -- someone who joins later never meets a shelf from before them.
+             AND a.published_at > COALESCE(
+                   (SELECT datetime(u."createdAt") FROM "user" u WHERE u.id = ?), '9999')
              AND NOT EXISTS (SELECT 1 FROM purchase_arrival_seen s
                               WHERE s.arrival_id = a.id AND s.user_id = ?)
              AND EXISTS (SELECT 1 FROM purchase_arrival_games g WHERE g.arrival_id = a.id)
            ORDER BY a.published_at ASC, a.rowid ASC
            LIMIT 1`,
-    args: [`-${ARRIVAL_GREETING_WINDOW_DAYS} days`, viewerId],
+    args: [`-${ARRIVAL_GREETING_WINDOW_DAYS} days`, viewerId, viewerId],
   });
   if (rows.length === 0) return null;
   const arrival = parseRow(ArrivalRowSchema, rows[0], "purchase_arrivals.next");

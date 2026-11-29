@@ -28,6 +28,7 @@ import {
   StarIcon,
   TrashIcon,
   TruckIcon,
+  UserIcon,
   UsersIcon,
 } from "../icons";
 import { Badge } from "../ui/Badge";
@@ -57,6 +58,7 @@ const ICONS: Record<OutstandingItem["kind"], ReactNode> = {
   "purchase-vote": <TruckIcon className="h-3.5 w-3.5" />,
   "host-details": <HostIcon className="h-3.5 w-3.5" />,
   collection: <StackIcon className="h-3.5 w-3.5" />,
+  avatar: <UserIcon className="h-3.5 w-3.5" />,
 };
 
 /** Where the admin goes to see the item for themselves. */
@@ -225,8 +227,6 @@ function NotesBlock({
     queryClient.setQueryData<AdminMemberNote[]>(notesKey, (prev) => update(prev ?? []));
   const settle = () => {
     void queryClient.invalidateQueries({ queryKey: notesKey });
-    // The users table's chase count reads open notes too.
-    void queryClient.invalidateQueries({ queryKey: qk.adminOutstanding() });
   };
 
   const create = useMutation({

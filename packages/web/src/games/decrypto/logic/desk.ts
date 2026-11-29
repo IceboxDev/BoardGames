@@ -167,6 +167,13 @@ export function seatActivity(
   const s = view.seats.find((x) => x.seat === seat);
   const me = seat === view.seat;
   if (!s || view.phase === "gameOver") return { lamp: "off", text: "" };
+  if (s.away) return { lamp: "bad", text: s.standIn ? "Away — AI playing" : "Disconnected" };
+  if (view.phase === "tiebreak") {
+    const answered = view.tiebreak?.answered[s.team] ?? false;
+    return answered
+      ? { lamp: "done", text: "Keywords named" }
+      : { lamp: "work", text: me ? "Name their keywords" : "Naming keywords…" };
+  }
   if (view.phase === "clueWriting") {
     const tx = view.transmissions.find((t) => t.encryptor === seat);
     if (!tx) return { lamp: "off", text: "Standing by" };
@@ -181,7 +188,7 @@ export function seatActivity(
       if (t.decodeCommitted) return { lamp: "done", text: "Decode locked" };
       return { lamp: "work", text: me ? "Your call" : "Decoding…" };
     }
-    if (!t.interceptRequired) return { lamp: "off", text: "No intercept in round 1" };
+    if (!t.interceptRequired) return { lamp: "off", text: "No intercept yet" };
     if (t.interceptCommitted) return { lamp: "done", text: "Intercept locked" };
     return { lamp: "work", text: me ? "Your call" : "Intercepting…" };
   }
@@ -199,4 +206,64 @@ export function firstBlankRound(view: DecryptoPlayerView): number {
 /** "White", "Black", or the interceptor variant's names. */
 export function teamName(view: DecryptoPlayerView, team: Team): string {
   return teamLabel(view.variant, team);
+}
+
+/**
+ * How long each AI tier usually takes, in seconds, for clues and for a guess
+ * (bench medians, `scratch/bench/decrypto/NOTES.md`) — the wait line's "usually".
+ */
+const TYPICAL_SECONDS: Record<string, { clues: number; guess: number }> = {
+  "decrypto-medium": { clues: 8, guess: 5 },
+  "decrypto-hard": { clues: 20, guess: 12 },
+  "decrypto-expert": { clues: 45, guess: 35 },
+};
+
+/** The slowest AI the table is waiting on now, and how long it usually takes; null when no AI is. */
+export function aiWait(
+  view: DecryptoPlayerView,
+): { tier: string; name: string; seconds: number; task: "clues" | "guess" } | null {
+  let seats: number[] = [];
+  let task: "clues" | "guess" = "clues";
+  if (view.phase === "clueWriting") {
+    seats = view.transmissions.filter((t) => !t.clues && !t.skipped).map((t) => t.encryptor);
+  } else if (view.phase === "guessing") {
+    const t = view.transmissions[view.txIdx];
+    if (!t) return null;
+    task = "guess";
+    const pending: Team[] = [];
+    if (!t.decodeCommitted) pending.push(t.team);
+    if (t.interceptRequired && !t.interceptCommitted) pending.push(t.team === 0 ? 1 : 0);
+    for (const team of pending) {
+      const members = view.seats.filter(
+        (s) => s.team === team && (team !== t.team || s.seat !== t.encryptor),
+      );
+      if (members.length > 0 && members.every((s) => s.isAi)) seats.push(members[0]?.seat ?? -1);
+    }
+  }
+  let best: { tier: string; name: string; seconds: number; task: "clues" | "guess" } | null = null;
+  for (const seat of seats) {
+    const s = view.seats.find((x) => x.seat === seat);
+    if (!s?.isAi) continue;
+    const tier = canonicalDecryptoModel(s.model ?? "");
+    const seconds = TYPICAL_SECONDS[tier]?.[task] ?? 20;
+    if (!best || seconds > best.seconds) best = { tier, name: tierName(tier), seconds, task };
+  }
+  return best;
+}
+
+/** Whether the viewer has nothing to do this moment (so the desk can invite note-taking). */
+export function idleViewer(view: DecryptoPlayerView): boolean {
+  const p = view.myPending;
+  return (
+    (view.phase === "clueWriting" || view.phase === "guessing") &&
+    !p.encrypt &&
+    !p.decode &&
+    !p.intercept
+  );
+}
+
+/** "0:07". */
+export function fmtClock(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }

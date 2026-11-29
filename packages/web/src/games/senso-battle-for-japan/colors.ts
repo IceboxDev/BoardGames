@@ -88,21 +88,12 @@ export const MAP_ROUTE_HALO = "rgba(241, 232, 210, 0.55)";
 export const MAP_ROUTE_INK = "#3a2f1d";
 
 /**
- * The conflict table: aizome (indigo-dyed) cloth on a dark lacquered rim.
- * Indigo rather than lacquer red on purpose — the card backs and Takeda are
- * crimson and would sink into a red cloth; on indigo the amber trump glow,
- * the gold First Player token, the paper plates and the emerald winner ring
- * all separate.
+ * The conflict table's cloth is aizome (indigo-dyed) on a dark lacquered rim —
+ * `INDIGO_FELT` in components/card-table. Indigo rather than lacquer red on
+ * purpose — the card backs and Takeda are crimson and would sink into a red
+ * cloth; on indigo the amber trump glow, the gold First Player token, the
+ * paper plates and the emerald winner ring all separate.
  */
-export const TABLE_FELT = "#1c2944";
-export const TABLE_FELT_CENTRE = "#243657";
-export const TABLE_FELT_EDGE = "#0f172b";
-export const TABLE_FELT_VIGNETTE = `radial-gradient(ellipse at 50% 42%, ${TABLE_FELT_CENTRE} 0%, ${TABLE_FELT} 58%, ${TABLE_FELT_EDGE} 100%)`;
-export const TABLE_FELT_INSET = "inset 0 0 60px rgba(0, 0, 0, 0.45)";
-export const TABLE_RIM = "linear-gradient(180deg, #5b3a24 0%, #3a2418 45%, #22140c 100%)";
-export const TABLE_RIM_EDGE = "#1a0e08";
-export const TABLE_SHADOW =
-  "0 24px 60px rgba(0, 0, 0, 0.55), inset 0 2px 0 rgba(255, 233, 200, 0.18)";
 export const TABLE_PLATE = MAP_PAPER;
 export const TABLE_PLATE_EDGE = MAP_PAPER_EDGE;
 export const TABLE_PLATE_INK = MAP_INK;
