@@ -1,5 +1,6 @@
 import { formatClueCount } from "@boardgames/core/games/codenames/clue-rules";
 import type { ReactNode } from "react";
+import { PinIcon } from "../../../components/icons";
 import { Button, Chip, MicroLabel } from "../../../components/ui";
 import { TONE_TEXT } from "../../../components/ui/tones";
 import { cn } from "../../../lib/cn";
@@ -125,18 +126,41 @@ export function ClueStrip({
   ownLabel?: string;
 }) {
   const open = clues.find((c) => c.turn === selected);
-  const label =
-    mode === "pin"
-      ? open
-        ? `Tap cards for ${open.word.toUpperCase()}`
-        : ownLabel
-      : mode === "owed"
-        ? ownLabel
-        : null;
+  const label = mode === "watch" ? null : ownLabel;
   const empty =
     mode === "pin"
       ? "Your spymaster's clues land here — pin each to the cards you think it meant."
       : "Your clues land here — tap one later to see what it still owes.";
+
+  // An armed clue takes the whole strip: the clue, what to do, Done. On a
+  // phone the other chips and the score step aside so the instruction is
+  // never scrolled out of sight.
+  if (mode === "pin" && open) {
+    return (
+      <div className="flex h-9 shrink-0 items-center gap-2 px-1">
+        <ClueChip
+          clue={open}
+          mode={mode}
+          selected
+          enabled={enabled}
+          onSelect={() => onSelect(null)}
+        />
+        <span className="flex min-w-0 flex-1 items-center gap-1.5 text-xs text-fg-secondary">
+          <PinIcon className="h-3.5 w-3.5 shrink-0 text-cn-note" />
+          <span className="truncate">
+            <span className="sm:hidden">Tap the cards it meant</span>
+            <span className="max-sm:hidden">
+              Tap the cards you think {open.word.toUpperCase()} meant — a note sticks on each
+            </span>
+          </span>
+        </span>
+        <Button size="xs" variant="secondary" onClick={() => onSelect(null)} className="shrink-0">
+          Done
+        </Button>
+        <div className="flex shrink-0 items-center gap-1.5 max-sm:hidden lg:hidden">{score}</div>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -147,11 +171,15 @@ export function ClueStrip({
       )}
     >
       <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto pr-4 [mask-image:linear-gradient(to_right,black_calc(100%-1rem),transparent)]">
-        {label && (
-          // On a phone the chips need the room — unless the label is the instruction.
-          <MicroLabel className={cn("shrink-0", !(mode === "pin" && open) && "hidden sm:inline")}>
-            {label}
-          </MicroLabel>
+        {label && <MicroLabel className="shrink-0 max-sm:hidden">{label}</MicroLabel>}
+        {mode === "pin" && clues.length > 0 && (
+          // On a phone the caption gives way to the chips; the pin says what they are for.
+          <span
+            title="Tap a clue, then the cards you think it meant"
+            className="shrink-0 sm:hidden"
+          >
+            <PinIcon className="h-3.5 w-3.5 text-cn-note" />
+          </span>
         )}
         {mode !== "watch" && clues.length === 0 && (
           <span className="truncate text-3xs text-fg-muted">{empty}</span>
@@ -174,11 +202,6 @@ export function ClueStrip({
               {owedWords.join(" · ")}
             </span>
           </span>
-        )}
-        {mode === "pin" && open && (
-          <Button size="xs" variant="ghost" onClick={() => onSelect(null)} className="shrink-0">
-            Done
-          </Button>
         )}
       </div>
       <div className="flex shrink-0 items-center gap-1.5 lg:hidden">{score}</div>

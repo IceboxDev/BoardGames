@@ -5,9 +5,9 @@ import { type AIStrategyId, ALL_STRATEGIES } from "./types";
 const DIFFICULTY = {
   random: "Easy",
   "heuristic-v1": "Medium",
-  strigoi: "Hard",
-  dracula: "Expert",
-  lilith: "Master",
+  strigoi: "Easy",
+  dracula: "Medium",
+  lilith: "Hard",
 } as const satisfies Record<AIStrategyId, DifficultyTier>;
 
 // Easiest first.

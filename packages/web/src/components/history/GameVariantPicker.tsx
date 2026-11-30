@@ -1,11 +1,12 @@
 import type { MatchOutcome } from "@boardgames/core/history/types";
 import {
-  composeVariant,
+  composeAxes,
   type GameVariantConfig,
   joinMultiVariant,
-  parseComposedVariant,
+  parseAxes,
   parseMultiVariant,
   type VariantOption,
+  variantAxes,
   variantConfigForSlug,
 } from "../../games/match-variants";
 import { Chip } from "../ui/Chip";
@@ -43,33 +44,27 @@ export function GameVariantPicker({ gameSlug, outcome, onChange }: Props) {
     onChange(applyScenario(outcome, next));
   }
 
-  const secondary = config.secondary;
-  if (secondary) {
-    // Two single-select axes (Trivial Pursuit's edition + language), each
-    // re-composing its half of the one stored string.
-    const { primary: first, secondary: second } = parseComposedVariant(stored, config);
+  if (config.secondary) {
+    // Several single-select axes (Trivial Pursuit's edition + language,
+    // Durak's table rules), each re-composing its part of the one stored string.
+    const axes = variantAxes(config);
+    const picks = parseAxes(stored, config);
     return (
       <div className="flex flex-col gap-2">
-        <div>
-          <div className="mb-1">
-            <GroupLabel>{config.label}</GroupLabel>
+        {axes.map((axis, i) => (
+          <div key={axis.label}>
+            <div className="mb-1">
+              <GroupLabel>{axis.label}</GroupLabel>
+            </div>
+            <SinglePicker
+              options={axis.options}
+              value={picks[i]}
+              onChange={(next) =>
+                setScenario(composeAxes(picks.map((p, j) => (j === i ? next : p))))
+              }
+            />
           </div>
-          <SinglePicker
-            options={config.options}
-            value={first}
-            onChange={(next) => setScenario(composeVariant(next, second))}
-          />
-        </div>
-        <div>
-          <div className="mb-1">
-            <GroupLabel>{secondary.label}</GroupLabel>
-          </div>
-          <SinglePicker
-            options={secondary.options}
-            value={second}
-            onChange={(next) => setScenario(composeVariant(first, next))}
-          />
-        </div>
+        ))}
       </div>
     );
   }

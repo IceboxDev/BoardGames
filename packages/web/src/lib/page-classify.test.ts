@@ -18,6 +18,7 @@ describe("classifyRoute", () => {
     expect(at("/admin")).toEqual({ page: "admin", detail: "users" });
     expect(at("/admin?tab=vote")).toEqual({ page: "admin", detail: "vote" });
     expect(at("/admin/quiz-desk?tab=backlog")).toEqual({ page: "admin", detail: "quiz-desk" });
+    expect(at("/admin/quiz-capture?mode=music")).toEqual({ page: "admin", detail: "quiz-capture" });
     expect(at("/goodbye")).toEqual({ page: "goodbye", detail: "preview" });
     expect(at("/wrapped/2026")).toEqual({ page: "wrapped", detail: "2026" });
     expect(at("/wrapped/2026/group")).toEqual({ page: "wrapped-group", detail: "2026" });

@@ -46,6 +46,7 @@ export function modeFields({ mode, onMode, safe, onSafe }: ModeProps): SetupOpti
     {
       id: "mode",
       label: "Mode",
+      summary: mode === "elder" ? "Elder" : "Rookie",
       span: "m",
       note:
         mode === "elder"
@@ -74,6 +75,7 @@ export function modeFields({ mode, onMode, safe, onSafe }: ModeProps): SetupOpti
     {
       id: "safe",
       label: "Beginners",
+      summary: mode !== "elder" ? "Always safe" : safe ? "Safe in Mountains" : "Not safe",
       span: "m",
       disabled: mode !== "elder",
       note: mode === "elder" ? null : "Rookie's Mountains are always safe.",

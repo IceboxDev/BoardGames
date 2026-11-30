@@ -28,6 +28,7 @@ export function botcOptionFields(
     {
       id: "edition",
       label: "Script",
+      summary: EDITION_NAME[cfg.edition],
       span: "l",
       control: (
         <SegmentedControl
@@ -45,6 +46,7 @@ export function botcOptionFields(
     {
       id: "demon",
       label: "Demon bluffs",
+      summary: cfg.demonSkill === "new" ? "New Demon" : "Experienced",
       span: "s",
       control: (
         <SegmentedControl
@@ -62,6 +64,7 @@ export function botcOptionFields(
     {
       id: "vote",
       label: "Vote clock",
+      summary: VOTE_SPEEDS.find((s) => s.value === cfg.voteClockMs)?.label ?? "Custom",
       span: "s",
       control: (
         <SegmentedControl
@@ -76,6 +79,10 @@ export function botcOptionFields(
     {
       id: "talking",
       label: "Talking",
+      summary:
+        [cfg.whispers && "Whispers", cfg.publicChatAtNight && "Night chat"]
+          .filter(Boolean)
+          .join(" · ") || "Off",
       span: "l",
       control: (
         <div className="grid w-full gap-2 sm:grid-cols-2">

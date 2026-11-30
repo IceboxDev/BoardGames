@@ -9,6 +9,7 @@ export default {
   // Sky Team ships two booklets — the base rules ("Landing Procedure") and
   // the advanced scenarios book ("Flight Log") — so the viewer renders a
   // tab bar instead of a single PDF.
+  replayComponent: lazy(() => import("./components/GameReplay")),
   rulesUrl: [
     { label: "Rules", url: baseRulesUrl },
     { label: "Flight Log", url: flightLogUrl },

@@ -1,4 +1,4 @@
-import { canBeat, getLegalActions, roomLeft, throwableCards, transferRoom } from "../rules";
+import { canBeat, getLegalActions, roleOf, roomLeft, throwableCards, transferRoom } from "../rules";
 import type { Action, Card, GameState, Suit } from "../types";
 import { beatChance, type SeatKnowledge, seatKnowledge } from "./knowledge";
 
@@ -22,8 +22,8 @@ const ids = (cards: readonly Card[]) => cards.map((c) => c.id).sort((a, b) => a 
 export function rookieAction(state: GameState, seat: number): Action {
   const trump = state.trumpSuit;
   const hand = state.players[seat].hand;
-  switch (state.phase) {
-    case "attack": {
+  switch (roleOf(state, seat)) {
+    case "lead": {
       const card = [...hand].sort(byValue(trump))[0];
       return { type: "attack", cardIds: [card.id] };
     }
@@ -127,16 +127,15 @@ function spend(card: Card, attack: Card, trump: Suit, stock: number): number {
 }
 
 export function counterAction(state: GameState, seat: number, opts: CounterOptions = {}): Action {
-  switch (state.phase) {
-    case "attack":
+  switch (roleOf(state, seat)) {
+    case "lead":
       return counterLead(state, seat, opts);
     case "defend":
       return counterDefend(state, seat);
     case "throw":
-    case "pile-on":
       return counterThrow(state, seat);
     default:
-      return getLegalActions(state)[0] ?? { type: "pass" };
+      return getLegalActions(state, seat)[0] ?? { type: "pass" };
   }
 }
 

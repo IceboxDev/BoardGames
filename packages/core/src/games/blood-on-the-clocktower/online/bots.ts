@@ -11,7 +11,7 @@
 // Storyteller does. Both move through the same actions a person sends.
 
 import { CHARACTERS, type CharacterId, sheetOrderOf } from "../characters.ts";
-import { currentNightStep, nightStepId, winPrompts } from "../companion.ts";
+import { currentNightStep, type NightStep, nightStepId, winPrompts } from "../companion.ts";
 import { slayerShot } from "../decisions.ts";
 import { type InfoPayload, suggestedInfo } from "../info.ts";
 import { STORYTELLER_SEAT } from "../manifest.ts";
@@ -24,8 +24,19 @@ import {
   StorytellerActionSchema,
   type StorytellerMove,
 } from "./actions.ts";
+import { nightAsk, nominateAsk, playerRequest, voteAsk } from "./ai/asks.ts";
+import type { BotBrain } from "./ai/brain.ts";
+import { describePayload, flat, quoted, storytellerBrief } from "./ai/brief.ts";
+import { lieOptions } from "./ai/lies.ts";
+import {
+  type BotcTier,
+  type LieOptions,
+  type StoredAnswer,
+  TALKS_PER_DAY,
+  TALKS_PER_DAY_UNWATCHED,
+} from "./ai/types.ts";
 import { applyOnline, chairOf, nameOf, roomSeatOf } from "./apply.ts";
-import { resolutionsFor } from "./resolutions.ts";
+import { type Resolution, resolutionsFor } from "./resolutions.ts";
 import type { BotcOnline, DayTimerKind, RoomSeat } from "./state.ts";
 import { type PlayerView, playerView } from "./view.ts";
 
@@ -59,12 +70,23 @@ const READ_MS = 900;
 const THINK_MS = 1600;
 const HAND_MS = 250;
 const ST_MS = 1300;
+/** A bot's nomination once every person is ready to end the day. */
+const NOMINATE_NOW_MS = 2000;
+/** …and how long the Storyteller then waits for one before closing the floor. */
+const LAST_CALL_MS = 3500;
 /** After "Night N falls": the town has a moment before anyone is woken. */
 const NIGHTFALL_MS = 3500;
 /** The night's last beat before the town wakes. */
 const DAWN_MS = 2500;
 /** After dawn, before the discussion timer starts (the deaths sink in). */
 const MORNING_MS = 3000;
+
+// How long an AI bot may think before the stand-in answers for it.
+const NIGHT_DEADLINE_MS = 25_000;
+const VOTE_DEADLINE_MS = 20_000;
+const NOMINATE_DEADLINE_MS = 20_000;
+const TALK_DEADLINE_MS = 30_000;
+const ST_DEADLINE_MS = 20_000;
 
 // The bot Storyteller runs the day on timers everyone sees; it moves on when
 // one runs out, or sooner once every person in the town says they're ready.
@@ -223,7 +245,56 @@ function claimLine(view: PlayerView, seed: number): string | null {
   return lines[Math.floor(roll(seed, view.you, "line", night) * lines.length)] ?? null;
 }
 
-function playerPlan(game: BotcOnline, seat: RoomSeat, last: number): BotPlan | null {
+/** The stand-in's hand: evil shields its own and piles onto the good; the dead save their one vote. */
+function standInRaise(
+  view: PlayerView,
+  seed: number,
+  vote: NonNullable<PlayerView["day"]["vote"]>,
+  evil: boolean,
+  fellows: ReadonlySet<RoomSeat>,
+  alive: boolean,
+): boolean {
+  const day = view.phase.kind === "day" ? view.phase.number : 0;
+  const lean = evil ? (fellows.has(vote.nominee) ? 0.05 : 0.7) : 0.45;
+  const chance = alive || vote.kind === "exile" ? lean : lean * 0.3;
+  return vote.nominee !== view.you && roll(seed, view.you, "hand", day, vote.nominee) < chance;
+}
+
+/**
+ * A raised hand, timed to go up as the clock hand comes round to it, so the
+ * town sees the vote happen voter by voter. `null` until the hand is near.
+ */
+function handPlan(
+  seat: RoomSeat,
+  view: PlayerView,
+  seed: number,
+  vote: NonNullable<PlayerView["day"]["vote"]>,
+  last: number,
+): BotPlan | null {
+  const at = vote.order.indexOf(seat);
+  if (vote.status !== "running" || at !== vote.locked || vote.nextTickAt === null) return null;
+  const day = view.phase.kind === "day" ? view.phase.number : 0;
+  const lift = 400 + Math.floor(roll(seed, seat, "lift", day, vote.nominee) * 600);
+  return plan(
+    seat,
+    [{ kind: "hand", up: true }],
+    Math.max(last + HAND_MS, vote.nextTickAt - lift),
+    at,
+  );
+}
+
+/**
+ * `hurry`: every person in the town has said they're ready, so a bot that
+ * means to nominate does it now, before the Storyteller closes the floor.
+ */
+function playerPlan(
+  game: BotcOnline,
+  seat: RoomSeat,
+  last: number,
+  hurry: boolean,
+  brain?: BotBrain,
+  watched = true,
+): BotPlan | null {
   const view = playerView(game, seat);
   if (view.stage === "over") return null;
   const seed = game.seed;
@@ -234,6 +305,9 @@ function playerPlan(game: BotcOnline, seat: RoomSeat, last: number): BotPlan | n
   if (view.me.shown && !view.me.shown.acknowledged) {
     return plan(seat, [{ kind: "ack-character" }], last + READ_MS);
   }
+
+  const tier = brain?.tierOf(seat) ?? null;
+  if (brain && tier) return aiPlayerPlan(game, view, last, hurry, brain, tier, watched);
 
   const choice = nightChoice(view, seed);
   if (choice) return plan(seat, [choice], last + THINK_MS);
@@ -247,20 +321,8 @@ function playerPlan(game: BotcOnline, seat: RoomSeat, last: number): BotPlan | n
     const at = vote.order.indexOf(seat);
     if (at < vote.locked || at === -1 || vote.hands[at]) return null;
     if (!me.alive && !me.ghostVote && vote.kind === "execution") return null;
-    // Evil bots shield their own and pile onto the good; the dead save their one vote.
-    const lean = evil ? (fellows.has(vote.nominee) ? 0.05 : 0.7) : 0.45;
-    const chance = me.alive || vote.kind === "exile" ? lean : lean * 0.3;
-    if (vote.nominee === seat || roll(seed, seat, "hand", day, vote.nominee) >= chance) return null;
-    // A hand goes up as the clock hand comes round to it, so the town sees
-    // the vote happen voter by voter.
-    if (vote.status !== "running" || at !== vote.locked || vote.nextTickAt === null) return null;
-    const lift = 400 + Math.floor(roll(seed, seat, "lift", day, vote.nominee) * 600);
-    return plan(
-      seat,
-      [{ kind: "hand", up: true }],
-      Math.max(last + HAND_MS, vote.nextTickAt - lift),
-      at,
-    );
+    if (!standInRaise(view, seed, vote, evil, fellows, me.alive)) return null;
+    return handPlan(seat, view, seed, vote, last);
   }
 
   // Say who you are, once a day, during the discussion.
@@ -308,8 +370,267 @@ function playerPlan(game: BotcOnline, seat: RoomSeat, last: number): BotPlan | n
       // Somewhere in the timer's window, never in its last seconds.
       const span = Math.max(0, timer.endsAt - timer.startedAt - 12_000);
       const offset = roll(seed, seat, "nominate-at", day, view.day.nominees.length) * span;
-      const at = Math.max(last + 2500, timer.startedAt + 6000 + Math.floor(offset));
-      if (at < timer.endsAt - 3000) return plan(seat, [{ kind: "nominate", nominee }], at);
+      const at = hurry
+        ? last + NOMINATE_NOW_MS
+        : Math.max(last + 2500, timer.startedAt + 6000 + Math.floor(offset));
+      if (hurry || at < timer.endsAt - 3000) {
+        return plan(seat, [{ kind: "nominate", nominee }], at);
+      }
+    }
+  }
+  return null;
+}
+
+// ── AI player seats ─────────────────────────────────────────────────────
+//
+// The same beats as the stand-in — when to look, when the clock hand comes
+// round, when the floor is open — but the choices are the agent's, asked of
+// its brain. While an answer is out the bot simply waits (the machine wakes
+// the planner when it comes back); the deadline hands it the stand-in's.
+
+/** The nominees a seat could still put up today. */
+function nomineePool(view: PlayerView, seat: RoomSeat): RoomSeat[] {
+  return view.town
+    .filter(
+      (t) =>
+        t.seat !== seat &&
+        t.alive &&
+        !t.left &&
+        !t.traveller &&
+        !view.day.nominees.includes(t.seat),
+    )
+    .map((t) => t.seat);
+}
+
+/** Does `text` name `name` as a word? */
+function names(text: string, name: string): boolean {
+  if (!name) return false;
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(^|[^\\p{L}])${escaped}([^\\p{L}]|$)`, "iu").test(text);
+}
+
+/** Square lines naming this seat, and whispers to it, since `since` (from others). */
+function addressedSince(view: PlayerView, since: number): string[] {
+  const myName = view.names[view.you] ?? "";
+  const nameOf = (s: number) => flat(view.names[s] ?? `Player ${s}`).slice(0, 40);
+  const square = view.chat
+    .filter((m) => m.at > since && m.from !== view.you && names(m.text, myName))
+    .map((m) => ({ at: m.at, text: `${nameOf(m.from)} (square): ${quoted(m.text)}` }));
+  const whispers = view.whispers
+    .filter((w) => w.at > since && w.from !== view.you && w.to === view.you)
+    .map((w) => ({ at: w.at, text: `${nameOf(w.from)} (whisper to you): ${quoted(w.text)}` }));
+  return [...square, ...whispers].sort((a, b) => a.at - b.at).map((m) => m.text);
+}
+
+/** What this seat has said (square + whispers) since `since`. */
+function spokenSince(view: PlayerView, since: number): { count: number; lastAt: number } {
+  const mine = [
+    ...view.chat.filter((m) => m.from === view.you && m.at >= since),
+    ...view.whispers.filter((w) => w.from === view.you && w.at >= since),
+  ];
+  return { count: mine.length, lastAt: mine.reduce((a, m) => Math.max(a, m.at), since) };
+}
+
+function aiPlayerPlan(
+  game: BotcOnline,
+  view: PlayerView,
+  last: number,
+  hurry: boolean,
+  brain: BotBrain,
+  tier: BotcTier,
+  watched: boolean,
+): BotPlan | null {
+  const seat = view.you;
+  const seed = game.seed;
+  const me = view.town.find((t) => t.seat === seat);
+
+  // The night: a woken bot answers its prompt.
+  const wake = view.me.wake;
+  if (wake && !wake.choice) {
+    const ask = nightAsk(view);
+    const fallback = nightChoice(view, seed);
+    if (!ask || !fallback || fallback.kind !== "night-choice") return null;
+    const night = view.phase.kind === "night" ? view.phase.number : 0;
+    const stored = brain.ask({
+      key: `night:${night}:${wake.stepId}:${seat}`,
+      seat,
+      deadlineMs: NIGHT_DEADLINE_MS,
+      request: (mind, t) => playerRequest(view, mind, t, ask),
+      fallback: () => ({
+        kind: "night",
+        seats: fallback.choice.seats,
+        ...(fallback.choice.character ? { character: fallback.choice.character } : {}),
+      }),
+    });
+    if (!stored || stored.answer.kind !== "night") return null;
+    const { seats, character } = stored.answer;
+    const choice = {
+      seats: [...seats],
+      ...(character ? { character: character as typeof fallback.choice.character } : {}),
+    };
+    return plan(
+      seat,
+      [{ kind: "night-choice", stepId: wake.stepId, choice }],
+      Math.max(last + THINK_MS, stored.at + 600),
+    );
+  }
+
+  if (view.phase.kind !== "day" || !me || me.left) return null;
+  const day = view.phase.number;
+  const { evil, fellows } = knowledgeOf(view);
+
+  // A vote: decided while the nominee speaks, raised as the clock hand arrives.
+  const vote = view.day.vote;
+  if (vote && vote.status !== "done") {
+    const at = vote.order.indexOf(seat);
+    if (at < vote.locked || at === -1 || vote.hands[at]) return null;
+    const ghost = !me.alive && vote.kind === "execution";
+    if (ghost && !me.ghostVote) return null;
+    const fallbackRaise = standInRaise(view, seed, vote, evil, fellows, me.alive);
+    const stored = brain.ask({
+      key: `vote:${day}:${vote.nominator}:${vote.nominee}:${seat}`,
+      seat,
+      deadlineMs: VOTE_DEADLINE_MS,
+      request: (mind, t) => playerRequest(view, mind, t, voteAsk(view, vote, ghost)),
+      fallback: () => ({ kind: "vote", raise: fallbackRaise }),
+    });
+    const raise = stored?.answer.kind === "vote" ? stored.answer.raise : fallbackRaise;
+    return raise ? handPlan(seat, view, seed, vote, last) : null;
+  }
+
+  const timer = view.day.timer ?? null;
+  const talking = timer !== null && (timer.kind === "discussion" || timer.kind === "nominations");
+
+  // Talk: finish saying what the last answer meant to say, one line at a time.
+  const talks: StoredAnswer[] = [];
+  for (let n = 0; ; n++) {
+    const s = brain.peek(`talk:${day}:${n}:${seat}`);
+    if (!s) break;
+    talks.push(s);
+  }
+  const prev = talks.at(-1);
+  let talkDone = true;
+  if (prev && prev.answer.kind === "talk" && talking) {
+    const said = spokenSince(view, prev.at);
+    const next = prev.answer.messages[said.count];
+    if (next) {
+      const action: PlayerAction =
+        next.to === null
+          ? { kind: "chat", text: next.text }
+          : { kind: "whisper", to: next.to, text: next.text };
+      if (applyOnline(game, seat, action, last).ok) {
+        talkDone = false;
+        const gap =
+          said.count === 0
+            ? 1500 + Math.floor(roll(seed, seat, "first", prev.at) * 8000)
+            : 3000 + Math.floor(roll(seed, seat, "gap", prev.at, said.count) * 5000);
+        return plan(seat, [action], Math.max(last + READ_MS, said.lastAt + gap, prev.at + gap));
+      }
+    } else if (
+      prev.answer.shoot !== undefined &&
+      !view.requests.some((r) => r.from === seat && r.kind === "slayer")
+    ) {
+      return plan(
+        seat,
+        [{ kind: "request", request: "slayer", targets: [prev.answer.shoot] }],
+        Math.max(last + READ_MS, said.lastAt + 2000),
+      );
+    }
+  }
+
+  // Nominate: one answer a day, asked again only if its nominee is gone.
+  const settled = !vote || vote.result !== undefined;
+  if (
+    view.day.nominationsOpen &&
+    timer?.kind === "nominations" &&
+    settled &&
+    me.alive &&
+    !view.day.nominators.includes(seat)
+  ) {
+    const pool = nomineePool(view, seat);
+    let answer: { nominee: RoomSeat | null; accusation?: string; at: number } | undefined;
+    let open = true;
+    for (let round = view.day.nominees.length; round >= 0; round--) {
+      const s = brain.peek(`nominate:${day}:${round}:${seat}`);
+      if (s?.answer.kind !== "nominate") continue;
+      if (s.answer.nominee === null) open = false;
+      else if (pool.includes(s.answer.nominee)) {
+        answer = {
+          nominee: s.answer.nominee,
+          at: s.at,
+          ...(s.answer.accusation ? { accusation: s.answer.accusation } : {}),
+        };
+      }
+      break;
+    }
+    if (open && !answer && pool.length > 0) {
+      const round = view.day.nominees.length;
+      const lean = evil ? pool.filter((s) => !fellows.has(s)) : pool;
+      const fallbackNominee =
+        roll(seed, seat, "nominate", day, round) < 0.35
+          ? (pickSome(lean.length > 0 ? lean : pool, 1, seed, `nominee:${seat}:${day}`)[0] ?? null)
+          : null;
+      const s = brain.ask({
+        key: `nominate:${day}:${round}:${seat}`,
+        seat,
+        deadlineMs: NOMINATE_DEADLINE_MS,
+        request: (mind, t) => playerRequest(view, mind, t, nominateAsk(view, pool)),
+        fallback: () => ({ kind: "nominate", nominee: fallbackNominee }),
+      });
+      if (
+        s?.answer.kind === "nominate" &&
+        s.answer.nominee !== null &&
+        pool.includes(s.answer.nominee)
+      ) {
+        answer = {
+          nominee: s.answer.nominee,
+          at: s.at,
+          ...(s.answer.accusation ? { accusation: s.answer.accusation } : {}),
+        };
+      }
+    }
+    if (answer?.nominee != null) {
+      const stagger =
+        1500 + Math.floor(roll(seed, seat, "nominate-at", day, view.day.nominees.length) * 6000);
+      const at = hurry
+        ? last + NOMINATE_NOW_MS
+        : Math.max(last + 2500, answer.at + stagger, timer.startedAt + 4000);
+      if (hurry || at < timer.endsAt - 3000) {
+        const actions: BotMove[] = [{ kind: "nominate", nominee: answer.nominee }];
+        if (answer.accusation && view.chatSettings.publicOpen) {
+          actions.push({ kind: "chat", text: answer.accusation });
+        }
+        return plan(seat, actions, at);
+      }
+    }
+  }
+
+  // Speak up: once when the day's talk opens, then when someone names you or whispers.
+  if (talking && talkDone && view.chatSettings.publicOpen) {
+    const n = talks.length;
+    const cap = watched ? TALKS_PER_DAY[tier] : TALKS_PER_DAY_UNWATCHED;
+    const dawn = dawnAt(view) ?? 0;
+    const addressed = addressedSince(view, prev?.at ?? dawn);
+    if (n < cap && (n === 0 || addressed.length > 0)) {
+      const canShoot = !view.requests.some((r) => r.from === seat && r.kind === "slayer");
+      const fallbackLine =
+        n === 0 && roll(seed, seat, "talk", day) < 0.6 ? claimLine(view, seed) : null;
+      brain.ask({
+        key: `talk:${day}:${n}:${seat}`,
+        seat,
+        deadlineMs: TALK_DEADLINE_MS,
+        request: (mind, t) =>
+          playerRequest(view, mind, t, {
+            kind: "talk",
+            addressed,
+            canWhisper: view.chatSettings.whispersOpen && view.config.whispers,
+            canShoot,
+          }),
+        fallback: () => ({
+          kind: "talk",
+          messages: fallbackLine ? [{ to: null, text: fallbackLine }] : [],
+        }),
+      });
     }
   }
   return null;
@@ -317,11 +638,24 @@ function playerPlan(game: BotcOnline, seat: RoomSeat, last: number): BotPlan | n
 
 // ── The bot Storyteller ─────────────────────────────────────────────────
 
-/** A drunk or poisoned player is told something a little off; everyone else the truth. */
-function shade(payload: InfoPayload, voided: boolean): InfoPayload {
+/**
+ * A drunk or poisoned player is told something a little off — but always a
+ * number the ability could show (an Empath never hears 3), so the stand-in
+ * never gives the drunkenness away; everyone else hears the truth.
+ */
+function shade(payload: InfoPayload, voided: boolean, options: LieOptions | null): InfoPayload {
   if (!voided) return payload;
-  if (payload.kind === "number") return { ...payload, value: payload.value + 1 };
   if (payload.kind === "yes-no") return { ...payload, value: !payload.value };
+  if (payload.kind === "number" && options?.kind === "number") {
+    const up = payload.value + 1;
+    const down = payload.value - 1;
+    const value = options.values.includes(up)
+      ? up
+      : options.values.includes(down)
+        ? down
+        : payload.value;
+    return { ...payload, value };
+  }
   return payload;
 }
 
@@ -330,8 +664,33 @@ function stepSeed(seed: number, night: number, id: string): () => number {
   return () => roll(seed, "info", night, id, n++);
 }
 
+/** Every option kills the Demon and hands the Imp to someone: the heir is the Storyteller's call. */
+function isHeirChoice(options: readonly Resolution[]): boolean {
+  return options.length > 1 && options.every((o) => o.grave);
+}
+
+/**
+ * Which of a step's resolutions the bot Storyteller takes. Usually the first
+ * (the ability works). Where the rules leave the pick to the Storyteller —
+ * whom the Sailor's drink falls on, which Innkeeper guest is drunk, the
+ * Imp's heir — it's a seeded roll: always sparing the Sailor made a last good
+ * Sailor unkillable, and a Bad Moon Rising game never ended.
+ */
+function pickResolution(
+  options: readonly Resolution[],
+  step: NightStep,
+  seed: number,
+  night: number,
+): Resolution | undefined {
+  const discretion =
+    step.kind === "wake" &&
+    (step.character === "sailor" || step.character === "innkeeper" || isHeirChoice(options));
+  if (!discretion || options.length < 2) return options[0];
+  return options[Math.floor(roll(seed, "resolve", night, nightStepId(step)) * options.length)];
+}
+
 /** The night, one step a beat: wake, wait for an answer, apply it, tell them, move on. */
-function nightBeat(game: BotcOnline, state: CompanionState): BotMove[] | null {
+function nightBeat(game: BotcOnline, state: CompanionState, brain?: BotBrain): BotMove[] | null {
   const step = currentNightStep(state);
   if (!step) return null;
   if (step.kind === "dawn") return [{ kind: "dawn" }];
@@ -364,7 +723,28 @@ function nightBeat(game: BotcOnline, state: CompanionState): BotMove[] | null {
 
   const night = state.phase.kind === "night" ? state.phase.night : 0;
   const actions: BotMove[] = [];
-  const [resolution] = resolutionsFor(state, step, choice);
+  const ai = brain?.tierOf(STORYTELLER_SEAT) ? brain : undefined;
+  const options = resolutionsFor(state, step, choice);
+  let resolution = pickResolution(options, step, game.seed, night);
+  if (ai && step.kind === "wake" && isHeirChoice(options)) {
+    const stored = ai.ask({
+      key: `st-heir:${night}:${id}`,
+      seat: STORYTELLER_SEAT,
+      deadlineMs: ST_DEADLINE_MS,
+      request: (mind, tier) => ({
+        role: "storyteller",
+        tier,
+        brief: storytellerBrief(game, state, mind.notes, ai.claims()),
+        ask: { kind: "st-heir", options: options.map((o) => o.label) },
+      }),
+      fallback: () => ({
+        kind: "st-heir",
+        option: Math.max(0, resolution ? options.indexOf(resolution) : 0),
+      }),
+    });
+    if (!stored) return null;
+    if (stored.answer.kind === "st-heir") resolution = options[stored.answer.option] ?? resolution;
+  }
   if (resolution)
     actions.push({ kind: "grimoire", action: resolution.action, label: resolution.label });
   const told = suggestedInfo(state, step, {
@@ -373,12 +753,53 @@ function nightBeat(game: BotcOnline, state: CompanionState): BotMove[] | null {
     rng: stepSeed(game.seed, night, id),
   });
   if (told) {
-    actions.push({
-      kind: "send-info",
-      to: wakers,
-      payload: shade(told.payload, told.voided),
-      record: true,
-    });
+    const believed = step.kind === "wake" ? state.players[step.seat]?.believedCharacter : undefined;
+    const options =
+      told.voided && step.kind === "wake"
+        ? lieOptions({
+            state,
+            character: step.character,
+            truth: told.payload,
+            seats: state.players.flatMap((p) =>
+              !p.left && p.roomSeat !== undefined ? [p.roomSeat] : [],
+            ),
+            wakers,
+            ...(believed ? { believed } : {}),
+          })
+        : null;
+    let payload = shade(told.payload, told.voided, options);
+    if (ai && options && step.kind === "wake") {
+      const truth = told.payload;
+      const who = wakers.map((s) => nameOf(game, s)).join(", ");
+      const why = step.isDrunk
+        ? "is secretly the Drunk"
+        : step.poisoned
+          ? "is poisoned"
+          : "is drunk";
+      const stored = ai.ask({
+        key: `st-info:${night}:${id}`,
+        seat: STORYTELLER_SEAT,
+        deadlineMs: ST_DEADLINE_MS,
+        request: (mind, tier) => ({
+          role: "storyteller",
+          tier,
+          brief: storytellerBrief(game, state, mind.notes, ai.claims()),
+          ask: {
+            kind: "st-info",
+            player: who,
+            character: CHARACTERS[step.character].name,
+            truth: describePayload(truth, game.names),
+            truthPayload: truth,
+            why: `${who} ${why}: their information may be false.`,
+            options,
+          },
+        }),
+        fallback: () => ({ kind: "st-info", payload }),
+      });
+      if (!stored) return null;
+      if (stored.answer.kind === "st-info") payload = stored.answer.payload;
+    }
+    actions.push({ kind: "send-info", to: wakers, payload, record: true });
   }
   actions.push({ kind: "sleep" }, next);
   return actions;
@@ -475,8 +896,8 @@ function dayPlan(
   const timer = day.timer ?? null;
   const ready = everyoneReady(game, bots);
   /** When a timer's part of the day is over: it ran out, or everyone is ready. */
-  const after = (t: { endsAt: number }) =>
-    ready ? last + ST_MS : Math.max(last + ST_MS, t.endsAt);
+  const after = (t: { endsAt: number }, early = ST_MS) =>
+    ready ? last + early : Math.max(last + ST_MS, t.endsAt);
 
   const vote = day.vote;
   if (vote?.status === "open") {
@@ -510,7 +931,8 @@ function dayPlan(
         : [{ kind: "announce", text: "Nobody is executed today." } as const]),
       startTimer("dusk", DUSK_S),
     ],
-    after(timer),
+    // Ready to end the day: a last call, so the bots still nominate first.
+    after(timer, LAST_CALL_MS),
   );
 }
 
@@ -518,6 +940,7 @@ function storytellerPlan(
   game: BotcOnline,
   last: number,
   bots: readonly RoomSeat[],
+  brain?: BotBrain,
 ): BotPlan | null {
   const st = STORYTELLER_SEAT;
   const beat = (actions: BotMove[] | null, at = last + ST_MS) =>
@@ -540,7 +963,7 @@ function storytellerPlan(
   const state = game.companion;
   if (!state) return null;
   if (state.phase.kind === "night") {
-    const actions = nightBeat(game, state);
+    const actions = nightBeat(game, state, brain);
     if (!actions) return null;
     const fell = nightfallAt(game) ?? last;
     const hold = actions[0]?.kind === "dawn" ? last + DAWN_MS : fell + NIGHTFALL_MS;
@@ -560,14 +983,20 @@ export function nextBotPlan(
   game: BotcOnline,
   bots: readonly RoomSeat[],
   skip: ReadonlySet<RoomSeat> = new Set(),
+  brain?: BotBrain,
 ): BotPlan | null {
   if (game.stage === "over" || bots.length === 0) return null;
   const last = lastActionAt(game);
+  const hurry = game.stage === "play" && everyoneReady(game, bots);
+  // Someone at the table who isn't a bot reads the square.
+  const watched = bots.length < game.names.length;
   let best: BotPlan | null = null;
   for (const seat of bots) {
     if (skip.has(seat)) continue;
     const p =
-      seat === STORYTELLER_SEAT ? storytellerPlan(game, last, bots) : playerPlan(game, seat, last);
+      seat === STORYTELLER_SEAT
+        ? storytellerPlan(game, last, bots, brain)
+        : playerPlan(game, seat, last, hurry, brain, watched);
     if (!p) continue;
     if (!best || p.at < best.at || (p.at === best.at && (p.priority ?? 0) < (best.priority ?? 0))) {
       best = p;

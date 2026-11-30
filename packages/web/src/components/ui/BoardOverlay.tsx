@@ -75,7 +75,8 @@ export function BoardOverlay({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className={`pointer-events-auto absolute inset-0 flex items-center justify-center px-4 backdrop-blur-md ${backdropClassName}`}
+            // Phones: the panel starts below the floating toggle, never under it.
+            className={`pointer-events-auto absolute inset-0 flex items-center justify-center px-4 backdrop-blur-md max-lg:pb-4 max-lg:pt-16 ${backdropClassName}`}
           >
             {children}
           </motion.div>

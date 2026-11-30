@@ -19,6 +19,7 @@ import {
 // limits; excluded models 403 and both cases map to AiBudgetError.
 
 export type AiFeature =
+  | "botc"
   | "codenames"
   | "codenames-scan"
   | "decrypto"
@@ -35,6 +36,8 @@ export type AiTransportId = "sync" | "stream" | "openai-background";
 
 /** The role each feature runs at when nothing pins it. Game features pass their tier's model. */
 const FEATURE_ROLES: Record<AiFeature, AiRole> = {
+  // Clocktower's bots: each tier passes its own model (games/botc-agent.ts).
+  botc: "balanced",
   codenames: "smart",
   // Reading 25 printed words off a photo: every profile's balanced model sees images.
   "codenames-scan": "balanced",

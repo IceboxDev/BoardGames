@@ -50,6 +50,8 @@ import { z } from "zod";
 import {
   type AiRole,
   causeChain,
+  envConcurrency,
+  limitConcurrency,
   type StructuredGenerateArgs,
   structuredGenerateTraced,
   tierModel,
@@ -732,20 +734,7 @@ const DESPERATE_FLOOR = 0.2;
  * a provider's concurrency limit rejects them (seen on the bench). Env
  * `CODENAMES_AI_CONCURRENCY` sets it.
  */
-const AI_CONCURRENCY = Math.max(1, Number(process.env.CODENAMES_AI_CONCURRENCY) || 12);
-let running = 0;
-const waiting: (() => void)[] = [];
-
-async function withSlot<T>(run: () => Promise<T>): Promise<T> {
-  if (running >= AI_CONCURRENCY) await new Promise<void>((go) => waiting.push(go));
-  running++;
-  try {
-    return await run();
-  } finally {
-    running--;
-    waiting.shift()?.();
-  }
-}
+const withSlot = limitConcurrency(envConcurrency("CODENAMES_AI_CONCURRENCY", 12));
 
 class Spend {
   calls = 0;

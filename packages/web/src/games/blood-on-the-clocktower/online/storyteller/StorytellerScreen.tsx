@@ -1,6 +1,6 @@
 import { CHARACTERS } from "@boardgames/core/games/blood-on-the-clocktower/characters";
 import { useState } from "react";
-import { GameActionBar, GameScreen } from "../../../../components/game-layout";
+import { GameActionBar, type GameMenuItem, GameScreen } from "../../../../components/game-layout";
 import {
   Button,
   ErrorAlert,
@@ -138,7 +138,6 @@ function RevealScript() {
 
 function ActionBar({ onEnd }: { onEnd: () => void }) {
   const { view, st, endActions } = useStoryteller();
-  const phase = view.phase.kind;
   const live = view.stage !== "setup" && view.stage !== "over";
   return (
     <GameActionBar
@@ -170,6 +169,23 @@ function ActionBar({ onEnd }: { onEnd: () => void }) {
         )
       }
     >
+      <PhaseButtons />
+      {view.stage === "over" &&
+        endActions.map((a) => (
+          <Button key={a.label} size="sm" variant={a.variant} onClick={a.onClick}>
+            {a.label}
+          </Button>
+        ))}
+    </GameActionBar>
+  );
+}
+
+/** What moves the game on now (deal, dawn, end the day…): the bar's middle; a phone's notice. */
+function PhaseButtons() {
+  const { view, st } = useStoryteller();
+  const phase = view.phase.kind;
+  return (
+    <>
       {view.stage === "setup" && (
         <Button
           size="sm"
@@ -215,13 +231,17 @@ function ActionBar({ onEnd }: { onEnd: () => void }) {
           </Button>
         </>
       )}
-      {view.stage === "over" &&
-        endActions.map((a) => (
-          <Button key={a.label} size="sm" variant={a.variant} onClick={a.onClick}>
-            {a.label}
-          </Button>
-        ))}
-    </GameActionBar>
+    </>
+  );
+}
+
+/** True when `PhaseButtons` has something to show. */
+function hasPhaseButtons(view: ReturnType<typeof useStoryteller>["view"]): boolean {
+  return (
+    view.stage === "setup" ||
+    view.stage === "reveal" ||
+    view.phase.kind === "night" ||
+    view.phase.kind === "day"
   );
 }
 
@@ -241,12 +261,42 @@ const PART_HINT: Record<DayPartId, string> = {
 
 /** The Storyteller's desk: the Grimoire on the square, the script, the town's talk. */
 export function StorytellerScreen() {
-  const { view, error } = useStoryteller();
-  useServerClockSync(view);
+  const { view, error, st, review } = useStoryteller();
+  useServerClockSync(view, !review);
   const seats = useGrimoireSeats();
   const [sheet, setSheet] = useState<number | null>(null);
   const [ending, setEnding] = useState(false);
   const phase = view.phase.kind;
+  const live = !review && view.stage !== "setup" && view.stage !== "over";
+  // Phones: the bar's Undo / Redo / End game go into the ☰ sheet; what moves
+  // the game on now stays in sight above the phone bar.
+  const menu: GameMenuItem[] = live
+    ? [
+        {
+          id: "undo",
+          label: "Undo",
+          group: "game",
+          disabled: !view.undoLabel,
+          hint: view.undoLabel ?? undefined,
+          onSelect: () => st({ kind: "undo" }),
+        },
+        {
+          id: "redo",
+          label: "Redo",
+          group: "game",
+          disabled: !view.redoLabel,
+          hint: view.redoLabel ?? undefined,
+          onSelect: () => st({ kind: "redo" }),
+        },
+        {
+          id: "end-game",
+          label: "End game…",
+          group: "game",
+          tone: "danger",
+          onSelect: () => setEnding(true),
+        },
+      ]
+    : [];
 
   return (
     <GameScreen
@@ -270,14 +320,22 @@ export function StorytellerScreen() {
       }
       leftSidebarTitle={phaseTitle(view)}
       sidebar={<ChatRail />}
-      actionBar={<ActionBar onEnd={() => setEnding(true)} />}
+      actionBar={review ? undefined : <ActionBar onEnd={() => setEnding(true)} />}
+      menu={menu}
+      notice={
+        !review && hasPhaseButtons(view) ? (
+          <div className="flex flex-wrap items-center justify-center gap-2 py-1">
+            <PhaseButtons />
+          </div>
+        ) : undefined
+      }
     >
       <PhaseTrack view={view} />
       <div className="relative flex min-h-0 flex-1">
         <TownSquare
           seats={seats}
           clockAt={clockChair(view)}
-          onSeatClick={view.companion ? setSheet : undefined}
+          onSeatClick={view.companion && !review ? setSheet : undefined}
           ariaLabel="The Grimoire"
           night={phase === "night"}
           center={

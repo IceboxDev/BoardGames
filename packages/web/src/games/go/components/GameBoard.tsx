@@ -5,7 +5,8 @@ import { GameScreen } from "../../../components/game-layout";
 import { useMediaQuery, WIDE_BOARD_QUERY } from "../../../hooks/useMediaQuery";
 import { mapGoLog } from "../log-mapper";
 import { playablePoints, togglablePoints } from "../logic/actions";
-import ActionBar from "./ActionBar";
+import { useGoControls } from "../logic/useGoControls";
+import ActionBar, { GoNotice } from "./ActionBar";
 import GoBoard from "./board/GoBoard";
 import PlayerRail from "./PlayerRail";
 
@@ -31,6 +32,7 @@ export default function GameBoard({ view, legal, names, vsAi, send }: Props) {
     );
     if (action) send(action);
   };
+  const controls = useGoControls(view, legal, vsAi, send);
   const last = view.moves.at(-1);
   return (
     <GameScreen
@@ -43,8 +45,15 @@ export default function GameBoard({ view, legal, names, vsAi, send }: Props) {
           emptyMessage="No moves yet"
         />
       }
-      actionBar={<ActionBar view={view} legal={legal} vsAi={vsAi} send={send} />}
+      actionBar={<ActionBar controls={controls} />}
+      menu={controls.menu}
+      notice={
+        controls.pass || controls.accept || (controls.allow && controls.refuse) ? (
+          <GoNotice controls={controls} />
+        ) : null
+      }
     >
+      {controls.confirmDialog}
       {!wide && <PlayerRail view={view} names={names} compact />}
       <div className="flex min-h-0 flex-1 items-center justify-center">
         <GoBoard

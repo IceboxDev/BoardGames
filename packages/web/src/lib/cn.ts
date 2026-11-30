@@ -51,7 +51,7 @@ const twMerge = extendTailwindMerge({
       "rounded-t": [{ "rounded-t": ["card-3xl"] }],
       aspect: [{ aspect: ["card", "photo"] }],
       w: [{ w: ["board-rail", "history-rail", "explorer-rail"] }],
-      h: [{ h: ["nav", "fan", "actions", "table-header"] }],
+      h: [{ h: ["nav", "fan", "actions", "table-header", "phone-bar"] }],
       "min-h": [{ "min-h": ["below-nav", "lines-1", "lines-2", "lines-3", "lines-4"] }],
       pt: [{ pt: ["nav"] }],
       top: [{ top: ["below-nav"] }],

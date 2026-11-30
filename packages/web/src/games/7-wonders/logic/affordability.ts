@@ -101,3 +101,19 @@ export function priceLabel(price: BuildPrice): string {
       return "—";
   }
 }
+
+/** A price in words — a tooltip, or the line under the card sheet's buttons. */
+export function priceTitle(price: BuildPrice): string {
+  switch (price.kind) {
+    case "none":
+      return `${price.reason} — you can still build a wonder stage with it or sell it`;
+    case "coins":
+      return `Build for ${price.coins} coin${price.coins === 1 ? "" : "s"} to your neighbours`;
+    case "chain":
+      return "Free — you own the card it chains from";
+    case "olympia":
+      return "Free with your Statue of Zeus";
+    case "free":
+      return "Build it free";
+  }
+}

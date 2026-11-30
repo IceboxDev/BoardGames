@@ -14,7 +14,13 @@ import type { StartSeat } from "./seats";
 export type { StartSeat } from "./seats";
 
 /** Difficulty tiers the setup screens colour AI options by, easiest first. */
-export const DIFFICULTY_TIERS = ["Easy", "Medium", "Hard", "Hard+", "Expert", "Master"] as const;
+/**
+ * A tier is the AI's place on ITS game's ladder, not an absolute strength:
+ * every three-AI ladder reads Easy · Medium · Hard (two AIs: Easy · Hard), and
+ * a game starts on its middle AI. How strong an AI really is goes in its
+ * description. Pinned for every game by `ladders.test.ts`.
+ */
+export const DIFFICULTY_TIERS = ["Easy", "Medium", "Hard"] as const;
 export type DifficultyTier = (typeof DIFFICULTY_TIERS)[number];
 
 export interface StrategyInfo {
@@ -27,12 +33,32 @@ export interface StrategyInfo {
   readonly seats?: { readonly min?: number; readonly max?: number };
 }
 
+/** The colour a team is painted in (the lobby's team columns). */
+export type TeamColor = "red" | "blue" | "light" | "dark" | "amber" | "emerald";
+
+/**
+ * Teams by seat, for games whose seats are sides (Codenames' Red and Blue).
+ * The lobby groups its seats by these, so who plays with whom reads at a
+ * glance instead of from alternating seat names.
+ */
+export interface SeatTeams {
+  readonly names: readonly string[];
+  /** One per team, in `names` order. */
+  readonly colors: readonly TeamColor[];
+  /** The team (index into `names`) of a seat at a table of `seatCount`. */
+  readonly of: (seat: number, seatCount: number) => number;
+  /** A seat's job inside its team ("Spymaster"); absent = the team says it all. */
+  readonly role?: (seat: number, seatCount: number) => string | undefined;
+}
+
 export interface GameManifest<TConfig = unknown> {
   readonly slug: string;
   /** Seats at the table — humans and AI together. */
   readonly seats: { readonly min: number; readonly max: number };
   /** Role name per seat, where the seat index carries meaning (Sky Team, Decrypto). */
   readonly seatNames?: readonly string[];
+  /** Which side each seat plays on, for team games. */
+  readonly teams?: SeatTeams;
   /**
    * The AI opponents, easiest first. Empty for games without AI; then every
    * seat must be human.

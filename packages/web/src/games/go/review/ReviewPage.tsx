@@ -123,10 +123,22 @@ function OneReview({ id }: { id: number }) {
   if (!game) return null;
   return (
     <div className="flex flex-col gap-3">
-      <Button size="sm" variant="ghost" className="self-start" onClick={() => history.back()}>
+      <Button
+        size="sm"
+        variant="ghost"
+        className="hidden self-start lg:inline-flex"
+        onClick={() => history.back()}
+      >
         ← All reviews
       </Button>
-      <ReviewBoard game={game} review={review.data} reviewLoading={review.isLoading} />
+      <ReviewBoard
+        game={game}
+        review={review.data}
+        reviewLoading={review.isLoading}
+        menu={[
+          { id: "all-reviews", label: "All reviews", group: "end", onSelect: () => history.back() },
+        ]}
+      />
     </div>
   );
 }

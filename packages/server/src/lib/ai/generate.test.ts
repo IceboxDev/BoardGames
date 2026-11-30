@@ -1,7 +1,13 @@
 import { APICallError } from "ai";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AiBudgetError, AiConfigError } from "./errors";
-import { setAiTransportsForTests, structuredGenerate } from "./generate";
+import {
+  AiDeadlineError,
+  MIN_ATTEMPT_MS,
+  setAiTransportsForTests,
+  structuredGenerate,
+  structuredGenerateTraced,
+} from "./generate";
 import type { AiTransportRequest } from "./transports/types";
 
 const BASE_ARGS = {
@@ -175,5 +181,77 @@ describe("structuredGenerate", () => {
     });
     await expect(structuredGenerate(BASE_ARGS)).rejects.toThrow(/fetch failed/);
     expect(calls).toBe(1);
+  });
+});
+
+describe("structuredGenerate under a caller's deadline", () => {
+  const transient = () =>
+    new APICallError({
+      message: "overloaded",
+      url: "https://example.test",
+      requestBodyValues: {},
+      statusCode: 503,
+      isRetryable: true,
+    });
+
+  it("caps each attempt's budget to what is left and skips a retry that couldn't finish", async () => {
+    stubGatewayEnv();
+    const seen: AiTransportRequest[] = [];
+    setAiTransportsForTests({
+      sync: async (req) => {
+        seen.push(req);
+        throw transient();
+      },
+    });
+    const deadlineAt = Date.now() + MIN_ATTEMPT_MS + 200;
+    await expect(
+      structuredGenerate({ ...BASE_ARGS, budgetMs: 60_000, deadlineAt }),
+    ).rejects.toThrow(/overloaded/);
+    // One attempt: after its backoff, less than MIN_ATTEMPT_MS would be left.
+    expect(seen).toHaveLength(1);
+    expect(seen[0]?.budgetMs).toBeLessThanOrEqual(MIN_ATTEMPT_MS + 200);
+  });
+
+  it("never starts once the deadline has passed or the caller aborted", async () => {
+    stubGatewayEnv();
+    const transport = vi.fn(async () => ({ ok: true }));
+    setAiTransportsForTests({ sync: transport });
+    await expect(
+      structuredGenerate({ ...BASE_ARGS, deadlineAt: Date.now() - 1 }),
+    ).rejects.toBeInstanceOf(AiDeadlineError);
+    const controller = new AbortController();
+    controller.abort();
+    await expect(
+      structuredGenerate({ ...BASE_ARGS, signal: controller.signal }),
+    ).rejects.toBeInstanceOf(AiDeadlineError);
+    expect(transport).not.toHaveBeenCalled();
+  });
+
+  it("hands the signal to the transport and does not retry an aborted call", async () => {
+    stubGatewayEnv();
+    const controller = new AbortController();
+    const seen: AiTransportRequest[] = [];
+    setAiTransportsForTests({
+      sync: async (req) => {
+        seen.push(req);
+        controller.abort();
+        throw transient();
+      },
+    });
+    await expect(structuredGenerate({ ...BASE_ARGS, signal: controller.signal })).rejects.toThrow(
+      /overloaded/,
+    );
+    expect(seen).toHaveLength(1);
+    expect(seen[0]?.abortSignal).toBe(controller.signal);
+  });
+
+  it("keeps the caller's tags on the ledger record", async () => {
+    stubGatewayEnv();
+    setAiTransportsForTests({ sync: async () => ({ ok: true }) });
+    const { call } = await structuredGenerateTraced({
+      ...BASE_ARGS,
+      meta: { game: 7, key: "vote:1:2:3:4" },
+    });
+    expect(call.meta).toEqual({ game: 7, key: "vote:1:2:3:4" });
   });
 });

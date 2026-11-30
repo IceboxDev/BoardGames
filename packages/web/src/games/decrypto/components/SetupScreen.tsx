@@ -47,6 +47,7 @@ export default function SetupScreen({ onStart }: { onStart: (setup: DecryptoSetu
         {
           id: "mode",
           label: "Mode",
+          summary: mode === "standard" ? "2v2" : "Interceptor",
           span: "l",
           note:
             mode === "standard"
@@ -68,6 +69,12 @@ export default function SetupScreen({ onStart }: { onStart: (setup: DecryptoSetu
         {
           id: "teammate",
           label: "Your teammate",
+          summary:
+            mode === "interceptor"
+              ? "—"
+              : teammate === SAME
+                ? "Same as rivals"
+                : (DECRYPTO_AI_MODELS.find((m) => m.id === teammate)?.label ?? "Same"),
           span: "m",
           disabled: mode === "interceptor",
           note: "Decodes your clues and can give you its read when you guess.",
@@ -87,6 +94,7 @@ export default function SetupScreen({ onStart }: { onStart: (setup: DecryptoSetu
         {
           id: "timer",
           label: "Clue timer",
+          summary: timerEnabled ? "30 s" : "Off",
           span: "s",
           control: (
             <Checkbox
@@ -99,6 +107,7 @@ export default function SetupScreen({ onStart }: { onStart: (setup: DecryptoSetu
         {
           id: "practice",
           label: "Practice",
+          summary: "Intercept drills",
           span: "s",
           control: (
             <Link

@@ -8,8 +8,9 @@
 //               (7 Wonders expansions, Exploding Kittens death/revival modes).
 //
 // A single-select may add a second single-select axis (`secondary`) — Trivial
-// Pursuit's edition + language. Both halves share the one `scenario` string,
-// joined with " · " ("Classic · German").
+// Pursuit's edition + language — and more after it (`more`: Durak's table
+// rules). Every axis shares the one `scenario` string, joined with " · "
+// ("Classic · German").
 
 import { QUIZTOPIA_MODES } from "@boardgames/core/history/coop-challenge";
 import { DUNGEON_MAYHEM_SET_LABELS } from "./dungeon-mayhem/characters";
@@ -51,14 +52,18 @@ export type GameVariantConfig = {
   default?: string;
   /**
    * A second single-select axis stored in the same `scenario` string (see
-   * {@link composeVariant}). Only meaningful on `mode: "single"` configs. Its
+   * {@link composeAxes}). Only meaningful on `mode: "single"` configs. Its
    * default follows the same rule: declared, else the first option.
    */
-  secondary?: {
-    label: string;
-    options: readonly VariantOption[];
-    default?: string;
-  };
+  secondary?: VariantAxis;
+  /** Further single-select axes after `secondary`, stored the same way. */
+  more?: readonly VariantAxis[];
+};
+
+export type VariantAxis = {
+  label: string;
+  options: readonly VariantOption[];
+  default?: string;
 };
 
 /**
@@ -71,7 +76,7 @@ export const JAIPUR_BEST_OF_ONE = "Best of 1";
 const ENGLISH: VariantOption = { value: "English", label: "English", icon: "🇬🇧" };
 const GERMAN: VariantOption = { value: "German", label: "German", icon: "🇩🇪" };
 
-const CODENAMES_LANGUAGE: GameVariantConfig = {
+const WORD_LANGUAGE: GameVariantConfig = {
   label: "Language",
   mode: "single",
   options: [ENGLISH, GERMAN],
@@ -90,7 +95,7 @@ const FIXED_STANDARD: GameVariantConfig = {
 };
 
 const VARIANTS: Record<string, GameVariantConfig> = {
-  codenames: CODENAMES_LANGUAGE,
+  codenames: WORD_LANGUAGE,
   "connect-4": FIXED_STANDARD,
   // Hot Pot Holic's rulebook ships one optional twist — the Advanced Setup
   // Variant (each player drafts their 2 plate cards from an 11-card hand
@@ -112,9 +117,14 @@ const VARIANTS: Record<string, GameVariantConfig> = {
     mode: "single",
     options: QUIZTOPIA_MODES.map((mode) => ({ value: mode, label: mode })),
   },
-  "codenames-pictures": CODENAMES_LANGUAGE,
-  "codenames-duet": CODENAMES_LANGUAGE,
+  "codenames-pictures": WORD_LANGUAGE,
+  "codenames-duet": WORD_LANGUAGE,
   bandit: FIXED_STANDARD,
+  // Scrabble: the English and German sets differ in tile counts and letter
+  // values, so a score only compares within one language.
+  scrabble: WORD_LANGUAGE,
+  // Mikado: one ruleset (stick values vary by set, not by rules).
+  mikado: FIXED_STANDARD,
   // Take 5 (6 nimmt!): the base game, or the rulebook's "Profivariante" for
   // 2–6 — only players × 10 + 4 cards in play, all known, and each player
   // drafts their 10 from the open table.
@@ -436,10 +446,14 @@ const VARIANTS: Record<string, GameVariantConfig> = {
   // (or leave blank for the default ruleset).
   // Trivial Pursuit: which box (edition) and which language the cards were in.
   // Classic + English first, so a fresh match defaults to "Classic · English".
-  // Durak's two table rules: who may throw cards in on an attack, and whether
-  // a defender may pass the attack on with a card of the same rank
-  // (Perevodnoy) or must beat or take (Podkidnoy). Stored as one scenario,
-  // "Everyone throws in · No passing".
+  // Durak's table rules: who may throw cards in on an attack, whether a
+  // defender may pass the attack on with a card of the same rank (Perevodnoy)
+  // or must beat or take (Podkidnoy), and the four throw-in rules the online
+  // game offers too (attack limit, when throw-ins open, who goes first, after a
+  // take). Stored as one scenario, "Everyone throws in · No passing · Hand
+  // limit · Any time · Quickest first · Too late". The four new axes default to
+  // the group's own table (the owner, 2026-11-30); Pagat's rules are the other
+  // choice on each.
   durak: {
     label: "Throw-ins",
     mode: "single",
@@ -454,6 +468,41 @@ const VARIANTS: Record<string, GameVariantConfig> = {
         { value: "Passing", label: "Same rank passes it on (Perevodnoy)" },
       ],
     },
+    more: [
+      {
+        label: "Attack limit",
+        default: "Hand limit",
+        options: [
+          { value: "Six-card limit", label: "Six cards at most" },
+          { value: "Hand limit", label: "As many as the defender holds" },
+        ],
+      },
+      {
+        label: "Throw-ins open",
+        default: "Any time",
+        options: [
+          { value: "After a beat", label: "Once a card is beaten" },
+          { value: "Any time", label: "Any time" },
+          { value: "All beaten", label: "Once all are beaten" },
+        ],
+      },
+      {
+        label: "Who throws in first",
+        default: "Quickest first",
+        options: [
+          { value: "In turn", label: "In turn (lead attacker first)" },
+          { value: "Quickest first", label: "Whoever is quickest" },
+        ],
+      },
+      {
+        label: "After a take",
+        default: "Too late",
+        options: [
+          { value: "Late adds", label: "Attackers may still add" },
+          { value: "Too late", label: "Too late to add" },
+        ],
+      },
+    ],
   },
   "trivial-pursuit": {
     label: "Edition",
@@ -564,10 +613,7 @@ export function defaultVariantValue(slug: string | null): string | undefined {
   const config = variantConfigForSlug(slug);
   if (!config) return undefined;
   if (config.secondary) {
-    return composeVariant(
-      config.default ?? config.options[0]?.value,
-      config.secondary.default ?? config.secondary.options[0]?.value,
-    );
+    return composeAxes(variantAxes(config).map((axis) => axis.default ?? axis.options[0]?.value));
   }
   if (config.default !== undefined) return config.default;
   if (config.mode === "single") return config.options[0]?.value;
@@ -576,32 +622,48 @@ export function defaultVariantValue(slug: string | null): string | undefined {
 
 const AXIS_JOIN = " · ";
 
-/**
- * Join a two-axis pick (edition, language) into the stored scenario. Either
- * half may be unset; undefined when both are.
- */
-export function composeVariant(
-  primary: string | undefined,
-  secondary: string | undefined,
-): string | undefined {
-  const parts = [primary, secondary].filter((p): p is string => !!p);
+/** Every single-select axis of a composed config, in stored order (empty without `secondary`). */
+export function variantAxes(config: GameVariantConfig): VariantAxis[] {
+  if (!config.secondary) return [];
+  return [
+    { label: config.label, options: config.options, default: config.default },
+    config.secondary,
+    ...(config.more ?? []),
+  ];
+}
+
+/** Join every axis's pick into the stored scenario; undefined when none is set. */
+export function composeAxes(values: readonly (string | undefined)[]): string | undefined {
+  const parts = values.filter((p): p is string => !!p);
   return parts.length === 0 ? undefined : parts.join(AXIS_JOIN);
 }
 
 /**
- * Split a stored two-axis scenario back into its halves. A lone value is
- * matched against the secondary options so "German" (edition unset) doesn't
- * read as an edition.
+ * Split a stored scenario back into one pick per axis: each part goes to the
+ * first unfilled axis that offers it, so a record made before an axis existed
+ * ("Everyone throws in · Passing") leaves the new axes unset.
  */
-export function parseComposedVariant(
+export function parseAxes(
   stored: string | undefined,
   config: GameVariantConfig,
-): { primary?: string; secondary?: string } {
-  if (!stored) return {};
-  const [first, second] = stored.split(AXIS_JOIN).map((s) => s.trim());
-  if (second !== undefined) return { primary: first, secondary: second };
-  const isSecondary = config.secondary?.options.some((o) => o.value === first);
-  return isSecondary ? { secondary: first } : { primary: first };
+): (string | undefined)[] {
+  const axes = variantAxes(config);
+  const out: (string | undefined)[] = axes.map(() => undefined);
+  if (!stored) return out;
+  const parts = stored.split(AXIS_JOIN).map((s) => s.trim());
+  const leftover: string[] = [];
+  for (const part of parts) {
+    const at = axes.findIndex(
+      (axis, i) => out[i] === undefined && axis.options.some((o) => o.value === part),
+    );
+    if (at >= 0) out[at] = part;
+    else leftover.push(part);
+  }
+  for (const part of leftover) {
+    const at = out.indexOf(undefined);
+    if (at >= 0) out[at] = part;
+  }
+  return out;
 }
 
 const JOIN = " + ";

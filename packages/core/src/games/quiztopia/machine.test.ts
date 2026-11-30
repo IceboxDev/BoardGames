@@ -195,7 +195,7 @@ describe("quiztopiaMachine — a full game", () => {
       questionsAsked: 8,
     });
     const replay = quiztopiaSpec.getReplayLog(snap);
-    expect(replay).toMatchObject({ slug: "quiztopia", formatVersion: 1, playerCount: 2 });
+    expect(replay).toMatchObject({ slug: "quiztopia", formatVersion: 2, playerCount: 2 });
     expect(quiztopiaSpec.getOutcome(snap)).toMatchObject({ kind: "coop", won: true, score: 8 });
     expect(quiztopiaSpec.getLegalActions(snap, 0)).toEqual([]);
     expect(quiztopiaSpec.getPlayerView(snap, 1).outcome).toBe("win");

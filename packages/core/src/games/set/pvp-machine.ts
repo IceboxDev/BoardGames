@@ -40,7 +40,34 @@ export interface PvpGameContext {
   cardsDealtWhenCalled: number;
   resolveDelayMs: number;
   gameResult: PvpGameResult | null;
+  /** Every change to the table in order, with its time — the replay's step-through. */
+  moves: SetPvpMove[];
+  /**
+   * The seats asking for three more cards ("I see no SET"). When every seat
+   * has asked, three cards are dealt beside the table — no penalty either
+   * way. Cleared when a SET is taken (the table changed).
+   */
+  plusThreeVotes: PlayerId[];
 }
+
+/**
+ * One logged change to the table. With the seed, the list rebuilds every
+ * position exactly (`replayContexts`): the times are what the machine read
+ * from its clock, so the find times come out the same.
+ */
+export type SetPvpMove =
+  /** The dealer laid the next queued card. */
+  | { kind: "deal"; at: number }
+  /** A player called SET (during the deal or not). */
+  | { kind: "call"; seat: PlayerId; duringDeal: boolean; at: number }
+  /** The calling player picked (or put back) a card; the third resolves the call. */
+  | { kind: "select"; seat: PlayerId; cardId: number; at: number }
+  /** The caller ran out of time. */
+  | { kind: "timeout"; at: number }
+  /** A player asked for (or withdrew asking for) three more cards. */
+  | { kind: "plus-three"; seat: PlayerId; at: number }
+  /** No set left and no cards to deal: the game ended. */
+  | { kind: "end"; at: number };
 
 // ---------------------------------------------------------------------------
 // Events
@@ -51,7 +78,8 @@ export type PvpGameEvent =
   | { type: "DEAL_NEXT" }
   | { type: "CALL_SET"; playerIndex: PlayerId }
   | { type: "SELECT_CARD"; cardId: number; playerIndex: PlayerId }
-  | { type: "SELECTION_TIMEOUT" };
+  | { type: "SELECTION_TIMEOUT" }
+  | { type: "PLUS_THREE"; playerIndex: PlayerId };
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -64,6 +92,7 @@ function visibleCards(slots: (SetCardData | null)[]): SetCardData[] {
 function computeUpdatedTimers(
   slots: (SetCardData | null)[],
   current: Record<string, number>,
+  now: number,
 ): Record<string, number> {
   const visible = visibleCards(slots);
   if (visible.length < 3) return current;
@@ -71,7 +100,6 @@ function computeUpdatedTimers(
   const allSets = findAllSets(visible);
   const currentKeys = new Set(allSets.map(([a, b, c]) => setKey(a.id, b.id, c.id)));
 
-  const now = Date.now();
   const timers: Record<string, number> = {};
 
   for (const key of currentKeys) {
@@ -122,7 +150,321 @@ const INITIAL_CONTEXT: PvpGameContext = {
   cardsDealtWhenCalled: 0,
   resolveDelayMs: 300,
   gameResult: null,
+  moves: [],
+  plusThreeVotes: [],
 };
+
+// ---------------------------------------------------------------------------
+// Steps — pure, so the machine and the replay apply the very same changes
+// ---------------------------------------------------------------------------
+
+/** A fresh game: the seeded deck, the first twelve cards queued to deal. */
+export function startContext(seed: number, now: number): PvpGameContext {
+  const d = shuffle(buildFullDeck(), createRng(seed));
+  const initialCards = d.slice(0, 12);
+  const dealQueue: DealEntry[] = initialCards.map((card, i) => ({ slotIndex: i, card }));
+  return {
+    ...INITIAL_CONTEXT,
+    seed,
+    deck: d.slice(12),
+    slots: Array(12).fill(null) as (SetCardData | null)[],
+    players: [emptyPlayerState(), emptyPlayerState()],
+    selected: new Set<number>(),
+    gameStartTime: now,
+    setTimers: {},
+    dealQueue,
+    moves: [],
+    plusThreeVotes: [],
+  };
+}
+
+/** The next queued card lands, and the sets on the table start (or keep) their clocks. */
+function dealStep(ctx: PvpGameContext, now: number): PvpGameContext {
+  const [next, ...rest] = ctx.dealQueue;
+  if (!next) throw new Error("nothing to deal");
+  const slots = [...ctx.slots];
+  slots[next.slotIndex] = next.card;
+  return {
+    ...ctx,
+    slots,
+    dealQueue: rest,
+    setTimers: computeUpdatedTimers(slots, ctx.setTimers, now),
+  };
+}
+
+function callStep(
+  ctx: PvpGameContext,
+  seat: PlayerId,
+  duringDeal: boolean,
+  now: number,
+): PvpGameContext {
+  return {
+    ...ctx,
+    activePlayer: seat,
+    setCallTime: now,
+    selectionDeadline: now + SELECTION_TIMEOUT_MS,
+    calledDuringDeal: duringDeal,
+    cardsDealtWhenCalled: visibleCards(ctx.slots).length,
+    selected: new Set<number>(),
+    message: "",
+  };
+}
+
+/** The caller's third card makes a set: score it and replace (or close up) the cards. */
+function resolveValidStep(ctx: PvpGameContext, cardId: number, now: number): PvpGameContext {
+  if (ctx.activePlayer === null) return ctx;
+  const pid = ctx.activePlayer;
+  const ids = [...ctx.selected, cardId];
+
+  const timerKey = setKey(ids[0], ids[1], ids[2]);
+  const visibilityTime = ctx.setTimers[timerKey] ?? ctx.gameStartTime;
+  const reactionTimeMs = Math.max(0, ctx.setCallTime - visibilityTime);
+  const selectionTimeMs = now - ctx.setCallTime;
+
+  const visible = visibleCards(ctx.slots);
+  const record: PerSetRecord = {
+    reactionTimeMs,
+    selectionTimeMs,
+    totalFindTimeMs: reactionTimeMs + selectionTimeMs,
+    boardSize: visible.length,
+    calledDuringDeal: ctx.calledDuringDeal,
+    cardsDealtWhenCalled: ctx.cardsDealtWhenCalled,
+  };
+
+  // Update the calling player's state
+  const newPlayers = [...ctx.players] as [PvpPlayerState, PvpPlayerState];
+  newPlayers[pid] = {
+    ...newPlayers[pid],
+    score: newPlayers[pid].score + 1,
+    perSetRecords: [...newPlayers[pid].perSetRecords, record],
+    streakEvents: [...newPlayers[pid].streakEvents, true],
+  };
+
+  // Remove set timer keys that involve removed cards
+  const removedIdSet = new Set(ids);
+  const newTimers: Record<string, number> = {};
+  for (const [tk, tv] of Object.entries(ctx.setTimers)) {
+    if (!tk.split("-").some((x) => removedIdSet.has(Number(x)))) {
+      newTimers[tk] = tv;
+    }
+  }
+
+  // Replace cards on the board
+  const removeIndices = ids.map((cid) => ctx.slots.findIndex((s) => s !== null && s.id === cid));
+  const nonNullCount = visible.length;
+  const remainingQueue = [...ctx.dealQueue];
+
+  let newSlots: (SetCardData | null)[];
+  let newDeck = ctx.deck;
+  let dealQueue: DealEntry[] = [];
+  let resolveDelayMs = 300;
+
+  if (nonNullCount <= 12 && ctx.deck.length >= 3) {
+    const newCards = ctx.deck.slice(0, 3);
+    newDeck = ctx.deck.slice(3);
+    newSlots = [...ctx.slots];
+    for (const idx of removeIndices) {
+      newSlots[idx] = null;
+    }
+    const replacementQueue: DealEntry[] = removeIndices.map((idx, i) => ({
+      slotIndex: idx,
+      card: newCards[i],
+    }));
+    dealQueue = [...remainingQueue, ...replacementQueue];
+    resolveDelayMs = 300;
+  } else {
+    newSlots = ctx.slots
+      .map((s) => (s && removedIdSet.has(s.id) ? null : s))
+      .filter((s): s is SetCardData => s !== null);
+
+    if (newDeck.length === 0 && !tableHasSet(newSlots as SetCardData[])) {
+      resolveDelayMs = 500;
+      dealQueue = [];
+    } else if (remainingQueue.length > 0) {
+      dealQueue = remainingQueue;
+      resolveDelayMs = 300;
+    } else {
+      dealQueue = [];
+      resolveDelayMs = 0;
+    }
+  }
+
+  return {
+    ...ctx,
+    plusThreeVotes: [],
+    selected: new Set<number>(),
+    activePlayer: null,
+    selectionDeadline: 0,
+    message: `Player ${pid + 1} found a SET!`,
+    players: newPlayers,
+    setTimers: newTimers,
+    slots: newSlots,
+    deck: newDeck,
+    dealQueue,
+    resolveDelayMs,
+  };
+}
+
+/** A penalty for the caller — a wrong third card or the clock running out. */
+function penaltyStep(ctx: PvpGameContext, message: string): PvpGameContext {
+  if (ctx.activePlayer === null) return ctx;
+  const pid = ctx.activePlayer;
+  const newPlayers = [...ctx.players] as [PvpPlayerState, PvpPlayerState];
+  newPlayers[pid] = {
+    ...newPlayers[pid],
+    penalties: newPlayers[pid].penalties + 1,
+    streakEvents: [...newPlayers[pid].streakEvents, false],
+  };
+  return {
+    ...ctx,
+    selected: new Set<number>(),
+    activePlayer: null,
+    selectionDeadline: 0,
+    message: `Player ${pid + 1}: ${message}`,
+    players: newPlayers,
+    resolveDelayMs: 300,
+  };
+}
+
+/** Three more cards may be asked for: the table is still, and the deck has them. */
+function canAskPlusThree(ctx: PvpGameContext): boolean {
+  return ctx.activePlayer === null && ctx.dealQueue.length === 0 && ctx.deck.length >= 3;
+}
+
+/** Would `seat`'s ask be the last one needed (every other seat has asked)? */
+function completesPlusThree(ctx: PvpGameContext, seat: PlayerId): boolean {
+  if (!canAskPlusThree(ctx) || ctx.plusThreeVotes.includes(seat)) return false;
+  return ctx.players.every((_, i) => i === seat || ctx.plusThreeVotes.includes(i as PlayerId));
+}
+
+/**
+ * A seat asks for three more cards, or withdraws its ask. The last ask deals
+ * three cards into three new places beside the table.
+ */
+function plusThreeStep(ctx: PvpGameContext, seat: PlayerId): PvpGameContext {
+  if (ctx.plusThreeVotes.includes(seat)) {
+    return { ...ctx, plusThreeVotes: ctx.plusThreeVotes.filter((s) => s !== seat), message: "" };
+  }
+  if (!completesPlusThree(ctx, seat)) {
+    return {
+      ...ctx,
+      plusThreeVotes: [...ctx.plusThreeVotes, seat].sort((a, b) => a - b),
+      message: `Player ${seat + 1} sees no SET — +3?`,
+    };
+  }
+  const newCards = ctx.deck.slice(0, 3);
+  const base = ctx.slots.length;
+  return {
+    ...ctx,
+    plusThreeVotes: [],
+    deck: ctx.deck.slice(3),
+    slots: [...ctx.slots, null, null, null],
+    dealQueue: newCards.map((card, i) => ({ slotIndex: base + i, card })),
+    message: "Three more cards",
+  };
+}
+
+function toggleStep(ctx: PvpGameContext, cardId: number): PvpGameContext {
+  const newSelected = new Set(ctx.selected);
+  if (newSelected.has(cardId)) {
+    newSelected.delete(cardId);
+    return { ...ctx, selected: newSelected, message: "" };
+  }
+  newSelected.add(cardId);
+  return { ...ctx, selected: newSelected };
+}
+
+function isThirdCard(ctx: PvpGameContext, cardId: number): boolean {
+  return !ctx.selected.has(cardId) && ctx.selected.size === 2;
+}
+
+function makesValidSet(ctx: PvpGameContext, cardId: number): boolean {
+  const ids = [...ctx.selected, cardId];
+  if (ids.length !== 3) return false;
+  const cards = ids.map((id) => ctx.slots.find((s) => s !== null && s.id === id));
+  const [a, b, c] = cards;
+  return a != null && b != null && c != null && checkValidSet(a, b, c);
+}
+
+/** A card picked by the caller: a toggle, or the third card resolving the call. */
+function selectStep(ctx: PvpGameContext, cardId: number, now: number): PvpGameContext {
+  if (!isThirdCard(ctx, cardId)) return toggleStep(ctx, cardId);
+  return makesValidSet(ctx, cardId)
+    ? resolveValidStep(ctx, cardId, now)
+    : penaltyStep(ctx, "not a valid SET!");
+}
+
+function endStep(ctx: PvpGameContext, now: number): PvpGameContext {
+  const p0 = buildPlayerRecord(ctx.players[0]);
+  const p1 = buildPlayerRecord(ctx.players[1]);
+  let winner: 0 | 1 | "draw";
+  if (p0.netScore > p1.netScore) winner = 0;
+  else if (p1.netScore > p0.netScore) winner = 1;
+  else winner = "draw";
+  return {
+    ...ctx,
+    gameResult: {
+      players: [p0, p1],
+      winner,
+      durationMs: now - ctx.gameStartTime,
+      scoreA: p0.netScore,
+      scoreB: p1.netScore,
+    },
+  };
+}
+
+/** One logged move applied to the table (without logging it again). */
+export function applyMove(ctx: PvpGameContext, move: SetPvpMove): PvpGameContext {
+  switch (move.kind) {
+    case "deal":
+      return dealStep(ctx, move.at);
+    case "call":
+      return callStep(ctx, move.seat, move.duringDeal, move.at);
+    case "select":
+      return selectStep(ctx, move.cardId, move.at);
+    case "timeout":
+      return penaltyStep(ctx, "time's up!");
+    case "plus-three":
+      return plusThreeStep(ctx, move.seat);
+    case "end":
+      return endStep(ctx, move.at);
+  }
+}
+
+/** Apply `move` and log it — every machine change goes through here. */
+function logged(ctx: PvpGameContext, move: SetPvpMove): PvpGameContext {
+  return { ...applyMove(ctx, move), moves: [...ctx.moves, move] };
+}
+
+/** The table after each move of a saved game, from the deal on (`moves` from its log). */
+export function replayContexts(
+  seed: number,
+  startedAt: number,
+  moves: readonly SetPvpMove[],
+): PvpGameContext[] {
+  let ctx = startContext(seed, startedAt);
+  const out = [ctx];
+  for (const move of moves) {
+    ctx = applyMove(ctx, move);
+    out.push(ctx);
+  }
+  return out;
+}
+
+/** What a seat sees: the same for both seats (Set hides nothing). */
+export function pvpView(ctx: PvpGameContext): SetPvpPlayerView {
+  return {
+    slots: ctx.slots,
+    selected: [...ctx.selected],
+    players: ctx.players,
+    activePlayer: ctx.activePlayer,
+    selectionDeadline: ctx.selectionDeadline,
+    deckRemaining: ctx.deck.length,
+    message: ctx.message,
+    gameResult: ctx.gameResult,
+    plusThreeVotes: [...(ctx.plusThreeVotes ?? [])],
+  };
+}
 
 // ---------------------------------------------------------------------------
 // Machine
@@ -153,256 +495,70 @@ export const setPvpMachine = setup({
     isGameOver: ({ context }) => isGameOverCheck(context),
     enoughVisibleCards: ({ context }) => visibleCards(context.slots).length >= 3,
 
-    isThirdCard: ({ context, event }) => {
-      if (event.type !== "SELECT_CARD") return false;
-      if (context.selected.has(event.cardId)) return false;
-      return context.selected.size === 2;
-    },
+    isThirdCard: ({ context, event }) =>
+      event.type === "SELECT_CARD" && isThirdCard(context, event.cardId),
 
-    isValidSet: ({ context, event }) => {
-      if (event.type !== "SELECT_CARD") return false;
-      const ids = [...context.selected, event.cardId];
-      if (ids.length !== 3) return false;
-      const cards = ids.map(
-        (id) => context.slots.find((s) => s !== null && s.id === id) as SetCardData,
-      );
-      return checkValidSet(cards[0], cards[1], cards[2]);
-    },
+    isValidSet: ({ context, event }) =>
+      event.type === "SELECT_CARD" && makesValidSet(context, event.cardId),
 
     hasPendingQueue: ({ context }) => context.dealQueue.length > 0,
     noDelayNeeded: ({ context }) => context.dealQueue.length === 0 && !isGameOverCheck(context),
+    completesPlusThree: ({ context, event }) =>
+      event.type === "PLUS_THREE" && completesPlusThree(context, event.playerIndex),
+    mayAskPlusThree: ({ context }) => canAskPlusThree(context),
   },
 
   actions: {
-    initializePvpGame: assign(({ event }) => {
-      const seed = event.type === "START" ? event.seed : 0;
-      const d = shuffle(buildFullDeck(), createRng(seed));
-      const initialCards = d.slice(0, 12);
-      const remainingDeck = d.slice(12);
-      const dealQueue: DealEntry[] = initialCards.map((card, i) => ({
-        slotIndex: i,
-        card,
-      }));
-
-      return {
-        seed,
-        deck: remainingDeck,
-        slots: Array(12).fill(null) as (SetCardData | null)[],
-        players: [emptyPlayerState(), emptyPlayerState()] as [PvpPlayerState, PvpPlayerState],
-        activePlayer: null,
-        selected: new Set<number>(),
-        selectionDeadline: 0,
-        message: "",
-        gameStartTime: Date.now(),
-        setTimers: {} as Record<string, number>,
-        setCallTime: 0,
-        dealQueue,
-        calledDuringDeal: false,
-        cardsDealtWhenCalled: 0,
-        resolveDelayMs: 300,
-        gameResult: null,
-      };
+    askPlusThree: assign(({ context, event }) => {
+      if (event.type !== "PLUS_THREE") return {};
+      return safeApply("set-pvp", () =>
+        logged(context, { kind: "plus-three", seat: event.playerIndex, at: Date.now() }),
+      );
     }),
 
-    dealOneCard: assign(({ context }) =>
-      safeApply("set-pvp", () => {
-        const [next, ...rest] = context.dealQueue;
-        const slots = [...context.slots];
-        slots[next.slotIndex] = next.card;
-        return { slots, dealQueue: rest };
-      }),
+    initializePvpGame: assign(({ event }) =>
+      startContext(event.type === "START" ? event.seed : 0, Date.now()),
     ),
 
-    updateSetTimers: assign(({ context }) => ({
-      setTimers: computeUpdatedTimers(context.slots, context.setTimers),
-    })),
+    dealNext: assign(({ context }) =>
+      safeApply("set-pvp", () => logged(context, { kind: "deal", at: Date.now() })),
+    ),
 
-    captureCallForPlayer: assign(({ context, event }) => {
+    captureCall: assign(({ context, event }) => {
       if (event.type !== "CALL_SET") return {};
-      const visible = visibleCards(context.slots);
-      return {
-        activePlayer: event.playerIndex as PlayerId,
-        setCallTime: Date.now(),
-        selectionDeadline: Date.now() + SELECTION_TIMEOUT_MS,
-        calledDuringDeal: false,
-        cardsDealtWhenCalled: visible.length,
-        selected: new Set<number>(),
-        message: "",
-      };
-    }),
-
-    markCalledDuringDeal: assign({ calledDuringDeal: true }),
-
-    resolveValidPvpSet: assign(({ context, event }) => {
-      if (event.type !== "SELECT_CARD" || context.activePlayer === null) return {};
-      const pid = context.activePlayer;
-
-      return safeApply("set-pvp", () => {
-        const ids = [...context.selected, event.cardId];
-        const now = Date.now();
-
-        const timerKey = setKey(ids[0], ids[1], ids[2]);
-        const visibilityTime = context.setTimers[timerKey] ?? context.gameStartTime;
-        const reactionTimeMs = Math.max(0, context.setCallTime - visibilityTime);
-        const selectionTimeMs = now - context.setCallTime;
-
-        const visible = visibleCards(context.slots);
-        const record: PerSetRecord = {
-          reactionTimeMs,
-          selectionTimeMs,
-          totalFindTimeMs: reactionTimeMs + selectionTimeMs,
-          boardSize: visible.length,
-          calledDuringDeal: context.calledDuringDeal,
-          cardsDealtWhenCalled: context.cardsDealtWhenCalled,
-        };
-
-        // Update the calling player's state
-        const newPlayers = [...context.players] as [PvpPlayerState, PvpPlayerState];
-        newPlayers[pid] = {
-          ...newPlayers[pid],
-          score: newPlayers[pid].score + 1,
-          perSetRecords: [...newPlayers[pid].perSetRecords, record],
-          streakEvents: [...newPlayers[pid].streakEvents, true],
-        };
-
-        // Remove set timer keys that involve removed cards
-        const removedIdSet = new Set(ids);
-        const newTimers: Record<string, number> = {};
-        for (const [tk, tv] of Object.entries(context.setTimers)) {
-          if (!tk.split("-").some((x) => removedIdSet.has(Number(x)))) {
-            newTimers[tk] = tv;
-          }
-        }
-
-        // Replace cards on the board
-        const removeIndices = ids.map((cid) =>
-          context.slots.findIndex((s) => s !== null && s.id === cid),
-        );
-        const nonNullCount = visible.length;
-        const remainingQueue = [...context.dealQueue];
-
-        let newSlots: (SetCardData | null)[];
-        let newDeck = context.deck;
-        let dealQueue: DealEntry[] = [];
-        let resolveDelayMs = 300;
-
-        if (nonNullCount <= 12 && context.deck.length >= 3) {
-          const newCards = context.deck.slice(0, 3);
-          newDeck = context.deck.slice(3);
-          newSlots = [...context.slots];
-          for (const idx of removeIndices) {
-            newSlots[idx] = null;
-          }
-          const replacementQueue: DealEntry[] = removeIndices.map((idx, i) => ({
-            slotIndex: idx,
-            card: newCards[i],
-          }));
-          dealQueue = [...remainingQueue, ...replacementQueue];
-          resolveDelayMs = 300;
-        } else {
-          newSlots = context.slots
-            .map((s) => (s && removedIdSet.has(s.id) ? null : s))
-            .filter((s): s is SetCardData => s !== null);
-
-          if (newDeck.length === 0 && !tableHasSet(newSlots as SetCardData[])) {
-            resolveDelayMs = 500;
-            dealQueue = [];
-          } else if (remainingQueue.length > 0) {
-            dealQueue = remainingQueue;
-            resolveDelayMs = 300;
-          } else {
-            dealQueue = [];
-            resolveDelayMs = 0;
-          }
-        }
-
-        return {
-          selected: new Set<number>(),
-          activePlayer: null,
-          selectionDeadline: 0,
-          message: `Player ${pid + 1} found a SET!`,
-          players: newPlayers,
-          setTimers: newTimers,
-          slots: newSlots,
-          deck: newDeck,
-          dealQueue,
-          resolveDelayMs,
-        };
+      return logged(context, {
+        kind: "call",
+        seat: event.playerIndex,
+        duringDeal: false,
+        at: Date.now(),
       });
     }),
 
-    resolveInvalidPvpSet: assign(({ context }) => {
-      if (context.activePlayer === null) return {};
-      const pid = context.activePlayer;
-      const newPlayers = [...context.players] as [PvpPlayerState, PvpPlayerState];
-      newPlayers[pid] = {
-        ...newPlayers[pid],
-        penalties: newPlayers[pid].penalties + 1,
-        streakEvents: [...newPlayers[pid].streakEvents, false],
-      };
+    captureCallDuringDeal: assign(({ context, event }) => {
+      if (event.type !== "CALL_SET") return {};
+      return logged(context, {
+        kind: "call",
+        seat: event.playerIndex,
+        duringDeal: true,
+        at: Date.now(),
+      });
+    }),
 
-      return {
-        selected: new Set<number>(),
-        activePlayer: null,
-        selectionDeadline: 0,
-        message: `Player ${pid + 1}: not a valid SET!`,
-        players: newPlayers,
-        resolveDelayMs: 300,
-      };
+    selectCard: assign(({ context, event }) => {
+      if (event.type !== "SELECT_CARD" || context.activePlayer === null) return {};
+      const seat = context.activePlayer;
+      return safeApply("set-pvp", () =>
+        logged(context, { kind: "select", seat, cardId: event.cardId, at: Date.now() }),
+      );
     }),
 
     penalizeTimeout: assign(({ context }) => {
       if (context.activePlayer === null) return {};
-      const pid = context.activePlayer;
-      const newPlayers = [...context.players] as [PvpPlayerState, PvpPlayerState];
-      newPlayers[pid] = {
-        ...newPlayers[pid],
-        penalties: newPlayers[pid].penalties + 1,
-        streakEvents: [...newPlayers[pid].streakEvents, false],
-      };
-
-      return {
-        selected: new Set<number>(),
-        activePlayer: null,
-        selectionDeadline: 0,
-        message: `Player ${pid + 1}: time's up!`,
-        players: newPlayers,
-        resolveDelayMs: 300,
-      };
-    }),
-
-    toggleCardSelection: assign(({ context, event }) => {
-      if (event.type !== "SELECT_CARD") return {};
-      const newSelected = new Set(context.selected);
-      if (newSelected.has(event.cardId)) {
-        newSelected.delete(event.cardId);
-        return { selected: newSelected, message: "" };
-      }
-      newSelected.add(event.cardId);
-      return { selected: newSelected };
+      return logged(context, { kind: "timeout", at: Date.now() });
     }),
 
     finalizePvpGame: assign(({ context }) =>
-      safeApply("set-pvp", () => {
-        const durationMs = Date.now() - context.gameStartTime;
-        const p0 = buildPlayerRecord(context.players[0]);
-        const p1 = buildPlayerRecord(context.players[1]);
-
-        let winner: 0 | 1 | "draw";
-        if (p0.netScore > p1.netScore) winner = 0;
-        else if (p1.netScore > p0.netScore) winner = 1;
-        else winner = "draw";
-
-        return {
-          gameResult: {
-            players: [p0, p1] as [PvpPlayerRecordEntry, PvpPlayerRecordEntry],
-            winner,
-            durationMs,
-            scoreA: p0.netScore,
-            scoreB: p1.netScore,
-          },
-        };
-      }),
+      safeApply("set-pvp", () => logged(context, { kind: "end", at: Date.now() })),
     ),
   },
 }).createMachine({
@@ -464,7 +620,7 @@ export const setPvpMachine = setup({
             DEAL_NEXT: [
               {
                 guard: "queueNotEmpty",
-                actions: ["dealOneCard", "updateSetTimers"],
+                actions: "dealNext",
               },
               {
                 guard: "isGameOver",
@@ -478,7 +634,7 @@ export const setPvpMachine = setup({
             CALL_SET: {
               guard: "enoughVisibleCards",
               target: "#setPvp.selecting",
-              actions: ["captureCallForPlayer", "markCalledDuringDeal"],
+              actions: "captureCallDuringDeal",
             },
           },
         },
@@ -496,8 +652,16 @@ export const setPvpMachine = setup({
       on: {
         CALL_SET: {
           target: "#setPvp.selecting",
-          actions: "captureCallForPlayer",
+          actions: "captureCall",
         },
+        PLUS_THREE: [
+          {
+            guard: "completesPlusThree",
+            target: "#setPvp.dealing.active",
+            actions: "askPlusThree",
+          },
+          { guard: "mayAskPlusThree", actions: "askPlusThree" },
+        ],
         START: {
           target: "#setPvp.dealing.active",
           actions: "initializePvpGame",
@@ -507,30 +671,39 @@ export const setPvpMachine = setup({
 
     selecting: {
       after: {
-        selectionTimeout: {
-          target: "#setPvp.playing",
-          actions: "penalizeTimeout",
-        },
+        // A call made mid-deal that runs out of time lets the deal finish,
+        // as a wrong third card does (it used to stop the deal for good).
+        selectionTimeout: [
+          {
+            guard: "hasPendingQueue",
+            target: "#setPvp.dealing.awaitingDeal",
+            actions: "penalizeTimeout",
+          },
+          {
+            target: "#setPvp.playing",
+            actions: "penalizeTimeout",
+          },
+        ],
       },
       on: {
         SELECT_CARD: [
           {
             guard: and(["isThirdCard", "isValidSet"]),
             target: "#setPvp.dealing.awaitingDeal",
-            actions: "resolveValidPvpSet",
+            actions: "selectCard",
           },
           {
             guard: and(["isThirdCard", not("isValidSet"), "hasPendingQueue"]),
             target: "#setPvp.dealing.awaitingDeal",
-            actions: "resolveInvalidPvpSet",
+            actions: "selectCard",
           },
           {
             guard: and(["isThirdCard", not("isValidSet")]),
             target: "#setPvp.playing",
-            actions: "resolveInvalidPvpSet",
+            actions: "selectCard",
           },
           {
-            actions: "toggleCardSelection",
+            actions: "selectCard",
           },
         ],
         START: {
@@ -565,6 +738,8 @@ export interface SetPvpPlayerView {
   deckRemaining: number;
   message: string;
   gameResult: PvpGameResult | null;
+  /** The seats that asked for three more cards (every seat must, then three are dealt). */
+  plusThreeVotes: number[];
 }
 
 // ---------------------------------------------------------------------------
@@ -572,7 +747,11 @@ export interface SetPvpPlayerView {
 // ---------------------------------------------------------------------------
 
 /** A move a Set player makes. The seat is never part of it — it comes from the socket. */
-export type SetPvpAction = { type: "CALL_SET" } | { type: "SELECT_CARD"; cardId: number };
+export type SetPvpAction =
+  | { type: "CALL_SET" }
+  | { type: "SELECT_CARD"; cardId: number }
+  /** Ask for three more cards — or, having asked, withdraw it. */
+  | { type: "PLUS_THREE" };
 
 function buildPvpLegalActions(
   snapshot: SnapshotFrom<typeof setPvpMachine>,
@@ -583,6 +762,10 @@ function buildPvpLegalActions(
 
   if (snapshot.matches({ dealing: "active" }) || snapshot.matches("playing")) {
     actions.push({ type: "CALL_SET" });
+  }
+
+  if (snapshot.matches("playing") && canAskPlusThree(ctx)) {
+    actions.push({ type: "PLUS_THREE" });
   }
 
   if (snapshot.matches("selecting") && ctx.activePlayer === player) {
@@ -597,9 +780,9 @@ function buildPvpLegalActions(
 /** The machine event for a validated move, seated from the authenticated player. */
 function toPvpEvent(action: SetPvpAction, player: number): PvpGameEvent {
   const playerIndex = player as PlayerId;
-  return action.type === "CALL_SET"
-    ? { type: "CALL_SET", playerIndex }
-    : { type: "SELECT_CARD", cardId: action.cardId, playerIndex };
+  if (action.type === "CALL_SET") return { type: "CALL_SET", playerIndex };
+  if (action.type === "PLUS_THREE") return { type: "PLUS_THREE", playerIndex };
+  return { type: "SELECT_CARD", cardId: action.cardId, playerIndex };
 }
 
 export const setPvpSpec: GameMachineSpec<
@@ -614,17 +797,7 @@ export const setPvpSpec: GameMachineSpec<
   buildStart: ({ seed }) => ({ type: "START", seed }),
 
   getPlayerView(snapshot, _player) {
-    const ctx = snapshot.context;
-    return {
-      slots: ctx.slots,
-      selected: [...ctx.selected],
-      players: ctx.players,
-      activePlayer: ctx.activePlayer,
-      selectionDeadline: ctx.selectionDeadline,
-      deckRemaining: ctx.deck.length,
-      message: ctx.message,
-      gameResult: ctx.gameResult,
-    };
+    return pvpView(snapshot.context);
   },
 
   getLegalActions(snapshot, player) {
@@ -655,9 +828,10 @@ export const setPvpSpec: GameMachineSpec<
     return rankedByWinners(2, r.winner === "draw" ? [] : [r.winner], [r.scoreA, r.scoreB]);
   },
 
+  // v2 adds the start time and every move, so a replay steps through the game.
   getReplayLog(snapshot) {
-    const { gameResult, seed } = snapshot.context;
+    const { gameResult, seed, gameStartTime, moves } = snapshot.context;
     if (!gameResult) return null;
-    return { formatVersion: 1, seed, result: gameResult };
+    return { formatVersion: 2, seed, result: gameResult, startedAt: gameStartTime, moves };
   },
 };

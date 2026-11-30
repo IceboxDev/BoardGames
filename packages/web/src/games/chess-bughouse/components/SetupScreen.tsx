@@ -4,6 +4,7 @@ import { useState } from "react";
 import { PvAISetupScreen } from "../../../components/setup/PvAISetupScreen";
 import { SegmentedControl } from "../../../components/ui";
 import { TimeControlPicker } from "../../chess/components/TimeControlPicker";
+import { timeControlSummary } from "../../chess/logic/time-control";
 
 export interface BughouseSetup {
   readonly strategy: string;
@@ -29,6 +30,7 @@ export default function SetupScreen({ onStart }: { onStart: (setup: BughouseSetu
         {
           id: "seat",
           label: "Your seat",
+          summary: seat === 0 ? "Board A · White" : "Board A · Black",
           span: "m",
           note: "Your partner is the bot on the other board, playing the other colour.",
           control: (
@@ -46,6 +48,7 @@ export default function SetupScreen({ onStart }: { onStart: (setup: BughouseSetu
         {
           id: "time",
           label: "Time control",
+          summary: timeControlSummary(timeControl),
           span: "l",
           control: <TimeControlPicker value={timeControl} onChange={setTimeControl} />,
         },

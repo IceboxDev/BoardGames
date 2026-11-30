@@ -9,6 +9,8 @@ interface Props {
   layout: MapLayout;
   /** A translucent preview of where a placement would land. */
   ghost?: CubePosition | null;
+  /** Looking back at an earlier position: cubes jump, they don't glide. */
+  still?: boolean;
 }
 
 /** Matches the board-primitive spring in feel; CSS so it works on SVG groups. */
@@ -65,9 +67,9 @@ function CubeFace({
  * `style.transform`). CSS px on an SVG element are viewBox user units.
  * Decorative: hit-testing lives on <MapTarget>.
  */
-export default function CubeLayer({ cubes, layout, ghost }: Props) {
+export default function CubeLayer({ cubes, layout, ghost, still = false }: Props) {
   const reduceMotion = useReducedMotion();
-  const transition = reduceMotion ? undefined : GLIDE;
+  const transition = reduceMotion || still ? undefined : GLIDE;
   return (
     <g aria-hidden data-layer="cubes" style={{ pointerEvents: "none" }}>
       {[...cubes].map(([id, cube]) => {

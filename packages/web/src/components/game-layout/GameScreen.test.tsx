@@ -226,3 +226,93 @@ describe("GameScreen — fitTo", () => {
     expect(fitted(1900, 1000)?.style.zoom).toBe("");
   });
 });
+
+describe("GameScreen — phone bar", () => {
+  let restore: () => void = () => {};
+  afterEach(() => restore());
+
+  const slots = () =>
+    Array.from(screen.getByTestId("phone-bar").querySelectorAll("[data-slot]")).map(
+      (el) => (el as HTMLElement).dataset.slot,
+    );
+
+  it("live: the same five slots in the same order, in place of the action bar", () => {
+    restore = setViewport(false);
+    render(<Board actionBar={<div>old-bar</div>} />);
+    expect(slots()).toEqual(["menu", "left", "history", "back", "forward"]);
+    expect(screen.queryByText("old-bar")).toBeNull();
+    expect(screen.queryByTestId("rail-bar")).toBeNull();
+  });
+
+  it("review: menu, analysis, play, back, forward", () => {
+    restore = setViewport(false);
+    render(<Board mode="review" />);
+    expect(slots()).toEqual(["menu", "analysis", "play", "back", "forward"]);
+  });
+
+  it("a missing rail keeps its slot, disabled", () => {
+    restore = setViewport(false);
+    render(
+      <GameScreen>
+        <div>board</div>
+      </GameScreen>,
+    );
+    expect(slots()).toHaveLength(5);
+    expect(screen.getByRole("button", { name: "Players" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "History" })).toBeDisabled();
+  });
+
+  it("wide: no phone bar, the action bar stays", () => {
+    restore = setViewport(true);
+    render(<Board actionBar={<div>old-bar</div>} />);
+    expect(screen.queryByTestId("phone-bar")).toBeNull();
+    expect(screen.getByText("old-bar")).toBeInTheDocument();
+  });
+
+  it("‹ › step the nav; the ends disable", async () => {
+    restore = setViewport(false);
+    const calls: number[] = [];
+    const nav = { index: 0, count: 3, step: (by: 1 | -1) => calls.push(by), go: () => {} };
+    const { rerender } = render(<Board nav={nav} />);
+    expect(screen.getByRole("button", { name: "Back" })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "Forward" }));
+    expect(calls).toEqual([1]);
+    rerender(<Board nav={{ ...nav, index: 3 }} />);
+    expect(screen.getByRole("button", { name: "Forward" })).toBeDisabled();
+  });
+
+  it("looking back in a live game: › reads Live", () => {
+    restore = setViewport(false);
+    render(<Board nav={{ index: 1, count: 3, step: () => {}, go: () => {}, live: false }} />);
+    expect(screen.getByRole("button", { name: "Live" })).toBeEnabled();
+  });
+
+  it("☰ opens the menu sheet with the game's items in group order", async () => {
+    restore = setViewport(false);
+    const picked: string[] = [];
+    render(
+      <Board
+        menu={[
+          { id: "flip", label: "Flip board", group: "view", onSelect: () => picked.push("flip") },
+          { id: "resign", label: "Resign", group: "game", tone: "danger", onSelect: () => {} },
+        ]}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Menu" }));
+    const rows = Array.from(
+      screen.getByTestId("game-menu").querySelectorAll("[data-menu-item]"),
+    ).map((el) => (el as HTMLElement).dataset.menuItem);
+    expect(rows).toEqual(["resign", "flip"]);
+    await userEvent.click(screen.getByRole("button", { name: /Flip board/ }));
+    expect(picked).toEqual(["flip"]);
+    expect(screen.queryByTestId("game-menu")).toBeNull();
+  });
+
+  it("noPhoneBar (table companions): the old rail bar and action bar", () => {
+    restore = setViewport(false);
+    render(<Board noPhoneBar actionBar={<div>old-bar</div>} />);
+    expect(screen.queryByTestId("phone-bar")).toBeNull();
+    expect(screen.getByTestId("rail-bar")).toBeInTheDocument();
+    expect(screen.getByText("old-bar")).toBeInTheDocument();
+  });
+});

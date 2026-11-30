@@ -9,6 +9,7 @@ import { endWords, seatName } from "../logic/text";
 import { useAssists } from "../logic/useAssists";
 import { useBackgroundAnalysis } from "../logic/useBackgroundAnalysis";
 import { useBoardHotkeys } from "../logic/useBoardHotkeys";
+import { useConnect4Controls } from "../logic/useConnect4Controls";
 import { useMoveSender } from "../logic/useMoveSender";
 import { useMoveSounds } from "../logic/useMoveSounds";
 import { ActionBar } from "./ActionBar";
@@ -25,6 +26,8 @@ interface Props {
   names: readonly string[];
   isAiThinking: boolean;
   send: (action: Action) => void;
+  /** The shell's look-back is on: a past position, so no drop sounds and scrub-speed motion. */
+  lookingBack?: boolean;
 }
 
 /** One line over the board: whose move, or how the game just ended. */
@@ -45,9 +48,17 @@ function statusLine(
   return thinking ? `${name} is thinking…` : `${name} to move`;
 }
 
-export default function GameBoard({ view, legal, seat, names, isAiThinking, send }: Props) {
+export default function GameBoard({
+  view,
+  legal,
+  seat,
+  names,
+  isAiThinking,
+  send,
+  lookingBack = false,
+}: Props) {
   const [muted, toggleMuted] = useMuted(CONNECT4_MUTE_KEY);
-  useMoveSounds(view, muted);
+  useMoveSounds(view, muted || lookingBack);
   useBackgroundAnalysis(view);
 
   const mover = useMoveSender(legal, send, `${view.gameIndex}:${view.moves.length}`);
@@ -69,6 +80,14 @@ export default function GameBoard({ view, legal, seat, names, isAiThinking, send
     pop: mover.pop,
     hint: assists.requestHint,
     toggleEval: assists.evalAvailable ? assists.toggleEval : null,
+  });
+
+  const controls = useConnect4Controls({
+    legal,
+    send,
+    assists,
+    muted,
+    onToggleMute: toggleMuted,
   });
 
   const playing = view.phase === "playing";
@@ -94,16 +113,10 @@ export default function GameBoard({ view, legal, seat, names, isAiThinking, send
           emptyMessage="No moves yet"
         />
       }
-      actionBar={
-        <ActionBar
-          legal={legal}
-          send={send}
-          assists={assists}
-          muted={muted}
-          onToggleMute={toggleMuted}
-        />
-      }
+      actionBar={<ActionBar controls={controls} />}
+      menu={controls.menu}
     >
+      {controls.confirmDialog}
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2">
         <p
           className="text-center text-sm font-semibold text-fg-primary"
@@ -114,6 +127,7 @@ export default function GameBoard({ view, legal, seat, names, isAiThinking, send
         </p>
         <Connect4Board
           className="min-h-0 w-full flex-1"
+          motionMode={lookingBack ? "analysis" : "live"}
           cols={view.cols}
           rows={view.rows}
           popOut={view.config.popOut}

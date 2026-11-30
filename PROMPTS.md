@@ -1364,6 +1364,22 @@ Every prompt includes the same style directive so the four images form a visuall
 
 ---
 
+## 171. Scrabble
+
+**File:** `packages/web/src/games/scrabble/assets/thumbnail.png`
+
+> A top-down view of a classic Scrabble board on a dark walnut table late in the evening, lit by a green-shaded banker's lamp. The 15×15 grid of cream squares is dotted with premium squares — pale blue and deep blue for the letter bonuses, soft pink and bold red for the word bonuses, a pink star at the centre — and a crossword of pale maple letter tiles spreads across it in straight horizontal and vertical lines, every tile sitting exactly inside one square, axis-aligned with its row or column, never offset. One long word of seven fresh tiles has just been laid across a red triple-word square, its tiles catching the lamplight a little brighter than the rest. Each tile shows a single bold black capital letter with a tiny point value in its lower corner; the premium squares themselves carry no lettering, only their colours. Two wooden tile racks rest at the board's edges, one facing inward with its tiles hidden, one holding a few waiting tiles. A drawstring cloth bag slumps beside the board, a handful of face-down tiles spilled from its mouth, next to a pencil and a score pad with two columns of tallies, a small brass sand timer, a thick dictionary held open with a bookmark, and a glass of red wine. The background fades into dark wood panelling. The mood is quietly competitive — a careful word game played for the last few points. No people, players, hands, or seated figures anywhere in the scene — only the game, its components, and the setting. Digital illustration, painterly brushwork with soft gradients. Rich saturated palette against a dark, atmospheric background. Cinematic top-down perspective with a shallow depth-of-field blur at the edges. Warm rim lighting and subtle volumetric glow. No text, no logos, no UI elements. 16:9 aspect ratio.
+
+---
+
+## 172. Mikado
+
+**File:** `packages/web/src/games/mikado/assets/thumbnail.png`
+
+> A top-down view of a loose heap of Mikado sticks on a dark red lacquered table, lit from one side by a single warm candle in a low glow that throws long, thin shadows. Forty-odd slender pale bamboo sticks, pointed at both ends, lie crossed and tangled in a shallow pile, each banded with thin rings of colour — red, blue, green, yellow — and one stick stands out from the rest with a blue spiral wound along its length: the Mikado. At the heap's edge a single stick has just been eased free and rests a hair's breadth above its neighbours, balanced on one crossing, the moment before it either comes away clean or sets the pile trembling. Off to one side, the sticks already won lie in neat bundles sorted by their colour bands, beside a cylindrical bamboo tube with its lid off, a small slate with chalk tally marks, and a cup of green tea with a thin curl of steam. The rest of the table is bare and still. The mood is hushed and tense — a held breath, a steady eye, the whole pile one twitch away from moving. No people, players, hands, or seated figures anywhere in the scene — only the game, its components, and the setting. Digital illustration, painterly brushwork with soft gradients. Rich saturated palette against a dark, atmospheric background. Cinematic top-down perspective with a shallow depth-of-field blur at the edges. Warm rim lighting and subtle volumetric glow. No text, no logos, no UI elements. 16:9 aspect ratio.
+
+---
+
 # Site art
 
 ## Site — goodbye screen

@@ -11,7 +11,7 @@
 
 import type { Color } from "@boardgames/core/games/chess/engine/types";
 import type { MoveGrade } from "../components/MoveList";
-import { gradeFor, type PositionEval, type Score, winPercent } from "./grade";
+import { deliversMate, gradeFor, type PositionEval, type Score, winPercent } from "./grade";
 
 /** Where a position leaves one side, by its chance to win. */
 export type Band = "winning" | "better" | "equal" | "worse" | "losing";
@@ -66,8 +66,10 @@ export function storyOf(
   const after = evals[index + 1];
   if (!move || !before || !after) return null;
   const side = move.by;
-  const drop = Math.max(0, winFor(before.score, side) - winFor(after.score, side));
-  const wasBest = before.best === move.uci;
+  // Checkmate is always the best move, whichever mate the engine had in mind.
+  const mates = deliversMate(after.score, side);
+  const drop = mates ? 0 : Math.max(0, winFor(before.score, side) - winFor(after.score, side));
+  const wasBest = mates || before.best === move.uci;
   const grade = gradeFor(drop, wasBest);
   return {
     index,
@@ -76,12 +78,15 @@ export function storyOf(
     before: before.score,
     after: after.score,
     drop,
-    words: wordsFor(before.score, after.score, side, grade),
+    words: mates ? "Checkmate" : wordsFor(before.score, after.score, side, grade),
     best: before.best,
   };
 }
 
 function wordsFor(before: Score, after: Score, side: Color, grade: MoveGrade): string {
+  // The engine's own move never "misses" or "allows" anything: a mate that seems
+  // to vanish after it is the search's horizon, not the move.
+  if (grade === "best") return "Best move";
   const hadMate = mateFor(before, side);
   const hasMate = mateFor(after, side);
   if (hadMate !== null && hadMate > 0 && (hasMate === null || hasMate < 0)) {
@@ -93,8 +98,6 @@ function wordsFor(before: Score, after: Score, side: Color, grade: MoveGrade): s
   const from = bandOf(before, side);
   const to = bandOf(after, side);
   switch (grade) {
-    case "best":
-      return "Best move";
     case "blunder":
       if (to === "losing" && from !== "losing") return "Turns it lost";
       if (from === "winning") return "Throws the win away";

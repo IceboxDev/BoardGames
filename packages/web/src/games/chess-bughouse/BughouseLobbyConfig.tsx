@@ -11,7 +11,7 @@ import type { LobbyConfigProps } from "../types";
 export default function BughouseLobbyConfig({ value, onChange, isHost = true }: LobbyConfigProps) {
   const config = configOrDefaults(bughouseManifest, value);
   return (
-    <div className="mx-auto mb-4 flex w-full max-w-2xl flex-col gap-4">
+    <div className="flex w-full flex-col gap-4">
       <div>
         <Eyebrow as="h3" size="sm" tone="neutral" className="mb-2">
           Time control

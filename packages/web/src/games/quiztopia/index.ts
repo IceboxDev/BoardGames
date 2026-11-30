@@ -12,4 +12,5 @@ export default {
   soloMode: "trainer",
   rulesUrl,
   lobbyConfigComponent: lazy(() => import("./QuiztopiaLobbyConfig")),
+  replayComponent: lazy(() => import("./components/GameReplay")),
 } satisfies PlayableModule;

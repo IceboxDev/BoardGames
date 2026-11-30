@@ -4,7 +4,7 @@ import type {
   BughousePlayerView,
 } from "@boardgames/core/games/chess-bughouse/schemas";
 import { useEffect, useMemo, useState } from "react";
-import { GameScreen } from "../../../components/game-layout";
+import { type GameMenuItem, GameScreen } from "../../../components/game-layout";
 import { Button, Eyebrow, Surface, useConfirm } from "../../../components/ui";
 import ChessBoard from "../../chess/components/board/ChessBoard";
 import { PlayerStrip } from "../../chess/components/PlayerStrip";
@@ -148,6 +148,60 @@ export default function BughouseBoard({ view, names, legal, send }: Props) {
   const resign = legal.find((a) => a.kind === "resign");
   const claimWin = legal.find((a) => a.kind === "claim-win");
   const lastFromPartner = [...view.signals].reverse().find((s) => s.seat === view.partner);
+  const onResign = async () => {
+    if (!resign) return;
+    if (
+      await confirm({
+        title: "Resign for your team?",
+        description: "Both boards end; the other team wins.",
+        confirmLabel: "Resign",
+      })
+    )
+      send(resign);
+  };
+  // Phones: the partner signals stay in view above the bar (fast, real-time
+  // taps); Claim victory and Resign go in the ☰ menu.
+  const signalChips =
+    signals.length > 0 ? (
+      <div className="flex gap-1 overflow-x-auto whitespace-nowrap px-1 py-1">
+        {signals.map((s) => (
+          <Button
+            key={s.code}
+            size="xs"
+            variant="secondary"
+            className="shrink-0"
+            onClick={() => send(s)}
+            title={SIGNAL_TEXT[s.code].tip}
+          >
+            {SIGNAL_TEXT[s.code].button}
+          </Button>
+        ))}
+      </div>
+    ) : null;
+  const menu: GameMenuItem[] = [
+    ...(claimWin
+      ? [
+          {
+            id: "claim-win",
+            label: "Claim victory",
+            hint: "An opponent left a minute ago",
+            group: "game" as const,
+            onSelect: () => send(claimWin),
+          },
+        ]
+      : []),
+    ...(resign
+      ? [
+          {
+            id: "resign",
+            label: "⚑ Resign",
+            group: "game" as const,
+            tone: "danger" as const,
+            onSelect: () => void onResign(),
+          },
+        ]
+      : []),
+  ];
 
   return (
     <GameScreen
@@ -209,25 +263,18 @@ export default function BughouseBoard({ view, names, legal, send }: Props) {
                 size="xs"
                 variant="danger"
                 title="Resign for your team"
-                onClick={async () => {
-                  if (
-                    await confirm({
-                      title: "Resign for your team?",
-                      description: "Both boards end; the other team wins.",
-                      confirmLabel: "Resign",
-                    })
-                  )
-                    send(resign);
-                }}
+                onClick={() => void onResign()}
               >
                 ⚑ Resign
               </Button>
             )}
           </div>
-          {confirmDialog}
         </Surface>
       }
+      menu={menu}
+      notice={signalChips}
     >
+      {confirmDialog}
       <div ref={box} className="flex min-h-0 flex-1 items-center justify-center">
         <div className={sideBySide ? "flex items-start gap-6" : "flex flex-col gap-6"}>
           {column(myBoard, view.color, true)}

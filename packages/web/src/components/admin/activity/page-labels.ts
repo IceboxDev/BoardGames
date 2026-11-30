@@ -27,6 +27,7 @@ const ADMIN_TAB_NAMES: Readonly<Record<string, string>> = {
   guests: "Guests",
   reports: "Reports",
   "quiz-desk": "Quiz desk",
+  "quiz-capture": "Quiz capture",
   site: "Site",
 };
 

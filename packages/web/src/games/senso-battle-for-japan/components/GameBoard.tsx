@@ -8,9 +8,14 @@ import {
   CLAN_LABELS,
   regionLabel,
 } from "@boardgames/core/games/senso-battle-for-japan/types";
-import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useReducer, useState } from "react";
 import { ActionLog } from "../../../components/action-log";
-import { GameScreen, PromptRow } from "../../../components/game-layout";
+import {
+  type GameMenuItem,
+  GameScreen,
+  type MoveNav,
+  PromptRow,
+} from "../../../components/game-layout";
 import { Button } from "../../../components/ui";
 import { useMediaQuery, WIDE_BOARD_QUERY } from "../../../hooks/useMediaQuery";
 import { mapSensoLog } from "../log-mapper";
@@ -45,6 +50,10 @@ interface GameBoardProps {
   onAction: (action: Action) => void;
   /** Dev preview only: start the reward picker in a given step. */
   initialPickerState?: PickerState;
+  /** The player is looking back at an earlier position: no flights, sweeps or glides. */
+  lookingBack?: boolean;
+  /** A match-history replay: the phone bar's review set, stepping through the replay. */
+  review?: { nav: MoveNav; menu: readonly GameMenuItem[]; notice?: ReactNode };
 }
 
 function lowestOccupied(squares: readonly (string | null)[]): number {
@@ -72,6 +81,8 @@ export default function GameBoard({
   playerNames,
   onAction,
   initialPickerState,
+  lookingBack = false,
+  review,
 }: GameBoardProps) {
   const [selectedCard, setSelectedCard] = useState<CardId | null>(null);
   const [picker, dispatch] = useReducer(reducePicker, initialPickerState ?? IDLE);
@@ -335,6 +346,10 @@ export default function GameBoard({
 
   return (
     <GameScreen
+      mode={review ? "review" : "live"}
+      nav={review?.nav}
+      menu={review?.menu}
+      notice={review?.notice}
       background="senso-kanji bg-surface-950"
       leftSidebarLabel="Clans"
       leftSidebar={<ClanRail view={view} names={names} activeSeat={activeSeat} />}
@@ -357,7 +372,7 @@ export default function GameBoard({
     >
       <div className="flex min-h-0 flex-1 flex-col">
         {face === "table" ? (
-          <TrickTable view={view} names={names} fit={wide ? "box" : "width"} />
+          <TrickTable view={view} names={names} fit={wide ? "box" : "width"} still={lookingBack} />
         ) : (
           // Wide: the map is the largest 16:9 box the content area can hold —
           // the surface fills the area and the painting letterboxes inside it.
@@ -372,6 +387,7 @@ export default function GameBoard({
               onTarget={handleTarget}
               affectedLabel={(seat) => seatShortLabel(view, seat, names)}
               orientation={orientation}
+              still={lookingBack}
             />
           </div>
         )}

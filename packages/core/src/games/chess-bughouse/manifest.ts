@@ -24,7 +24,7 @@ export const BUGHOUSE_STRATEGIES = [
     id: "fairy-max",
     label: "Mantis",
     description: "Fairy-Stockfish at full strength — drops with intent.",
-    difficulty: "Expert",
+    difficulty: "Hard",
   },
 ] as const satisfies readonly StrategyInfo[];
 
@@ -42,6 +42,14 @@ export const bughouseManifest = defineManifest({
   seats: { min: 4, max: 4 },
   // Partners sit on different boards with opposite colours: 0 & 3, 1 & 2.
   seatNames: ["Board A · White", "Board A · Black", "Board B · White", "Board B · Black"],
+  // Partners sit on different boards with opposite colours: {0,3} v {1,2}.
+  teams: {
+    names: ["Team 1", "Team 2"],
+    colors: ["amber", "emerald"],
+    of: (seat) => (seat === 0 || seat === 3 ? 0 : 1),
+    role: (seat) =>
+      ["Board A · White", "Board A · Black", "Board B · White", "Board B · Black"][seat],
+  },
   strategies: BUGHOUSE_STRATEGIES,
   defaultStrategy: "fairy-medium",
   retiredStrategies: BUGHOUSE_RETIRED_STRATEGIES,

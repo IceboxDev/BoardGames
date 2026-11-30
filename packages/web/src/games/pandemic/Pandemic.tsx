@@ -6,6 +6,7 @@ import type {
   SetupConfig,
 } from "@boardgames/core/games/pandemic/types";
 import { BoardFallback } from "../../components/RouteFallback";
+import { useGameShell } from "../../hooks/useGameShell";
 import { type SoloStart, useSessionFlow } from "../../hooks/useSessionFlow";
 import type { GameComponentProps } from "../types";
 import GameBoard from "./components/GameBoard";
@@ -22,11 +23,13 @@ export default function Pandemic({ source }: GameComponentProps) {
   const flow = useSessionFlow<GameState, GameAction, GameResult | null, SetupConfig>(source, {
     toSoloStart,
   });
+  // A Match History replay: past positions only.
+  const replaying = useGameShell().replay !== undefined;
 
   if (flow.phase === "setup") return <SetupScreen onStart={flow.start} />;
   if (!flow.view) return <BoardFallback />;
   if (flow.phase === "finished") {
     return <GameOverScreen state={flow.view} actions={flow.endActions} />;
   }
-  return <GameBoard state={flow.view} dispatch={flow.sendAction} />;
+  return <GameBoard state={flow.view} dispatch={flow.sendAction} readOnly={replaying} />;
 }

@@ -97,9 +97,10 @@ export function classifyRoute(pathname: string, search: string): ClassifiedView 
     case "settings":
       return { page: "appearance" };
     // Admin is tabbed (?tab=vote etc.) — log which tab, "users" being the default.
-    // The Quiz desk is its own page under /admin and logs as one tab.
+    // The Quiz desk and Quiz capture are their own pages under /admin and log as one tab each.
     case "admin":
       if (second === "quiz-desk") return { page: "admin", detail: "quiz-desk" };
+      if (second === "quiz-capture") return { page: "admin", detail: "quiz-capture" };
       return second ? null : { page: "admin", detail: params.get("tab") ?? "users" };
     case "play":
       return second ? playView(second, rest) : null;

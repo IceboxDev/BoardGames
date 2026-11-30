@@ -26,6 +26,7 @@ export default function SetupScreen({ onStart }: { onStart: (setup: GoSoloSetup)
         {
           id: "colour",
           label: "You play",
+          summary: color === "black" ? "Black" : color === "white" ? "White" : "Random",
           span: "s",
           control: (
             <SegmentedControl<ColorChoice>

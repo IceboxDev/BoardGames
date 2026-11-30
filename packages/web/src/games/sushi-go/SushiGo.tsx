@@ -1,7 +1,9 @@
 import type { SushiGoPlayerView, SushiGoResult } from "@boardgames/core/games/sushi-go/machine";
 import type { SushiGoAction } from "@boardgames/core/games/sushi-go/types";
+import { MotionConfig } from "framer-motion";
 import { useState } from "react";
 import { BoardFallback } from "../../components/RouteFallback";
+import { useGameShell } from "../../hooks/useGameShell";
 import { againstAi, type SoloStart, useSessionFlow } from "../../hooks/useSessionFlow";
 import type { GameComponentProps } from "../types";
 import GameBoard from "./components/GameBoard";
@@ -22,6 +24,8 @@ export default function SushiGo({ source }: GameComponentProps) {
     source,
     { toSoloStart },
   );
+  // A Match History replay: past positions only, nothing to pick.
+  const replaying = useGameShell().replay !== undefined;
   // The final board stays up until the player asks for the results.
   const [showResults, setShowResults] = useState(false);
 
@@ -65,5 +69,15 @@ export default function SushiGo({ source }: GameComponentProps) {
     );
   }
 
-  return <GameBoard view={flow.view} myIndex={flow.seat} onAction={flow.sendAction} />;
+  return (
+    // Looking back: positions step in place instead of animating.
+    <MotionConfig reducedMotion={flow.lookingBack ? "always" : "user"}>
+      <GameBoard
+        view={flow.view}
+        myIndex={flow.seat}
+        onAction={flow.sendAction}
+        lookingBack={flow.lookingBack || replaying}
+      />
+    </MotionConfig>
+  );
 }

@@ -26,6 +26,8 @@ export type DiscoverCureOption = Extract<LegalAction, { kind: "discover_cure" }>
 interface Props {
   state: GameState;
   dispatch: GameDispatch;
+  /** A Match History replay: the board shows positions, nothing can be played. */
+  readOnly?: boolean;
 }
 
 /**
@@ -42,13 +44,16 @@ interface Props {
  *
  * Every interaction is React state — no more imperative refs.
  */
-export default function GameBoard({ state, dispatch }: Props) {
+export default function GameBoard({ state, dispatch, readOnly = false }: Props) {
   const [mode, setMode] = useState<InteractionMode>({ kind: "normal" });
   const [hoveredCityId, setHoveredCityId] = useState<string | null>(null);
   const [selectedCardIdx, setSelectedCardIdx] = useState<number | null>(null);
   const [cureOptions, setCureOptions] = useState<DiscoverCureOption[] | null>(null);
 
-  const legalActions = useMemo<readonly LegalAction[]>(() => getLegalActions(state), [state]);
+  const legalActions = useMemo<readonly LegalAction[]>(
+    () => (readOnly ? [] : getLegalActions(state)),
+    [state, readOnly],
+  );
 
   const buttons = useMemo(() => deriveActionButtons(state, legalActions), [state, legalActions]);
 

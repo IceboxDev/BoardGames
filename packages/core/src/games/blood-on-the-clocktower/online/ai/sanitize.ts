@@ -1,0 +1,199 @@
+// A model's raw answer, held to the request it answers. Anything the rules
+// wouldn't take — a seat outside the prompt, a character not on the script,
+// a lie of the wrong shape — comes back `null`, and the stand-in answers.
+
+import { CHARACTERS, type CharacterId, type Edition, sheetOrderOf } from "../../characters.ts";
+import type { InfoPayload } from "../../info.ts";
+import type { RoomSeat } from "../state.ts";
+import { isLegalLie } from "./lies.ts";
+import {
+  type AgentRequest,
+  type Answer,
+  type BotMind,
+  type LieOptions,
+  RawNightSchema,
+  RawNominateSchema,
+  RawStHeirSchema,
+  RawStInfoSchema,
+  RawTalkSchema,
+  RawVoteSchema,
+} from "./types.ts";
+
+/** Longest line a bot may say (the square takes 500). */
+const MAX_LINE = 400;
+
+/** A character named in a model's words ("Fortune Teller", "fortune-teller") → its id. */
+export function characterIdOf(
+  name: string | null | undefined,
+  edition: Edition,
+): CharacterId | null {
+  if (!name) return null;
+  const want = name
+    .toLowerCase()
+    .replace(/^the\s+/, "")
+    .replace(/[^a-z]/g, "");
+  for (const id of sheetOrderOf(edition)) {
+    const c = CHARACTERS[id];
+    if (
+      c.id.replace(/[^a-z]/g, "") === want ||
+      c.name.toLowerCase().replace(/[^a-z]/g, "") === want
+    ) {
+      return id;
+    }
+  }
+  return null;
+}
+
+/**
+ * A public claim as the notebook keeps it: the character's name when the
+ * model's words name one ("I'm claiming Chef" → "Chef"), else its words
+ * trimmed to fit.
+ */
+function claimOf(text: string | null | undefined, edition: Edition): string | undefined {
+  const words = line(text);
+  if (!words) return undefined;
+  const id =
+    characterIdOf(words, edition) ??
+    sheetOrderOf(edition).find((c) => new RegExp(`\\b${CHARACTERS[c].name}\\b`, "i").test(words));
+  return id ? CHARACTERS[id].name : words.slice(0, 40);
+}
+
+function line(text: string | null | undefined): string | null {
+  const t = (text ?? "").replace(/\s+/g, " ").trim();
+  return t.length === 0 ? null : t.slice(0, MAX_LINE);
+}
+
+function seatsIn(seats: readonly number[], allowed: readonly RoomSeat[]): boolean {
+  return seats.every((s) => allowed.includes(s)) && new Set(seats).size === seats.length;
+}
+
+/**
+ * The lie as it will be sent: the truth's shape with the model's values,
+ * when they are among the answers that could be true here (`lieOptions`).
+ */
+function legalLie(lie: InfoPayload, truth: InfoPayload, options: LieOptions): InfoPayload | null {
+  if (!isLegalLie(lie, truth, options)) return null;
+  switch (lie.kind) {
+    case "number":
+      return truth.kind === "number" ? { ...truth, value: lie.value } : null;
+    case "yes-no":
+      return truth.kind === "yes-no" ? { ...truth, value: lie.value } : null;
+    case "players-character":
+      return lie;
+    case "character":
+      return truth.kind === "character"
+        ? {
+            kind: "character",
+            character: lie.character,
+            ...(truth.seat !== undefined ? { seat: truth.seat } : {}),
+          }
+        : null;
+    default:
+      return null;
+  }
+}
+
+/** The sanitized answer and the notebook the model wrote, or `null` (use the stand-in). */
+export function sanitize(
+  request: AgentRequest,
+  raw: unknown,
+): { answer: Answer; mind: BotMind | null } | null {
+  const mindOf = (r: { notes?: string | null; claim?: string | null }): BotMind | null => {
+    if (r.notes == null && r.claim == null) return null;
+    const prev = request.role === "player" ? request.brief.mind : { notes: request.brief.notes };
+    const claim = claimOf(r.claim, request.brief.editionId) ?? prev.claim;
+    return {
+      notes: (r.notes ?? prev.notes).slice(0, 2000),
+      ...(claim ? { claim } : {}),
+    };
+  };
+
+  if (request.role === "storyteller") {
+    const ask = request.ask;
+    if (ask.kind === "st-heir") {
+      const r = RawStHeirSchema.safeParse(raw);
+      if (!r.success || r.data.option < 0 || r.data.option >= ask.options.length) return null;
+      return { answer: { kind: "st-heir", option: r.data.option }, mind: mindOf(r.data) };
+    }
+    const r = RawStInfoSchema.safeParse(raw);
+    if (!r.success) return null;
+    const payload = legalLie(r.data.payload, ask.truthPayload, ask.options);
+    return payload ? { answer: { kind: "st-info", payload }, mind: mindOf(r.data) } : null;
+  }
+
+  const ask = request.ask;
+  const edition = request.brief.editionId;
+  switch (ask.kind) {
+    case "night": {
+      const r = RawNightSchema.safeParse(raw);
+      if (!r.success) return null;
+      const p = ask.prompt;
+      const mind = mindOf(r.data);
+      if (p.kind === "players") {
+        const seats = r.data.seats;
+        if (seats.length < p.min || seats.length > p.max || !seatsIn(seats, p.candidates))
+          return null;
+        return { answer: { kind: "night", seats }, mind };
+      }
+      const character = characterIdOf(r.data.character, edition);
+      if (!character) return null;
+      if (p.kind === "character") {
+        if (!p.candidates.includes(CHARACTERS[character].name)) return null;
+        return { answer: { kind: "night", seats: [], character }, mind };
+      }
+      const seats = r.data.seats.slice(0, 1);
+      if (seats.length !== 1 || !seatsIn(seats, p.candidates)) return null;
+      if (!p.characters.includes(CHARACTERS[character].name)) return null;
+      return { answer: { kind: "night", seats, character }, mind };
+    }
+    case "vote": {
+      const r = RawVoteSchema.safeParse(raw);
+      return r.success
+        ? { answer: { kind: "vote", raise: r.data.raise }, mind: mindOf(r.data) }
+        : null;
+    }
+    case "nominate": {
+      const r = RawNominateSchema.safeParse(raw);
+      if (!r.success) return null;
+      const nominee = r.data.nominee;
+      if (nominee !== null && !ask.candidates.includes(nominee)) return null;
+      const accusation = line(r.data.accusation);
+      return {
+        answer: {
+          kind: "nominate",
+          nominee,
+          ...(nominee !== null && accusation ? { accusation } : {}),
+        },
+        mind: mindOf(r.data),
+      };
+    }
+    case "talk": {
+      const r = RawTalkSchema.safeParse(raw);
+      if (!r.success) return null;
+      const town = request.brief.town.map((t) => t.seat);
+      const messages = r.data.messages.flatMap((m): { to: RoomSeat | null; text: string }[] => {
+        const text = line(m.text);
+        if (!text) return [];
+        if (m.to === null || m.to === undefined) return [{ to: null, text }];
+        // A whisper to someone at the table (or the Storyteller), when whispers are open.
+        if (!ask.canWhisper || m.to === request.seat) return [];
+        return m.to === 0 || town.includes(m.to) ? [{ to: m.to, text }] : [];
+      });
+      const shoot =
+        ask.canShoot &&
+        r.data.shootAt != null &&
+        town.includes(r.data.shootAt) &&
+        r.data.shootAt !== request.seat
+          ? r.data.shootAt
+          : undefined;
+      return {
+        answer: {
+          kind: "talk",
+          messages: messages.slice(0, 4),
+          ...(shoot !== undefined ? { shoot } : {}),
+        },
+        mind: mindOf(r.data),
+      };
+    }
+  }
+}

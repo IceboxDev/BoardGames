@@ -9,7 +9,8 @@
  */
 
 import { sevenWondersSpec, withSevenWondersAgent } from "@boardgames/core/games/7-wonders/machine";
-import { botcSpec } from "@boardgames/core/games/blood-on-the-clocktower/machine";
+import { botcSpec, withBotcAgent } from "@boardgames/core/games/blood-on-the-clocktower/machine";
+import { BotcReplayLogSchema } from "@boardgames/core/games/blood-on-the-clocktower/online/state";
 import { chessSpec, withChessAgent } from "@boardgames/core/games/chess/machine";
 import { bughouseSpec, withBughouseAgent } from "@boardgames/core/games/chess-bughouse/machine";
 import { codenamesSpec, withCodenamesAgent } from "@boardgames/core/games/codenames/machine";
@@ -38,6 +39,7 @@ import { aiAvailable } from "../lib/ai";
 import { prepareDuetConfig, recordDuetMission } from "../lib/duet-campaign/missions.ts";
 import { getContentStore } from "../lib/quiz/content-store.ts";
 import { recordGameReviews } from "../lib/quiz/game-reviews.ts";
+import { botcGameBudgetUsd, llmBotcAgent, standInSummary } from "./botc-agent.ts";
 import { botcAfterGameOver } from "./botc-records.ts";
 import { engineAgent } from "./chess-agent.ts";
 import { llmCodenamesAgent } from "./codenames-agent.ts";
@@ -190,11 +192,27 @@ const SERVER_GAMES: readonly ServerGame[] = [
     prepareConfig: (rawConfig, ctx) => prepareDuetConfig(getDb(), rawConfig, ctx),
   },
   {
-    ...plain(botcSpec),
+    spec: botcSpec,
+    // AI bots (Trouble Brewing) think through the LLM agent; without a key
+    // every bot is the scripted stand-in.
+    createMachine: () =>
+      aiAvailable()
+        ? withBotcAgent(llmBotcAgent, { budgetUsd: botcGameBudgetUsd() })
+        : botcSpec.machine,
     // Seats come and go all evening: a dropped Storyteller pauses the vote clock.
     observesConnections: true,
     // The Storyteller's own Clocktower history gets the game too.
-    afterGameOver: botcAfterGameOver,
+    afterGameOver: async (ended) => {
+      const log = BotcReplayLogSchema.safeParse(ended.replayLog).data;
+      logAiCost("blood-on-the-clocktower", ended, log?.aiCost);
+      // How often, and why, the model's answer wasn't the one played.
+      if (log?.ai && log.ai.decisions.length > 0) {
+        console.log(
+          `[blood-on-the-clocktower] ${standInSummary(log.ai)} · session ${ended.sessionId}`,
+        );
+      }
+      await botcAfterGameOver(ended);
+    },
   },
   plain(durakSpec),
   plain(explodingKittensSpec),

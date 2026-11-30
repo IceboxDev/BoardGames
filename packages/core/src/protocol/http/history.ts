@@ -10,7 +10,14 @@ import {
 } from "../../history/round-scores";
 import { describeRaceRoundsError, SCORE_RACE_MAX_ROUNDS } from "../../history/score-race";
 import { describeWedgesError, FULL_PIE, WedgeSchema } from "../../history/trivial-pursuit";
+
 import { NightKeyStringSchema } from "../common.ts";
+
+/**
+ * A match's variant tag (`scenario`): every axis a game records joined with
+ * " · " — Durak's six table rules run to ~85 characters. Was 64 until 2026-11-30.
+ */
+export const SCENARIO_MAX = 128;
 
 // ── Primitives ─────────────────────────────────────────────────────────
 // `playedAt` is the user-supplied wall-clock time the match happened.
@@ -101,7 +108,7 @@ const MatchOutcomeFreeForAllSchema = z.object({
   players: z.array(FreeForAllPlayerSchema).min(2).max(20),
   // Optional per-game variant tag (e.g. 7 Wonders expansions). Same shape and
   // intent as the `scenario` field on teams matches.
-  scenario: z.string().max(64).optional(),
+  scenario: z.string().max(SCENARIO_MAX).optional(),
   // Drawn game marker for win/draw/loss duels (chess, Connect 4 — see
   // `isWinDrawLossFfa` in history/score-config): the match ended with no
   // winner. Point-less by construction — every score stays 0 and no player may
@@ -158,7 +165,7 @@ const MatchOutcomeTeamsSchema = z.object({
   // Optional display tag — Clocktower edition label ("Trouble Brewing"),
   // Werewolf scenario label ("Moonstruck"), etc. Free-text so games can use
   // it however they need; capped at 64 chars for the same reason `role` is.
-  scenario: z.string().max(64).optional(),
+  scenario: z.string().max(SCENARIO_MAX).optional(),
   // Decrypto: the round-by-round token record. When present it must derive
   // `winnerTeamIndices` exactly (enforced by the superRefine below) — the
   // winner is never free-entered for Decrypto, it falls out of the tokens.
@@ -188,7 +195,7 @@ const MatchOutcomeLastStandingSchema = z.object({
   kind: z.literal("last-standing"),
   players: z.array(LastStandingPlayerSchema).min(2).max(20),
   // Optional per-game variant tag (e.g. Exploding Kittens death/revival modes).
-  scenario: z.string().max(64).optional(),
+  scenario: z.string().max(SCENARIO_MAX).optional(),
 });
 export type MatchOutcomeLastStanding = z.infer<typeof MatchOutcomeLastStandingSchema>;
 
@@ -224,7 +231,7 @@ const MatchOutcomeCoopSchema = z.object({
   difficulty: z.string().max(64).optional(),
   details: z.string().max(1000).optional(),
   // Optional per-game variant tag (e.g. Codenames Duet language).
-  scenario: z.string().max(64).optional(),
+  scenario: z.string().max(SCENARIO_MAX).optional(),
   // D&D campaign / one-shot name. A "campaign session" is the one co-op shape
   // allowed to carry no `outcome` and no `score`: an UNRESOLVED session the
   // party continues next time (a two-shot's first sitting). When the story

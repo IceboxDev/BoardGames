@@ -10,7 +10,7 @@ import { AnalysisScreen } from "./analysis/AnalysisScreen";
 const BOTH_SEATS = [0, 1] as const;
 
 /** A finished match from history, on the same analysis screen as the game's end. */
-export default function GameReplay({ game }: ReplayProps) {
+export default function GameReplay({ game, onBack }: ReplayProps) {
   const parsed = useMemo(() => Connect4ReplayLogSchema.safeParse(game), [game]);
   const log = parsed.success ? parsed.data : null;
   // The log records which seats were bots; people show as their colour.
@@ -40,6 +40,11 @@ export default function GameReplay({ game }: ReplayProps) {
       popOut={series.popOut}
       names={names}
       practiceSeats={BOTH_SEATS}
+      menu={
+        onBack
+          ? [{ id: "back-to-history", label: "Back to history", group: "end", onSelect: onBack }]
+          : []
+      }
     />
   );
 }

@@ -7,9 +7,14 @@
 // (online/bots.ts), one delayed transition re-armed whenever anything
 // happens (the chess flag's pattern).
 //
+// AI bots (`withBotcAgent`) think asynchronously: whenever the planner finds
+// a decision an AI seat needs, the machine spawns a `think` actor for it; its
+// answer comes back as BOT_THOUGHT and the planner carries on. Without an
+// agent every bot is the stand-in, exactly as before.
+//
 // The phone companion (the solo "Companion" card) doesn't use any of this.
 
-import { assign, type SnapshotFrom, setup } from "xstate";
+import { assign, enqueueActions, fromCallback, type SnapshotFrom, setup } from "xstate";
 import {
   type ActionValidation,
   acceptAction,
@@ -21,6 +26,17 @@ import type { GameMachineSpec } from "../../machines/types.ts";
 import { isEvilPlayer } from "./companion.ts";
 import { type BotcConfig, botcManifest, STORYTELLER_SEAT } from "./manifest.ts";
 import { type OnlineAction, OnlineActionSchema } from "./online/actions.ts";
+import {
+  type AiMemory,
+  aiCostOf,
+  aiRecordOf,
+  brainFor,
+  EMPTY_MEMORY,
+  remember,
+  startThinking,
+} from "./online/ai/brain.ts";
+import { type Thought, think } from "./online/ai/think.ts";
+import type { BotcAiAgent, Decision } from "./online/ai/types.ts";
 import { applyOnline, setConnected, tickVote } from "./online/apply.ts";
 import { BOT_NAMES, nextBotPlan, runBotPlan } from "./online/bots.ts";
 import { createOnlineGame } from "./online/create.ts";
@@ -31,7 +47,16 @@ import { type BotcView, viewFor } from "./online/view.ts";
 const MAX_TIMER_MS = 60_000;
 
 export type BotcMachineEvent =
-  | { type: "START"; names: string[]; config: BotcConfig; seed: number; bots: number[] }
+  | {
+      type: "START";
+      names: string[];
+      config: BotcConfig;
+      seed: number;
+      bots: number[];
+      /** Room seat → the bot's strategy (an AI tier plays it; anything else is the stand-in). */
+      tiers?: Record<string, string>;
+    }
+  | { type: "BOT_THOUGHT"; thought: Thought }
   | { type: "PLAYER_ACTION"; player: number; action: OnlineAction }
   | { type: "SEAT_CONNECTION"; seat: number; connected: boolean };
 
@@ -41,6 +66,21 @@ export interface BotcContext {
   bots: number[];
   /** Bots whose last plan was refused — left out until the game moves on (log length). */
   stuck: { at: number; seats: number[] };
+  /** Room seat → strategy, for the bots. */
+  tiers: Record<string, string>;
+  /** An agent is bound (`withBotcAgent`): AI tiers think, else every bot is the stand-in. */
+  aiOn: boolean;
+  /** What the AI bots have answered, are thinking about, and their notebooks. */
+  memory: AiMemory;
+  /** The game's AI bill reached its cap (`withBotcAgent` `budgetUsd`): every bot is the stand-in now. */
+  aiCapped: boolean;
+}
+
+/** The planner's brain for this context: `undefined` (all stand-ins) without an agent. */
+function brainOf(context: BotcContext, needs?: Decision[]) {
+  return context.aiOn && !context.aiCapped && context.game
+    ? brainFor(context.memory, context.tiers, context.game, needs)
+    : undefined;
 }
 
 function skipped(context: BotcContext): Set<number> {
@@ -54,7 +94,7 @@ function nextTimerAt(context: BotcContext): number | null {
   if (!game) return null;
   const vote = game.day.vote;
   const tick = vote?.status === "running" ? (vote.nextTickAt ?? null) : null;
-  const bot = nextBotPlan(game, context.bots, skipped(context))?.at ?? null;
+  const bot = nextBotPlan(game, context.bots, skipped(context), brainOf(context))?.at ?? null;
   if (tick === null) return bot;
   return bot === null ? tick : Math.min(tick, bot);
 }
@@ -65,8 +105,24 @@ function msUntilTimer(context: BotcContext): number {
   return Math.max(0, Math.min(MAX_TIMER_MS, at - Date.now()));
 }
 
+/** The default `think`: no agent, so the stand-in answers at once (never spawned while `aiOn` is off). */
+const standInThink = fromCallback<BotcMachineEvent, Decision>(({ input, sendBack }) => {
+  const thought: Thought = {
+    key: input.key,
+    seat: input.seat,
+    answer: input.fallback,
+    mind: null,
+    standIn: true,
+    reason: "error",
+    ms: 0,
+  };
+  sendBack({ type: "BOT_THOUGHT", thought });
+});
+
 export const botcMachine = setup({
   types: {} as { context: BotcContext; events: BotcMachineEvent },
+
+  actors: { think: standInThink },
 
   delays: {
     timer: ({ context }) => msUntilTimer(context),
@@ -75,13 +131,38 @@ export const botcMachine = setup({
   guards: {
     isOver: ({ context }) => context.game?.stage === "over",
     timed: ({ context }) => nextTimerAt(context) !== null,
+    /** Overridden to true by `withBotcAgent`. */
+    agentBound: () => false,
   },
 
   actions: {
-    init: assign(({ event }) => {
-      if (event.type !== "START") return {};
-      return { game: createOnlineGame(event), bots: [...event.bots] };
+    init: enqueueActions(({ event, check, enqueue }) => {
+      if (event.type !== "START") return;
+      enqueue.assign({
+        game: createOnlineGame(event),
+        bots: [...event.bots],
+        tiers: { ...(event.tiers ?? {}) },
+        aiOn: check("agentBound"),
+        memory: EMPTY_MEMORY,
+        aiCapped: false,
+      });
     }),
+    /** Put every decision an AI bot now needs to the agent, one `think` actor each. */
+    askAgent: enqueueActions(({ context, enqueue }) => {
+      if (!context.aiOn || !context.game || context.game.stage === "over") return;
+      const needs: Decision[] = [];
+      nextBotPlan(context.game, context.bots, skipped(context), brainOf(context, needs));
+      if (needs.length === 0) return;
+      for (const d of needs) enqueue.spawnChild("think", { id: `think:${d.key}`, input: d });
+      enqueue.assign({ memory: startThinking(context.memory, needs, Date.now()) });
+    }),
+    keepThought: enqueueActions(({ context, event, enqueue }) => {
+      if (event.type !== "BOT_THOUGHT") return;
+      enqueue.stopChild(`think:${event.thought.key}`);
+      enqueue.assign({ memory: remember(context.memory, event.thought, Date.now()) });
+    }),
+    /** Caps the game's AI bill — nothing to do unless `withBotcAgent` sets a budget. */
+    checkBudget: assign(() => ({})),
     apply: assign(({ context, event }) => {
       if (event.type !== "PLAYER_ACTION" || !context.game) return {};
       const result = applyOnline(context.game, event.player, event.action, Date.now());
@@ -96,7 +177,12 @@ export const botcMachine = setup({
       if (!context.game) return {};
       const now = Date.now();
       const game = tickVote(context.game, now);
-      const plan = nextBotPlan(game, context.bots, skipped({ ...context, game }));
+      const plan = nextBotPlan(
+        game,
+        context.bots,
+        skipped({ ...context, game }),
+        brainOf({ ...context, game }),
+      );
       if (!plan || plan.at > now) return game === context.game ? {} : { game };
       const ran = runBotPlan(game, plan, now);
       if (ran.refused) {
@@ -114,7 +200,15 @@ export const botcMachine = setup({
 }).createMachine({
   id: "botc",
   initial: "idle",
-  context: { game: null, bots: [], stuck: { at: -1, seats: [] } },
+  context: {
+    game: null,
+    bots: [],
+    stuck: { at: -1, seats: [] },
+    tiers: {},
+    aiOn: false,
+    memory: EMPTY_MEMORY,
+    aiCapped: false,
+  },
   states: {
     idle: {
       on: { START: { target: "active", actions: "init" } },
@@ -123,6 +217,7 @@ export const botcMachine = setup({
       initial: "routing",
       states: {
         routing: {
+          entry: "askAgent",
           always: [
             { guard: "isOver", target: "#botc.over" },
             { guard: "timed", target: "timed" },
@@ -137,6 +232,7 @@ export const botcMachine = setup({
       on: {
         PLAYER_ACTION: { target: ".routing", actions: "apply" },
         SEAT_CONNECTION: { target: ".routing", actions: "trackConnection" },
+        BOT_THOUGHT: { target: ".routing", actions: ["keepThought", "checkBudget"] },
       },
     },
     // The game is decided; the town may still talk and read its whispers.
@@ -144,10 +240,50 @@ export const botcMachine = setup({
       on: {
         PLAYER_ACTION: { actions: "apply" },
         SEAT_CONNECTION: { actions: "trackConnection" },
+        BOT_THOUGHT: { actions: ["keepThought", "checkBudget"] },
       },
     },
   },
 });
+
+export interface BotcAgentOptions {
+  /**
+   * The most one game's model calls may cost, USD. Past it the game carries
+   * on with every bot as the stand-in — a runaway guard (a 21-seat town, a
+   * slow model retrying), not the usual limit.
+   */
+  readonly budgetUsd?: number;
+}
+
+/** The machine with AI bots: every AI-tier seat's decisions go to `agent`. */
+export function withBotcAgent(agent: BotcAiAgent, opts: BotcAgentOptions = {}): typeof botcMachine {
+  const budget = opts.budgetUsd;
+  return botcMachine.provide({
+    guards: { agentBound: () => true },
+    actions: {
+      checkBudget: assign(({ context }) => {
+        if (budget === undefined || context.aiCapped) return {};
+        const usd = aiCostOf(context.memory).usd;
+        if (usd < budget) return {};
+        console.warn(
+          `[blood-on-the-clocktower] game ${context.game?.seed}: AI budget reached (${usd.toFixed(2)} of ${budget} USD); the bots play on as stand-ins`,
+        );
+        return { aiCapped: true };
+      }),
+    },
+    actors: {
+      think: fromCallback<BotcMachineEvent, Decision>(({ input, sendBack }) => {
+        // Stopping the actor (its answer is in, the game ended, the session
+        // closed) aborts the model call, so nothing runs or bills unread.
+        const controller = new AbortController();
+        void think(agent, input, { signal: controller.signal }).then((thought) => {
+          if (!controller.signal.aborted) sendBack({ type: "BOT_THOUGHT", thought });
+        });
+        return () => controller.abort();
+      }),
+    },
+  });
+}
 
 export type BotcSnapshot = SnapshotFrom<typeof botcMachine>;
 
@@ -249,6 +385,9 @@ export const botcSpec: GameMachineSpec<
       config,
       seed,
       bots: seats.flatMap((s, i) => (s.kind === "ai" ? [i] : [])),
+      tiers: Object.fromEntries(
+        seats.flatMap((s, i) => (s.kind === "ai" ? [[String(i), s.strategy]] : [])),
+      ),
     };
   },
 
@@ -291,6 +430,15 @@ export const botcSpec: GameMachineSpec<
       names: [...game.names],
       actions: game.log,
       final: { ...game, log: [] },
+      ...(snapshot.context.aiOn
+        ? {
+            aiCost: {
+              ...aiCostOf(snapshot.context.memory),
+              ...(snapshot.context.aiCapped ? { capped: true } : {}),
+            },
+            ai: aiRecordOf(snapshot.context.memory),
+          }
+        : {}),
     };
   },
 };

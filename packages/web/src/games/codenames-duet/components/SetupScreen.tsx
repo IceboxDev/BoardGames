@@ -29,6 +29,7 @@ export default function SetupScreen({ onStart }: { onStart: (setup: DuetSetup) =
         {
           id: "tokens",
           label: TOKENS_LABEL,
+          summary: `${timerTokens} turns`,
           control: <TokenSelectControl value={timerTokens} onChange={setTimerTokens} />,
         },
       ]}

@@ -41,6 +41,18 @@ export interface HungerContext {
    * the decision on (see undo.ts).
    */
   undo: { player: number; states: GameState[] } | null;
+  /**
+   * Every action applied, in order, AI and human alike — what the replay log
+   * keeps so a finished game rebuilds exactly. An undo drops the last one
+   * (the undo stack's top is always the state before the last move).
+   */
+  moves: HungerMove[];
+}
+
+/** One applied action: `applyActionPure(state, seat, action)`. */
+export interface HungerMove {
+  seat: number;
+  action: Action;
 }
 
 const UNDO_DEPTH = 50;
@@ -116,6 +128,7 @@ export const theHungerMachine = setup({
         }),
         beats: { ...DEFAULT_BEATS, ...event.beats },
         undo: null,
+        moves: [],
       }));
     }),
 
@@ -130,13 +143,18 @@ export const theHungerMachine = setup({
           const previous = states[states.length - 1];
           if (!previous || context.undo?.player !== player) return {};
           const rest = states.slice(0, -1);
-          return { gameState: previous, undo: rest.length > 0 ? { player, states: rest } : null };
+          return {
+            gameState: previous,
+            undo: rest.length > 0 ? { player, states: rest } : null,
+            moves: context.moves.slice(0, -1),
+          };
         }
         const before = context.gameState;
         const gameState = applyActionPure(before, player, event.action);
         const kept = context.undo?.player === player ? context.undo.states : [];
         return {
           gameState,
+          moves: [...context.moves, { seat: player, action: event.action }],
           undo: isUndoable(before, gameState, event.action)
             ? { player, states: [...kept, before].slice(-UNDO_DEPTH) }
             : null,
@@ -147,7 +165,7 @@ export const theHungerMachine = setup({
 }).createMachine({
   id: "the-hunger",
   initial: "idle",
-  context: { gameState: PLACEHOLDER, beats: DEFAULT_BEATS, undo: null },
+  context: { gameState: PLACEHOLDER, beats: DEFAULT_BEATS, undo: null, moves: [] },
 
   states: {
     idle: {
@@ -195,6 +213,10 @@ export const theHungerMachine = setup({
                   ),
                   // Nobody undoes past an AI move.
                   undo: null,
+                  moves: [
+                    ...context.moves,
+                    { seat: event.output.seat, action: event.output.action },
+                  ],
                 })),
               ),
             },
@@ -308,7 +330,8 @@ export const theHungerSpec: GameMachineSpec<
     if (!gs || gs.phase !== "game-over" || !gs.result) return null;
     const { scores, winner, winners, placements, breakdown } = gs.result;
     return {
-      formatVersion: 1,
+      // 2: `moves` — every applied action, so the game rebuilds exactly.
+      formatVersion: 2,
       scores,
       winner,
       winners,
@@ -319,6 +342,7 @@ export const theHungerSpec: GameMachineSpec<
       options: gs.options,
       strategies: gs.players.map((p) => p.aiStrategy ?? null),
       log: gs.log,
+      moves: snapshot.context.moves,
     };
   },
 };

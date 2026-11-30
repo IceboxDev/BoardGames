@@ -80,6 +80,7 @@ export default function ExplodingKittens({ source }: GameComponentProps) {
       myIndex={flow.seat}
       seatNames={flow.seatNames}
       onAction={flow.sendAction}
+      lookingBack={flow.lookingBack}
     />
   );
 }

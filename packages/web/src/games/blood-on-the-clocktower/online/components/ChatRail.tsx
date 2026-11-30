@@ -47,6 +47,7 @@ function Composer({
   onSend: (text: string) => void;
   children?: React.ReactNode;
 }) {
+  const { review } = useBotc();
   const [text, setText] = useState("");
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -55,6 +56,7 @@ function Composer({
     onSend(t);
     setText("");
   };
+  if (review) return null;
   return (
     <form onSubmit={submit} className="flex shrink-0 flex-col gap-2 border-t border-line pt-2">
       {children}

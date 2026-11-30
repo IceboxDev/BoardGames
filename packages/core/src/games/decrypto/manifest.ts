@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { defineManifest } from "../../machines/manifest";
-import { DECRYPTO_AI_MODELS, DEFAULT_DECRYPTO_MODEL } from "./ai/models";
+import { DECRYPTO_AI_MODELS } from "./ai/models";
+import { TEAM_BY_SEAT } from "./rules";
 
 export const DecryptoConfigSchema = z.object({
   /** A 30-second limit on writing clues. */
@@ -27,12 +28,19 @@ export const decryptoManifest = defineManifest({
     "White 4",
     "Black 4",
   ],
+  // Three seats: White's two transmit, seat 2 intercepts alone.
+  teams: {
+    names: ["White", "Black"],
+    colors: ["light", "dark"],
+    of: (seat, seatCount) => (seatCount === 3 ? (seat < 2 ? 0 : 1) : (TEAM_BY_SEAT[seat] ?? 0)),
+    role: (seat, seatCount) => (seatCount === 3 && seat === 2 ? "Interceptor" : undefined),
+  },
   strategies: DECRYPTO_AI_MODELS.map((m) => ({
     id: m.id,
     label: m.label,
     description: m.description,
     difficulty: m.difficulty,
   })),
-  defaultStrategy: DEFAULT_DECRYPTO_MODEL,
+  defaultStrategy: "decrypto-hard",
   config: DecryptoConfigSchema,
 });

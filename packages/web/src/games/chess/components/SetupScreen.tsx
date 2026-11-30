@@ -9,6 +9,7 @@ import { Button, Checkbox, SegmentedControl } from "../../../components/ui";
 import { lineText, playLine } from "../analysis/line";
 import { lineFromSearch } from "../logic/play-line";
 import { readSetup, saveSetup } from "../logic/preferences";
+import { timeControlSummary } from "../logic/time-control";
 import { currentFolder, flatten } from "../trainer/board/folder-tree";
 import { walkLine } from "../trainer/board/model";
 import { MiniBoard } from "./board/MiniBoard";
@@ -51,6 +52,7 @@ export default function SetupScreen({ onStart }: { onStart: (setup: ChessSetup) 
               {
                 id: "opening",
                 label: "Opening",
+                summary: `${line.moves.length} moves`,
                 span: "full" as const,
                 control: (
                   <OpeningLine
@@ -65,6 +67,7 @@ export default function SetupScreen({ onStart }: { onStart: (setup: ChessSetup) 
         {
           id: "colour",
           label: "Play as",
+          summary: color === "w" ? "White" : color === "b" ? "Black" : "Random",
           span: "s",
           control: (
             <SegmentedControl<ColorChoice>
@@ -83,12 +86,14 @@ export default function SetupScreen({ onStart }: { onStart: (setup: ChessSetup) 
         {
           id: "time",
           label: "Time control",
+          summary: timeControlSummary(timeControl),
           span: "l",
           control: <TimeControlPicker value={timeControl} onChange={setTimeControl} />,
         },
         {
           id: "takebacks",
           label: "Takebacks",
+          summary: takebacks ? "Allowed" : "Off",
           span: "s",
           control: (
             <Checkbox

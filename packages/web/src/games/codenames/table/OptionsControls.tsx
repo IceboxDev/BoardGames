@@ -32,6 +32,7 @@ export function tableOptionFields(
   const timer = (field: "clueTimerSec" | "guessTimerSec", label: string): SetupOption => ({
     id: field,
     label,
+    summary: timerLabel(value[field]),
     control: (
       <Select
         size="sm"
@@ -52,6 +53,7 @@ export function tableOptionFields(
     {
       id: "language",
       label: "Words",
+      summary: LANGUAGE_LABELS[value.language],
       control: (
         <SegmentedControl
           options={LANGUAGES.map((l) => ({ value: l, label: LANGUAGE_LABELS[l] }))}

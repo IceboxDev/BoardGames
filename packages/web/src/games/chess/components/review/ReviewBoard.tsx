@@ -8,7 +8,12 @@ import type {
   TimeControl,
 } from "@boardgames/core/games/chess/schemas";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { GameScreen } from "../../../../components/game-layout";
+import {
+  endActionItems,
+  type GameMenuItem,
+  GameScreen,
+  type MoveNav,
+} from "../../../../components/game-layout";
 import type { GameOverAction } from "../../../../components/game-over";
 import { useStepHotkeys } from "../../../../components/replay/useStepHotkeys";
 import { useMediaQuery, WIDE_BOARD_QUERY } from "../../../../hooks/useMediaQuery";
@@ -19,6 +24,7 @@ import { judge, keyMoments, practiceQueue, storyOf } from "../../analysis/review
 import { useAnalysis } from "../../analysis/useAnalysis";
 import { useReview } from "../../analysis/useReview";
 import { material } from "../../logic/moves";
+import { copyPgn, downloadPgn } from "../../logic/pgn-file";
 import { resultBadges, resultText } from "../../logic/result-text";
 import { playSound, readMuted, soundForSan } from "../../logic/sound";
 import { BoardStage } from "../BoardStage";
@@ -31,6 +37,8 @@ import { type HeadlineTone, type PracticeItem, ReviewRail } from "./ReviewRail";
 
 /** A miss stays on the board this long before it's taken back. */
 const MISS_SHOWN_MS = 700;
+/** Autoplay (the phone bar's ▶): one move this often. */
+const AUTOPLAY_MS = 850;
 /** Stepping quickly asks the engine about the position you stop on, not each one passed. */
 const EXPLORE_DEBOUNCE_MS = 220;
 
@@ -58,6 +66,8 @@ export interface ReviewBoardProps {
   readonly announce?: boolean;
   /** More buttons for the action bar ("Play from here"), for the game position on screen. */
   readonly extraActions?: (ply: number, fen: string) => ReactNode;
+  /** The same, as phone ☰ menu items. */
+  readonly extraMenu?: (ply: number, fen: string) => readonly GameMenuItem[];
 }
 
 /** Each side's clock after `ply` moves, from the clocks the moves recorded. */
@@ -109,6 +119,7 @@ export function ReviewBoard({
   onOrientationChange,
   announce = false,
   extraActions,
+  extraMenu,
 }: ReviewBoardProps) {
   const total = moves.length;
   const wide = useMediaQuery(WIDE_BOARD_QUERY);
@@ -257,6 +268,40 @@ export function ReviewBoard({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [flip, practice?.solved, dispatch]);
+
+  // ── The phone bar ─────────────────────────────────────────────────────
+  // ▶ plays the game on from here; stepping stops it, a what-if move or practice ends it.
+  const [playing, setPlaying] = useState(false);
+  const canAutoplay = !practice && !line && ply < total;
+  if (playing && !canAutoplay) setPlaying(false);
+  useEffect(() => {
+    if (!playing) return;
+    const t = setInterval(() => dispatch({ type: "step", by: 1 }), AUTOPLAY_MS);
+    return () => clearInterval(t);
+  }, [playing, dispatch]);
+  const nav: MoveNav = {
+    index: ply,
+    count: total,
+    step: (by) => {
+      setPlaying(false);
+      dispatch({ type: "step", by });
+    },
+    go: (p) => {
+      setPlaying(false);
+      dispatch({ type: "go", ply: p });
+    },
+    playing,
+    togglePlay: () => {
+      if (playing) {
+        setPlaying(false);
+        return;
+      }
+      // From the end (or a what-if line) it plays the game from the start / this move.
+      if (ply >= total || line) dispatch({ type: "go", ply: ply >= total ? 0 : ply });
+      setPlaying(total > 0);
+    },
+    disabled: practice !== null,
+  };
 
   // ── Words ─────────────────────────────────────────────────────────────
   const describe = useCallback(
@@ -415,6 +460,43 @@ export function ReviewBoard({
       }))
     : null;
 
+  const practiceOffer =
+    analysed && queue.length === 0
+      ? null
+      : {
+          count: queue.length,
+          ready: analysed,
+          onStart: () => dispatch({ type: "practice", queue }),
+        };
+  const pgn = { startFen, moves, result, timeControl, white: names.w, black: names.b, date };
+  // The end group replaces the shell's own game-over items (same buttons).
+  const menu: GameMenuItem[] = [
+    ...endActionItems(endActions),
+    { id: "flip", label: "⇅ Flip board", group: "view", onSelect: flip },
+    ...(practiceOffer
+      ? [
+          {
+            id: "practise",
+            label: `Practise mistakes${practiceOffer.ready ? ` (${practiceOffer.count})` : ""}`,
+            group: "export" as const,
+            disabled: !practiceOffer.ready || practice !== null,
+            hint: practiceOffer.ready
+              ? "Play each of your mistakes again and find a better move"
+              : "Waiting for the analysis",
+            onSelect: practiceOffer.onStart,
+          },
+        ]
+      : []),
+    ...(extraMenu?.(ply, baseFen) ?? []),
+    { id: "pgn-copy", label: "Copy PGN", group: "export", onSelect: () => void copyPgn(pgn) },
+    {
+      id: "pgn-download",
+      label: "Download PGN",
+      group: "export",
+      onSelect: () => downloadPgn(pgn),
+    },
+  ];
+
   const subtitle = [
     resultText(result),
     `${Math.ceil(total / 2)} moves`,
@@ -464,29 +546,15 @@ export function ReviewBoard({
       actionBar={
         <ReviewActions
           onFlip={flip}
-          onStep={(by) => dispatch({ type: "step", by })}
           endActions={endActions}
-          practice={
-            analysed && queue.length === 0
-              ? null
-              : {
-                  count: queue.length,
-                  ready: analysed,
-                  onStart: () => dispatch({ type: "practice", queue }),
-                }
-          }
-          pgn={{
-            startFen,
-            moves,
-            result,
-            timeControl,
-            white: names.w,
-            black: names.b,
-            date,
-          }}
+          practice={practiceOffer}
+          pgn={pgn}
           extra={extraActions?.(ply, baseFen)}
         />
       }
+      mode="review"
+      nav={nav}
+      menu={menu}
     >
       <BoardStage
         top={strip(top)}

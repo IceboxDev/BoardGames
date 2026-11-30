@@ -14,8 +14,9 @@ import { applyActionPure, createInitialState, DEFAULT_CONFIG } from "./game-engi
 import { durakManifest } from "./manifest";
 import { durakOutcome } from "./outcome";
 import { buildPlayerView } from "./player-view";
-import type { DurakReplay } from "./replay";
-import { canonicalAction, checkAction, getActivePlayer, getLegalActions } from "./rules";
+import { reactionMs } from "./reaction";
+import type { DurakReplay, ReplayMove } from "./replay";
+import { canonicalAction, checkAction, getActivePlayer, getActors, getLegalActions } from "./rules";
 import {
   type Action,
   AI_STRATEGY_LABELS,
@@ -35,8 +36,8 @@ export interface DurakContext {
   /** The deal's seed — with `moves`, it reproduces the game. */
   seed: number;
   strategies: (AIStrategyId | null)[];
-  /** Every move applied, in order (the replay record). */
-  moves: Action[];
+  /** Every move applied, in order, with who made it (the replay record). */
+  moves: ReplayMove[];
   /** Bouts the machine has already paused after. */
   seenBouts: number;
 }
@@ -56,22 +57,38 @@ export type DurakEvent =
 // Helpers
 // ---------------------------------------------------------------------------
 
-function isAiTurn(gs: GameState): boolean {
-  if (gs.phase === "game-over") return false;
-  return gs.players[getActivePlayer(gs)]?.type === "ai";
+/**
+ * The AI that moves next and when: every AI with a move draws a human-ish
+ * reaction time (seeded, so a game replays the same), and the quickest goes.
+ * A person may move first — then everyone thinks again from the new table.
+ */
+export function nextAiMove(context: DurakContext): { seat: number; delay: number } | null {
+  const gs = context.gameState;
+  if (!gs || gs.phase === "game-over") return null;
+  let best: { seat: number; delay: number } | null = null;
+  for (const seat of getActors(gs)) {
+    if (gs.players[seat].type !== "ai") continue;
+    const rng = createRng(decisionSeed(context.seed ^ 0x2545f491, context.moves.length * 8 + seat));
+    const delay = reactionMs(gs, seat, rng);
+    if (!best || delay < best.delay) best = { seat, delay };
+  }
+  return best;
 }
 
-function computeAiAction(gs: GameState, seed: number, moves: number): Action {
-  const seat = getActivePlayer(gs);
+/** The AI's move — never an illegal one (that would stall the table). */
+function computeAiAction(gs: GameState, seat: number, seed: number, moves: number): Action {
   const strategy = getStrategy(gs.players[seat].aiStrategy ?? "heuristic-v1");
-  return strategy.pickAction(gs, seat, createRng(decisionSeed(seed, moves)));
+  const pick = strategy.pickAction(gs, seat, createRng(decisionSeed(seed, moves)));
+  if (checkAction(gs, seat, pick) === null) return pick;
+  const legal = getLegalActions(gs, seat);
+  return legal.find((a) => a.type === "pass") ?? legal[0] ?? pick;
 }
 
-/** Applies `action` as the active seat; an illegal one changes nothing. */
-function applied(context: DurakContext, action: Action) {
+/** Applies `seat`'s action; an illegal one changes nothing. */
+function applied(context: DurakContext, seat: number, action: Action) {
   return safeApply("durak", () => ({
-    gameState: applyActionPure(context.gameState, action),
-    moves: [...context.moves, action],
+    gameState: applyActionPure(context.gameState, action, seat),
+    moves: [...context.moves, { seat, action }],
   }));
 }
 
@@ -88,22 +105,29 @@ export const durakMachine = setup({
   },
 
   delays: {
-    aiDelay: 550,
+    /** The quickest AI's reaction time (0 in tests that provide it). */
+    aiDelay: ({ context }) => nextAiMove(context)?.delay ?? 0,
     /** A finished bout stays readable on the table before the AI opens the next. */
     settleDelay: 1000,
   },
 
   actors: {
     computeAiMove: fromPromise(
-      async ({ input }: { input: { state: GameState; seed: number; moves: number } }) =>
-        computeAiAction(input.state, input.seed, input.moves),
+      async ({
+        input,
+      }: {
+        input: { state: GameState; seat: number; seed: number; moves: number };
+      }) => ({
+        seat: input.seat,
+        action: computeAiAction(input.state, input.seat, input.seed, input.moves),
+      }),
     ),
   },
 
   guards: {
     isGameOver: ({ context }) => context.gameState.phase === "game-over",
     boutJustEnded: ({ context }) => context.gameState.turnCount > context.seenBouts,
-    isAiTurn: ({ context }) => isAiTurn(context.gameState),
+    aiCanMove: ({ context }) => nextAiMove(context) !== null,
   },
 
   actions: {
@@ -125,13 +149,13 @@ export const durakMachine = setup({
 
     applyPlayerAction: assign(({ context, event }) => {
       if (event.type !== "PLAYER_ACTION") return {};
-      if (event.player !== getActivePlayer(context.gameState)) return {};
-      return applied(context, event.action);
+      return applied(context, event.player, event.action);
     }),
 
     applyAiAction: assign(({ context, event }) => {
-      const action = (event as unknown as { output: Action }).output;
-      return applied(context, action);
+      const { seat, action } = (event as unknown as { output: { seat: number; action: Action } })
+        .output;
+      return applied(context, seat, action);
     }),
 
     markBoutSeen: assign(({ context }) => ({ seenBouts: context.gameState.turnCount })),
@@ -156,12 +180,13 @@ export const durakMachine = setup({
           always: [
             { guard: "isGameOver", target: "#durak.gameOver" },
             { guard: "boutJustEnded", target: "settling", actions: "markBoutSeen" },
-            { guard: "isAiTurn", target: "aiComputing" },
-            { target: "awaitingPlayer" },
+            { target: "live" },
           ],
         },
 
-        awaitingPlayer: {
+        // People move whenever they like; the quickest AI moves once its reaction time is up.
+        live: {
+          after: { aiDelay: { guard: "aiCanMove", target: "aiComputing" } },
           on: {
             PLAYER_ACTION: { target: "routing", actions: "applyPlayerAction" },
           },
@@ -181,18 +206,25 @@ export const durakMachine = setup({
             src: "computeAiMove",
             input: ({ context }) => ({
               state: context.gameState,
+              seat: nextAiMove(context)?.seat ?? -1,
               seed: context.seed,
               moves: context.moves.length,
             }),
-            onDone: { target: "aiDelay", actions: "applyAiAction" },
+            onDone: { target: "routing", actions: "applyAiAction" },
             // Back off before retrying — straight to `routing` would re-invoke
             // a failing AI in a tight loop.
-            onError: { target: "aiDelay" },
+            onError: { target: "aiBackoff" },
+          },
+          on: {
+            PLAYER_ACTION: { target: "routing", actions: "applyPlayerAction" },
           },
         },
 
-        aiDelay: {
-          after: { aiDelay: "routing" },
+        aiBackoff: {
+          after: { settleDelay: "routing" },
+          on: {
+            PLAYER_ACTION: { target: "routing", actions: "applyPlayerAction" },
+          },
         },
       },
 
@@ -220,18 +252,18 @@ type Snapshot = SnapshotFrom<typeof durakMachine>;
 function legalActionsFor(snapshot: Snapshot, player: number): Action[] {
   const gs = snapshot.context.gameState;
   // Context holds a placeholder until START, so a pre-game snapshot has no state.
-  if (!gs || getActivePlayer(gs) !== player) return [];
-  return getLegalActions(gs);
+  if (!gs || gs.phase === "game-over") return [];
+  return getLegalActions(gs, player);
 }
 
 const WireActionSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("attack"),
-    cardIds: z.array(z.number().int().min(0).max(35)).min(1).max(6),
+    cardIds: z.array(z.number().int().min(0).max(35)).min(1).max(36),
   }),
   z.object({
     type: z.literal("defend"),
-    attackIndex: z.number().int().min(0).max(11),
+    attackIndex: z.number().int().min(0).max(35),
     cardId: z.number().int().min(0).max(35),
   }),
   z.object({
@@ -320,7 +352,7 @@ export const durakSpec: GameMachineSpec<typeof durakMachine, DurakPlayerView, Ac
       const { gameState: gs, seed, strategies, moves } = snapshot.context;
       if (gs?.phase !== "game-over") return null;
       const replay: DurakReplay = {
-        formatVersion: 2,
+        formatVersion: 3,
         seed,
         config: gs.config,
         strategies,

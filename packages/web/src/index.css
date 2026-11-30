@@ -329,6 +329,9 @@
      prompt line. Fixed so the board and the fan never move when a control
      appears or changes; a control must fit the row, never wrap. */
   --layout-actions-h: 2.25rem;
+  /* The phone bar under every game below `lg` (GameScreen's PhoneBar): one
+     row of five big icon + label buttons, plus the home-indicator inset. */
+  --layout-phone-bar-h: 3.5rem;
   /* The turn header above a word-card table (Codenames, Duet): one fixed
      height in every phase so the board under it never moves — two rows on a
      phone, one from `sm`. */
@@ -338,6 +341,7 @@
      options and Start below it fit a 1280×800 laptop without scrolling. */
   --layout-setup-hero-h: 10rem;
   --layout-setup-hero-h-wide: 13rem;
+  --layout-setup-hero-h-short: 7.25rem;
   /* A playing card's face. Six games each declared `aspect-[2/3]` for
      themselves. */
   --aspect-card: 2 / 3;
@@ -435,8 +439,21 @@
 @utility h-actions {
   height: var(--layout-actions-h);
 }
+@utility h-phone-bar {
+  height: calc(var(--layout-phone-bar-h) + env(safe-area-inset-bottom, 0px));
+}
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
 @utility h-setup-hero {
   height: var(--layout-setup-hero-h);
+  /* A short phone screen (360×640 after the browser's bars): a lower hero, so
+     a game's main screen still fits without scrolling — growing for a title
+     that wraps rather than clipping it. */
+  @media (height < 42rem) {
+    height: auto;
+    min-height: var(--layout-setup-hero-h-short);
+  }
   @media (width >= 64rem) {
     height: var(--layout-setup-hero-h-wide);
   }

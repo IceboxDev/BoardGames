@@ -16,6 +16,15 @@ import { CardStamp } from "./CardStamp";
 //               the text is one line, three or absent
 //   meta line   fixed height
 //
+// On a phone a choice card (a level or a seat) is a small tile, three to a
+// row: its name and tier only — no file line, no description, no stamp (the
+// chosen tile is lit instead) — so a setup screen fits one phone screen.
+//
+// A mode card (`kind="mode"`, the game's main screen) is shorter on a phone:
+// no file line and one reserved description line, so the whole main screen
+// fits one phone screen without scrolling. Mode descriptions are one short
+// sentence, so nothing is lost.
+//
 // A card is either a toggle (`selected` true/false: the AI pick, stamped
 // "Chosen") or a link (`selected` undefined: a mode). On a phone a toggle that
 // isn't chosen folds its description away; a link always shows it. An
@@ -67,6 +76,8 @@ export function BriefingCard({
   dense = false,
 }: BriefingCardProps) {
   const folds = selected === false;
+  const mode = kind === "mode";
+  const tile = !mode;
   return (
     <SelectableCard
       variant="stripe"
@@ -75,20 +86,26 @@ export function BriefingCard({
       selected={selected}
       onClick={onClick ?? NOOP}
       disabled={unavailable}
-      className="min-w-0 text-left"
+      className={cn(
+        "min-w-0 text-left",
+        tile && selected && "max-sm:border-accent-400/60 max-sm:bg-accent-500/15",
+      )}
     >
       {/* The name leads the DOM (and the accessible name); the file line sits
           above it on screen. */}
       <span className="contents">
         <span
           className={cn(
-            "order-2 mt-0.5 block truncate font-bold tracking-tight text-fg-strong",
+            "order-2 block truncate font-bold tracking-tight text-fg-strong sm:mt-0.5",
             dense ? "text-sm sm:text-base" : "text-base sm:text-lg",
+            tile && "max-sm:text-sm",
           )}
         >
           {name}
         </span>
-        <span className="order-1 text-3xs uppercase tracking-label text-fg-muted">
+        <span
+          className={cn("order-1 text-3xs uppercase tracking-label text-fg-muted", "max-sm:hidden")}
+        >
           {FILE_WORD[kind]} {String(index + 1).padStart(2, "0")}
         </span>
         <span
@@ -96,21 +113,24 @@ export function BriefingCard({
             "order-3 mt-1 leading-snug text-fg-secondary",
             dense
               ? "line-clamp-3 min-h-lines-3 text-xs"
-              : "line-clamp-2 min-h-lines-2 text-sm sm:line-clamp-3 sm:min-h-lines-3",
-            folds && "max-sm:hidden",
+              : mode
+                ? "line-clamp-1 min-h-lines-1 text-sm sm:line-clamp-3 sm:min-h-lines-3"
+                : "line-clamp-2 min-h-lines-2 text-sm sm:line-clamp-3 sm:min-h-lines-3",
+            (folds || tile) && "max-sm:hidden",
           )}
         >
           {description}
         </span>
-        <span className="order-4 mt-2 flex h-4 items-center gap-1.5 text-3xs font-semibold uppercase tracking-label text-fg-muted">
+        <span className="order-4 mt-1 flex h-4 sm:mt-2 items-center gap-1.5 text-3xs font-semibold uppercase tracking-label text-fg-muted">
           {meta}
         </span>
         {unavailable ? (
           <CardStamp muted>Coming soon</CardStamp>
         ) : (
           selected && (
-            // Repeats aria-pressed, so hidden from assistive tech.
-            <span aria-hidden="true" className="contents">
+            // Repeats aria-pressed, so hidden from assistive tech; a phone tile
+            // is too small for it and lights up instead.
+            <span aria-hidden="true" className="contents max-sm:hidden">
               <CardStamp>Chosen</CardStamp>
             </span>
           )

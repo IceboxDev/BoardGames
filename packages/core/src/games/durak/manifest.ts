@@ -1,11 +1,15 @@
 import { z } from "zod";
 import { defineManifest } from "../../machines/manifest";
 import {
+  AFTER_TAKE_RULES,
   AI_STRATEGY_DESCRIPTIONS,
   AI_STRATEGY_LABELS,
+  ATTACK_LIMITS,
   DURAK_VARIANTS,
   type DurakConfig,
+  THROW_IN_OPENS,
   THROW_IN_RULES,
+  THROW_ORDERS,
 } from "./types";
 
 export const DurakConfigSchema = z.object({
@@ -15,6 +19,14 @@ export const DurakConfigSchema = z.object({
   throwIn: z.enum(THROW_IN_RULES).default("all"),
   /** The first bout holds at most five attack cards. */
   firstBoutFive: z.boolean().default(true),
+  /** Six attack cards at most (Pagat), or as many as the defender holds. */
+  attackLimit: z.enum(ATTACK_LIMITS).default("six"),
+  /** When the others may join: once a card is beaten (Pagat), any time, or once all are. */
+  throwInOpens: z.enum(THROW_IN_OPENS).default("first-beaten"),
+  /** The lead attacker first, then round from the defender's left — or the quickest. */
+  throwOrder: z.enum(THROW_ORDERS).default("priority"),
+  /** After a take the attackers may still add cards, or it's too late. */
+  afterTake: z.enum(AFTER_TAKE_RULES).default("pile-on"),
 }) satisfies z.ZodType<DurakConfig>;
 
 export const durakManifest = defineManifest({

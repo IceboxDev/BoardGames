@@ -7,7 +7,7 @@ import { ModeControls } from "./components/SetupScreen";
 export default function HungerLobbyConfig({ value, onChange }: LobbyConfigProps) {
   const config = configOrDefaults(theHungerManifest, value);
   return (
-    <div className="mx-auto mb-4 w-full max-w-md">
+    <div className="w-full">
       <ModeControls
         mode={config.mode}
         onMode={(mode) => onChange({ ...config, mode })}

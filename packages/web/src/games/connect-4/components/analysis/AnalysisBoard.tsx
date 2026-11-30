@@ -6,8 +6,10 @@ import {
 } from "@boardgames/core/games/connect-4/solver/analysis";
 import type { GameRecord, Seat } from "@boardgames/core/games/connect-4/types";
 import { type ReactNode, useMemo, useState } from "react";
+import { type GameMenuItem, type MoveNav, PhoneBarDock } from "../../../../components/game-layout";
 import { useStepHotkeys } from "../../../../components/replay";
 import { MicroLabel, SegmentedControl } from "../../../../components/ui";
+import { useMediaQuery, WIDE_BOARD_QUERY } from "../../../../hooks/useMediaQuery";
 import { cn } from "../../../../lib/cn";
 import {
   bestOf,
@@ -19,6 +21,7 @@ import {
   outcomeFromColumns,
   outcomeOf,
   playerSummary,
+  practiceMoves,
   timeline,
 } from "../../logic/analysis-model";
 import { solverClient } from "../../logic/solver-client";
@@ -42,6 +45,8 @@ interface Props {
   names: readonly string[];
   /** Seats whose mistakes can be practised: the viewer's (both, in a replay). */
   practiceSeats: readonly Seat[];
+  /** The phone bar's ☰ items from the screen around it (game-over actions, back to history). */
+  menu?: readonly GameMenuItem[];
 }
 
 const SEATS = [0, 1] as const satisfies readonly Seat[];
@@ -59,7 +64,16 @@ const positionAt = (game: BoardGame, ply: number): PositionInput | null =>
  * player's record — plus what-if side lines and practising your mistakes.
  * Key it by game: a new game starts it over.
  */
-export function AnalysisBoard({ game, cols, rows, popOut, names, practiceSeats }: Props) {
+export function AnalysisBoard({
+  game,
+  cols,
+  rows,
+  popOut,
+  names,
+  practiceSeats,
+  menu = [],
+}: Props) {
+  const wide = useMediaQuery(WIDE_BOARD_QUERY);
   const solvable = !popOut && game.moves.every((m) => m.type === "drop");
   const graded = useMemo(
     () => (solvable ? { cols, rows, moves: game.moves } : null),
@@ -308,155 +322,201 @@ export function AnalysisBoard({ game, cols, rows, popOut, names, practiceSeats }
   // Phones show the panel as two tabs; wide screens show it all at once.
   const narrowOnly = (tab: PanelTab) => panelTab !== tab && "hidden lg:flex";
 
-  return (
-    <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1.25fr)_minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_minmax(20rem,25rem)] lg:grid-rows-1">
-      {/* The board, its transport and what the position means. */}
-      <div className="flex min-h-0 min-w-0 flex-col gap-3 px-4 pt-2 pb-3 lg:px-10 lg:pt-4 lg:pb-6">
-        <div className="flex min-h-0 flex-1 items-center justify-center">
-          <Connect4Board
-            className="h-full w-full max-w-3xl"
-            motionMode="analysis"
-            previewLanding
-            cols={cols}
-            rows={rows}
-            popOut={popOut}
-            gameIndex={0}
-            moves={shown.moves}
-            winningCells={winningCells}
-            toMove={shown.toMove}
-            droppable={droppable}
-            poppable={[]}
-            onDrop={drop}
-            columnMarks={marks}
-            lastMoveMark={lastMoveMark}
-            ghosts={ghosts}
-            nextColumn={nextMove?.type === "drop" ? nextMove.column : null}
-          />
-        </div>
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-3">
-          <AnalysisNav
-            ply={ply}
-            total={n}
-            lineLength={state.line.length}
-            playing={playing}
-            onPlayingChange={setPlaying}
-            onGo={go}
-            onStep={step}
-            ticks={ticks}
-            disabled={practice !== null}
-          />
-          {card}
-          {solvable && !practice && (
-            <p className="text-2xs text-fg-disabled">
-              Over the columns: <span className="font-mono">#7</span> — that colour wins with their
-              7th disc from here · <span className="font-mono">=</span> a draw · drop a disc to
-              explore
-            </p>
-          )}
-        </div>
+  // ── The phone bar: ‹ › ▶ step and play, the panel opens as a sheet, ☰ holds the rest ──
+  const togglePlay = () => {
+    if (!playing && ply >= n) go(0);
+    setPlaying(!playing);
+  };
+  const nav: MoveNav = {
+    index: ply,
+    count: n,
+    step,
+    go,
+    playing,
+    togglePlay,
+    disabled: practice !== null,
+  };
+  const practiceItems: GameMenuItem[] =
+    solvable && analysis.done && !practice
+      ? summaries.flatMap((summary) => {
+          const queue = practiceMoves(summary);
+          if (!practiceSeats.includes(summary.seat) || queue.length === 0) return [];
+          const what = queue.length === 1 ? "this mistake" : `${queue.length} mistakes`;
+          return [
+            {
+              id: `practise-${summary.seat}`,
+              label: `Practise ${what}`,
+              hint: practiceSeats.length > 1 ? colourName(summary.seat) : undefined,
+              group: "export" as const,
+              onSelect: () => startPractice(queue),
+            },
+          ];
+        })
+      : [];
+  const panel = (
+    <>
+      <div className="px-4 pt-3 lg:hidden">
+        <SegmentedControl
+          options={[
+            { value: "overview", label: "Overview" },
+            { value: "moves", label: "Moves" },
+          ]}
+          value={panelTab}
+          onChange={setPanelTab}
+          size="sm"
+        />
       </div>
-
-      {/* The instrument panel: the game at a glance, then every move. */}
-      <aside className="flex min-h-0 min-w-0 flex-col border-t border-line-soft bg-surface-900/40 backdrop-blur-xl lg:border-t-0 lg:border-l">
-        <div className="px-4 pt-3 lg:hidden">
-          <SegmentedControl
-            options={[
-              { value: "overview", label: "Overview" },
-              { value: "moves", label: "Moves" },
-            ]}
-            value={panelTab}
-            onChange={setPanelTab}
-            size="sm"
-          />
-        </div>
-        <div
-          className={cn(
-            "flex min-h-0 flex-col gap-5 overflow-y-auto px-5 py-4 lg:flex-none lg:overflow-visible",
-            narrowOnly("overview"),
-          )}
-        >
-          {solvable ? (
-            <>
-              <div className="flex flex-col gap-2">
-                {!analysis.done && (
-                  <div className="flex items-center gap-2 font-mono text-2xs text-fg-muted">
-                    <span className="h-px flex-1 overflow-hidden bg-line">
-                      <span
-                        className="block h-full bg-accent-400 transition-[width] duration-300"
-                        style={{ width: `${(gradedCount / Math.max(1, n)) * 100}%` }}
-                      />
-                    </span>
-                    <span className="tabular-nums">
-                      grading {gradedCount}/{n}
-                    </span>
-                  </div>
-                )}
-                <OutcomeGraph
-                  points={points}
-                  grades={analysis.grades}
-                  ply={ply}
-                  onSelect={go}
-                  describe={describe}
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-6">
-                {summaries.map((summary) => (
-                  <PlayerSummary
-                    key={summary.seat}
-                    summary={summary}
-                    names={names}
-                    ply={ply}
-                    onSelect={go}
-                    onPractice={
-                      practiceSeats.includes(summary.seat) && analysis.done && !practice
-                        ? startPractice
-                        : undefined
-                    }
-                    grading={!analysis.done}
-                  />
-                ))}
-              </div>
-              <div className="max-h-40 overflow-y-auto">
-                <KeyMoments
-                  moments={moments}
-                  start={points[0]?.outcome ?? { kind: "unknown" }}
+      <div
+        className={cn(
+          "flex min-h-0 flex-col gap-5 overflow-y-auto px-5 py-4 lg:flex-none lg:overflow-visible",
+          narrowOnly("overview"),
+        )}
+      >
+        {solvable ? (
+          <>
+            <div className="flex flex-col gap-2">
+              {!analysis.done && (
+                <div className="flex items-center gap-2 font-mono text-2xs text-fg-muted">
+                  <span className="h-px flex-1 overflow-hidden bg-line">
+                    <span
+                      className="block h-full bg-accent-400 transition-[width] duration-300"
+                      style={{ width: `${(gradedCount / Math.max(1, n)) * 100}%` }}
+                    />
+                  </span>
+                  <span className="tabular-nums">
+                    grading {gradedCount}/{n}
+                  </span>
+                </div>
+              )}
+              <OutcomeGraph
+                points={points}
+                grades={analysis.grades}
+                ply={ply}
+                onSelect={go}
+                describe={describe}
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-6">
+              {summaries.map((summary) => (
+                <PlayerSummary
+                  key={summary.seat}
+                  summary={summary}
                   names={names}
                   ply={ply}
                   onSelect={go}
-                  done={analysis.done}
+                  onPractice={
+                    practiceSeats.includes(summary.seat) && analysis.done && !practice
+                      ? startPractice
+                      : undefined
+                  }
+                  grading={!analysis.done}
                 />
-              </div>
-              {analysis.error && (
-                <p className="text-xs text-fg-muted">The solver couldn't finish this analysis.</p>
-              )}
-            </>
-          ) : (
-            <p className="text-sm text-fg-muted">
-              {unsolvedText("popout", { cols, rows }, 0)}, so its moves aren't graded. You can still
-              step through every one.
-            </p>
-          )}
+              ))}
+            </div>
+            <div className="max-h-40 overflow-y-auto">
+              <KeyMoments
+                moments={moments}
+                start={points[0]?.outcome ?? { kind: "unknown" }}
+                names={names}
+                ply={ply}
+                onSelect={go}
+                done={analysis.done}
+              />
+            </div>
+            {analysis.error && (
+              <p className="text-xs text-fg-muted">The solver couldn't finish this analysis.</p>
+            )}
+          </>
+        ) : (
+          <p className="text-sm text-fg-muted">
+            {unsolvedText("popout", { cols, rows }, 0)}, so its moves aren't graded. You can still
+            step through every one.
+          </p>
+        )}
+      </div>
+      <section
+        aria-label="Moves"
+        className={cn(
+          "flex min-h-0 flex-1 flex-col gap-2 px-5 pt-4 pb-4 lg:border-t lg:border-line-soft",
+          narrowOnly("moves"),
+        )}
+      >
+        <MicroLabel className="hidden lg:block">Moves</MicroLabel>
+        <div className="-mx-1.5 min-h-0 flex-1 overflow-y-auto px-1.5">
+          <MoveList
+            moves={game.moves}
+            points={points}
+            grades={analysis.grades}
+            names={names}
+            ply={inLine || practice ? -1 : ply}
+            onSelect={go}
+          />
         </div>
-        <section
-          aria-label="Moves"
-          className={cn(
-            "flex min-h-0 flex-1 flex-col gap-2 px-5 pt-4 pb-4 lg:border-t lg:border-line-soft",
-            narrowOnly("moves"),
-          )}
-        >
-          <MicroLabel className="hidden lg:block">Moves</MicroLabel>
-          <div className="-mx-1.5 min-h-0 flex-1 overflow-y-auto px-1.5">
-            <MoveList
-              moves={game.moves}
-              points={points}
-              grades={analysis.grades}
-              names={names}
-              ply={inLine || practice ? -1 : ply}
-              onSelect={go}
+      </section>
+    </>
+  );
+
+  return (
+    <>
+      <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_minmax(20rem,25rem)] lg:grid-rows-1">
+        {/* The board, its transport and what the position means. */}
+        <div className="flex min-h-0 min-w-0 flex-col gap-3 px-4 pt-2 pb-3 lg:px-10 lg:pt-4 lg:pb-6">
+          <div className="flex min-h-0 flex-1 items-center justify-center">
+            <Connect4Board
+              className="h-full w-full max-w-3xl"
+              motionMode="analysis"
+              previewLanding
+              cols={cols}
+              rows={rows}
+              popOut={popOut}
+              gameIndex={0}
+              moves={shown.moves}
+              winningCells={winningCells}
+              toMove={shown.toMove}
+              droppable={droppable}
+              poppable={[]}
+              onDrop={drop}
+              columnMarks={marks}
+              lastMoveMark={lastMoveMark}
+              ghosts={ghosts}
+              nextColumn={nextMove?.type === "drop" ? nextMove.column : null}
             />
           </div>
-        </section>
-      </aside>
-    </div>
+          <div className="mx-auto flex w-full max-w-3xl flex-col gap-3">
+            <AnalysisNav
+              ply={ply}
+              total={n}
+              lineLength={state.line.length}
+              playing={playing}
+              onPlayingChange={setPlaying}
+              onGo={go}
+              onStep={step}
+              ticks={ticks}
+              disabled={practice !== null}
+            />
+            {card}
+            {solvable && !practice && (
+              <p className="text-2xs text-fg-disabled">
+                Over the columns: <span className="font-mono">#7</span> — that colour wins with
+                their 7th disc from here · <span className="font-mono">=</span> a draw · drop a disc
+                to explore
+              </p>
+            )}
+          </div>
+        </div>
+
+        {/* The instrument panel: the game at a glance, then every move (a sheet on a phone). */}
+        {wide && (
+          <aside className="flex min-h-0 min-w-0 flex-col border-l border-line-soft bg-surface-900/40 backdrop-blur-xl">
+            {panel}
+          </aside>
+        )}
+      </div>
+      <PhoneBarDock
+        nav={nav}
+        menu={[...menu, ...practiceItems]}
+        panel={{ label: "Analysis", content: <div className="flex min-h-0 flex-col">{panel}</div> }}
+      />
+    </>
   );
 }

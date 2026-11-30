@@ -30,6 +30,7 @@ import { adminMemberNoteRoutes, adminOutstandingRoutes } from "./auth-routes/adm
 import { adminPasswordResetRoutes } from "./auth-routes/admin-password-reset.ts";
 import { adminPendingInventoryRoutes } from "./auth-routes/admin-pending-inventory.ts";
 import { adminPurchaseVoteRoutes } from "./auth-routes/admin-purchase-vote.ts";
+import { adminQuizCaptureRoutes } from "./auth-routes/admin-quiz-capture.ts";
 import { adminQuizDeskRoutes } from "./auth-routes/admin-quiz-desk.ts";
 import { adminQuizReportRoutes } from "./auth-routes/admin-quiz-reports.ts";
 import { adminSkillsRoutes } from "./auth-routes/admin-skills.ts";
@@ -261,6 +262,16 @@ app.route("/api/admin", adminQuizDeskRoutes);
 app.route("/api/admin", adminAiCallRoutes);
 app.route("/api/admin", adminSiteRoutes);
 app.route("/api/admin", adminWrappedRoutes);
+// Quiz Capture: an audio check carries up to 2 × 3 min of WAV, a music round's recording ≈ 64 MB of
+// base64 — the prefix gets its own body bound.
+app.use(
+  "/api/admin/quiz-capture/*",
+  bodyLimit({
+    maxSize: 100 * 1024 * 1024,
+    onError: (c) => errorResponse(c, 413, "Body too large", "PAYLOAD_TOO_LARGE"),
+  }),
+);
+app.route("/api/admin", adminQuizCaptureRoutes);
 app.route("/api/admin/calendar", adminCalendarLocksRoutes);
 app.route("/api/admin/history", adminMatchHistoryRoutes);
 app.route("/api/admin/skills", adminSkillsRoutes);

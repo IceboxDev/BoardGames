@@ -1,7 +1,7 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { Button } from "../ui/Button";
-import { packSpans, SetupOptions } from "./SetupOptions";
+import { packSpans, SetupOptionRows, SetupOptions } from "./SetupOptions";
 
 describe("packSpans", () => {
   it("fills every 12-column row: the last option of a row takes what is left", () => {
@@ -40,25 +40,34 @@ describe("packSpans", () => {
 });
 
 describe("SetupOptions", () => {
-  it("renders each option's label, control and note, and dims a disabled one", () => {
-    render(
-      <SetupOptions
-        options={[
-          { id: "mode", label: "Mode", control: <Button>Elder</Button> },
-          {
-            id: "safe",
-            label: "Beginners",
-            disabled: true,
-            note: "Rookie's Mountains are always safe.",
-            control: <Button disabled>Safe</Button>,
-          },
-        ]}
-      />,
-    );
-    expect(screen.getByText("Mode")).toBeTruthy();
+  const options = [
+    { id: "mode", label: "Mode", summary: "Elder", control: <Button>Elder</Button> },
+    {
+      id: "safe",
+      label: "Beginners",
+      summary: "Always safe",
+      disabled: true,
+      note: "Rookie's Mountains are always safe.",
+      control: <Button disabled>Safe</Button>,
+    },
+  ];
+
+  it("renders each option's label, control and note in the panel, and dims a disabled one", () => {
+    render(<SetupOptions options={options} />);
+    // The panel (sm and up) holds the real controls; the phone rows only summaries.
     expect(screen.getByRole("button", { name: "Elder" })).toBeTruthy();
     expect(screen.getByText("Rookie's Mountains are always safe.")).toBeTruthy();
-    expect(screen.getByText("Beginners").parentElement?.className).toContain("opacity-60");
+    const labels = screen.getAllByText("Beginners");
+    expect(labels.some((l) => l.parentElement?.className.includes("opacity-60"))).toBe(true);
+  });
+
+  it("lists each option as a phone row with its value, opening its control in a sheet", () => {
+    render(<SetupOptionRows options={options} />);
+    expect(screen.getByText("Always safe")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Elder" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Mode/ }));
+    expect(screen.getByRole("button", { name: "Elder" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Beginners/ }).hasAttribute("disabled")).toBe(true);
   });
 
   it("renders nothing without options", () => {

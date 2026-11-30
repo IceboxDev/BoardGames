@@ -2,6 +2,18 @@ import type { DurakConfig } from "@boardgames/core/games/durak/types";
 import type { SetupOption } from "../../../components/setup/SetupOptions";
 import { SegmentedControl } from "../../../components/ui";
 
+const OPENS_SUMMARY: Record<DurakConfig["throwInOpens"], string> = {
+  "first-beaten": "First beat",
+  "any-time": "Any time",
+  "all-beaten": "All beaten",
+};
+
+const OPENS_NOTE: Record<DurakConfig["throwInOpens"], string> = {
+  "first-beaten": "Once the defender beats a card, even while others are open.",
+  "any-time": "From the moment the attack is laid.",
+  "all-beaten": "Only once every card on the table is beaten.",
+};
+
 interface Props {
   value: DurakConfig;
   onChange: (next: DurakConfig) => void;
@@ -31,7 +43,8 @@ export function durakOptionFields({ value, onChange, disabled }: Props): SetupOp
     {
       id: "variant",
       label: "Rules",
-      span: "l",
+      summary: value.variant === "perevodnoy" ? "Perevodnoy" : "Podkidnoy",
+      span: "s",
       control: seg(
         "Rules",
         [
@@ -49,7 +62,8 @@ export function durakOptionFields({ value, onChange, disabled }: Props): SetupOp
     {
       id: "throw-in",
       label: "Who throws in",
-      span: "m",
+      summary: value.throwIn === "neighbours" ? "Neighbours" : "Everyone",
+      span: "s",
       control: seg(
         "Who throws in",
         [
@@ -62,11 +76,12 @@ export function durakOptionFields({ value, onChange, disabled }: Props): SetupOp
       note:
         value.throwIn === "neighbours"
           ? "Only the players either side of the defender."
-          : "Every player but the defender, in turn.",
+          : "Every player but the defender.",
     },
     {
       id: "first-bout",
       label: "First bout",
+      summary: value.firstBoutFive ? "5 cards" : "6 cards",
       span: "s",
       control: seg(
         "First bout",
@@ -77,6 +92,80 @@ export function durakOptionFields({ value, onChange, disabled }: Props): SetupOp
         value.firstBoutFive ? "five" : "six",
         (v) => set({ firstBoutFive: v === "five" }),
       ),
+    },
+    {
+      id: "attack-limit",
+      label: "Attack limit",
+      summary: value.attackLimit === "hand" ? "Defender's hand" : "6 cards",
+      span: "s",
+      control: seg(
+        "Attack limit",
+        [
+          { value: "six", label: "6 cards" },
+          { value: "hand", label: "Their hand" },
+        ],
+        value.attackLimit,
+        (attackLimit) => set({ attackLimit }),
+      ),
+      note:
+        value.attackLimit === "hand"
+          ? "As many cards as the defender holds."
+          : "Six at most, and never more than the defender holds.",
+    },
+    {
+      id: "throw-in-opens",
+      label: "Throw in from",
+      summary: OPENS_SUMMARY[value.throwInOpens],
+      span: "s",
+      control: seg(
+        "Throw in from",
+        [
+          { value: "first-beaten", label: "1st beat" },
+          { value: "any-time", label: "Anytime" },
+          { value: "all-beaten", label: "All beat" },
+        ],
+        value.throwInOpens,
+        (throwInOpens) => set({ throwInOpens }),
+      ),
+      note: OPENS_NOTE[value.throwInOpens],
+    },
+    {
+      id: "throw-order",
+      label: "Who goes first",
+      summary: value.throwOrder === "fastest" ? "Quickest" : "In turn",
+      span: "s",
+      control: seg(
+        "Who goes first",
+        [
+          { value: "priority", label: "In turn" },
+          { value: "fastest", label: "Quickest" },
+        ],
+        value.throwOrder,
+        (throwOrder) => set({ throwOrder }),
+      ),
+      note:
+        value.throwOrder === "fastest"
+          ? "Whoever lays a card first gets it in — the AIs react like people do."
+          : "The lead attacker first, then round from the defender's left.",
+    },
+    {
+      id: "after-take",
+      label: "After a take",
+      summary: value.afterTake === "closed" ? "Too late" : "Add more",
+      span: "s",
+      control: seg(
+        "After a take",
+        [
+          { value: "pile-on", label: "Add more" },
+          { value: "closed", label: "Too late" },
+        ],
+        value.afterTake,
+        (afterTake) => set({ afterTake }),
+      ),
+      note:
+        value.afterTake === "closed"
+          ? "Once the defender takes, nothing more goes in."
+          : "The attackers may still add cards the defender must take.",
     },
   ];
 }

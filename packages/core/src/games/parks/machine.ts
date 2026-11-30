@@ -6,6 +6,7 @@ import { getAILegalActions, getStrategy } from "./ai-strategies";
 import { applyActionPure, createInitialState } from "./game-engine";
 import { parksManifest } from "./manifest";
 import { parksOutcome } from "./outcome";
+import { buildParksPlayerView } from "./player-view";
 import { getActivePlayer, getLegalActions } from "./rules";
 import { scorePlayer } from "./scoring";
 import {
@@ -24,8 +25,18 @@ import {
 
 export interface ParksContext {
   gameState: GameState;
-  /** The setup seed — with the action log, it reproduces the game. */
+  /** The setup seed — with `strategies` and `moves`, it reproduces the game. */
   seed: number;
+  /** Each seat's AI strategy (null = a person), as the game started. */
+  strategies: (AIStrategyId | null)[];
+  /** Every move applied, people's and AI's alike, in order — the replay's script. */
+  moves: ParksMove[];
+}
+
+/** One applied move: who was to act and the engine action. */
+export interface ParksMove {
+  seat: number;
+  action: Action;
 }
 
 export type ParksEvent =
@@ -85,6 +96,8 @@ export const parksMachine = setup({
       return safeApply("parks", () => ({
         gameState: createInitialState(event.strategies, event.seed),
         seed: event.seed,
+        strategies: [...event.strategies],
+        moves: [],
       }));
     }),
 
@@ -92,6 +105,10 @@ export const parksMachine = setup({
       if (event.type !== "PLAYER_ACTION") return {};
       return safeApply("parks", () => ({
         gameState: applyActionPure(context.gameState, event.action),
+        moves: [
+          ...context.moves,
+          { seat: getActivePlayer(context.gameState), action: event.action },
+        ],
       }));
     }),
 
@@ -99,13 +116,14 @@ export const parksMachine = setup({
       const action = (event as unknown as { output: Action }).output;
       return safeApply("parks", () => ({
         gameState: applyActionPure(context.gameState, action),
+        moves: [...context.moves, { seat: context.gameState.activePlayer, action }],
       }));
     }),
   },
 }).createMachine({
   id: "parks",
   initial: "idle",
-  context: { gameState: PLACEHOLDER, seed: 0 },
+  context: { gameState: PLACEHOLDER, seed: 0, strategies: [], moves: [] },
 
   states: {
     idle: {
@@ -169,64 +187,6 @@ export const parksMachine = setup({
   },
 });
 
-// ---------------------------------------------------------------------------
-// Player view projection (Parks is open information; just hand back state)
-// ---------------------------------------------------------------------------
-
-function buildPlayerView(ctx: ParksContext, _player: number): ParksPlayerView {
-  const gs = ctx.gameState;
-  return {
-    phase: gs.phase,
-    season: gs.season,
-    trail: gs.trail,
-    weatherTokens: gs.weatherTokens,
-    activePlayer: gs.activePlayer,
-    parksDisplay: gs.parksDisplay,
-    parksDeckCount: gs.parksDeck.length,
-    canteenPoolCount: gs.canteenPool.length,
-    canteenDisplay: gs.canteenDisplay,
-    gearMarketVisible: gs.gearMarket.visible,
-    gearDeckCount: gs.gearMarket.deck.length + gs.gearMarket.discard.length,
-    pendingSiteContext: gs.pendingSiteContext,
-    pendingGearActivation: gs.pendingGearActivation,
-    pendingLanding: gs.pendingLanding,
-    pendingWaterPlacements: gs.pendingWaterPlacements,
-    pendingCanteenEffect: gs.pendingCanteenEffect,
-    players: gs.players.map((p) => ({
-      index: p.index,
-      type: p.type,
-      aiStrategy: p.aiStrategy,
-      hikers: p.hikers,
-      resources: p.resources,
-      canteens: p.canteens,
-      waterTokens: p.waterTokens,
-      photoCount: p.photos.length,
-      parks: p.parks,
-      gear: p.gear,
-      reservedParks: p.reservedParks,
-      campfireLit: p.campfireLit,
-      triggeredThisTurn: p.triggeredThisTurn,
-      usedGearThisTurn: p.usedGearThisTurn,
-      passion: p.passion,
-      passionOptions: p.passionOptions,
-      passionGoalMet: p.passionGoalMet,
-      passionMode: p.passionMode,
-      canteensUsedCount: p.canteensUsedCount,
-      seasonStats: p.seasonStats,
-      bonusPT: p.bonusPT,
-      doneForSeason: p.doneForSeason,
-    })),
-    shutterbugTilePosition: gs.shutterbugTilePosition,
-    shutterbugHolder: gs.shutterbugHolder,
-    firstPlayerToken: gs.firstPlayerToken,
-    trailEndRowFirstOccupier: gs.trailEndRowFirstOccupier,
-    selectedSeasonMissions: gs.selectedSeasonMissions,
-    seasonMissionResults: gs.seasonMissionResults,
-    actionLog: gs.actionLog,
-    turnCount: gs.turnCount,
-  };
-}
-
 function computeResult(gs: GameState): ParksResult | null {
   if (gs.phase !== "game-over") return null;
   const breakdowns: ScoreBreakdown[] = gs.players.map((p) => scorePlayer(p));
@@ -280,8 +240,8 @@ export const parksSpec: GameMachineSpec<typeof parksMachine, ParksPlayerView, Ac
       seed,
     }),
 
-    getPlayerView(snapshot, player) {
-      return buildPlayerView(snapshot.context, player);
+    getPlayerView(snapshot) {
+      return buildParksPlayerView(snapshot.context.gameState);
     },
 
     getLegalActions(snapshot, player) {
@@ -311,8 +271,9 @@ export const parksSpec: GameMachineSpec<typeof parksMachine, ParksPlayerView, Ac
     },
 
     getReplayLog(snapshot) {
-      const { gameState: gs, seed } = snapshot.context;
+      const { gameState: gs, seed, strategies, moves } = snapshot.context;
       if (gs?.phase !== "game-over") return null;
-      return { formatVersion: 1, seed, actionLog: gs.actionLog };
+      // v2 adds `strategies` + `moves`, enough to rebuild every position (`replay-views.ts`).
+      return { formatVersion: 2, seed, actionLog: gs.actionLog, strategies, moves };
     },
   };

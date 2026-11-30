@@ -101,12 +101,13 @@ describe("mode picker — one contract for every game", () => {
     );
   });
 
-  // Games Board Game Arena hosts (its game list, 2026-10-14), chess aside:
-  // their extra card is the Companion that analyses a BGA game alongside it.
+  // Games Board Game Arena hosts (its game list, 2026-10-14), chess and
+  // Decrypto aside: their extra card is the Companion that analyses a BGA game
+  // alongside it. Decrypto's is the Trainer (intercept drills) — a companion
+  // for it only duplicated the box's code cards, timer and tokens.
   const ON_BGA = [
     "7-wonders",
     "connect-4",
-    "decrypto",
     "durak",
     "exploding-kittens",
     "go",
@@ -117,7 +118,7 @@ describe("mode picker — one contract for every game", () => {
     "sushi-go",
   ];
 
-  it("every game on BGA except chess offers the Companion", () => {
+  it("every game on BGA except chess and Decrypto offers the Companion", () => {
     expect(playable.filter((def) => ON_BGA.includes(def.slug)).map((def) => def.extraMode)).toEqual(
       ON_BGA.map(() => "companion"),
     );
@@ -129,18 +130,20 @@ describe("mode picker — one contract for every game", () => {
 
   // Simulators exist for these, but no results file yet: the LLM games bill
   // for every clue (run with TOURNAMENT_LLM=1 and a key), and 7 Wonders' C++
-  // search must be rebuilt for the machine that runs it. Wire each one as its
-  // file lands — then this list shrinks; it must never grow.
-  const TOURNAMENT_PENDING = ["7-wonders", "codenames", "codenames-duet", "decrypto"];
-
-  // Placeholder bots that play by the rules, not to win — nothing to rank
-  // until a real AI replaces them.
-  const STAND_IN_BOTS_ONLY = ["blood-on-the-clocktower"];
+  // search must be rebuilt for the machine that runs it. Clocktower's LLM bots
+  // play whole social games and are measured by the server's botc-bench
+  // instead. Wire each one as its file lands — then this list shrinks.
+  const TOURNAMENT_PENDING = [
+    "7-wonders",
+    "blood-on-the-clocktower",
+    "codenames",
+    "codenames-duet",
+    "decrypto",
+  ];
 
   it("every game with AI strategies has a tournament", () => {
     const missing = playable
       .filter((def) => (def.manifest?.strategies.length ?? 0) > 0 && !def.tournamentResults)
-      .filter((def) => !STAND_IN_BOTS_ONLY.includes(def.slug))
       .map((def) => def.slug);
     expect(missing).toEqual(TOURNAMENT_PENDING);
   });

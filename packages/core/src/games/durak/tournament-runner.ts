@@ -4,7 +4,7 @@ import type { TournamentSimulator } from "../../tournament/simulator";
 import { decisionSeed, getStrategy } from "./ai-strategies";
 import { applyAction, createInitialState } from "./game-engine";
 import { durakOutcome } from "./outcome";
-import { getActivePlayer } from "./rules";
+import { simActor } from "./rules";
 import { AI_STRATEGY_LABELS } from "./types";
 
 const MAX_GAME_STEPS = 3000;
@@ -20,10 +20,10 @@ export const durakSimulator: TournamentSimulator = {
     for (let steps = 0; state.phase !== "game-over"; steps++) {
       if (steps >= MAX_GAME_STEPS)
         throw new Error(`Durak did not finish in ${MAX_GAME_STEPS} steps`);
-      const seat = getActivePlayer(state);
+      const seat = simActor(state);
       if (seat < 0) throw new Error("Durak stalled with no active seat");
       const rng = createRng(decisionSeed(seed, steps));
-      applyAction(state, getStrategy(ids[seat]).pickAction(state, seat, rng));
+      applyAction(state, getStrategy(ids[seat]).pickAction(state, seat, rng), seat);
     }
     return durakOutcome(state);
   },

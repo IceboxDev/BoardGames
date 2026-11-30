@@ -43,6 +43,20 @@ export default function ActionBar({ ix, current, onGo }: Props) {
   );
 }
 
+/**
+ * Phones: the same move buttons over the phone bar (Go-to buttons, Done, End
+ * turn, tokens, Instants…) — every one is part of a move, so none hides in
+ * the ☰ menu. Undo is there instead (`hungerMenu`). Null off your turn.
+ */
+export function HungerNotice({ ix, current, onGo }: Props) {
+  if (ix.view.phase === "setup" || !ix.myTurn || !ix.turn) return null;
+  return (
+    <div className="flex flex-wrap items-center justify-center gap-2 px-1 py-1">
+      <StepControls ix={ix} current={current} onGo={onGo} />
+    </div>
+  );
+}
+
 /** A button to the view where the rest of the move is made, unless it is on screen. */
 function GoTo({
   view,

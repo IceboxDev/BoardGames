@@ -4,6 +4,7 @@ import {
   SetupBriefing,
   SetupChoiceCards,
   SetupFooter,
+  SetupOptionRows,
   SetupSection,
 } from "../../../components/setup";
 import { TONE_COLOR } from "../../../components/ui";
@@ -80,11 +81,33 @@ export default function SetupScreen({ onStart }: Props) {
           kind="seat"
         />
       </SetupSection>
-      <SetupSection label="Destination" grow>
-        <div className="min-h-64 flex-1 lg:min-h-0">
-          <ScenarioPicker selectedSlug={scenarioSlug} onSelect={setScenarioSlug} />
-        </div>
-      </SetupSection>
+      {/* The gallery fills the leftover height from `sm` up; a phone shows the
+          chosen destination as one row and opens the gallery in a sheet. */}
+      <div className="hidden min-h-0 flex-1 flex-col sm:flex">
+        <SetupSection label="Destination" grow>
+          <div className="min-h-64 flex-1 lg:min-h-0">
+            <ScenarioPicker selectedSlug={scenarioSlug} onSelect={setScenarioSlug} />
+          </div>
+        </SetupSection>
+      </div>
+      <div className="sm:hidden">
+        <SetupSection label="Flight">
+          <SetupOptionRows
+            options={[
+              {
+                id: "destination",
+                label: "Destination",
+                summary: selectedCard ? `${selectedCard.airportCode} · ${selectedCard.city}` : "—",
+                control: (
+                  <div className="h-[60dvh] w-full">
+                    <ScenarioPicker selectedSlug={scenarioSlug} onSelect={setScenarioSlug} />
+                  </div>
+                ),
+              },
+            ]}
+          />
+        </SetupSection>
+      </div>
     </SetupBriefing>
   );
 }

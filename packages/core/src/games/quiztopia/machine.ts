@@ -23,6 +23,7 @@ import {
   type QuiztopiaGameState,
   type QuiztopiaMachineEvent,
   type QuiztopiaPlayerView,
+  type QuiztopiaRecord,
   type QuiztopiaReplayLog,
   type QuiztopiaResult,
   type QuiztopiaStartConfig,
@@ -32,6 +33,26 @@ import {
 export interface QuiztopiaContext {
   gameState: QuiztopiaGameState | null;
   source: QuestionSource | null;
+  /** The deal, every applied move and every card drawn — the replay's step-through. */
+  record: QuiztopiaRecord | null;
+}
+
+/** The record after one applied move: the move, and the card it drew, if any. */
+function recordMove(
+  record: QuiztopiaRecord | null,
+  before: QuiztopiaGameState,
+  after: QuiztopiaGameState,
+  seat: number,
+  action: QuiztopiaAction,
+): QuiztopiaRecord | null {
+  if (!record || after === before) return record;
+  const drawn = after.turn.question;
+  const drew = drawn !== null && drawn.cardRef !== before.turn.question?.cardRef;
+  return {
+    ...record,
+    moves: [...record.moves, { seat, action }],
+    draws: drew ? [...record.draws, drawn] : record.draws,
+  };
 }
 
 function parseStart(event: QuiztopiaMachineEvent): QuiztopiaStartConfig | null {
@@ -75,7 +96,16 @@ export const quiztopiaMachine = setup({
         const source = getQuestionSource();
         const seed = config.seed ?? randomSeed();
         const gameState = createGame({ ...config, seed }, { rng: createRng(seed), source });
-        return { gameState, source };
+        const record: QuiztopiaRecord = {
+          deal: {
+            buildings: [...gameState.buildings],
+            drawPile: [...gameState.drawPile],
+            helpDeck: gameState.helpDeck.map((c) => ({ ...c })),
+          },
+          moves: [],
+          draws: [],
+        };
+        return { gameState, source, record };
       });
     }),
 
@@ -84,17 +114,21 @@ export const quiztopiaMachine = setup({
       const gs = context.gameState;
       const source = context.source;
       if (!gs || !source) return {};
-      return safeApply("quiztopia", () => ({
-        gameState: applyAction(gs, event.player, event.action, { source }),
-      }));
+      return safeApply("quiztopia", () => {
+        const gameState = applyAction(gs, event.player, event.action, { source });
+        return {
+          gameState,
+          record: recordMove(context.record, gs, gameState, event.player, event.action),
+        };
+      });
     }),
 
-    clearGame: assign(() => ({ gameState: null, source: null })),
+    clearGame: assign(() => ({ gameState: null, source: null, record: null })),
   },
 }).createMachine({
   id: "quiztopia",
   initial: "idle",
-  context: { gameState: null, source: null },
+  context: { gameState: null, source: null, record: null },
 
   states: {
     idle: {
@@ -228,6 +262,6 @@ export const quiztopiaSpec: GameMachineSpec<
   getReplayLog(snapshot): QuiztopiaReplayLog | null {
     const gs = snapshot.context.gameState;
     if (!gs || gs.outcome === null) return null;
-    return buildReplayLog(gs);
+    return buildReplayLog(gs, snapshot.context.record ?? undefined);
   },
 };

@@ -31,7 +31,8 @@ export function allDefended(table: readonly BoutPair[]): boolean {
 
 /** The cap on attack cards for a bout against a defender holding `defenderHand` cards. */
 export function boutLimitFor(state: GameState, defenderHand: number): number {
-  const cap = state.config.firstBoutFive && state.turnCount === 0 ? 5 : HAND_SIZE;
+  const firstBout = state.config.firstBoutFive && state.turnCount === 0;
+  const cap = firstBout ? 5 : state.config.attackLimit === "hand" ? defenderHand : HAND_SIZE;
   return Math.min(cap, defenderHand);
 }
 
@@ -51,9 +52,9 @@ export function nextActivePlayer(players: readonly Player[], fromIndex: number):
 }
 
 /**
- * Who may add cards this bout, in the order they are asked: the lead attacker,
- * then round the table from the defender's left. With `neighbours`, only the
- * lead attacker and the defender's other neighbour.
+ * Who may add cards this bout, in priority order: the lead attacker, then
+ * round the table from the defender's left. With `neighbours`, only the lead
+ * attacker and the defender's other neighbour.
  */
 export function throwerOrder(state: GameState): number[] {
   const n = state.players.length;
@@ -73,11 +74,50 @@ export function throwerOrder(state: GameState): number[] {
   return order;
 }
 
-/** The cards in `seat`'s hand that could be thrown in now. */
+/** Whether the table is open to throw-ins at this moment (for anyone). */
+export function throwsOpen(state: GameState): boolean {
+  switch (state.phase) {
+    case "defend":
+      switch (state.config.throwInOpens) {
+        case "any-time":
+          return true;
+        case "first-beaten":
+          return state.table.some((p) => p.defense !== null);
+        case "all-beaten":
+          return false;
+      }
+      return false;
+    case "throw":
+    case "pile-on":
+      return true;
+    default:
+      return false;
+  }
+}
+
+/** The cards in `seat`'s hand that fit the table's ranks (and room) now. */
 export function throwableCards(state: GameState, seat: number): Card[] {
   if (roomLeft(state) === 0) return [];
   const ranks = getTableRanks(state.table);
   return state.players[seat].hand.filter((c) => ranks.has(c.rank));
+}
+
+/** A thrower with nothing more to say: done, nothing that fits, or the table closed. */
+export function isSettled(state: GameState, seat: number): boolean {
+  return (
+    state.passed.includes(seat) || !throwsOpen(state) || throwableCards(state, seat).length === 0
+  );
+}
+
+/** Whether `seat` may throw in (or say it's done) right now. */
+export function mayThrow(state: GameState, seat: number): boolean {
+  const order = throwerOrder(state);
+  const at = order.indexOf(seat);
+  if (at < 0 || isSettled(state, seat)) return false;
+  if (state.config.throwOrder === "fastest") return true;
+  // Priority: everyone ahead has had their say.
+  for (let i = 0; i < at; i++) if (!isSettled(state, order[i])) return false;
+  return true;
 }
 
 /** Whether a transfer is open to the defender right now (Perevodnoy, nothing beaten yet). */
@@ -93,10 +133,42 @@ export function transferRoom(state: GameState): number {
 }
 
 // ---------------------------------------------------------------------------
-// Active player
+// Who may move
 // ---------------------------------------------------------------------------
 
+/** Every seat with a move right now: the defender and the throwers can act at once. */
+export function getActors(state: GameState): number[] {
+  switch (state.phase) {
+    case "attack":
+      return [state.attackerIndex];
+    case "defend":
+      return [state.defenderIndex, ...throwerOrder(state).filter((s) => mayThrow(state, s))];
+    case "throw":
+    case "pile-on":
+      return throwerOrder(state).filter((s) => mayThrow(state, s));
+    default:
+      return [];
+  }
+}
+
+/** The one seat to move, or -1 when several may (or none). */
 export function getActivePlayer(state: GameState): number {
+  const actors = getActors(state);
+  return actors.length === 1 ? actors[0] : -1;
+}
+
+/** With priority order: the thrower whose say it is (null with `fastest`, or nobody). */
+export function priorityThrower(state: GameState): number | null {
+  if (state.config.throwOrder !== "priority" || state.phase === "attack") return null;
+  return throwerOrder(state).find((s) => mayThrow(state, s)) ?? null;
+}
+
+/**
+ * One seat to move next when the game is simulated without a clock (search
+ * playouts, tournaments, replays recorded before seats were kept): the lead,
+ * else the defender while cards are open, else the first thrower in order.
+ */
+export function simActor(state: GameState): number {
   switch (state.phase) {
     case "attack":
       return state.attackerIndex;
@@ -104,10 +176,19 @@ export function getActivePlayer(state: GameState): number {
       return state.defenderIndex;
     case "throw":
     case "pile-on":
-      return state.thrower ?? -1;
+      return throwerOrder(state).find((s) => mayThrow(state, s)) ?? -1;
     default:
       return -1;
   }
+}
+
+type Role = "lead" | "defend" | "throw" | null;
+
+/** What `seat` is doing at this moment. */
+export function roleOf(state: GameState, seat: number): Role {
+  if (state.phase === "attack") return seat === state.attackerIndex ? "lead" : null;
+  if (state.phase === "defend" && seat === state.defenderIndex) return "defend";
+  return mayThrow(state, seat) ? "throw" : null;
 }
 
 // ---------------------------------------------------------------------------
@@ -115,18 +196,18 @@ export function getActivePlayer(state: GameState): number {
 // ---------------------------------------------------------------------------
 
 /**
- * The legal moves as ATOMS — one card per attack/transfer. Laying several
- * cards at once (`cardIds` longer than one) is legal when `checkAction`
- * accepts it; listing every subset would run to thousands of actions for a
- * big hand. The UI and the validator both go through `checkAction`.
+ * `seat`'s legal moves as ATOMS — one card per attack/transfer (default: the
+ * one seat to move). Laying several cards at once (`cardIds` longer than one)
+ * is legal when `checkAction` accepts it; listing every subset would run to
+ * thousands of actions for a big hand. The UI and the validator both go
+ * through `checkAction`.
  */
-export function getLegalActions(state: GameState): Action[] {
-  const seat = getActivePlayer(state);
+export function getLegalActions(state: GameState, seat: number = simActor(state)): Action[] {
   if (seat < 0) return [];
   const hand = state.players[seat].hand;
   const actions: Action[] = [];
-  switch (state.phase) {
-    case "attack":
+  switch (roleOf(state, seat)) {
+    case "lead":
       for (const card of hand) actions.push({ type: "attack", cardIds: [card.id] });
       break;
     case "defend": {
@@ -148,7 +229,6 @@ export function getLegalActions(state: GameState): Action[] {
       break;
     }
     case "throw":
-    case "pile-on":
       for (const card of throwableCards(state, seat)) {
         actions.push({ type: "attack", cardIds: [card.id] });
       }
@@ -158,10 +238,29 @@ export function getLegalActions(state: GameState): Action[] {
   return actions;
 }
 
+/** Why a thrower can't throw in now, in words. */
+function throwRefusal(state: GameState, seat: number): string {
+  if (state.phase === "attack") return "wait for the lead";
+  if (seat === state.defenderIndex) return "the defender can't throw in";
+  if (!throwerOrder(state).includes(seat)) return "only the defender's neighbours throw in";
+  if (state.passed.includes(seat)) return "you said you're done";
+  if (!throwsOpen(state)) {
+    return state.config.throwInOpens === "all-beaten"
+      ? "wait until every card is beaten"
+      : "wait until the defender beats a card";
+  }
+  if (roomLeft(state) === 0) return "the table is full";
+  if (throwableCards(state, seat).length === 0) return "nothing of yours fits";
+  return "someone ahead of you throws in first";
+}
+
 /** Why `action` by `seat` is illegal now, or null when it is legal. */
 export function checkAction(state: GameState, seat: number, action: Action): string | null {
-  if (seat !== getActivePlayer(state)) return "it is not your turn";
-  const hand = state.players[seat].hand;
+  if (state.phase === "game-over") return "the game is over";
+  const player = state.players[seat];
+  if (!player || player.isOut) return "you are not in this game";
+  const role = roleOf(state, seat);
+  const hand = player.hand;
   const fromHand = (ids: readonly number[]): Card[] | string => {
     if (ids.length === 0) return "play at least one card";
     if (new Set(ids).size !== ids.length) return "a card is listed twice";
@@ -176,21 +275,23 @@ export function checkAction(state: GameState, seat: number, action: Action): str
 
   switch (action.type) {
     case "attack": {
-      const cards = fromHand(action.cardIds);
-      if (typeof cards === "string") return cards;
-      if (state.phase === "attack") {
+      if (role === "lead") {
+        const cards = fromHand(action.cardIds);
+        if (typeof cards === "string") return cards;
         if (cards.some((c) => c.rank !== cards[0].rank)) return "open with cards of one rank";
         if (cards.length > state.boutLimit) return `at most ${state.boutLimit} cards this bout`;
         return null;
       }
-      if (state.phase !== "throw" && state.phase !== "pile-on") return "you cannot attack now";
+      if (role !== "throw") return throwRefusal(state, seat);
+      const cards = fromHand(action.cardIds);
+      if (typeof cards === "string") return cards;
       const ranks = getTableRanks(state.table);
       if (cards.some((c) => !ranks.has(c.rank))) return "throw in only ranks on the table";
       if (cards.length > roomLeft(state)) return `the table holds ${roomLeft(state)} more`;
       return null;
     }
     case "defend": {
-      if (state.phase !== "defend") return "nothing to beat";
+      if (role !== "defend") return "nothing for you to beat";
       const pair = state.table[action.attackIndex];
       if (!pair || pair.defense !== null) return "that card is already beaten";
       const card = hand.find((c) => c.id === action.cardId);
@@ -199,6 +300,7 @@ export function checkAction(state: GameState, seat: number, action: Action): str
       return null;
     }
     case "transfer": {
+      if (role !== "defend") return "you cannot transfer now";
       const room = transferRoom(state);
       if (room === 0) return "you cannot transfer now";
       const cards = fromHand(action.cardIds);
@@ -209,9 +311,9 @@ export function checkAction(state: GameState, seat: number, action: Action): str
       return null;
     }
     case "take":
-      return state.phase === "defend" ? null : "nothing to take";
+      return role === "defend" ? null : "nothing to take";
     case "pass":
-      return state.phase === "throw" || state.phase === "pile-on" ? null : "you cannot pass now";
+      return role === "throw" ? null : throwRefusal(state, seat);
   }
 }
 

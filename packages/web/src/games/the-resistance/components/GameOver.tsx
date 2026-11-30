@@ -3,6 +3,7 @@ import type {
   ResistanceResult,
 } from "@boardgames/core/games/the-resistance/types";
 import { useMemo, useState } from "react";
+import { endActionItems } from "../../../components/game-layout";
 import { type GameOverAction, GameOverLayout } from "../../../components/game-over";
 import { Badge, Button, PageMain } from "../../../components/ui";
 import { cn } from "../../../lib/cn";
@@ -42,10 +43,24 @@ export function GameOver({
         <SolverDashboard
           record={record}
           perspectives={finishedPerspectives(record, name)}
+          phoneMenu={[
+            {
+              id: "back-to-result",
+              label: "Back to the result",
+              group: "end",
+              onSelect: () => setAnalysing(false),
+            },
+            ...endActionItems(actions),
+          ]}
           header={
             <div className="flex items-center justify-between gap-2">
               <h1 className="text-lg font-semibold text-fg-strong">Game analysis</h1>
-              <Button size="sm" variant="secondary" onClick={() => setAnalysing(false)}>
+              <Button
+                size="sm"
+                variant="secondary"
+                className="max-lg:hidden"
+                onClick={() => setAnalysing(false)}
+              >
                 Back
               </Button>
             </div>

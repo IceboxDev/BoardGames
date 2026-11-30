@@ -111,6 +111,8 @@ const router = createBrowserRouter(
       <Route element={<AuthLayout mode="admin" />}>
         <Route path="/admin" lazy={page(() => import("./pages/AdminPage"))} />
         <Route path="/admin/quiz-desk" lazy={page(() => import("./pages/QuizDeskPage"))} />
+        {/* Quiz Capture: the phone screen at a pub quiz (questions, or ?mode=music). */}
+        <Route path="/admin/quiz-capture" lazy={page(() => import("./pages/QuizCapturePage"))} />
         {/* The goodbye screen as it would look if the site hibernated now. */}
         <Route path="/goodbye" lazy={page(() => import("./pages/GoodbyePreviewPage"))} />
       </Route>

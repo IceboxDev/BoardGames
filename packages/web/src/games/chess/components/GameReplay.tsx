@@ -6,6 +6,7 @@ import type { MatchSummary } from "@boardgames/core/protocol";
 import { useMemo, useState } from "react";
 import { EmptyState } from "../../../components/ui";
 import type { ReplayProps } from "../../types";
+import { usePlayFromHereItem } from "../logic/usePlayFromHereItem";
 import { PlayFromHere } from "./review/PlayFromHere";
 import { ReviewBoard } from "./review/ReviewBoard";
 
@@ -53,6 +54,7 @@ function Replay({
 }) {
   const viewer: Color | null = match?.viewerSeat === 0 ? "w" : match?.viewerSeat === 1 ? "b" : null;
   const [orientation, setOrientation] = useState<Color>(viewer ?? "w");
+  const playFromHereItem = usePlayFromHereItem();
   return (
     <ReviewBoard
       startFen={log.startFen}
@@ -74,6 +76,13 @@ function Replay({
           side={viewer ?? orientation}
         />
       )}
+      extraMenu={(ply) => {
+        const item = playFromHereItem(
+          log.moves.slice(0, ply).map((m) => m.uci),
+          viewer ?? orientation,
+        );
+        return item ? [item] : [];
+      }}
     />
   );
 }

@@ -35,8 +35,16 @@ export interface RebuiltStep {
   options: number;
 }
 
-/** The game's action sequence, or null if the log cannot be matched. */
-export function rebuildReplay(rep: StoredReplay, maxCalls = 2_000_000): RebuiltStep[] | null {
+/**
+ * The game's action sequence, or null if the log cannot be matched within
+ * `maxCalls` search nodes or `budgetMs` of wall-clock time.
+ */
+export function rebuildReplay(
+  rep: StoredReplay,
+  maxCalls = 2_000_000,
+  budgetMs = Number.POSITIVE_INFINITY,
+): RebuiltStep[] | null {
+  const deadline = performance.now() + budgetMs;
   const target = rep.log.map((e) => JSON.stringify(e));
   const start = createInitialState({
     playerCount: rep.strategies.length,
@@ -60,8 +68,11 @@ export function rebuildReplay(rep: StoredReplay, maxCalls = 2_000_000): RebuiltS
   );
   const path: RebuiltStep[] = [];
   let calls = 0;
+  let out = false;
   const dfs = (s: GameState, idle: number): boolean => {
-    if (++calls > maxCalls) return false;
+    // The clock is read every 64 nodes; past the deadline the search gives up.
+    if (++calls > maxCalls || ((calls & 63) === 0 && performance.now() > deadline)) out = true;
+    if (out) return false;
     if (s.phase === "game-over") return s.log.length === target.length;
     if (idle > 6) return false;
     const seat = getActivePlayer(s);
@@ -90,7 +101,7 @@ export function rebuildReplay(rep: StoredReplay, maxCalls = 2_000_000): RebuiltS
       path.push({ state: s, seat, action, options: legal.length });
       if (dfs(next, next.log.length > s.log.length ? 0 : idle + 1)) return true;
       path.pop();
-      if (calls > maxCalls) return false;
+      if (out) return false;
     }
     return false;
   };

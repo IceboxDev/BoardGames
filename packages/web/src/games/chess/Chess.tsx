@@ -16,6 +16,7 @@ import { PlayFromHere } from "./components/review/PlayFromHere";
 import { ReviewBoard } from "./components/review/ReviewBoard";
 import SetupScreen, { type ChessSetup } from "./components/SetupScreen";
 import { colourSwap } from "./logic/colour-swap";
+import { usePlayFromHereItem } from "./logic/usePlayFromHereItem";
 
 /** Seat 0 plays White, so "Black" puts the AI first. */
 function toSoloStart(setup: ChessSetup): SoloStart {
@@ -78,6 +79,7 @@ function ChessGame({ source }: GameComponentProps) {
   // ended. A new game (no view in between) or a new colour (a rematch with
   // colours swapped) starts from the player's own side again.
   const [flipped, setFlipped] = useState<{ to: Color; as: Color | null } | null>(null);
+  const playFromHereItem = usePlayFromHereItem();
   if (view === null && flipped !== null) setFlipped(null);
 
   if (flow.phase === "setup") return <SetupScreen onStart={flow.start} />;
@@ -114,6 +116,14 @@ function ChessGame({ source }: GameComponentProps) {
             before={flow.changeSetup ?? undefined}
           />
         )}
+        extraMenu={(ply) => {
+          const item = playFromHereItem(
+            view.history.slice(0, ply).map((h) => h.uci),
+            view.color ?? "w",
+            flow.changeSetup ?? undefined,
+          );
+          return item ? [item] : [];
+        }}
       />
     );
   }

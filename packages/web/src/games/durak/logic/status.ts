@@ -13,6 +13,11 @@ export function statusLine(view: DurakPlayerView, labels: readonly string[]): st
   const def = view.defenderIndex;
   const open = view.table.filter((p) => p.defense === null).length;
   const room = roomOnTable(view);
+  const myMove = view.actors.includes(view.me);
+  // In priority order, the thrower whose say it is — named so a greyed hand reads as "wait".
+  const first = view.thrower !== null && !me(view.thrower) ? view.thrower : null;
+  const waitFor = first !== null && !me(def) ? ` · ${name(first)} first` : "";
+  const upTo = room > 1 ? `up to ${room}` : "one more";
   switch (view.phase) {
     case "attack":
       return me(att)
@@ -20,20 +25,21 @@ export function statusLine(view: DurakPlayerView, labels: readonly string[]): st
         : `${name(att)} leads against ${inSentence(name(def))}`;
     case "defend": {
       const what = `${open} card${open === 1 ? "" : "s"} to beat`;
-      return me(def)
-        ? `Beat ${what.replace(" to beat", "")} or take`
-        : `${name(def)} defends · ${what}`;
+      if (me(def)) return `Beat ${what.replace(" to beat", "")} or take`;
+      if (myMove) return `${name(def)} defends · ${what} · throw in ${upTo}`;
+      return `${name(def)} defends · ${what}${waitFor}`;
     }
     case "throw":
-      return me(view.thrower)
-        ? `All beaten · throw in ${room > 1 ? `up to ${room}` : "one more"}, or done`
-        : `All beaten · ${name(view.thrower)} may throw in`;
+      if (myMove) return `All beaten · throw in ${upTo}, or done`;
+      if (first !== null) return `All beaten · ${name(first)} may throw in`;
+      return "All beaten · any more?";
     case "pile-on":
-      return me(view.thrower)
-        ? `${name(def)} takes · add up to ${room} more, or let them`
-        : me(def)
-          ? `You take · ${name(view.thrower)} may add more`
-          : `${name(def)} takes · ${name(view.thrower)} may add more`;
+      if (myMove) return `${name(def)} takes · add ${upTo}, or let them`;
+      if (me(def))
+        return first !== null ? `You take · ${name(first)} may add more` : "You take · any more?";
+      return first !== null
+        ? `${name(def)} takes · ${name(first)} may add more`
+        : `${name(def)} takes · any more?`;
     default:
       if (view.durak === null) return "Everyone went out together — no durak";
       return me(view.durak) ? "You are the durak" : `${name(view.durak)} is the durak`;

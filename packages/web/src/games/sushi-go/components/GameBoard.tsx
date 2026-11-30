@@ -21,6 +21,8 @@ interface GameBoardProps {
   onAction: (action: SushiGoAction) => void;
   isGameOver?: boolean;
   onShowResults?: () => void;
+  /** The player is looking back at an earlier position: nothing to pick. */
+  lookingBack?: boolean;
 }
 
 export default function GameBoard({
@@ -29,6 +31,7 @@ export default function GameBoard({
   onAction,
   isGameOver,
   onShowResults,
+  lookingBack = false,
 }: GameBoardProps) {
   const [selectedCardId, setSelectedCardId] = useState<number | null>(null);
   const [secondCardId, setSecondCardId] = useState<number | null>(null);
@@ -59,17 +62,25 @@ export default function GameBoard({
   // Detect new round-end entries
   useEffect(() => {
     const currentRounds = view.roundScores.length;
-    if (currentRounds > lastSeenRounds.current) {
+    // Stepping through past positions never stops on the scoring card.
+    if (currentRounds > lastSeenRounds.current && !lookingBack) {
       // Find the round-end log entry for the newly completed round
       const entry = [...view.actionLog].reverse().find((e) => e.action === "round-end");
       if (entry?.categoryScores) {
         setRoundEndEntry(entry);
       }
-      lastSeenRounds.current = currentRounds;
     }
-  }, [view.roundScores.length, view.actionLog]);
+    lastSeenRounds.current = currentRounds;
+  }, [view.roundScores.length, view.actionLog, lookingBack]);
 
-  const canAct = view.phase === "selecting" && !view.hasSelected;
+  const canAct = view.phase === "selecting" && !view.hasSelected && !lookingBack;
+  // A pick belongs to the live hand: looking back puts it down.
+  useEffect(() => {
+    if (!lookingBack) return;
+    setSelectedCardId(null);
+    setSecondCardId(null);
+    setUseChopsticks(false);
+  }, [lookingBack]);
   const hasChopsticks = view.players[myIndex]?.tableau.some((c) => c.type === "chopsticks");
   const readyToConfirm = selectedCardId !== null && (!useChopsticks || secondCardId !== null);
   const handSize = HAND_SIZES[view.playerCount];

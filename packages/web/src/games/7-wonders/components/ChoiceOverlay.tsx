@@ -51,18 +51,19 @@ export default function ChoiceOverlay({
           className,
         )}
       >
-        <header className="flex flex-col gap-1 border-b border-line-soft px-6 pb-4 pt-5">
+        <header className="flex flex-col gap-1 border-b border-line-soft px-4 pb-3 pt-4 sm:px-6 sm:pb-4 sm:pt-5">
           <Eyebrow size="sm">{eyebrow}</Eyebrow>
-          <h2 className="font-fantasy text-2xl font-bold text-fg-strong">{title}</h2>
-          {subtitle && <p className="text-sm text-fg-secondary">{subtitle}</p>}
-          <p className="flex items-center gap-1.5 text-2xs text-fg-muted">
+          <h2 className="font-fantasy text-xl font-bold text-fg-strong sm:text-2xl">{title}</h2>
+          {subtitle && <p className="text-xs text-fg-secondary sm:text-sm">{subtitle}</p>}
+          {/* A keyboard hint only where there is a keyboard; a finger has the toggle. */}
+          <p className="hidden items-center gap-1.5 text-2xs text-fg-muted pointer-fine:flex">
             Need to look at the table first? <Kbd>Esc</Kbd> or “Peek at the board” hides this until
             you come back.
           </p>
         </header>
-        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">{children}</div>
         {footer && (
-          <footer className="flex items-center justify-end gap-2 border-t border-line-soft bg-surface-950/40 px-6 py-3">
+          <footer className="flex items-center justify-end gap-2 border-t border-line-soft bg-surface-950/40 px-4 py-2.5 sm:px-6 sm:py-3">
             {footer}
           </footer>
         )}

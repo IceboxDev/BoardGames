@@ -4,8 +4,10 @@ import type {
 } from "@boardgames/core/games/7-wonders/machine";
 import type { SevenWondersConfig } from "@boardgames/core/games/7-wonders/manifest";
 import type { SevenWondersAction } from "@boardgames/core/games/7-wonders/types";
+import { MotionConfig } from "framer-motion";
 import { useCallback, useState } from "react";
 import { BoardFallback } from "../../components/RouteFallback";
+import { useGameShell } from "../../hooks/useGameShell";
 import { againstAi, type SoloStart, useSessionFlow } from "../../hooks/useSessionFlow";
 import type { GameComponentProps } from "../types";
 import GameBoard from "./components/GameBoard";
@@ -33,6 +35,8 @@ export default function SevenWonders({ source }: GameComponentProps) {
     SevenWondersResult,
     SevenWondersSetup
   >(source, { toSoloStart });
+  // A Match History replay: past positions only, nothing to choose or pay.
+  const replaying = useGameShell().replay !== undefined;
   // At the end the last war plays out on the board, then the results open by
   // themselves (once); from there the final board is one button away.
   const [showResults, setShowResults] = useState(false);
@@ -96,16 +100,18 @@ export default function SevenWonders({ source }: GameComponentProps) {
   }
 
   return (
-    <>
+    // Looking back: a card built, a deck turned, steps in place instead of moving.
+    <MotionConfig reducedMotion={flow.lookingBack ? "always" : "user"}>
       <GameBoard
         view={flow.view}
         myIndex={flow.seat}
         seatNames={flow.seatNames}
         legalActions={flow.legalActions}
         onAction={flow.sendAction}
+        lookingBack={flow.lookingBack || replaying}
       />
       {/* Before Age I: the side choice, over the game itself. */}
-      {flow.view.phase === "choosing-sides" && (
+      {flow.view.phase === "choosing-sides" && !flow.lookingBack && !replaying && (
         <SidePicker
           view={flow.view}
           myIndex={flow.seat}
@@ -120,7 +126,7 @@ export default function SevenWonders({ source }: GameComponentProps) {
           onMenu={flow.backToMenu}
         />
       )}
-    </>
+    </MotionConfig>
   );
 }
 

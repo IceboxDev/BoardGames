@@ -24,6 +24,7 @@ export async function streamTransport(req: AiTransportRequest): Promise<unknown>
     maxRetries: 0, // retries live in withTransientRetry, one layer up
     timeout: { totalMs: req.budgetMs, firstChunkMs: idleMs, chunkMs: idleMs },
     ...(req.providerOptions ? { providerOptions: req.providerOptions } : {}),
+    ...(req.abortSignal ? { abortSignal: req.abortSignal } : {}),
     onError: ({ error }) => {
       streamError ??= error;
     },

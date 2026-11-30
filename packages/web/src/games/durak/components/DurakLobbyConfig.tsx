@@ -8,7 +8,7 @@ import { durakOptionFields } from "./options";
 export default function DurakLobbyConfig({ value, onChange, isHost = true }: LobbyConfigProps) {
   const config = configOrDefaults(durakManifest, value);
   return (
-    <div className="mx-auto mb-4 grid w-full max-w-3xl gap-3 sm:grid-cols-2">
+    <div className="grid w-full gap-3 sm:grid-cols-2">
       {durakOptionFields({ value: config, onChange, disabled: !isHost }).map((field) => (
         <div key={field.id} className={field.span === "l" ? "sm:col-span-2" : undefined}>
           <ControlGroup label={String(field.label)}>

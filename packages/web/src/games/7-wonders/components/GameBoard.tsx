@@ -5,16 +5,21 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import ActionLog from "../../../components/action-log/ActionLog";
 import { CardFan } from "../../../components/card-fan";
 import GameScreen from "../../../components/game-layout/GameScreen";
+import { Drawer } from "../../../components/ui";
 import { useMediaQuery, WIDE_BOARD_QUERY } from "../../../hooks/useMediaQuery";
 import { mapSevenWondersLog } from "../log-mapper";
 import { SHEET_URL } from "../logic/card-art";
+import { paymentPurchases } from "../logic/purchases";
 import { attentionFor, navKeys, seatLabels, seatsFrom, type ViewId } from "../logic/table";
 import { useDraftInteraction } from "../logic/useDraftInteraction";
 import CardArt from "./CardArt";
+import CardSheet from "./CardSheet";
 import CityNavigator from "./CityNavigator";
 import DiscardPickerOverlay from "./DiscardPickerOverlay";
+import FinalStandings from "./FinalStandings";
 import HandActions, { HandCard } from "./HandActions";
 import PaymentModal from "./PaymentModal";
+import PhoneHand from "./PhoneHand";
 import ChainsView from "./views/ChainsView";
 import CityView from "./views/CityView";
 import EdificeView from "./views/EdificeView";
@@ -37,6 +42,8 @@ interface GameBoardProps {
   initialView?: ViewId;
   /** Dev lab: replay the latest war on mount. */
   replayWar?: boolean;
+  /** The player is looking back at an earlier position: nothing to pick or answer. */
+  lookingBack?: boolean;
 }
 
 const VIEW_KEY = "7-wonders:view";
@@ -64,6 +71,12 @@ function rememberedView(): ViewId {
  * the Edifice projects — chosen from the navigator in the left panel, above
  * the hand that every card game shares. The hand and its buttons stay put on
  * every view; the views are for looking.
+ *
+ * A phone gets its own hand and controls: the hand as a grid of readable
+ * tiles (`PhoneHand`), a tap opening the card sheet (`CardSheet`) with the
+ * buttons the desktop keeps in its action row — so the row is dropped there
+ * and its height goes to the board — and History behind a tab in the
+ * navigator instead of a rail bar of its own.
  */
 export default function GameBoard({
   view,
@@ -76,9 +89,27 @@ export default function GameBoard({
   autoShowResults = false,
   initialView,
   replayWar = false,
+  lookingBack = false,
 }: GameBoardProps) {
   const wide = useMediaQuery(WIDE_BOARD_QUERY);
-  const ix = useDraftInteraction({ view, myIndex, legalActions, onAction, isGameOver });
+  const ix = useDraftInteraction({
+    view,
+    myIndex,
+    legalActions,
+    onAction,
+    isGameOver,
+    frozen: lookingBack,
+  });
+  const [historyOpen, setHistoryOpen] = useState(false);
+  // Phone: a card opened to read while it isn't your pick (a live pick opens
+  // the sheet through the selection itself).
+  const [inspect, setInspect] = useState<CardId | null>(null);
+  useEffect(() => {
+    if (ix.selectable || !ix.hand.includes(inspect ?? "")) setInspect(null);
+  }, [ix.selectable, ix.hand, inspect]);
+  useEffect(() => {
+    if (wide) setHistoryOpen(false);
+  }, [wide]);
   const n = view.playerCount;
   const me = Math.max(0, myIndex);
 
@@ -157,6 +188,13 @@ export default function GameBoard({
   }, [isGameOver, autoShowResults, warOpen, onShowResults]);
 
   const attention = attentionFor(view, myIndex, isGameOver);
+  const sheetCard = wide ? null : ix.selectable ? ix.selected : inspect;
+  const openCard = (id: CardId) => (ix.selectable ? ix.select(id) : setInspect(id));
+  const closeCard = () => (ix.selectable ? ix.cancel() : setInspect(null));
+  const bought = useMemo(
+    () => (ix.paymentPick ? paymentPurchases(view, me, ix.paymentPick) : undefined),
+    [view, me, ix.paymentPick],
+  );
   const log = useMemo(
     () => mapSevenWondersLog(view.actionLog, myIndex, names),
     [view.actionLog, myIndex, names],
@@ -172,6 +210,7 @@ export default function GameBoard({
       attention={attention}
       onSelect={select}
       compact={!wide}
+      onOpenHistory={() => setHistoryOpen(true)}
     />
   );
 
@@ -183,9 +222,20 @@ export default function GameBoard({
         fitTo={FIT}
         leftSidebar={wide ? navigator : undefined}
         leftSidebarLabel="Cities"
-        sidebar={<ActionLog blocks={log} />}
+        sidebar={wide ? <ActionLog blocks={log} /> : undefined}
+        mobileRails="none"
+        fanActionsWideOnly
         fan={
-          ix.hand.length > 0 ? (
+          isGameOver ? (
+            <FinalStandings
+              view={view}
+              myIndex={myIndex}
+              names={names}
+              onShowResults={wide ? undefined : onShowResults}
+            />
+          ) : ix.hand.length > 0 && !wide ? (
+            <PhoneHand ix={ix} onOpen={openCard} />
+          ) : ix.hand.length > 0 ? (
             <CardFan
               cards={ix.hand}
               getCardId={(id: CardId) => id}
@@ -213,11 +263,22 @@ export default function GameBoard({
         {current === "chains" && <ChainsView ix={ix} />}
       </GameScreen>
 
+      {sheetCard && !ix.paymentPick && !ix.halikarnassosMode && (
+        <CardSheet ix={ix} cardId={sheetCard} onClose={closeCard} />
+      )}
+
+      {historyOpen && !wide && (
+        <Drawer side="bottom" title="History" onClose={() => setHistoryOpen(false)}>
+          <ActionLog blocks={log} />
+        </Drawer>
+      )}
+
       {ix.paymentPick && (
         <PaymentModal
           cardId={ix.paymentPick.cardId}
           intent={ix.paymentPick.intent}
           options={ix.paymentPick.options}
+          bought={bought}
           leftName={names[leftOf(me, n)]}
           rightName={names[rightOf(me, n)]}
           onPick={ix.pay}

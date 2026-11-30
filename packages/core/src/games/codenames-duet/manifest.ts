@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { defineManifest } from "../../machines/manifest";
-import { CODENAMES_AI_MODELS, DEFAULT_CODENAMES_MODEL } from "../codenames/ai/models";
+import { CODENAMES_AI_MODELS } from "../codenames/ai/models";
 import { TimerSecondsSchema } from "../codenames/manifest";
 import { LanguageSchema } from "../codenames/words";
 import { CampaignMissionSchema } from "./campaign/map";
@@ -37,6 +37,6 @@ export const duetManifest = defineManifest({
   seats: { min: 2, max: 2 },
   seatNames: ["Agent A", "Agent B"],
   strategies: CODENAMES_AI_MODELS,
-  defaultStrategy: DEFAULT_CODENAMES_MODEL,
+  defaultStrategy: "codenames-hard",
   config: DuetConfigSchema,
 });

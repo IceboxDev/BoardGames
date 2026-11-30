@@ -1,38 +1,21 @@
-import type { Action } from "@boardgames/core/games/connect-4/types";
 import type { ReactNode } from "react";
 import { GameActionBar, SoundToggle } from "../../../components/game-layout";
 import { FlagIcon, GaugeIcon, LightbulbIcon } from "../../../components/icons";
-import { Button, useConfirm } from "../../../components/ui";
-import type { Assists } from "../logic/useAssists";
+import { Button } from "../../../components/ui";
+import type { Connect4Controls } from "../logic/useConnect4Controls";
 
 interface Props {
-  legal: readonly Action[];
-  send: (action: Action) => void;
-  assists: Assists;
-  muted: boolean;
-  onToggleMute: () => void;
+  controls: Connect4Controls;
   extra?: ReactNode;
 }
 
 /**
- * The bar under the board. Buttons only — what you can do right now; whose
- * turn it is shows in the players rail and on the board, guidance in tooltips.
+ * The bar under the board (wide screens; phones get the same controls in the
+ * ☰ menu). Buttons only — what you can do right now; whose turn it is shows
+ * in the players rail and on the board, guidance in tooltips.
  */
-export function ActionBar({ legal, send, assists, muted, onToggleMute, extra }: Props) {
-  const { confirm, confirmDialog } = useConfirm();
-  const resign = legal.find((a) => a.type === "resign");
-  const next = legal.find((a) => a.type === "continue");
-
-  const onResign = async () => {
-    if (!resign) return;
-    const ok = await confirm({
-      title: "Resign this game?",
-      description: "Your opponent wins this game.",
-      confirmLabel: "Resign",
-    });
-    if (ok) send(resign);
-  };
-
+export function ActionBar({ controls, extra }: Props) {
+  const { send, assists, muted, onToggleMute, resign, next, onResign } = controls;
   return (
     <GameActionBar
       start={
@@ -87,7 +70,6 @@ export function ActionBar({ legal, send, assists, muted, onToggleMute, extra }: 
           Hint
         </Button>
       )}
-      {confirmDialog}
     </GameActionBar>
   );
 }

@@ -1,9 +1,11 @@
-import { createContext, type ReactNode, useContext, useMemo } from "react";
+import { createContext, type ReactNode, useContext, useMemo, useState } from "react";
 import { Navigate, Outlet, useLocation, useParams } from "react-router-dom";
+import { createGameChromeStore, type GameChromeStore } from "../components/game-layout/game-chrome";
 import { games } from "../games/registry";
 import type { PlayableGame } from "../games/types";
 import { type GameSession, useGameSession } from "../lib/ws-client";
 import useDocumentTitle from "./useDocumentTitle";
+import { type LookBack, useLookBack } from "./useLookBack";
 import { type MultiplayerRoomState, useMultiplayerRoom } from "./useMultiplayerRoom";
 import { type RemoteGameState, useRemoteGame } from "./useRemoteGame";
 import { useRoomLeaveGuard } from "./useRoomLeaveGuard";
@@ -48,9 +50,39 @@ export interface GameShellValue<TView, TAction, TResult> {
   game: RemoteGameState<TView, TAction, TResult>;
   /** Multiplayer-room projection. */
   mp: MultiplayerRoomState<TView, TAction, TResult>;
+  /** Live look-back over the views this page has shown (see `useLookBack`). */
+  lookBack: LookBack;
+  /** The game-over buttons and leave action, for every game's phone menu. */
+  chrome: GameChromeStore;
+  /**
+   * Set when the game's own component is rendering a saved game step by step
+   * (`ViewReplay`): who sat where, and the way back to the match history.
+   * GameScreen shows the review bar then, with "Back to history" in ☰.
+   */
+  replay?: ShellReplay;
+}
+
+/** A saved game shown through the game's own board (see `ViewReplay`). */
+export interface ShellReplay {
+  readonly seats: readonly { name: string; kind: "human" | "ai"; image: string | null }[];
+  readonly onBack: (() => void) | null;
 }
 
 const GameShellContext = createContext<GameShellValue<unknown, unknown, unknown> | null>(null);
+
+/**
+ * Re-provide the shell with some of its parts replaced — `ViewReplay` hands a
+ * game's own component a saved game this way.
+ */
+export function GameShellOverride({
+  value,
+  children,
+}: {
+  value: GameShellValue<unknown, unknown, unknown>;
+  children: ReactNode;
+}) {
+  return <GameShellContext.Provider value={value}>{children}</GameShellContext.Provider>;
+}
 
 /** The shell's value when inside `<GameShellLayout>`, else null (screens that also render outside it). */
 export function useOptionalGameShell(): GameShellValue<unknown, unknown, unknown> | null {
@@ -115,10 +147,12 @@ function GameShellLayoutInner({ def, children }: { def: PlayableGame; children?:
   });
   const game = useRemoteGame<unknown, unknown, unknown>(def.slug, session);
   const mp = useMultiplayerRoom<unknown, unknown, unknown>(def.slug, session);
+  const lookBack = useLookBack(session.sessionId, session.viewFrames);
+  const [chrome] = useState(createGameChromeStore);
 
   const value = useMemo<GameShellValue<unknown, unknown, unknown>>(
-    () => ({ def, session, game, mp }),
-    [def, session, game, mp],
+    () => ({ def, session, game, mp, lookBack, chrome }),
+    [def, session, game, mp, lookBack, chrome],
   );
 
   return (

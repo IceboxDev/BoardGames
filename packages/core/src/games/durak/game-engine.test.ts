@@ -1,8 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { buildDeck } from "./deck";
 import { applyAction, applyActionPure, createInitialState, DEFAULT_CONFIG } from "./game-engine";
-import { replaySteps } from "./replay";
-import { checkAction, getActivePlayer, getLegalActions } from "./rules";
+import { parseDurakReplay, type ReplayMove, replaySteps } from "./replay";
+import {
+  boutLimitFor,
+  checkAction,
+  getActivePlayer,
+  getActors,
+  getLegalActions,
+  simActor,
+} from "./rules";
 import { durakSimulator } from "./tournament-runner";
 import type { Card, DurakConfig, GameState, Rank, Suit } from "./types";
 
@@ -50,10 +57,7 @@ function position(opts: {
   state.turnCount = opts.turnCount ?? 1;
   state.attackerIndex = opts.attacker ?? 0;
   state.defenderIndex = (state.attackerIndex + 1) % n;
-  state.boutLimit = Math.min(
-    state.turnCount === 0 && state.config.firstBoutFive ? 5 : 6,
-    state.players[state.defenderIndex].hand.length,
-  );
+  state.boutLimit = boutLimitFor(state, state.players[state.defenderIndex].hand.length);
   state.known = state.players.map(() => []);
   return state;
 }
@@ -97,7 +101,9 @@ describe("opening an attack", () => {
   });
 
   it("is the lead attacker's move alone", () => {
-    expect(checkAction(s(), 1, { type: "attack", cardIds: idsOf("6d") })).toMatch(/not your turn/);
+    expect(checkAction(s(), 1, { type: "attack", cardIds: idsOf("6d") })).toMatch(
+      /wait for the lead/,
+    );
   });
 });
 
@@ -228,6 +234,89 @@ describe("Perevodnoy (transfer)", () => {
   });
 });
 
+describe("throw-in options", () => {
+  // 0 leads against 1; 2 also holds a seven. The defender holds eight.
+  const deal = (config: Partial<DurakConfig>) =>
+    position({
+      hands: ["7s 7c Kd", "8s 9s 10s Js Qh Kh Ah 6h", "7h 9d", "7d 10d"],
+      trump: "6c",
+      stock: "6d 6s 8c 9c",
+      config,
+    });
+
+  it("opens throw-ins once the defender beats a card, while others are still open", () => {
+    const state = deal({});
+    applyAction(state, { type: "attack", cardIds: idsOf("7s 7c") });
+    expect(checkAction(state, 2, { type: "attack", cardIds: idsOf("7h") })).toMatch(/beats a card/);
+    applyAction(state, { type: "defend", attackIndex: 0, cardId: c("8s").id });
+    expect(state.phase).toBe("defend");
+    // The lead has nothing more, so seat 2 may throw in beside the defender.
+    expect(getActors(state)).toEqual([1, 2]);
+    expect(checkAction(state, 2, { type: "attack", cardIds: idsOf("7h") })).toBeNull();
+  });
+
+  it("lets anyone throw in from the first card when throw-ins are open any time", () => {
+    const state = deal({ throwInOpens: "any-time" });
+    applyAction(state, { type: "attack", cardIds: idsOf("7s") });
+    expect(getActors(state)).toEqual([1, 0]);
+    expect(getActivePlayer(state)).toBe(-1);
+  });
+
+  it("makes those behind wait for the lead in priority order, but not in a race", () => {
+    const priority = deal({ throwInOpens: "any-time" });
+    applyAction(priority, { type: "attack", cardIds: idsOf("7s") });
+    expect(checkAction(priority, 2, { type: "attack", cardIds: idsOf("7h") })).toMatch(/ahead/);
+    applyAction(priority, { type: "pass" }, 0);
+    expect(checkAction(priority, 2, { type: "attack", cardIds: idsOf("7h") })).toBeNull();
+
+    const race = deal({ throwInOpens: "any-time", throwOrder: "fastest" });
+    applyAction(race, { type: "attack", cardIds: idsOf("7s") });
+    expect(getActors(race)).toEqual([1, 0, 2, 3]);
+    applyAction(race, { type: "attack", cardIds: idsOf("7d") }, 3);
+    applyAction(race, { type: "attack", cardIds: idsOf("7h") }, 2);
+    expect(race.table.map((p) => p.by)).toEqual([0, 3, 2]);
+  });
+
+  it("closes the table the moment the defender takes, when it's too late to add", () => {
+    const state = deal({ throwInOpens: "any-time", throwOrder: "fastest", afterTake: "closed" });
+    applyAction(state, { type: "attack", cardIds: idsOf("7s") });
+    applyAction(state, { type: "take" }, 1);
+    expect(state.phase).toBe("attack");
+    expect(state.players[1].hand.map((x) => x.id)).toContain(c("7s").id);
+    expect(state.lastBout).toMatchObject({ taken: true, pairs: [{ attack: c("7s") }] });
+  });
+
+  it("lets the attack run to the defender's hand size instead of six", () => {
+    expect(deal({}).boutLimit).toBe(6);
+    expect(deal({ attackLimit: "hand" }).boutLimit).toBe(8);
+    // The first bout's five still applies.
+    const first = { ...DEFAULT_CONFIG, attackLimit: "hand" } as const;
+    expect(createInitialState(2, [null, null], 5, first).boutLimit).toBe(5);
+  });
+
+  it.each([
+    { throwInOpens: "any-time", throwOrder: "fastest", afterTake: "closed" },
+    { throwInOpens: "first-beaten", throwOrder: "fastest", afterTake: "pile-on" },
+    { throwInOpens: "any-time", throwOrder: "priority", afterTake: "closed", attackLimit: "hand" },
+  ] as Partial<DurakConfig>[])("plays whole games with any seat moving first (%o)", (config) => {
+    for (let seed = 1; seed <= 15; seed++) {
+      let state = createInitialState(4, [null, null, null, null], seed, {
+        ...DEFAULT_CONFIG,
+        ...config,
+      });
+      for (let i = 0; state.phase !== "game-over" && i < 4000; i++) {
+        const actors = getActors(state);
+        expect(actors.length).toBeGreaterThan(0);
+        const seat = actors[(i * 7 + seed) % actors.length];
+        const legal = getLegalActions(state, seat);
+        state = applyActionPure(state, legal[(i * 3) % legal.length], seat);
+      }
+      expect(state.phase).toBe("game-over");
+      expect(simActor(state)).toBe(-1);
+    }
+  });
+});
+
 describe("the end", () => {
   it("names the last player holding cards the durak", () => {
     const state = position({ hands: ["7s", "8h 9h"], trump: "6c", stock: "" });
@@ -259,17 +348,24 @@ describe("whole games", () => {
   });
 
   it("replays exactly from seed, options and moves", () => {
-    const config: DurakConfig = { variant: "perevodnoy", throwIn: "all", firstBoutFive: true };
+    const config: DurakConfig = {
+      ...DEFAULT_CONFIG,
+      variant: "perevodnoy",
+      throwInOpens: "any-time",
+      throwOrder: "fastest",
+    };
     let state = createInitialState(3, ["heuristic-v1", "random", null], 17, config);
-    const moves = [];
+    const moves: ReplayMove[] = [];
     for (let i = 0; state.phase !== "game-over" && i < 2000; i++) {
-      const legal = getLegalActions(state);
+      const actors = getActors(state);
+      const seat = actors[i % actors.length];
+      const legal = getLegalActions(state, seat);
       const action = legal[i % legal.length];
-      moves.push(action);
-      state = applyActionPure(state, action);
+      moves.push({ seat, action });
+      state = applyActionPure(state, action, seat);
     }
     const steps = replaySteps({
-      formatVersion: 2,
+      formatVersion: 3,
       seed: 17,
       config,
       strategies: ["heuristic-v1", "random", null],
@@ -278,6 +374,34 @@ describe("whole games", () => {
     });
     expect(steps[steps.length - 1].state.durak).toBe(state.durak);
     expect(steps[steps.length - 1].state.discardPile).toEqual(state.discardPile);
+  });
+
+  it("still replays a version-2 record under the rules it was played by", () => {
+    const old = { variant: "podkidnoy", throwIn: "all", firstBoutFive: true } as const;
+    let state = createInitialState(3, ["heuristic-v1", "random", null], 23, {
+      ...old,
+      attackLimit: "six",
+      throwInOpens: "all-beaten",
+      throwOrder: "priority",
+      afterTake: "pile-on",
+    });
+    const moves = [];
+    for (let i = 0; state.phase !== "game-over" && i < 2000; i++) {
+      const action = getLegalActions(state)[i % getLegalActions(state).length];
+      moves.push(action);
+      state = applyActionPure(state, action);
+    }
+    const replay = parseDurakReplay({
+      formatVersion: 2,
+      seed: 23,
+      config: old,
+      strategies: ["heuristic-v1", "random", null],
+      moves,
+      durak: state.durak,
+    });
+    expect(replay?.config.throwInOpens).toBe("all-beaten");
+    const steps = replaySteps(replay ?? ({} as never));
+    expect(steps[steps.length - 1].state.durak).toBe(state.durak);
   });
 
   it("rejects an illegal move without touching the state", () => {

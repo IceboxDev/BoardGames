@@ -25,6 +25,12 @@ export interface BotcOnlineApi {
   readonly error: string | null;
   /** The game-over buttons (Back to Menu, View Replay). */
   readonly endActions: readonly GameOverAction[];
+  /**
+   * A saved game stepped through in Match History (`BotcReplay`): the screens
+   * show what this seat saw and offer nothing to do — no buttons, dialogs,
+   * menus or chat box.
+   */
+  readonly review?: boolean;
 }
 
 export const BotcOnlineContext = createContext<BotcOnlineApi | null>(null);

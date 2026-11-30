@@ -17,7 +17,7 @@ export const sushiGoManifest = defineManifest({
       id: "minimax",
       label: "Minimax",
       description: "Classic sequential search with alpha-beta pruning. Strong but exploitable.",
-      difficulty: "Hard",
+      difficulty: "Medium",
       seats: { max: 2 },
     },
     {
@@ -25,10 +25,10 @@ export const sushiGoManifest = defineManifest({
       label: "Nash Equilibrium",
       description:
         "Game-theoretically optimal. Solves each turn as a simultaneous-move zero-sum game.",
-      difficulty: "Expert",
+      difficulty: "Hard",
       seats: { max: 2 },
     },
   ],
-  defaultStrategy: "nash",
+  defaultStrategy: "minimax",
   config: z.object({}),
 });

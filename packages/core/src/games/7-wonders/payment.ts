@@ -35,7 +35,9 @@ function entriesFromEffect(effect: CardEffect | WonderStageEffect): ProductionEn
   return Array.from({ length: count }, () => ({ mask }));
 }
 
-function builtStageEffects(player: PlayerState): WonderStageEffect[] {
+function builtStageEffects(
+  player: Pick<PlayerState, "wonderId" | "side" | "stagesBuilt">,
+): WonderStageEffect[] {
   const side = getWonderDef(player.wonderId).sides[player.side];
   return side.stages.slice(0, player.stagesBuilt).flatMap((s) => [...s.effects]);
 }
@@ -75,7 +77,13 @@ export function ownProductionChoices(state: GameState, playerIndex: number): Res
  * (Forum, Caravansery, Alexandria stages) is never tradeable.
  */
 export function getTradeableProduction(state: GameState, playerIndex: number): ProductionEntry[] {
-  const player = state.players[playerIndex];
+  return tradeableEntries(state.players[playerIndex]);
+}
+
+/** The seat fields trading reads — a `PlayerState` or a public board view alike. */
+export type TradeSeat = Pick<PlayerState, "wonderId" | "side" | "stagesBuilt" | "tableau">;
+
+function tradeableEntries(player: Pick<TradeSeat, "wonderId" | "side" | "tableau">) {
   const entries: ProductionEntry[] = [
     { mask: RESOURCE_BIT[getWonderDef(player.wonderId).sides[player.side].initialResource] },
   ];
@@ -87,6 +95,15 @@ export function getTradeableProduction(state: GameState, playerIndex: number): P
     }
   }
   return entries;
+}
+
+/** What a seat sells to its neighbours, as choose-one sets, one per unit (public). */
+export function tradeableChoices(
+  player: Pick<TradeSeat, "wonderId" | "side" | "tableau">,
+): ResourceType[][] {
+  return tradeableEntries(player).map(({ mask }) =>
+    RESOURCE_TYPES.filter((r) => (mask & RESOURCE_BIT[r]) !== 0),
+  );
 }
 
 const RAW_MASK = (["wood", "stone", "clay", "ore"] as const).reduce(
@@ -101,8 +118,16 @@ export function getTradeCost(
   side: "left" | "right",
   resource: ResourceType,
 ): 1 | 2 {
+  return tradeCostFor(state.players[buyer], side, resource);
+}
+
+/** `getTradeCost` for any seat-shaped value (a public board view included). */
+export function tradeCostFor(
+  player: TradeSeat,
+  side: "left" | "right",
+  resource: ResourceType,
+): 1 | 2 {
   const kind = RESOURCE_BIT[resource] & RAW_MASK ? "raw" : "manufactured";
-  const player = state.players[buyer];
   const effects: (CardEffect | WonderStageEffect)[] = [
     ...player.tableau.flatMap((id) => [...getCardDef(cardIdName(id)).effects]),
     ...builtStageEffects(player),
@@ -232,4 +257,61 @@ export function isValidPayment(
   return options.some(
     (o) => o.kind === "resources" && o.left === payment.left && o.right === payment.right,
   );
+}
+
+/** The goods one way of paying buys from each neighbour. */
+export interface Purchases {
+  left: ResourceType[];
+  right: ResourceType[];
+}
+
+/**
+ * Which goods a coin split buys: an assignment of `cost`'s resources to the
+ * buyer's own production and the neighbours' tradeable goods whose trade
+ * coins come to exactly `split`. Display only — the engine keeps just the
+ * split. Own goods are used first, so the answer never buys what the buyer
+ * makes. Null when no assignment gives that split.
+ */
+export function purchasesForSplit(
+  own: readonly (readonly ResourceType[])[],
+  left: readonly (readonly ResourceType[])[],
+  right: readonly (readonly ResourceType[])[],
+  priceOf: (side: "left" | "right", resource: ResourceType) => number,
+  cost: Cost,
+  split: { left: number; right: number },
+): Purchases | null {
+  const required: ResourceType[] = [];
+  for (const [resource, amount] of Object.entries(cost.resources ?? {})) {
+    for (let i = 0; i < amount; i++) required.push(resource as ResourceType);
+  }
+  const pools = [own, left, right].map((pool) => pool.map((set) => new Set(set)));
+  const used = pools.map((pool) => pool.map(() => false));
+  const bought: Purchases = { left: [], right: [] };
+
+  const solve = (unit: number, coinsLeft: number, coinsRight: number): boolean => {
+    if (coinsLeft > split.left || coinsRight > split.right) return false;
+    if (unit === required.length) return coinsLeft === split.left && coinsRight === split.right;
+    const resource = required[unit];
+    for (let p = 0; p < 3; p++) {
+      const pool = pools[p];
+      for (let i = 0; i < pool.length; i++) {
+        if (used[p][i] || !pool[i].has(resource)) continue;
+        const side = p === 1 ? "left" : p === 2 ? "right" : null;
+        const coins = side ? priceOf(side, resource) : 0;
+        used[p][i] = true;
+        if (side) bought[side].push(resource);
+        const ok = solve(
+          unit + 1,
+          coinsLeft + (side === "left" ? coins : 0),
+          coinsRight + (side === "right" ? coins : 0),
+        );
+        if (ok) return true;
+        if (side) bought[side].pop();
+        used[p][i] = false;
+      }
+    }
+    return false;
+  };
+
+  return solve(0, 0, 0) ? bought : null;
 }

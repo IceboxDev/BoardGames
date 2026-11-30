@@ -15,19 +15,19 @@ export const CHESS_STRATEGIES = [
     id: "sf-1400",
     label: "Knight",
     description: "Stockfish limited to about 1400 Elo. Tricky, but leaves chances.",
-    difficulty: "Medium",
+    difficulty: "Easy",
   },
   {
     id: "sf-1800",
     label: "Rook",
     description: "About 1800 Elo. Solid and direct; punishes loose pieces and simple blunders.",
-    difficulty: "Hard",
+    difficulty: "Medium",
   },
   {
     id: "sf-max",
     label: "Queen",
     description: "Stockfish at full strength. Stronger than any human who has ever played.",
-    difficulty: "Master",
+    difficulty: "Hard",
   },
 ] as const satisfies readonly StrategyInfo[];
 
@@ -123,7 +123,7 @@ export const chessManifest = defineManifest({
   seats: { min: 2, max: 2 },
   seatNames: ["White", "Black"],
   strategies: CHESS_STRATEGIES,
-  defaultStrategy: "sf-1400",
+  defaultStrategy: "sf-1800",
   retiredStrategies: CHESS_RETIRED_STRATEGIES,
   config: ChessConfigSchema,
 });

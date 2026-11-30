@@ -80,6 +80,7 @@ export default function SetupScreen({ onStart }: SetupScreenProps) {
             {
               id: "players",
               label: "Players",
+              summary: `${numPlayers} roles`,
               span: "s",
               note: "Each player is a role; you play them all.",
               control: (
@@ -96,6 +97,9 @@ export default function SetupScreen({ onStart }: SetupScreenProps) {
             {
               id: "roles",
               label: "Assigned roles",
+              summary: previewRoles
+                .map((id) => ROLE_DEFS.find((r) => r.id === id)?.name ?? id)
+                .join(", "),
               span: "l",
               control: (
                 <div className="flex w-full items-center gap-3">

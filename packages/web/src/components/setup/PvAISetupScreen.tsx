@@ -108,6 +108,7 @@ export function PvAISetupScreen({
           {
             id: "players",
             label: "Players",
+            summary: `${playerCount} · you + ${aiCount(playerCount)}`,
             span: gameOptions.length === 0 ? ("full" as const) : ("s" as const),
             control: (
               <Stepper

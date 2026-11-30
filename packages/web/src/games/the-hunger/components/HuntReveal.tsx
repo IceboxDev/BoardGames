@@ -25,8 +25,10 @@ export default function HuntReveal({ view }: { view: HungerPlayerView }) {
   const [reveal, setReveal] = useState<Reveal | null>(null);
 
   useEffect(() => {
+    // High-water mark: a look back at an earlier position (a shorter log)
+    // and the return to now never reveal the same hunt twice.
     const fresh = view.log.slice(seen.current);
-    seen.current = view.log.length;
+    seen.current = Math.max(seen.current, view.log.length);
     const blind = fresh.filter(
       (e): e is Extract<LogEntry, { t: "hunt" }> =>
         e.t === "hunt" && e.p === view.me && (e.source === "tavern" || e.source === "gregarious"),

@@ -1,6 +1,6 @@
 import type { PlayerView } from "@boardgames/core/games/blood-on-the-clocktower/online/view";
 import { useState } from "react";
-import { GameActionBar, GameScreen } from "../../../../components/game-layout";
+import { GameActionBar, type GameMenuItem, GameScreen } from "../../../../components/game-layout";
 import { Button, ErrorAlert } from "../../../../components/ui";
 import { cn } from "../../../../lib/cn";
 import { ChatRail } from "../components/ChatRail";
@@ -186,15 +186,7 @@ function Center() {
 }
 
 function ActionBar({ onNominate, onClaim }: { onNominate: () => void; onClaim: () => void }) {
-  const { view, act, endActions } = usePlayer();
-  const vote = view.day.vote;
-  const me = view.town.find((t) => t.seat === view.you);
-  const myHand = handOf(view, view.you);
-  const part = dayPartOf(view);
-  const canNominate =
-    part === "nominations" && Boolean(me?.alive) && !view.day.nominators.includes(view.you);
-  const readyLabel = readyLabelOf(part);
-  const ready = (view.day.ready ?? []).includes(view.you);
+  const { view, endActions } = usePlayer();
   return (
     <GameActionBar
       end={
@@ -206,7 +198,47 @@ function ActionBar({ onNominate, onClaim }: { onNominate: () => void; onClaim: (
         )
       }
     >
-      {view.stage === "reveal" && view.me.shown && !view.me.shown.acknowledged && (
+      <PlayerMoves onNominate={onNominate} />
+      {view.stage === "over" &&
+        endActions.map((a) => (
+          <Button key={a.label} size="sm" variant={a.variant} onClick={a.onClick}>
+            {a.label}
+          </Button>
+        ))}
+    </GameActionBar>
+  );
+}
+
+/** What this player can do right now, and whether there is any of it. */
+function usePlayerMoves() {
+  const { view } = usePlayer();
+  const vote = view.day.vote;
+  const me = view.town.find((t) => t.seat === view.you);
+  const myHand = handOf(view, view.you);
+  const part = dayPartOf(view);
+  const ack = view.stage === "reveal" && Boolean(view.me.shown) && !view.me.shown?.acknowledged;
+  const hand = vote && myHand && !myHand.locked && vote.status !== "done" ? myHand : null;
+  const canNominate =
+    part === "nominations" && Boolean(me?.alive) && !view.day.nominators.includes(view.you);
+  const readyLabel = readyLabelOf(part);
+  const ready = (view.day.ready ?? []).includes(view.you);
+  return {
+    ack,
+    hand,
+    canNominate,
+    readyLabel,
+    ready,
+    any: ack || hand !== null || canNominate || Boolean(readyLabel),
+  };
+}
+
+/** The answer-now buttons: the bar's middle; a phone's notice above the phone bar. */
+function PlayerMoves({ onNominate }: { onNominate: () => void }) {
+  const { act } = usePlayer();
+  const { ack, hand, canNominate, readyLabel, ready } = usePlayerMoves();
+  return (
+    <>
+      {ack && (
         <Button
           size="sm"
           variant="solid"
@@ -216,14 +248,14 @@ function ActionBar({ onNominate, onClaim }: { onNominate: () => void; onClaim: (
           I've seen my character
         </Button>
       )}
-      {vote && myHand && !myHand.locked && vote.status !== "done" && (
+      {hand && (
         <Button
           size="md"
           variant="solid"
-          tone={myHand.up ? "sky" : "amber"}
-          onClick={() => act({ kind: "hand", up: !myHand.up })}
+          tone={hand.up ? "sky" : "amber"}
+          onClick={() => act({ kind: "hand", up: !hand.up })}
         >
-          {myHand.up ? "Lower my hand" : "✋ Raise my hand"}
+          {hand.up ? "Lower my hand" : "✋ Raise my hand"}
         </Button>
       )}
       {canNominate && (
@@ -247,25 +279,33 @@ function ActionBar({ onNominate, onClaim }: { onNominate: () => void; onClaim: (
           {ready ? "✓ Ready" : readyLabel}
         </Button>
       )}
-      {view.stage === "over" &&
-        endActions.map((a) => (
-          <Button key={a.label} size="sm" variant={a.variant} onClick={a.onClick}>
-            {a.label}
-          </Button>
-        ))}
-    </GameActionBar>
+    </>
   );
 }
 
 /** A player's screen: the town square, who you are, and the town's talk. */
 export function PlayerScreen() {
-  const { view, error } = usePlayer();
-  useServerClockSync(view);
+  const { view, error, review } = usePlayer();
+  useServerClockSync(view, !review);
   const seats = useTownSeats();
   const [dialog, setDialog] = useState<"nominate" | "claim" | null>(null);
   const [hiddenWake, setHiddenWake] = useState<string | null>(null);
   const unread = view.me.inbox.find((d) => !d.read);
   const wake = view.me.wake;
+  const moves = usePlayerMoves();
+  // Phones: "Claim an ability…" goes into the ☰ sheet; the answer-now
+  // buttons stay in sight above the phone bar.
+  const menu: GameMenuItem[] =
+    !review && view.stage === "play" && view.phase.kind === "day"
+      ? [
+          {
+            id: "claim",
+            label: "Claim an ability…",
+            group: "game",
+            onSelect: () => setDialog("claim"),
+          },
+        ]
+      : [];
 
   return (
     <GameScreen
@@ -278,7 +318,17 @@ export function PlayerScreen() {
       leftSidebarLabel="You"
       sidebar={<ChatRail />}
       actionBar={
-        <ActionBar onNominate={() => setDialog("nominate")} onClaim={() => setDialog("claim")} />
+        review ? undefined : (
+          <ActionBar onNominate={() => setDialog("nominate")} onClaim={() => setDialog("claim")} />
+        )
+      }
+      menu={menu}
+      notice={
+        !review && moves.any ? (
+          <div className="flex flex-wrap items-center justify-center gap-2 py-1">
+            <PlayerMoves onNominate={() => setDialog("nominate")} />
+          </div>
+        ) : undefined
       }
     >
       <PhaseTrack view={view} />
@@ -291,7 +341,7 @@ export function PlayerScreen() {
         />
         <PhaseBanner view={view} />
       </div>
-      {unread ? (
+      {review ? null : unread ? (
         <InfoDialog key={unread.id} delivery={unread} />
       ) : wake && hiddenWake !== wake.stepId ? (
         <WakeDialog key={wake.stepId} onHide={() => setHiddenWake(wake.stepId)} />

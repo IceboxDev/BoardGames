@@ -1,10 +1,7 @@
 import { TIME_CONTROL_PRESETS } from "@boardgames/core/games/chess/manifest";
 import type { TimeControl } from "@boardgames/core/games/chess/schemas";
 import { SelectableCard } from "../../../components/ui";
-
-const sameControl = (a: TimeControl | null, b: TimeControl | null) =>
-  a === b ||
-  (a !== null && b !== null && a.initialMs === b.initialMs && a.incrementMs === b.incrementMs);
+import { sameControl } from "../logic/time-control";
 
 /** The time-control presets as a grid of cards: `3+2` over "Blitz". */
 export function TimeControlPicker({

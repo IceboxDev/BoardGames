@@ -5,7 +5,7 @@ import {
 } from "@boardgames/core/games/chess-bughouse/schemas";
 import { strategyLabel } from "@boardgames/core/machines/manifest";
 import { useMemo } from "react";
-import { ReplayControls } from "../../../components/replay/ReplayControls";
+import { ReplayControls, ReplayDock } from "../../../components/replay/ReplayControls";
 import { useReplayPlayback } from "../../../components/replay/useReplayPlayback";
 import { EmptyState } from "../../../components/ui";
 import ChessBoard from "../../chess/components/board/ChessBoard";
@@ -21,7 +21,7 @@ function nameOf(strategy: string | null | undefined, seat: number): string {
 }
 
 /** Both boards, stepped through in the order the moves were played across the table. */
-export default function GameReplay({ game }: ReplayProps) {
+export default function GameReplay({ game, onBack }: ReplayProps) {
   const parsed = useMemo(() => BughouseReplayLogSchema.safeParse(game), [game]);
   if (!parsed.success) {
     return (
@@ -31,10 +31,10 @@ export default function GameReplay({ game }: ReplayProps) {
       />
     );
   }
-  return <Replay log={parsed.data} />;
+  return <Replay log={parsed.data} onBack={onBack} />;
 }
 
-function Replay({ log }: { log: BughouseReplayLog }) {
+function Replay({ log, onBack }: { log: BughouseReplayLog; onBack?: () => void }) {
   // Position of both boards after each step (step 0 = the start).
   const steps = useMemo(() => {
     const out: { fens: [string, string]; last: [string | null, string | null]; caption: string }[] =
@@ -88,6 +88,22 @@ function Replay({ log }: { log: BughouseReplayLog }) {
         playback={playback}
         description={step?.caption}
         className="mx-auto w-full max-w-2xl"
+      />
+      <ReplayDock
+        playback={playback}
+        menu={
+          onBack
+            ? [
+                {
+                  id: "back",
+                  label: "Back to history",
+                  group: "end",
+                  tone: "primary",
+                  onSelect: onBack,
+                },
+              ]
+            : []
+        }
       />
     </div>
   );

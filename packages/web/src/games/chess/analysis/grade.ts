@@ -18,7 +18,18 @@ export interface PositionEval {
   readonly depth: number;
 }
 
-const MATE_CP = 10_000;
+/** A checkmated position, as `whiteScore` writes `mate 0`: ±this (the loser's sign). */
+export const MATE_CP = 10_000;
+
+/** The side that IS checkmated in this position, or `null`. */
+export function matedSide(score: Score): "w" | "b" | null {
+  if (!("cp" in score) || Math.abs(score.cp) !== MATE_CP) return null;
+  return score.cp > 0 ? "b" : "w";
+}
+
+/** Whether `side`'s move left the position `after` checkmate for the other side. */
+export const deliversMate = (after: Score, side: "w" | "b"): boolean =>
+  matedSide(after) === (side === "w" ? "b" : "w");
 
 /** A score as centipawns for White, mates as ±10000 (nearer mates larger). */
 export function toCp(score: Score): number {
@@ -84,8 +95,10 @@ export function reviewGame(
     const sign = move.by === "w" ? 1 : -1;
     const wpBefore = sign === 1 ? winPercent(before.score) : 100 - winPercent(before.score);
     const wpAfter = sign === 1 ? winPercent(after.score) : 100 - winPercent(after.score);
-    const drop = Math.max(0, wpBefore - wpAfter);
-    const grade = gradeFor(drop, before.best === move.uci);
+    // Checkmate is always the best move, whichever mate the engine had in mind.
+    const mates = deliversMate(after.score, move.by);
+    const drop = mates ? 0 : Math.max(0, wpBefore - wpAfter);
+    const grade = gradeFor(drop, mates || before.best === move.uci);
     grades.push(grade);
     sums[move.by] += moveAccuracy(drop);
     n[move.by] += 1;
@@ -104,6 +117,7 @@ export function reviewGame(
 
 /** "+1.3", "−0.4", "#3", "#−2" — an eval as players write it, from White's side. */
 export function formatScore(score: Score): string {
+  if (matedSide(score)) return "Mate";
   if ("mate" in score) return score.mate >= 0 ? `#${score.mate}` : `#−${-score.mate}`;
   const pawns = score.cp / 100;
   const text = Math.abs(pawns).toFixed(1);

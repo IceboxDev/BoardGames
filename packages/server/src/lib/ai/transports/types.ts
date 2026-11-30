@@ -35,6 +35,8 @@ export interface AiTransportRequest {
   reasoningEffort?: "low" | "medium" | "high";
   /** The provider's extra request options (providers.ts). */
   providerOptions?: ProviderOptions;
+  /** Cancels the request (the caller gave up on it). */
+  abortSignal?: AbortSignal;
   /** Told the attempt's tokens and billed cost when it finishes (the ledger's source). */
   onUsage?: (usage: AiCallUsage) => void;
 }

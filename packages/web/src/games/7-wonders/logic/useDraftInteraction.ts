@@ -22,20 +22,24 @@ export function useDraftInteraction({
   legalActions,
   onAction,
   isGameOver = false,
+  frozen = false,
 }: {
   view: SevenWondersPlayerView;
   myIndex: number;
   legalActions: readonly SevenWondersAction[];
   onAction: (action: SevenWondersAction) => void;
   isGameOver?: boolean;
+  /** An earlier position is on screen (looking back): nothing to pick or answer. */
+  frozen?: boolean;
 }) {
   const me = view.me;
   const hand = useMemo(() => me?.hand ?? [], [me?.hand]);
   const pending = view.phase === "pending" ? view.pending : null;
   const pendingMine = pending?.playerIndex === myIndex;
-  const babylonMode = !isGameOver && pendingMine && pending?.kind === "babylon-seventh";
-  const halikarnassosMode = !isGameOver && pendingMine && pending?.kind === "halikarnassos";
-  const canAct = !isGameOver && view.phase === "selecting" && me !== null && !me.hasSelected;
+  const still = isGameOver || frozen;
+  const babylonMode = !still && pendingMine && pending?.kind === "babylon-seventh";
+  const halikarnassosMode = !still && pendingMine && pending?.kind === "halikarnassos";
+  const canAct = !still && view.phase === "selecting" && me !== null && !me.hasSelected;
   const selectable = canAct || babylonMode;
 
   const actions = useMemo<InnerAction[]>(() => {
@@ -67,6 +71,10 @@ export function useDraftInteraction({
   useEffect(() => {
     if (!selectable) setSelected(null);
   }, [selectable]);
+  // Looking back closes a payment choice left open: it belongs to the live hand.
+  useEffect(() => {
+    if (frozen) setPaymentPick(null);
+  }, [frozen]);
   // The stamp only lasts while you wait for the others.
   useEffect(() => {
     if (!me?.hasSelected && !babylonMode) setChosen(null);

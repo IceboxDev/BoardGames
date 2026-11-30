@@ -190,6 +190,7 @@ export function ResistanceBoard({
       leftSidebarTitle={view.liveSolver ? "Solver" : undefined}
       sidebar={<HistoryLog record={record} names={names} />}
       actionBar={actionBar}
+      notice={actionBar}
     >
       <p
         className={

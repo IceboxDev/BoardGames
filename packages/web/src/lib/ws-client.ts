@@ -59,6 +59,15 @@ export interface ChatMessage {
   timestampMs: number;
 }
 
+/** One server-sent view, as the look-back history keeps it. */
+export interface ViewFrame {
+  readonly sessionId: string | null;
+  readonly view: unknown;
+}
+
+/** Frames kept on one socket (across its games); the oldest go first. */
+export const VIEW_FRAMES_CAP = 1200;
+
 export interface GameSession<TPlayerView, TAction, TResult> {
   // Connection
   status: ConnectionStatus;
@@ -90,6 +99,8 @@ export interface GameSession<TPlayerView, TAction, TResult> {
   resumedStart: ResumedStart | null;
   sessionId: string | null;
   playerView: TPlayerView | null;
+  /** Every view the server sent, in order, with its session (for look-back). */
+  viewFrames: readonly ViewFrame[];
   legalActions: TAction[];
   activePlayer: number;
   playerIndex: number;
@@ -252,6 +263,13 @@ export function useGameSession<TPlayerView = unknown, TAction = unknown, TResult
   const [peers, setPeers] = useState<PeerConnectionState[]>([]);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [playerView, setPlayerView] = useState<TPlayerView | null>(null);
+  // Every view the server sent, in order, tagged with its session — the
+  // shell's live look-back reads it (`useLookBack`). Kept beside
+  // `playerView` because React batches two frames that land together into
+  // one render, and a look-back fed from `playerView` alone would lose the
+  // first (your move and the AI's instant reply became one step).
+  const viewFramesRef = useRef<readonly ViewFrame[]>([]);
+  const [viewFrames, setViewFrames] = useState<readonly ViewFrame[]>([]);
   const [legalActions, setLegalActions] = useState<TAction[]>([]);
   const [activePlayer, setActivePlayer] = useState(0);
   const [playerIndex, setPlayerIndex] = useState(0);
@@ -275,6 +293,16 @@ export function useGameSession<TPlayerView = unknown, TAction = unknown, TResult
   const setSessionIdSynced = useCallback((id: string | null) => {
     sessionIdRef.current = id;
     setSessionId(id);
+  }, []);
+  /** Show a server-sent view (and log it for look-back). */
+  const showView = useCallback((view: TPlayerView) => {
+    setPlayerView(view);
+    const frames = [
+      ...viewFramesRef.current.slice(-(VIEW_FRAMES_CAP - 1)),
+      { sessionId: sessionIdRef.current, view },
+    ];
+    viewFramesRef.current = frames;
+    setViewFrames(frames);
   }, []);
 
   // Room state
@@ -384,7 +412,7 @@ export function useGameSession<TPlayerView = unknown, TAction = unknown, TResult
           case "session-created":
             setSessionIdSynced(msg.sessionId);
             setGameRoomCode(null);
-            setPlayerView(msg.playerView as TPlayerView);
+            showView(msg.playerView as TPlayerView);
             setLegalActions(msg.legalActions as TAction[]);
             // A new solo game on a socket that already played one: without
             // this the previous game's last active seat lingers and "Play
@@ -402,7 +430,7 @@ export function useGameSession<TPlayerView = unknown, TAction = unknown, TResult
           case "session-resumed":
             setSessionIdSynced(msg.sessionId);
             setGameRoomCode(null);
-            setPlayerView(msg.playerView as TPlayerView);
+            showView(msg.playerView as TPlayerView);
             setLegalActions(msg.legalActions as TAction[]);
             setActivePlayer(msg.activePlayer);
             setPlayerIndex(msg.playerIndex);
@@ -444,7 +472,7 @@ export function useGameSession<TPlayerView = unknown, TAction = unknown, TResult
               setSessionIdSynced(msg.sessionId);
               setGameRoomCode(pendingRejoinRef.current?.roomCode ?? null);
             }
-            setPlayerView(msg.playerView as TPlayerView);
+            showView(msg.playerView as TPlayerView);
             setLegalActions(msg.legalActions as TAction[]);
             setActivePlayer(msg.activePlayer);
             if (msg.playerIndex !== undefined) setPlayerIndex(msg.playerIndex);
@@ -462,7 +490,7 @@ export function useGameSession<TPlayerView = unknown, TAction = unknown, TResult
               setSessionIdSynced(msg.sessionId);
               setGameRoomCode(pendingRejoinRef.current?.roomCode ?? null);
             }
-            setPlayerView(msg.playerView as TPlayerView);
+            showView(msg.playerView as TPlayerView);
             setResult(msg.result as TResult);
             setOutcome(msg.outcome);
             setReplayId(msg.replayId ?? null);
@@ -529,7 +557,7 @@ export function useGameSession<TPlayerView = unknown, TAction = unknown, TResult
             setGameRoomCode(msg.roomCode);
             setPlayerIndex(msg.playerIndex);
             setActivePlayer(msg.activePlayer);
-            setPlayerView(msg.playerView as TPlayerView);
+            showView(msg.playerView as TPlayerView);
             setLegalActions(msg.legalActions as TAction[]);
             setResult(null);
             setOutcome(null);
@@ -792,6 +820,7 @@ export function useGameSession<TPlayerView = unknown, TAction = unknown, TResult
     resumedStart,
     sessionId,
     playerView,
+    viewFrames,
     legalActions,
     activePlayer,
     playerIndex,

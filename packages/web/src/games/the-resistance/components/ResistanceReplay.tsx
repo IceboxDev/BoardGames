@@ -37,6 +37,11 @@ export function ReplayDashboard({
       <SolverDashboard
         record={named}
         perspectives={perspectives}
+        phoneMenu={
+          onBack
+            ? [{ id: "back-to-history", label: "Back to history", group: "end", onSelect: onBack }]
+            : []
+        }
         header={
           <div className="flex items-center justify-between gap-2">
             <h1 className="text-lg font-semibold text-fg-strong">
@@ -44,7 +49,7 @@ export function ReplayDashboard({
               players
             </h1>
             {onBack && (
-              <Button size="sm" variant="secondary" onClick={onBack}>
+              <Button size="sm" variant="secondary" className="max-lg:hidden" onClick={onBack}>
                 Back
               </Button>
             )}

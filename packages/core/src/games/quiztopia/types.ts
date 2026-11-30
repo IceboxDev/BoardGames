@@ -291,9 +291,26 @@ export interface QuiztopiaResult {
   perCategory: { asked: number; correct: number }[];
 }
 
-export interface QuiztopiaReplayLog {
+/**
+ * What a step-through replay needs beyond the summary (log v2): the deal as
+ * it fell, every applied move in order, and every question card drawn (its
+ * set for the building it was drawn for) — so a replay rebuilds without the
+ * question bank, which may have changed since.
+ */
+export interface QuiztopiaRecord {
+  deal: {
+    buildings: BuildingStatus[];
+    drawPile: string[];
+    helpDeck: HelpCardState[];
+  };
+  moves: { seat: number; action: QuiztopiaAction }[];
+  draws: CurrentQuestion[];
+}
+
+export interface QuiztopiaReplayLog extends Partial<QuiztopiaRecord> {
   slug: "quiztopia";
-  formatVersion: 1;
+  /** 1 = summary only (no `deal`/`moves`/`draws`); 2 = steppable. */
+  formatVersion: 1 | 2;
   config: {
     playerCount: number;
     seats: number[];

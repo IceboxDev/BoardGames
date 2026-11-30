@@ -41,6 +41,7 @@ export default function SetupScreen({ onStart }: { onStart: (setup: CodenamesSet
         {
           id: "role",
           label: "Your seat",
+          summary: role === "spymaster" ? "Spymaster" : "Operative",
           span: "s",
           note: ROLE_NOTE[role],
           control: (

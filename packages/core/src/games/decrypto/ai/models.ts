@@ -1,3 +1,5 @@
+import type { DifficultyTier } from "../../../machines/manifest";
+
 /**
  * The selectable AI difficulty tiers for Decrypto AI seats. A seat's chosen id
  * rides as its strategy string (solo config + room slot `aiStrategy`); the
@@ -10,14 +12,13 @@
  * Mastermind's, and Mastermind became the search
  * (`server/src/games/decrypto-mastermind.ts`).
  *
- * `difficulty` matches the web setup screen's shared DifficultyTier vocabulary
- * ("Easy" | "Medium" | "Hard" | "Hard+" | "Expert").
+ * `difficulty` is the shared DifficultyTier: the model's place on the ladder.
  */
 export interface DecryptoAiModel {
   id: string;
   label: string;
   description: string;
-  difficulty: "Easy" | "Medium" | "Hard" | "Hard+" | "Expert";
+  difficulty: DifficultyTier;
 }
 
 export const DECRYPTO_AI_MODELS: readonly DecryptoAiModel[] = [
@@ -25,21 +26,21 @@ export const DECRYPTO_AI_MODELS: readonly DecryptoAiModel[] = [
     id: "decrypto-medium",
     label: "Scout",
     description: "A solid all-rounder — coherent clues and decent pattern-matching on yours.",
-    difficulty: "Medium",
+    difficulty: "Easy",
   },
   {
     id: "decrypto-hard",
     label: "Analyst",
     description:
       "Oblique clues for its team, sharp interception on yours. Thinks each clue through once.",
-    difficulty: "Hard",
+    difficulty: "Medium",
   },
   {
     id: "decrypto-expert",
     label: "Mastermind",
     description:
       "The strongest agent. Weighs a dozen clues per digit, tests them on simulated teammates and interceptors, and plays the score. Takes its time.",
-    difficulty: "Expert",
+    difficulty: "Hard",
   },
 ] as const;
 

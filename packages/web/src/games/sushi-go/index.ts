@@ -6,5 +6,6 @@ export default {
   component: lazy(() => import("./SushiGo")),
   extraMode: "companion",
   rulesUrl,
+  replayComponent: lazy(() => import("./components/GameReplay")),
   tournamentResults: () => import("./tournament-results.generated"),
 } satisfies PlayableModule;

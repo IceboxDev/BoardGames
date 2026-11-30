@@ -54,6 +54,7 @@ export default function Senso({ source }: GameComponentProps) {
       isAiThinking={flow.isAiThinking}
       playerNames={names}
       onAction={flow.sendAction}
+      lookingBack={flow.lookingBack}
     />
   );
 }

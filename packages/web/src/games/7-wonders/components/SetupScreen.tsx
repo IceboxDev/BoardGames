@@ -21,6 +21,7 @@ export default function SetupScreen({ onStart }: SetupScreenProps) {
         {
           id: "edifice",
           label: "Expansion",
+          summary: edifice ? "Edifice" : "Base game",
           span: "l",
           note: "Co-fund communal projects while building your Wonder for shared rewards — or a penalty if they fail.",
           control: (

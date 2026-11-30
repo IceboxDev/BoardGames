@@ -11,21 +11,21 @@ export const CODENAMES_AI_MODELS = [
     id: "codenames-medium",
     label: "Scout",
     description: "Fast and cheap. Safe one- and two-word clues; guesses only what it is sure of.",
-    difficulty: "Medium",
+    difficulty: "Easy",
   },
   {
     id: "codenames-hard",
     label: "Analyst",
     description:
       "Tries a clue of every size, tests its ideas on readers and gives the one that reads best — two- and three-word clues that steer clear of the assassin.",
-    difficulty: "Hard",
+    difficulty: "Medium",
   },
   {
     id: "codenames-expert",
     label: "Mastermind",
     description:
       "The strongest agent. Plays every idea out on simulated operatives before it gives one — the biggest clues a table actually finds. Takes its time.",
-    difficulty: "Expert",
+    difficulty: "Hard",
   },
 ] as const satisfies readonly StrategyInfo[];
 

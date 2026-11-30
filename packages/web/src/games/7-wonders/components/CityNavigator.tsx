@@ -3,7 +3,8 @@ import type {
   SevenWondersPlayerView,
 } from "@boardgames/core/games/7-wonders/machine";
 import { motion, useReducedMotion } from "framer-motion";
-import type { ReactNode } from "react";
+import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
+import { ClockIcon } from "../../../components/icons";
 import { Button } from "../../../components/ui";
 import { cn } from "../../../lib/cn";
 import { COLOR_HEX, TABLEAU_ORDER } from "../card-utils";
@@ -31,7 +32,16 @@ interface Props {
   onSelect: (view: ViewId, seat?: number) => void;
   /** Phone: a row of tabs instead of the left-panel list. */
   compact?: boolean;
+  /** Phone: History has no rail there — a tab at the row's end opens it. */
+  onOpenHistory?: () => void;
 }
+
+const STATUS_WORD: Record<SeatStatus, string> = {
+  picked: "card chosen",
+  choosing: "choosing a card",
+  resolving: "resolving their wonder",
+  idle: "",
+};
 
 /**
  * The left panel, spread over its full height: the age, the table views,
@@ -47,6 +57,7 @@ export default function CityNavigator({
   attention,
   onSelect,
   compact = false,
+  onOpenHistory,
 }: Props) {
   const seats = seatsFrom(myIndex, view.playerCount);
   const hasEdifice = Boolean(view.edifices);
@@ -102,62 +113,16 @@ export default function CityNavigator({
 
   if (compact) {
     return (
-      <nav
-        aria-label="Game views"
-        className="flex w-full shrink-0 items-center gap-1 overflow-x-auto"
-      >
-        <AgeTracker view={view} compact />
-        <Tab
-          label="Table"
-          nav="nav-table"
-          active={current === "table"}
-          onClick={() => onSelect("table")}
-        />
-        <Tab
-          label="Overview"
-          nav="nav-overview"
-          active={current === "overview"}
-          onClick={() => onSelect("overview")}
-        />
-        <Tab
-          label="Chains"
-          nav="nav-chains"
-          active={current === "chains"}
-          onClick={() => onSelect("chains")}
-        />
-        {hasEdifice && (
-          <Tab
-            label="Edifice"
-            nav="nav-edifice"
-            active={current === "edifice"}
-            onClick={() => onSelect("edifice")}
-          />
-        )}
-        {seats.map((seat) => {
-          const p = view.players[seat];
-          const on = current === "city" && citySeat === seat;
-          return (
-            <Button
-              key={seat}
-              variant={on ? "tinted" : "ghost"}
-              tone="accent"
-              size="xs"
-              onClick={() => onSelect("city", seat)}
-              aria-label={`${names[seat]}'s city`}
-              aria-current={on ? "page" : undefined}
-              className={cn("relative shrink-0 px-1", !on && "border border-transparent")}
-            >
-              <WonderMedallion
-                wonderId={p.wonderId}
-                side={p.side}
-                stagesBuilt={p.stagesBuilt}
-                className="h-7 w-7"
-              />
-              {seat === myIndex && attention.has("city") && !on && <AttentionDot />}
-            </Button>
-          );
-        })}
-      </nav>
+      <CompactNav
+        view={view}
+        myIndex={myIndex}
+        names={names}
+        current={current}
+        citySeat={citySeat}
+        attention={attention}
+        onSelect={onSelect}
+        onOpenHistory={onOpenHistory}
+      />
     );
   }
 
@@ -546,9 +511,158 @@ function Tab({
       onClick={onClick}
       aria-current={active ? "page" : undefined}
       aria-label={label}
-      className={cn("shrink-0", !active && "border border-transparent")}
+      className={cn("shrink-0 px-1", !active && "border border-transparent")}
     >
       <Thumb nav={nav} className="h-6 w-6" />
     </Button>
   );
+}
+
+/**
+ * The phone's navigator: one row of the age, the table views, a medallion
+ * per city and History. Each medallion carries what the desktop rail says in
+ * words — a ✓ once that seat has chosen, a breathing dot while it chooses,
+ * its points underneath — so who the table waits on is visible from any
+ * view. Your own medallion pulses while your pick waits and you look
+ * elsewhere. A row too long for the screen (big tables) fades at the edge
+ * it scrolls toward.
+ */
+function CompactNav({
+  view,
+  myIndex,
+  names,
+  current,
+  citySeat,
+  attention,
+  onSelect,
+  onOpenHistory,
+}: Omit<Props, "compact">) {
+  const seats = seatsFrom(myIndex, view.playerCount);
+  const hasEdifice = Boolean(view.edifices);
+  const ref = useRef<HTMLElement>(null);
+  const fade = useEdgeFade(ref);
+  const mask = fadeMask(fade);
+  return (
+    <nav
+      ref={ref}
+      aria-label="Game views"
+      className="scrollbar-hide flex w-full shrink-0 items-center gap-1 overflow-x-auto"
+      style={mask ? { maskImage: mask, WebkitMaskImage: mask } : undefined}
+    >
+      <AgeTracker view={view} compact />
+      <Tab
+        label="Table"
+        nav="nav-table"
+        active={current === "table"}
+        onClick={() => onSelect("table")}
+      />
+      <Tab
+        label="Overview"
+        nav="nav-overview"
+        active={current === "overview"}
+        onClick={() => onSelect("overview")}
+      />
+      <Tab
+        label="Chains"
+        nav="nav-chains"
+        active={current === "chains"}
+        onClick={() => onSelect("chains")}
+      />
+      {hasEdifice && (
+        <Tab
+          label="Edifice"
+          nav="nav-edifice"
+          active={current === "edifice"}
+          onClick={() => onSelect("edifice")}
+        />
+      )}
+      {seats.map((seat) => {
+        const p = view.players[seat];
+        const on = current === "city" && citySeat === seat;
+        const status = seatStatus(view, seat);
+        const calling = seat === myIndex && attention.has("city") && !on;
+        const word = STATUS_WORD[status];
+        return (
+          <Button
+            key={seat}
+            variant={on ? "tinted" : "ghost"}
+            tone="accent"
+            size="xs"
+            onClick={() => onSelect("city", seat)}
+            aria-label={`${names[seat]}'s city — ${p.score.total} VP${word ? `, ${word}` : ""}`}
+            aria-current={on ? "page" : undefined}
+            className={cn("relative shrink-0 px-1 pb-2", !on && "border border-transparent")}
+          >
+            <WonderMedallion
+              wonderId={p.wonderId}
+              side={p.side}
+              stagesBuilt={p.stagesBuilt}
+              className="h-7 w-7"
+            />
+            <span
+              aria-hidden
+              className="absolute bottom-0 left-1/2 -translate-x-1/2 rounded-full bg-surface-950/90 px-1 text-4xs font-bold leading-3 tabular-nums text-fg-strong ring-1 ring-black/50"
+            >
+              {p.score.total}
+            </span>
+            {calling ? (
+              <AttentionDot />
+            ) : (
+              status !== "idle" && (
+                <span
+                  aria-hidden
+                  className="absolute right-0 top-0 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-surface-950/90"
+                >
+                  <StatusDot status={status} />
+                </span>
+              )
+            )}
+          </Button>
+        );
+      })}
+      {onOpenHistory && (
+        <Button
+          variant="ghost"
+          tone="accent"
+          size="xs"
+          onClick={onOpenHistory}
+          aria-haspopup="dialog"
+          aria-label="History"
+          className="shrink-0 border border-transparent px-1.5"
+        >
+          <ClockIcon className="h-5 w-5" />
+        </Button>
+      )}
+    </nav>
+  );
+}
+
+/** Which ends of a sideways-scrolling row have more beyond them. */
+function useEdgeFade(ref: RefObject<HTMLElement | null>) {
+  const [fade, setFade] = useState({ start: false, end: false });
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => {
+      const max = el.scrollWidth - el.clientWidth;
+      const next = { start: el.scrollLeft > 1, end: el.scrollLeft < max - 1 };
+      setFade((f) => (f.start === next.start && f.end === next.end ? f : next));
+    };
+    measure();
+    el.addEventListener("scroll", measure, { passive: true });
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    ro?.observe(el);
+    return () => {
+      el.removeEventListener("scroll", measure);
+      ro?.disconnect();
+    };
+  }, [ref]);
+  return fade;
+}
+
+function fadeMask({ start, end }: { start: boolean; end: boolean }): string | undefined {
+  if (!start && !end) return undefined;
+  return `linear-gradient(90deg, ${start ? "transparent, black 1.5rem" : "black"}, ${
+    end ? "black calc(100% - 1.5rem), transparent" : "black"
+  })`;
 }

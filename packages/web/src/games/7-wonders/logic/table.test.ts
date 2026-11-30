@@ -18,6 +18,8 @@ const ctx = (gameState: GameState) => ({
   strategies: [],
   humanPlayers: [0],
   pendingAiSelections: null,
+  moves: [],
+  sideMode: "A" as const,
 });
 
 /** A fresh table with these shield counts (Stockades stand in for shields). */

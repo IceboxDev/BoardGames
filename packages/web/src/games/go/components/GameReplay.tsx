@@ -37,23 +37,43 @@ export default function GameReplay({ game, onBack }: ReplayProps) {
   const log = parsed.data;
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 p-2">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center justify-center gap-2 lg:justify-between">
         {onBack ? (
-          <Button size="sm" variant="ghost" onClick={onBack}>
+          <Button size="sm" variant="ghost" onClick={onBack} className="hidden lg:inline-flex">
             ← Back
           </Button>
         ) : (
-          <span />
+          <span className="hidden lg:block" />
         )}
         <span className="text-sm text-fg-secondary">
           {log.size}×{log.size} · komi {log.komi}
           {log.handicap > 0 && ` · ${log.handicap} stones`} · {log.end.result}
         </span>
-        <Button size="sm" variant="secondary" onClick={() => downloadSgf(log, ["Black", "White"])}>
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={() => downloadSgf(log, ["Black", "White"])}
+          className="hidden lg:inline-flex"
+        >
           Download SGF
         </Button>
       </div>
-      <ReviewBoard game={reviewGame} review={review.data} reviewLoading={review.isLoading} />
+      <ReviewBoard
+        game={reviewGame}
+        review={review.data}
+        reviewLoading={review.isLoading}
+        menu={[
+          ...(onBack
+            ? [{ id: "back", label: "Back to history", group: "end" as const, onSelect: onBack }]
+            : []),
+          {
+            id: "sgf",
+            label: "Download SGF",
+            group: "export",
+            onSelect: () => downloadSgf(log, ["Black", "White"]),
+          },
+        ]}
+      />
     </div>
   );
 }

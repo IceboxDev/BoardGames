@@ -19,6 +19,7 @@ import {
 } from "@boardgames/core/games/chess/trainer/tree";
 import type { LichessLink } from "@boardgames/core/protocol";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { indexNav, NO_MOVE_NAV } from "../../../../components/game-layout";
 import GameScreen from "../../../../components/game-layout/GameScreen";
 import { Button, SegmentedControl } from "../../../../components/ui";
 import { cn } from "../../../../lib/cn";
@@ -45,6 +46,7 @@ import { KIND_OF } from "./markers";
 import { lineValue, START, walkLine } from "./model";
 import { TrainerHome } from "./TrainerHome";
 import { useBoardKeys } from "./useBoardKeys";
+import { useBoardToolItems } from "./useBoardToolItems";
 import { useFarmQueue } from "./useFarmQueue";
 import { useFolderGames } from "./useFolderGames";
 import { useFolderLearning } from "./useFolderLearning";
@@ -274,6 +276,7 @@ export function BoardScreen({ builds, link, token, importer, notice }: Props) {
 
   const flip = useCallback(() => setOrientation((o) => (o === "w" ? "b" : "w")), []);
   useBoardKeys(pos.view === "board", pos.step, flip);
+  const boardItems = useBoardToolItems(pos.ply, flip);
 
   const viewSwitch = (
     <div className="flex h-10 shrink-0 items-center justify-between gap-3">
@@ -326,7 +329,10 @@ export function BoardScreen({ builds, link, token, importer, notice }: Props) {
         // On the map and home the folder panel has the drill; the board's rail doesn't.
         pos.view === "board" && (
           <div className="flex items-center gap-2">
-            <BoardTools ply={pos.ply} length={pos.line.length} onGoTo={pos.goTo} onFlip={flip} />
+            {/* On a phone the bar's ‹ › and ☰ menu carry these. */}
+            <div className="hidden lg:flex">
+              <BoardTools ply={pos.ply} length={pos.line.length} onGoTo={pos.goTo} onFlip={flip} />
+            </div>
             {scopeId && (
               <Button
                 variant="primary"
@@ -459,6 +465,8 @@ export function BoardScreen({ builds, link, token, importer, notice }: Props) {
       sidebarTitle={pos.view === "board" ? "Analysis" : pos.view === "drill" ? "Session" : "Folder"}
       sidebarWidth="explorer"
       sidebar={sidebar}
+      nav={pos.view === "board" ? indexNav(pos.ply, pos.line.length, pos.goTo) : NO_MOVE_NAV}
+      menu={pos.view === "board" ? boardItems : []}
     >
       {viewSwitch}
       {/* One container in every view: the board measures it once, when it first mounts. */}

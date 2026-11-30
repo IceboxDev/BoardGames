@@ -11,6 +11,8 @@ interface TimelineProps {
   /** Events applied so far. */
   at: number;
   onSeek: (count: number) => void;
+  /** The phone bar steps through the events, so the buttons go below `lg`. */
+  barOnPhone?: boolean;
 }
 
 function describe(event: SolverEvent, playerCount: number, name: SeatNamer): string {
@@ -30,13 +32,21 @@ function describe(event: SolverEvent, playerCount: number, name: SeatNamer): str
 }
 
 /** The game as a list of events; clicking one scrubs the whole dashboard there. */
-export function Timeline({ events, playerCount, name, at, onSeek }: TimelineProps) {
+export function Timeline({
+  events,
+  playerCount,
+  name,
+  at,
+  onSeek,
+  barOnPhone = false,
+}: TimelineProps) {
   const rounds = new Map<number, SolverEvent[]>();
   for (const e of events) rounds.set(e.round, [...(rounds.get(e.round) ?? []), e]);
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-center gap-2">
+      {/* Phones with the phone bar: ‹ › are the bar's. */}
+      <div className={cn("flex items-center gap-2", barOnPhone && "max-lg:hidden")}>
         <Button size="xs" variant="secondary" onClick={() => onSeek(0)} disabled={at === 0}>
           Start
         </Button>

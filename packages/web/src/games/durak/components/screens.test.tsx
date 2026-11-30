@@ -1,9 +1,14 @@
 import { rookieAction } from "@boardgames/core/games/durak/ai/heuristics";
-import { applyActionPure, createInitialState } from "@boardgames/core/games/durak/game-engine";
+import {
+  applyAction,
+  applyActionPure,
+  createInitialState,
+  DEFAULT_CONFIG,
+} from "@boardgames/core/games/durak/game-engine";
 import { buildPlayerView } from "@boardgames/core/games/durak/player-view";
-import type { DurakReplay } from "@boardgames/core/games/durak/replay";
-import { getActivePlayer, getLegalActions } from "@boardgames/core/games/durak/rules";
-import type { Action, DurakConfig, GameState } from "@boardgames/core/games/durak/types";
+import type { DurakReplay, ReplayMove } from "@boardgames/core/games/durak/replay";
+import { getLegalActions, simActor } from "@boardgames/core/games/durak/rules";
+import type { DurakConfig, GameState } from "@boardgames/core/games/durak/types";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MotionConfig } from "framer-motion";
 import type { ReactNode } from "react";
@@ -12,17 +17,18 @@ import GameBoard from "./GameBoard";
 import GameOverScreen from "./GameOverScreen";
 import GameReplay from "./GameReplay";
 
-const CONFIG: DurakConfig = { variant: "perevodnoy", throwIn: "all", firstBoutFive: true };
+const CONFIG: DurakConfig = { ...DEFAULT_CONFIG, variant: "perevodnoy" };
 const still = (ui: ReactNode) => render(<MotionConfig reducedMotion="always">{ui}</MotionConfig>);
 
 /** A whole 3-player game, Rookie at every seat, with its moves. */
-function playedGame(): { final: GameState; moves: Action[] } {
+function playedGame(): { final: GameState; moves: ReplayMove[] } {
   let state = createInitialState(3, [null, "heuristic-v1", "heuristic-v1"], 21, CONFIG);
-  const moves: Action[] = [];
+  const moves: ReplayMove[] = [];
   while (state.phase !== "game-over") {
-    const action = rookieAction(state, getActivePlayer(state));
-    moves.push(action);
-    state = applyActionPure(state, action);
+    const seat = simActor(state);
+    const action = rookieAction(state, seat);
+    moves.push({ seat, action });
+    state = applyActionPure(state, action, seat);
   }
   return { final: state, moves };
 }
@@ -38,12 +44,40 @@ describe("Durak screens", () => {
         legalActions={getLegalActions(state)}
         names={["You", "Card Counter (AI)"].map((n, i) => (i === me ? "You" : n))}
         images={[null, null]}
-        isAiThinking={false}
         onAction={onAction}
       />,
     );
     expect(screen.getByText(/Your lead against/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Attack/ })).toBeNull();
+  });
+
+  it("lets a thrower throw in while the defender is still beating, in a race", () => {
+    const state = createInitialState(3, ["counter", "counter", null], 9, {
+      ...CONFIG,
+      throwInOpens: "any-time",
+      throwOrder: "fastest",
+    });
+    const lead = state.attackerIndex;
+    const me = [0, 1, 2].find((s) => s !== lead && s !== state.defenderIndex) ?? 2;
+    // Give the viewer a card of the lead's rank so a throw-in fits.
+    const card = state.players[lead].hand[0];
+    const twin = state.drawPile.find((c) => c.rank === card.rank);
+    if (twin) {
+      state.drawPile = state.drawPile.filter((c) => c.id !== twin.id);
+      state.players[me].hand.push(twin);
+    }
+    applyAction(state, { type: "attack", cardIds: [card.id] }, lead);
+    still(
+      <GameBoard
+        view={buildPlayerView(state, me)}
+        legalActions={getLegalActions(state, me)}
+        names={["A", "B", "C"].map((n, i) => (i === me ? "You" : n))}
+        images={[null, null, null]}
+        onAction={vi.fn()}
+      />,
+    );
+    expect(screen.getByText(/to beat · throw in/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Done" })).toBeTruthy();
   });
 
   it("the game-over screen names the durak and shows the finishing order", () => {
@@ -60,7 +94,7 @@ describe("Durak screens", () => {
   it("the replay re-simulates the record and steps through it", () => {
     const { final, moves } = playedGame();
     const replay: DurakReplay = {
-      formatVersion: 2,
+      formatVersion: 3,
       seed: 21,
       config: CONFIG,
       strategies: [null, "heuristic-v1", "heuristic-v1"],

@@ -1,4 +1,5 @@
-import type { CardId, Payment } from "@boardgames/core/games/7-wonders/types";
+import type { Purchases } from "@boardgames/core/games/7-wonders/payment";
+import type { CardId, Payment, ResourceType } from "@boardgames/core/games/7-wonders/types";
 import { cardIdName } from "@boardgames/core/games/7-wonders/types";
 import { Button } from "../../../components/ui";
 import { paymentTotal } from "../logic/affordability";
@@ -15,6 +16,8 @@ interface PaymentModalProps {
   options: Payment[];
   leftName: string;
   rightName: string;
+  /** What each option buys from each side, aligned with `options` (public). */
+  bought?: readonly (Purchases | null)[];
   onPick: (payment: Payment) => void;
   onClose: () => void;
 }
@@ -22,7 +25,8 @@ interface PaymentModalProps {
 /**
  * Shown when a build has more than one way to pay: a chain or Olympia's free
  * build against coins, or the same goods bought from different neighbours.
- * One row per way, the coins going left and right drawn on either side.
+ * One row per way: each neighbour paid on a line of its own — who, the
+ * goods bought from them, the coins — and the total at the end.
  */
 export default function PaymentModal({
   cardId,
@@ -30,6 +34,7 @@ export default function PaymentModal({
   options,
   leftName,
   rightName,
+  bought,
   onPick,
   onClose,
 }: PaymentModalProps) {
@@ -46,7 +51,7 @@ export default function PaymentModal({
       }
     >
       <div className="flex gap-4">
-        <div className="w-24 shrink-0">
+        <div className="w-16 shrink-0 sm:w-24">
           <CardArt cardId={cardId} variant="stack" />
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-2">
@@ -59,9 +64,14 @@ export default function PaymentModal({
               block
               autoFocus={i === 0}
               onClick={() => onPick(payment)}
-              className="justify-between"
+              className="h-auto justify-between py-2"
             >
-              <PaymentRow payment={payment} leftName={leftName} rightName={rightName} />
+              <PaymentRow
+                payment={payment}
+                leftName={leftName}
+                rightName={rightName}
+                bought={bought?.[i] ?? null}
+              />
             </Button>
           ))}
         </div>
@@ -78,10 +88,12 @@ function PaymentRow({
   payment,
   leftName,
   rightName,
+  bought,
 }: {
   payment: Payment;
   leftName: string;
   rightName: string;
+  bought: Purchases | null;
 }) {
   if (payment.kind === "chain") {
     return (
@@ -102,17 +114,54 @@ function PaymentRow({
   const total = paymentTotal(payment);
   if (total === 0) return <span>Free</span>;
   return (
-    <span className="flex w-full items-center gap-2 text-sm">
-      <Coins n={payment.left} />
-      <span className="min-w-0 flex-1 truncate text-left text-xs text-fg-secondary">
-        {payment.left > 0 ? `◂ ${leftName}` : ""}
-        {payment.left > 0 && payment.right > 0 ? " · " : ""}
-        {payment.right > 0 ? `${rightName} ▸` : ""}
+    <span className="flex w-full items-center gap-3 text-sm">
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
+        {payment.left > 0 && (
+          <SideLine side="left" name={leftName} goods={bought?.left} coins={payment.left} />
+        )}
+        {payment.right > 0 && (
+          <SideLine side="right" name={rightName} goods={bought?.right} coins={payment.right} />
+        )}
       </span>
-      <Coins n={payment.right} />
-      <span className="ml-2 flex items-center gap-0.5 font-bold tabular-nums">
+      <span className="flex shrink-0 items-center gap-0.5 font-bold tabular-nums">
         −{total}
         <SevenIcon name="coin" className="h-4 w-4" />
+      </span>
+    </span>
+  );
+}
+
+/** One neighbour paid: which side and who, what is bought from them, and for how much. */
+function SideLine({
+  side,
+  name,
+  goods,
+  coins,
+}: {
+  side: "left" | "right";
+  name: string;
+  goods?: readonly ResourceType[];
+  coins: number;
+}) {
+  return (
+    <span className="flex min-w-0 items-center gap-1.5 text-xs">
+      <span className="sr-only">
+        {`${coins} to ${name}, your ${side} neighbour${goods?.length ? `, for ${goods.join(", ")}` : ""}:`}
+      </span>
+      <span aria-hidden className="shrink-0 text-accent-300">
+        {side === "left" ? "◂" : "▸"}
+      </span>
+      <span className="min-w-0 truncate text-left text-fg-primary">{name}</span>
+      {goods && goods.length > 0 && (
+        <span className="flex shrink-0 items-center gap-0.5">
+          {goods.map((r, k) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: repeated goods are interchangeable
+            <SevenIcon key={k} name={r} className="h-4 w-4" />
+          ))}
+        </span>
+      )}
+      <span className="ml-auto shrink-0">
+        <Coins n={coins} />
       </span>
     </span>
   );

@@ -13,7 +13,7 @@ import type {
 } from "@boardgames/core/games/lost-cities/types";
 import { EXPEDITION_COLORS } from "@boardgames/core/games/lost-cities/types";
 import { useMemo } from "react";
-import { ReplayControls, useReplayPlayback } from "../../../components/replay";
+import { ReplayControls, ReplayDock, useReplayPlayback } from "../../../components/replay";
 import useDocumentTitle from "../../../hooks/useDocumentTitle";
 import type { BoardState } from "./GameBoard";
 import GameBoard from "./GameBoard";
@@ -40,6 +40,7 @@ function discardPilesFromArrays(piles: Card[][]): DiscardPiles {
 
 interface GameReplayProps {
   game: LostCitiesReplayLog;
+  onBack?: () => void;
 }
 
 function formatPlayActionLabel(a: MCTSActionStats): string {
@@ -130,7 +131,7 @@ function MCTSDecisionPanel({
   );
 }
 
-export default function GameReplay({ game }: GameReplayProps) {
+export default function GameReplay({ game, onBack }: GameReplayProps) {
   const steps = useMemo(() => getReplaySteps(game), [game]);
   const replayStates = useMemo(() => steps.map(stepToReplayState), [steps]);
   const playback = useReplayPlayback(steps.length);
@@ -240,6 +241,14 @@ export default function GameReplay({ game }: GameReplayProps) {
       </div>
 
       <ReplayControls playback={playback} description={rs.lastActionDescription} />
+      <ReplayDock
+        playback={playback}
+        menu={
+          onBack
+            ? [{ id: "back-to-history", label: "Back to history", group: "end", onSelect: onBack }]
+            : []
+        }
+      />
     </div>
   );
 }

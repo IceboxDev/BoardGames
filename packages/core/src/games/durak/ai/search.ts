@@ -1,6 +1,6 @@
 import { shuffleInPlace } from "../../../lib/rng";
 import { applyUnchecked, cloneState } from "../game-engine";
-import { canBeat, checkAction, getActivePlayer, throwableCards, transferRoom } from "../rules";
+import { canBeat, checkAction, roleOf, simActor, throwableCards, transferRoom } from "../rules";
 import type { Action, Card, GameState } from "../types";
 import { cardValue, cheapestCover, counterAction } from "./heuristics";
 import { seatKnowledge } from "./knowledge";
@@ -37,8 +37,8 @@ export function candidateActions(state: GameState, seat: number): Action[] {
   };
   add(counterAction(state, seat));
 
-  switch (state.phase) {
-    case "attack": {
+  switch (roleOf(state, seat)) {
+    case "lead": {
       const byRank = new Map<number, Card[]>();
       for (const c of hand) byRank.set(c.rank, [...(byRank.get(c.rank) ?? []), c]);
       for (const cards of byRank.values()) {
@@ -79,8 +79,7 @@ export function candidateActions(state: GameState, seat: number): Action[] {
       }
       break;
     }
-    case "throw":
-    case "pile-on": {
+    case "throw": {
       add({ type: "pass" });
       const cards = throwableCards(state, seat).sort(
         (a, b) => cardValue(a, trump) - cardValue(b, trump),
@@ -118,7 +117,8 @@ export function sampleWorld(state: GameState, seat: number, rng: () => number): 
 /** 1 = not the durak, 0 = the durak, ½ = a draw. */
 function playout(world: GameState, seat: number, maxSteps: number): number {
   for (let step = 0; world.phase !== "game-over" && step < maxSteps; step++) {
-    const actor = getActivePlayer(world);
+    const actor = simActor(world);
+    if (actor < 0) break;
     applyUnchecked(world, actor, counterAction(world, actor, { fast: true }));
   }
   if (world.phase !== "game-over") {

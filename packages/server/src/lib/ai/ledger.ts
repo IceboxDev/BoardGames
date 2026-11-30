@@ -54,6 +54,8 @@ export interface AiCallRecord {
   attempts: number;
   /** An agent run's steps share one run id (agent.ts); single calls have none. */
   runId?: string;
+  /** What the call was for, as its caller tagged it (a game's seed, decision key, seat…). */
+  meta?: Record<string, string | number>;
   system: string | null;
   user: string;
   output: unknown;
@@ -140,7 +142,13 @@ export function recordAiCall(record: AiCallRecord): void {
     const tokens =
       u.inputTokens === null ? "" : ` · ${u.inputTokens}${cached}→${u.outputTokens ?? "?"} tok`;
     console.log(
-      `[ai] ${record.label} · ${u.resolvedModel ?? record.model}${tokens} · ${money(u.costUsd, u.costSource)} · ${(record.ms / 1000).toFixed(1)}s${record.ok ? "" : " · FAILED"} · ${record.id} · ${record.feature} total ${money(t.costUsd)}`,
+      `[ai] ${record.label} · ${u.resolvedModel ?? record.model}${tokens} · ${money(u.costUsd, u.costSource)} · ${(record.ms / 1000).toFixed(1)}s${record.ok ? "" : " · FAILED"} · ${record.id}${
+        record.meta
+          ? ` · ${Object.entries(record.meta)
+              .map(([k, v]) => `${k}=${v}`)
+              .join(" ")}`
+          : ""
+      } · ${record.feature} total ${money(t.costUsd)}`,
     );
   }
   void writeTrace(record);

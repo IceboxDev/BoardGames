@@ -8,16 +8,11 @@ import { ALL_STRATEGIES, createStrategy, type StrategyFn, type StrategyId } from
 import { applyRevealAndRotate, applySelection, createInitialState } from "./game-engine";
 import { sushiGoManifest } from "./manifest";
 import { sushiGoOutcome } from "./outcome";
+import { buildSushiGoPlayerView, type SushiGoPlayerView } from "./player-view";
 import { getActivePlayer, getLegalActions } from "./rules";
-import type {
-  ActionLogEntry,
-  Card,
-  GamePhase,
-  GameState,
-  RevealedCards,
-  Selection,
-  SushiGoAction,
-} from "./types";
+import type { GameState, Selection, SushiGoAction } from "./types";
+
+export type { SushiGoPlayerView } from "./player-view";
 
 // ---------------------------------------------------------------------------
 // Context & events
@@ -47,35 +42,6 @@ export type SushiGoEvent =
     }
   | { type: "PLAYER_ACTION"; playerIndex: number; action: SushiGoAction }
   | { type: "RESET" };
-
-// ---------------------------------------------------------------------------
-// Player view (hidden info stripped)
-// ---------------------------------------------------------------------------
-
-export interface SushiGoPlayerView {
-  phase: GamePhase;
-  round: number;
-  turn: number;
-  playerCount: number;
-  hand: Card[];
-  hasSelected: boolean;
-  strategyId?: string;
-  players: {
-    index: number;
-    handCount: number;
-    hand?: Card[];
-    hasSelected: boolean;
-    tableau: Card[];
-    wasabiBoostedNigiriIds: number[];
-    unusedWasabi: number;
-    puddings: number;
-  }[];
-  lastRevealed: RevealedCards[];
-  roundScores: number[][];
-  totalScores: number[];
-  actionLog: ActionLogEntry[];
-  nashAnalysis: NashAnalysis | null;
-}
 
 export interface SushiGoResult {
   totalScores: number[];
@@ -364,33 +330,10 @@ export const sushiGoMachine = setup({
 // ---------------------------------------------------------------------------
 
 function buildPlayerView(ctx: SushiGoContext, player: number): SushiGoPlayerView {
-  const gs = ctx.gameState;
-  // In 2-player games from turn 2+, both hands are known (perfect info after first swap)
-  const showAllHands = gs.playerCount === 2 && gs.turn >= 2;
-  return {
-    phase: gs.phase,
-    round: gs.round,
-    turn: gs.turn,
-    playerCount: gs.playerCount,
-    hand: gs.players[player]?.hand ?? [],
-    hasSelected: gs.selections[player] !== null,
+  return buildSushiGoPlayerView(ctx.gameState, player, {
     strategyId: ctx.strategyId,
-    players: gs.players.map((p, i) => ({
-      index: i,
-      handCount: p.hand.length,
-      hand: showAllHands || i === player ? p.hand : undefined,
-      hasSelected: gs.selections[i] !== null,
-      tableau: p.tableau,
-      wasabiBoostedNigiriIds: p.wasabiBoostedNigiriIds,
-      unusedWasabi: p.unusedWasabi,
-      puddings: p.puddings,
-    })),
-    lastRevealed: gs.lastRevealed,
-    roundScores: gs.roundScores,
-    totalScores: gs.totalScores,
-    actionLog: gs.actionLog,
     nashAnalysis: ctx.nashAnalysis,
-  };
+  });
 }
 
 // ---------------------------------------------------------------------------

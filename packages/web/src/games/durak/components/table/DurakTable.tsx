@@ -16,10 +16,11 @@ import {
 import { cn } from "../../../../lib/cn";
 import { CHALK, CHALK_SOFT, ROLE_COLORS, SLOT_STROKE, SLOT_STROKE_CLOSED } from "../../colors";
 import { cardSpoken } from "../../logic/cards";
-import { activeSeat, seatRole } from "../../logic/roles";
+import { seatRole } from "../../logic/roles";
 import { boutLine, statusLine } from "../../logic/status";
 import { CardFace } from "../Card";
 import {
+  boutLayout,
   DURAK_LAYOUTS,
   type DurakTableLayout,
   seatPlates,
@@ -34,7 +35,6 @@ interface Props {
   /** Short seat names, "You" for the viewer. */
   labels: readonly string[];
   images: readonly (string | null)[];
-  isAiThinking: boolean;
   /** Open attack cards the selected card beats — clickable. */
   targets?: readonly number[];
   onTarget?: (attackIndex: number) => void;
@@ -44,6 +44,8 @@ interface Props {
   fit?: "box" | "width";
   orientation?: TableOrientation;
   className?: string;
+  /** Looking back at an earlier position: cards jump into place, nothing flies or sweeps. */
+  still?: boolean;
 }
 
 interface Placed {
@@ -65,7 +67,6 @@ export default function DurakTable({
   view,
   labels,
   images,
-  isAiThinking,
   targets = [],
   onTarget,
   transferTo = null,
@@ -73,13 +74,19 @@ export default function DurakTable({
   fit = "box",
   orientation,
   className,
+  still = false,
 }: Props) {
   const layout = DURAK_LAYOUTS[useTableOrientation(orientation)];
-  const reduce = useTableReducedMotion();
+  const reducedMotion = useTableReducedMotion();
+  const reduce = reducedMotion || still;
   const n = view.players.length;
   const plates = useMemo(() => seatPlates(layout, n), [layout, n]);
   const plateOf = (seat: number) => plates[relativeSeat(seat, view.me, n)] ?? layout.centre;
-  const active = activeSeat(view);
+  // A bout past six cards (the defender's-hand limit) gets smaller slots, fixed for the bout.
+  const bout = useMemo(
+    () => boutLayout(layout, Math.max(view.boutLimit, view.table.length)),
+    [layout, view.boutLimit, view.table.length],
+  );
   const outPlace = (seat: number) => {
     const i = view.outOrder.indexOf(seat);
     return i === -1 ? null : i + 1;
@@ -98,7 +105,8 @@ export default function DurakTable({
     view.table.length === 0 && view.lastBout?.taken
       ? plateOf(view.lastBout.defender)
       : layout.beaten;
-  const transferSlot = transferTo !== null && view.table.length < 6 ? view.table.length : null;
+  const transferSlot =
+    transferTo !== null && view.table.length < bout.slots.length ? view.table.length : null;
 
   return (
     <div className={cn("flex min-h-0 flex-col", fit === "box" && "flex-1", className)}>
@@ -147,11 +155,11 @@ export default function DurakTable({
         <Stock layout={layout} count={view.drawPileCount} trump={view.trumpCard} />
         <BeatenPile layout={layout} count={view.discardPile.length} />
 
-        {layout.slots.map((at, i) => (
+        {bout.slots.map((at, i) => (
           <SlotOutline
-            // biome-ignore lint/suspicious/noArrayIndexKey: the six slots are fixed places
+            // biome-ignore lint/suspicious/noArrayIndexKey: the slots are fixed places
             key={i}
-            layout={layout}
+            layout={bout}
             at={at}
             open={i < view.boutLimit || i < view.table.length}
             transfer={i === transferSlot ? transferTo : null}
@@ -163,7 +171,7 @@ export default function DurakTable({
           {placed.map((p) => (
             <TableCard
               key={p.card.id}
-              layout={layout}
+              layout={bout}
               placed={p}
               reduce={reduce}
               exitTo={exitTo}
@@ -186,8 +194,11 @@ export default function DurakTable({
             role={seatRole(view, p.index)}
             outPlace={outPlace(p.index)}
             isMe={p.index === view.me}
-            isActive={p.index === active}
-            isThinking={isAiThinking && p.index === active && p.type === "ai"}
+            isActive={view.actors.includes(p.index)}
+            // Several AIs may be weighing a move at once (a race to throw in).
+            isThinking={
+              p.type === "ai" && view.phase !== "game-over" && view.actors.includes(p.index)
+            }
             reduce={reduce}
           />
         ))}

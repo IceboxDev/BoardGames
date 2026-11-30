@@ -11,4 +11,5 @@ export default {
   // `<MatchHistory>` only knows about server-stored matches; trainer
   // runs live in localStorage and need their own table.
   matchHistoryComponent: lazy(() => import("./components/SetMatchHistory")),
+  replayComponent: lazy(() => import("./components/GameReplay")),
 } satisfies PlayableModule;

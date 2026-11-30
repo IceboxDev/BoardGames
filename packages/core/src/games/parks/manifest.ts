@@ -16,7 +16,7 @@ export const parksManifest = defineManifest({
       id: "greedy",
       label: AI_STRATEGY_LABELS.greedy,
       description: AI_STRATEGY_DESCRIPTIONS.greedy,
-      difficulty: "Medium",
+      difficulty: "Hard",
     },
   ],
   defaultStrategy: "greedy",

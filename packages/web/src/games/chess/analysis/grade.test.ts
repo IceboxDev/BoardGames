@@ -47,11 +47,22 @@ describe("analysis grading", () => {
     expect(review.accuracy.b).toBeLessThan(20);
   });
 
+  it("grades a mating move best, whichever mate the engine had in mind", () => {
+    const moves = [{ uci: "g1g2", by: "w" as const }];
+    const evals = [
+      { score: { mate: 1 }, best: "a1a8", pv: [], depth: 14 },
+      { score: { cp: 10_000 }, best: null, pv: [], depth: 0 },
+    ];
+    expect(reviewGame(moves, evals).grades).toEqual(["best"]);
+  });
+
   it("formats scores as players write them", () => {
     expect(formatScore({ cp: 134 })).toBe("+1.3");
     expect(formatScore({ cp: -40 })).toBe("−0.4");
     expect(formatScore({ cp: 2 })).toBe("0.0");
     expect(formatScore({ mate: 3 })).toBe("#3");
     expect(formatScore({ mate: -2 })).toBe("#−2");
+    expect(formatScore({ cp: 10_000 })).toBe("Mate");
+    expect(formatScore({ cp: -10_000 })).toBe("Mate");
   });
 });

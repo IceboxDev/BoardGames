@@ -6,7 +6,7 @@ import { type DifficultyTier, rungColor } from "./ladder";
 //
 // The briefing's main choice — the AI level, or a co-op game's difficulty —
 // as one row of equal cards, however many there are (the row divides the
-// width evenly; a phone stacks them). Each card: a small file line, the
+// width evenly; a phone shows them as small tiles, three to a row). Each card: a small file line, the
 // name, a description clamped to three lines (the height is reserved, so
 // every card in the row is the same size whichever is chosen), and a tier
 // line in the tier's colour. The chosen card carries a corner stamp.
@@ -44,12 +44,15 @@ export function SetupChoiceCards({
   kind = "level",
 }: SetupChoiceCardsProps) {
   const dense = choices.length > 4;
-  const style = { "--setup-cols": choices.length } as CSSProperties;
+  const style = {
+    "--setup-cols": choices.length,
+    "--setup-cols-phone": Math.min(choices.length, 3),
+  } as CSSProperties;
   return (
     <fieldset
       aria-label={label}
       style={style}
-      className="m-0 grid min-w-0 grid-cols-1 gap-2 border-0 p-0 sm:grid-cols-[repeat(var(--setup-cols),minmax(0,1fr))] sm:gap-3"
+      className="m-0 grid min-w-0 grid-cols-[repeat(var(--setup-cols-phone),minmax(0,1fr))] gap-2 border-0 p-0 sm:grid-cols-[repeat(var(--setup-cols),minmax(0,1fr))] sm:gap-3"
     >
       {choices.map((choice, index) => {
         const selected = choice.id === value;

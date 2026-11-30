@@ -432,12 +432,20 @@ export default function AdminPage() {
         {tab === "site" && <SiteHibernationCard />}
         {tab === "reports" && (
           <div className="flex flex-col gap-3">
-            <Link
-              to="/admin/quiz-desk"
-              className="self-end text-sm font-medium text-accent-300 transition-colors hover:text-accent-200"
-            >
-              Quiz desk: grades, backlog, retired, provenance →
-            </Link>
+            <div className="flex flex-wrap justify-end gap-x-5 gap-y-1">
+              <Link
+                to="/admin/quiz-capture"
+                className="text-sm font-medium text-accent-300 transition-colors hover:text-accent-200"
+              >
+                Quiz capture: listen at a pub quiz →
+              </Link>
+              <Link
+                to="/admin/quiz-desk"
+                className="text-sm font-medium text-accent-300 transition-colors hover:text-accent-200"
+              >
+                Quiz desk: grades, backlog, retired, provenance →
+              </Link>
+            </div>
             <QuizReportsCard />
           </div>
         )}

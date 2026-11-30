@@ -42,7 +42,7 @@ const STRATEGY_TIERS = {
   blocker: "Easy",
   lookahead: "Medium",
   deep: "Hard",
-  perfect: "Expert",
+  perfect: "Hard",
 } as const satisfies Record<AIStrategyId, DifficultyTier>;
 
 const OFFERED = AI_STRATEGY_IDS.filter((id) => id !== "deep");
@@ -57,7 +57,7 @@ export const connect4Manifest = defineManifest({
     description: AI_STRATEGY_DESCRIPTIONS[id],
     difficulty: STRATEGY_TIERS[id],
   })),
-  defaultStrategy: "blocker",
+  defaultStrategy: "lookahead",
   /** Off the ladder since 2026-11-26 (Oracle still plays it where it can't solve); old games still name it. */
   retiredStrategies: [{ id: "deep", label: AI_STRATEGY_LABELS.deep }],
   config: Connect4ConfigSchema,

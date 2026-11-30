@@ -1,4 +1,3 @@
-import { BOT_STRATEGY } from "@boardgames/core/games/blood-on-the-clocktower/manifest";
 import type {
   OnlineAction,
   PlayerAction,
@@ -8,19 +7,19 @@ import type { SeatRequest } from "@boardgames/core/machines/seats";
 import { useMemo } from "react";
 import { BoardFallback } from "../../../components/RouteFallback";
 import { ErrorAlert } from "../../../components/ui";
-import type { GameSource } from "../../../hooks/useGameShell";
+import { type GameSource, useOptionalGameShell } from "../../../hooks/useGameShell";
 import { type SoloStart, useSessionFlow } from "../../../hooks/useSessionFlow";
 import { BotsSetup, type BotsSetupChoice } from "./BotsSetup";
 import { type BotcOnlineApi, BotcOnlineContext, type StAction, stamp } from "./context";
 import { PlayerScreen } from "./player/PlayerScreen";
 import { StorytellerScreen } from "./storyteller/StorytellerScreen";
 
-/** Singleplayer: you in your chosen seat, a stand-in bot in every other. */
+/** Singleplayer: you in your chosen seat, an AI bot (of the chosen level) in every other. */
 function toSoloStart(choice: BotsSetupChoice): SoloStart {
   const seats = Array.from(
     { length: choice.players + 1 },
     (_, i): SeatRequest =>
-      i === choice.seat ? { kind: "human" } : { kind: "ai", strategy: BOT_STRATEGY },
+      i === choice.seat ? { kind: "human" } : { kind: "ai", strategy: choice.tier },
   );
   return { seats, config: choice.config };
 }
@@ -35,6 +34,7 @@ export default function OnlineClocktower({ source = "mp" }: { source?: GameSourc
   const flow = useSessionFlow<unknown, OnlineAction, unknown, BotsSetupChoice>(source, {
     toSoloStart,
   });
+  const review = useOptionalGameShell()?.replay !== undefined;
   const parsed = useMemo(
     () => (flow.view === null ? null : BotcViewSchema.safeParse(flow.view)),
     [flow.view],
@@ -51,8 +51,9 @@ export default function OnlineClocktower({ source = "mp" }: { source?: GameSourc
       },
       error: flow.error,
       endActions: flow.endActions,
+      review,
     };
-  }, [parsed, flow.sendAction, flow.error, flow.endActions]);
+  }, [parsed, flow.sendAction, flow.error, flow.endActions, review]);
 
   if (flow.phase === "setup") return <BotsSetup onStart={flow.start} error={flow.error} />;
   if (parsed && !parsed.success) {

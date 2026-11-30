@@ -5,18 +5,10 @@ export type HandMode = "lead" | "throw" | "pile-on" | "defend" | "wait";
 
 export function handMode(view: DurakPlayerView, legal: readonly Action[]): HandMode {
   if (legal.length === 0) return "wait";
-  switch (view.phase) {
-    case "attack":
-      return "lead";
-    case "defend":
-      return "defend";
-    case "throw":
-      return "throw";
-    case "pile-on":
-      return "pile-on";
-    default:
-      return "wait";
-  }
+  if (legal.some((a) => a.type === "take")) return "defend";
+  if (view.phase === "attack") return "lead";
+  // A thrower — while the defender still works (throw-ins open early), or once all is beaten.
+  return view.phase === "pile-on" ? "pile-on" : "throw";
 }
 
 /** Cards the engine lists in at least one legal move. */
@@ -49,7 +41,8 @@ export function transferRoom(view: DurakPlayerView): number {
     const p = view.players[seat];
     if (p.isOut) continue;
     const firstBout = view.config.firstBoutFive && view.turnCount === 0;
-    return Math.max(0, Math.min(firstBout ? 5 : 6, p.handCount) - view.table.length);
+    const cap = firstBout ? 5 : view.config.attackLimit === "hand" ? p.handCount : 6;
+    return Math.max(0, Math.min(cap, p.handCount) - view.table.length);
   }
   return 0;
 }

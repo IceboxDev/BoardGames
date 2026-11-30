@@ -38,7 +38,7 @@ export default function DuetLobbyConfig({ value, onChange, isHost }: LobbyConfig
 
   if (!isHost) {
     return (
-      <div className="mx-auto mb-6 flex w-full max-w-md flex-col items-center gap-3">
+      <div className="flex w-full flex-col items-center gap-3">
         <p className="text-center text-sm text-fg-secondary">
           The host picks the campaign mission, or a free game.
         </p>
@@ -52,7 +52,7 @@ export default function DuetLobbyConfig({ value, onChange, isHost }: LobbyConfig
   };
 
   return (
-    <div className="mx-auto mb-6 flex w-full max-w-md flex-col items-stretch gap-3">
+    <div className="flex w-full flex-col items-stretch gap-3">
       <SegmentedControl
         fullWidth
         value={mode}

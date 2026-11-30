@@ -52,6 +52,20 @@ export interface SevenWondersContext {
   humanPlayers: number[];
   /** AI selections computed in parallel with human input — applied when all humans have selected. */
   pendingAiSelections: (Selection | null)[] | null;
+  /**
+   * Every choice applied, in order, AI and human alike — side picks,
+   * selections and pending actions — so the replay log rebuilds the game
+   * exactly. Reveals are not listed: one follows whenever every seat has selected.
+   */
+  moves: SevenWondersMove[];
+  /** How the boards' sides were set at the start (the replay log needs it). */
+  sideMode: SideMode;
+}
+
+/** One applied choice by `seat`: a side, a selection or a pending action. */
+export interface SevenWondersMove {
+  seat: number;
+  action: SevenWondersAction;
 }
 
 export type SevenWondersEvent =
@@ -229,17 +243,22 @@ export const sevenWondersMachine = setup({
     initGame: assign(({ event }) => {
       if (event.type !== "START") return {};
       return safeApply("7-wonders", () => {
+        const sideMode = event.sideMode ?? "random";
         let gs = createInitialState({
           playerCount: event.strategies.length,
           seed: event.seed ?? randomSeed(),
-          sideMode: event.sideMode ?? "random",
+          sideMode,
           edifice: event.edifice,
         });
+        const moves: SevenWondersMove[] = [];
         // AI seats take the side the seed dealt them; people choose theirs.
         if (gs.phase === "choosing-sides") {
           for (const [i, s] of event.strategies.entries()) {
-            if (s !== null)
-              gs = applySideChoice(gs, i, { type: "choose-side", side: gs.players[i].side });
+            if (s !== null) {
+              const action = { type: "choose-side", side: gs.players[i].side } as const;
+              gs = applySideChoice(gs, i, action);
+              moves.push({ seat: i, action });
+            }
           }
         }
         const humanPlayers = event.strategies.flatMap((s, i) => (s === null ? [i] : []));
@@ -248,6 +267,8 @@ export const sevenWondersMachine = setup({
           strategies: event.strategies,
           humanPlayers,
           pendingAiSelections: null,
+          moves,
+          sideMode,
         };
       });
     }),
@@ -256,6 +277,7 @@ export const sevenWondersMachine = setup({
       if (event.type !== "PLAYER_ACTION") return {};
       return safeApply("7-wonders", () => ({
         gameState: applySelection(context.gameState, event.playerIndex, event.action),
+        moves: [...context.moves, { seat: event.playerIndex, action: event.action }],
       }));
     }),
 
@@ -264,13 +286,15 @@ export const sevenWondersMachine = setup({
       if (!cached) return { pendingAiSelections: null };
       return safeApply("7-wonders", () => {
         let state = context.gameState;
+        const moves = [...context.moves];
         for (let i = 0; i < state.playerCount; i++) {
           const sel = cached[i];
           if (sel !== null && state.selections[i] === null) {
             state = applySelection(state, i, sel);
+            moves.push({ seat: i, action: sel });
           }
         }
-        return { gameState: state, pendingAiSelections: null };
+        return { gameState: state, pendingAiSelections: null, moves };
       });
     }),
 
@@ -278,6 +302,7 @@ export const sevenWondersMachine = setup({
       if (event.type !== "PLAYER_ACTION") return {};
       return safeApply("7-wonders", () => ({
         gameState: applySideChoice(context.gameState, event.playerIndex, event.action),
+        moves: [...context.moves, { seat: event.playerIndex, action: event.action }],
       }));
     }),
 
@@ -289,6 +314,7 @@ export const sevenWondersMachine = setup({
       if (event.type !== "PLAYER_ACTION") return {};
       return safeApply("7-wonders", () => ({
         gameState: applyPendingAction(context.gameState, event.playerIndex, event.action),
+        moves: [...context.moves, { seat: event.playerIndex, action: event.action }],
       }));
     }),
   },
@@ -300,6 +326,8 @@ export const sevenWondersMachine = setup({
     strategies: [],
     humanPlayers: [0],
     pendingAiSelections: null,
+    moves: [],
+    sideMode: "random",
   },
 
   states: {
@@ -418,6 +446,7 @@ export const sevenWondersMachine = setup({
                     if (!pending || !action) return {};
                     return safeApply("7-wonders", () => ({
                       gameState: applyPendingAction(context.gameState, pending.playerIndex, action),
+                      moves: [...context.moves, { seat: pending.playerIndex, action }],
                     }));
                   }),
                 },
@@ -462,7 +491,11 @@ export const sevenWondersMachine = setup({
 
 /** `player: -1` (or any unseated index) produces the spectator view. */
 export function buildPlayerView(ctx: SevenWondersContext, player: number): SevenWondersPlayerView {
-  const gs = ctx.gameState;
+  return buildPlayerViewOf(ctx.gameState, player);
+}
+
+/** `buildPlayerView` from the game state alone (replays rebuild states, not machine contexts). */
+export function buildPlayerViewOf(gs: GameState, player: number): SevenWondersPlayerView {
   const seated = player >= 0 && player < gs.playerCount;
   const pending = gs.pendingQueue[0] ?? null;
   const showDiscard = seated && pending?.kind === "halikarnassos" && pending.playerIndex === player;
@@ -643,10 +676,15 @@ export const sevenWondersSpec: GameMachineSpec<
     if (gs?.phase !== "game-over") return null;
     return {
       // 2: the 2020 second edition's cards and boards (1 was the 2010 edition).
-      formatVersion: 2,
+      // 3: the start config and every applied choice (`moves`), for exact replays.
+      formatVersion: 3,
       seed: gs.seed,
       strategies: snapshot.context.strategies,
       actionLog: gs.actionLog,
+      playerCount: gs.playerCount,
+      sideMode: snapshot.context.sideMode,
+      edifice: gs.edifices !== undefined,
+      moves: snapshot.context.moves,
     };
   },
 };

@@ -1,5 +1,6 @@
 import type { GameRecord, Seat } from "@boardgames/core/games/connect-4/types";
 import { useState } from "react";
+import { endActionItems, type GameMenuItem } from "../../../../components/game-layout";
 import type { GameOverAction } from "../../../../components/game-over";
 import { Button } from "../../../../components/ui";
 import { cn } from "../../../../lib/cn";
@@ -29,8 +30,10 @@ interface Props {
   tone: ResultTone;
   /** One quiet line beside it: how it ended, the board, the series. */
   detail: string;
-  /** Play again and friends (none in a replay). */
+  /** Play again and friends (none in a replay). On a phone they sit in the ☰ menu. */
   actions?: readonly GameOverAction[];
+  /** More ☰ items for the phone bar (a replay's "Back to history"). */
+  menu?: readonly GameMenuItem[];
   /** The series' games; the last is shown first. */
   games: readonly GameRecord[];
   cols: number;
@@ -51,6 +54,7 @@ export function AnalysisScreen({
   tone,
   detail,
   actions = [],
+  menu = [],
   games,
   cols,
   rows,
@@ -73,7 +77,7 @@ export function AnalysisScreen({
         </div>
         {games.length > 1 && <SeriesPicker games={games} value={gameIndex} onChange={setPicked} />}
         {actions.length > 0 && (
-          <div className="ml-auto flex flex-wrap gap-2">
+          <div className="ml-auto hidden flex-wrap gap-2 lg:flex">
             {actions.map((action) => (
               <Button
                 key={action.label}
@@ -102,6 +106,7 @@ export function AnalysisScreen({
         popOut={popOut}
         names={names}
         practiceSeats={practiceSeats}
+        menu={[...endActionItems(actions), ...menu]}
       />
     </div>
   );

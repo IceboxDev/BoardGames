@@ -15,6 +15,8 @@ interface Props {
   buildable: boolean;
   blockedReason?: string;
   onBuild?: () => void;
+  /** Phones: smaller plaques (see `WonderBoard`'s `compact`). */
+  compact?: boolean;
 }
 
 /** Gold-leaf letters, inscribed on the dark foot of the painting. */
@@ -67,6 +69,7 @@ export default function WonderStages({
   buildable,
   blockedReason,
   onBuild,
+  compact = false,
 }: Props) {
   const reduced = useReducedMotion();
   const info: StageInfo[] = stages.map((stage, i) => ({
@@ -80,7 +83,7 @@ export default function WonderStages({
 
   return (
     <div
-      className="relative mt-auto grid px-4 pb-4 pt-8"
+      className={cn("relative mt-auto grid", compact ? "px-1.5 pb-2 pt-3" : "px-4 pb-4 pt-8")}
       style={{
         gridTemplateColumns: `repeat(${stages.length}, minmax(0, 1fr))`,
         background:
@@ -90,11 +93,14 @@ export default function WonderStages({
       {info.map((s, k) => {
         const key = `${s.i}-${s.stage.effects.map((e) => e.kind).join(",")}`;
         const body = (
-          <div className="relative flex h-full min-h-[4.5rem] w-full">
+          <div
+            className={cn("relative flex h-full w-full", compact ? "min-h-12" : "min-h-[4.5rem]")}
+          >
             {k > 0 && <span aria-hidden className="w-px shrink-0" style={{ background: RULE }} />}
             <div
               className={cn(
-                "relative mx-3 flex flex-1 flex-col gap-1",
+                "relative flex flex-1 flex-col gap-1",
+                compact ? "mx-1.5" : "mx-3",
                 !s.built && !s.isNext && "opacity-55",
               )}
             >
@@ -121,7 +127,7 @@ export default function WonderStages({
                   }
                 />
               )}
-              <StageBody s={s} />
+              <StageBody s={s} compact={compact} />
             </div>
           </div>
         );
@@ -155,7 +161,7 @@ export default function WonderStages({
 }
 
 /** Numeral, cost (or the Age it was built in) and what the stage gives. */
-function StageBody({ s }: { s: StageInfo }) {
+function StageBody({ s, compact }: { s: StageInfo; compact: boolean }) {
   const special = s.stage.effects.flatMap((e) => {
     const sp = SPECIAL[e.kind];
     return sp ? [{ kind: e.kind, ...sp }] : [];
@@ -164,7 +170,10 @@ function StageBody({ s }: { s: StageInfo }) {
   return (
     <>
       <div className="relative flex items-center justify-between gap-2">
-        <span className="font-fantasy text-xl font-bold leading-none" style={GILT}>
+        <span
+          className={cn("font-fantasy font-bold leading-none", compact ? "text-base" : "text-xl")}
+          style={GILT}
+        >
           {STAGE_NUMERAL[s.i]}
         </span>
         {s.built ? (
@@ -193,7 +202,11 @@ function StageBody({ s }: { s: StageInfo }) {
               boxShadow: "inset 0 0 0 1px rgb(241 207 116 / 0.3)",
             }}
           >
-            <CostIcons cost={s.stage.cost} size="sm" className="flex-wrap justify-end" />
+            <CostIcons
+              cost={s.stage.cost}
+              size={compact ? "xs" : "sm"}
+              className="flex-wrap justify-end"
+            />
           </span>
         )}
       </div>
@@ -202,17 +215,23 @@ function StageBody({ s }: { s: StageInfo }) {
           <div className="flex flex-wrap items-center justify-center gap-1.5">
             {plain.map((e, k) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: a stage's effects never reorder
-              <EffectIcons key={k} effect={e} size="lg" />
+              <EffectIcons key={k} effect={e} size={compact ? "md" : "lg"} />
             ))}
           </div>
         )}
         {special.map(({ kind, icon, caption }) => (
           <span
             key={kind}
-            className="flex items-center gap-1.5 text-center font-fantasy text-xs font-bold leading-tight"
+            className={cn(
+              "flex items-center gap-1.5 text-center font-fantasy font-bold leading-tight",
+              compact ? "text-3xs" : "text-xs",
+            )}
             style={GILT}
           >
-            <SevenIcon name={icon} className="h-5 w-5 shrink-0 drop-shadow" />
+            <SevenIcon
+              name={icon}
+              className={cn("shrink-0 drop-shadow", compact ? "h-4 w-4" : "h-5 w-5")}
+            />
             {caption}
           </span>
         ))}

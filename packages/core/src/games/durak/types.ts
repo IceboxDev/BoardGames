@@ -25,11 +25,38 @@ export type DurakVariant = (typeof DURAK_VARIANTS)[number];
 export const THROW_IN_RULES = ["all", "neighbours"] as const;
 export type ThrowInRule = (typeof THROW_IN_RULES)[number];
 
+/** Most attack cards in a bout: six (Pagat) or as many as the defender holds. */
+export const ATTACK_LIMITS = ["six", "hand"] as const;
+export type AttackLimit = (typeof ATTACK_LIMITS)[number];
+
+/**
+ * When the others may join an attack: once the defender has beaten a card
+ * (Pagat), at any moment, or only once every card on the table is beaten
+ * (one thrower at a time — the rule before 2026-11-30, kept for old replays).
+ */
+export const THROW_IN_OPENS = ["first-beaten", "any-time", "all-beaten"] as const;
+export type ThrowInOpens = (typeof THROW_IN_OPENS)[number];
+
+/**
+ * Who goes first when several want to throw in: the lead attacker, then round
+ * from the defender's left (Pagat, Wikipedia), or whoever is quickest.
+ */
+export const THROW_ORDERS = ["priority", "fastest"] as const;
+export type ThrowOrder = (typeof THROW_ORDERS)[number];
+
+/** Once the defender takes: the attackers may still add cards (Pagat), or it's too late. */
+export const AFTER_TAKE_RULES = ["pile-on", "closed"] as const;
+export type AfterTakeRule = (typeof AFTER_TAKE_RULES)[number];
+
 export interface DurakConfig {
   variant: DurakVariant;
   throwIn: ThrowInRule;
   /** The first bout of the game holds at most five attack cards. */
   firstBoutFive: boolean;
+  attackLimit: AttackLimit;
+  throwInOpens: ThrowInOpens;
+  throwOrder: ThrowOrder;
+  afterTake: AfterTakeRule;
 }
 
 // ---------------------------------------------------------------------------
@@ -37,13 +64,17 @@ export interface DurakConfig {
 // ---------------------------------------------------------------------------
 
 /**
- * One bout, as turns:
+ * One bout:
  *  - `attack`   the lead attacker opens with one or more cards of one rank;
- *  - `defend`   the defender beats an open card, takes, or (Perevodnoy) transfers;
- *  - `throw`    every card is beaten: the throwers, in order, may add cards of a
- *               rank on the table, or pass — all passing ends the bout beaten off;
- *  - `pile-on`  the defender is taking: each thrower once may add more before
- *               the defender picks the table up.
+ *  - `defend`   cards are open: the defender beats one, takes, or (Perevodnoy)
+ *               transfers — and, once `throwInOpens` allows, the throwers may
+ *               add cards at the same time;
+ *  - `throw`    every card is beaten: the throwers may add cards of a rank on
+ *               the table, or say they're done — all done ends the bout beaten off;
+ *  - `pile-on`  the defender is taking (`afterTake: "pile-on"`): the throwers may
+ *               add more before the defender picks the table up.
+ * Several seats may act at once (`actors` in rules.ts); `throwOrder` decides
+ * whether a thrower must wait for those ahead of them.
  */
 export type GamePhase = "attack" | "defend" | "throw" | "pile-on" | "game-over";
 
@@ -85,11 +116,11 @@ export interface GameState {
   /** The lead attacker (after a transfer: the player who transferred). */
   attackerIndex: number;
   defenderIndex: number;
-  /** Most attack cards this bout may hold: min(6 — 5 in the first bout —, the defender's hand at its start). */
+  /** Most attack cards this bout may hold: min(6 — 5 in the first bout, no 6 with `attackLimit: "hand"` —, the defender's hand at its start). */
   boutLimit: number;
-  /** Whose say it is in `throw` / `pile-on`; null otherwise. */
+  /** With `throwOrder: "priority"`: the thrower whose say it is; null otherwise. Derived after every move. */
   thrower: number | null;
-  /** Throwers who passed since the table last changed. */
+  /** Throwers who said they're done since a new rank reached the table. */
   passed: number[];
   /** Bouts finished so far. */
   turnCount: number;
@@ -186,6 +217,8 @@ export interface DurakPlayerView {
   boutLimit: number;
   thrower: number | null;
   passed: number[];
+  /** Seats that may move right now (several at once while throw-ins are open). */
+  actors: number[];
   turnCount: number;
   outOrder: number[];
   durak: number | null;

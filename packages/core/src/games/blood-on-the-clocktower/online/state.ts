@@ -24,6 +24,7 @@ import {
   DemonSkillSchema,
   NightStepIdSchema,
 } from "../schema.ts";
+import { BotcAiRecordSchema } from "./ai/types.ts";
 
 export const ONLINE_STATE_VERSION = 1;
 
@@ -281,5 +282,16 @@ export const BotcReplayLogSchema = z.object({
   names: z.array(z.string()),
   actions: z.array(LoggedActionSchema),
   final: BotcOnlineSchema,
+  /** What the AI bots' model calls cost (absent for stand-in-only games). */
+  aiCost: z
+    .object({
+      calls: z.number().int(),
+      usd: z.number(),
+      /** The game hit its AI budget and finished on the stand-in. */
+      capped: z.boolean().optional(),
+    })
+    .optional(),
+  /** Every AI decision (model or stand-in, why, its ledger call id) and the bots' notebooks. */
+  ai: BotcAiRecordSchema.optional(),
 });
 export type BotcReplayLog = z.infer<typeof BotcReplayLogSchema>;

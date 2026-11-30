@@ -1,6 +1,12 @@
 import type { DecryptoPlayerView, Team } from "@boardgames/core/games/decrypto/types";
-import { type CSSProperties, useMemo, useState } from "react";
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import {
+  endActionItems,
+  type GameMenuItem,
+  indexNav,
+  PhoneBarDock,
+} from "../../../components/game-layout";
 import type { GameOverAction } from "../../../components/game-over";
 import { Button, SegmentedControl } from "../../../components/ui";
 import { type ArtName, artBg, artUrl, artVars } from "../logic/art";
@@ -156,10 +162,13 @@ export default function GameOverScreen({
   view,
   actions,
   playerNames = [],
+  onBack,
 }: {
   view: DecryptoPlayerView;
   actions: readonly GameOverAction[];
   playerNames?: readonly (string | null)[];
+  /** A replay's way back to Match History. */
+  onBack?: () => void;
 }) {
   const vars = useMemo(() => artVars() as CSSProperties, []);
   const rounds = useMemo(() => reviewRounds(view, playerNames), [view, playerNames]);
@@ -167,6 +176,37 @@ export default function GameOverScreen({
   const [picked, setPicked] = useState<number | null>(null);
   const [mode, setMode] = useState<Mode>("brief");
   const open = picked ?? rounds[rounds.length - 1]?.round ?? 1;
+  // The phone bar's ‹ › open the rounds one by one (the tape in view).
+  const openIndex = Math.max(
+    0,
+    rounds.findIndex((r) => r.round === open),
+  );
+  const tapes = useRef<HTMLDivElement | null>(null);
+  const [stepped, setStepped] = useState(0);
+  const nav = indexNav(openIndex, Math.max(0, rounds.length - 1), (i) => {
+    const r = rounds[i];
+    if (!r) return;
+    setPicked(r.round);
+    setMode((m) => (m === "keys" ? "brief" : m));
+    setStepped((n) => n + 1);
+  });
+  useEffect(() => {
+    if (stepped === 0) return;
+    tapes.current?.querySelector(".dc-tape-strip.on")?.scrollIntoView({ block: "nearest" });
+  }, [stepped]);
+  const menu: GameMenuItem[] = [
+    ...(onBack
+      ? [
+          {
+            id: "back-to-history",
+            label: "Back to history",
+            group: "end" as const,
+            onSelect: onBack,
+          },
+        ]
+      : []),
+    ...endActionItems(actions),
+  ];
   const result = view.result;
   if (!result) return null;
   const winner = result.winner;
@@ -193,124 +233,134 @@ export default function GameOverScreen({
   const tiebreak = result.tiebreak;
 
   return (
-    <div
-      className="dc-room dc-poster-frame"
-      style={{ ...vars, "--dc-hero-art": artBg(heroArt(view)) } as CSSProperties}
-    >
-      <div className="dc-poster">
-        <section className="dc-ps-hero" aria-label="Result">
-          <span className="dc-ps-kick">
-            Debrief · round {result.rounds} of {view.maxRounds}
-          </span>
-          <h1 className={`dc-ps-h1 ${tone}`}>
-            <span>{l1}</span> <em>{l2}</em> <span>{l3}</span>
-          </h1>
-          <p className="dc-ps-you">
-            <b>{you}.</b> {REASON_TEXT[result.reason] ?? result.reason}.
-            {!interceptorGame && <> Points {result.points.join(" : ")}.</>}
-            {tiebreak && (
-              <>
-                {" "}
-                Keywords named: {names[0]} {tiebreak.correct[0]} of 4 (
-                {tiebreak.guesses[0].filter(Boolean).join(", ") || "none"}), {names[1]}{" "}
-                {tiebreak.correct[1]} of 4 (
-                {tiebreak.guesses[1].filter(Boolean).join(", ") || "none"}).
-              </>
-            )}
-          </p>
-          <div className="dc-ps-tokens">
-            {tokenTeams.map((t) => (
-              <div key={t} className="dc-ps-tok">
-                <span className="name">
-                  <span className={`dc-tdot t${t}`} /> {names[t]}
-                </span>
-                <span className="row">
-                  <TokenStack
-                    count={view.tokens[t]?.interceptions ?? 0}
-                    art="token-interception"
-                    label={interceptorGame ? "tokens" : "interceptions"}
-                  />
-                  <span>
-                    {view.tokens[t]?.interceptions ?? 0}{" "}
-                    {interceptorGame ? "of 2 tokens" : "intercepted"}
+    <>
+      <div
+        className="dc-room dc-poster-frame"
+        style={{ ...vars, "--dc-hero-art": artBg(heroArt(view)) } as CSSProperties}
+      >
+        <div className="dc-poster">
+          <section className="dc-ps-hero" aria-label="Result">
+            <span className="dc-ps-kick">
+              Debrief · round {result.rounds} of {view.maxRounds}
+            </span>
+            <h1 className={`dc-ps-h1 ${tone}`}>
+              <span>{l1}</span> <em>{l2}</em> <span>{l3}</span>
+            </h1>
+            <p className="dc-ps-you">
+              <b>{you}.</b> {REASON_TEXT[result.reason] ?? result.reason}.
+              {!interceptorGame && <> Points {result.points.join(" : ")}.</>}
+              {tiebreak && (
+                <>
+                  {" "}
+                  Keywords named: {names[0]} {tiebreak.correct[0]} of 4 (
+                  {tiebreak.guesses[0].filter(Boolean).join(", ") || "none"}), {names[1]}{" "}
+                  {tiebreak.correct[1]} of 4 (
+                  {tiebreak.guesses[1].filter(Boolean).join(", ") || "none"}).
+                </>
+              )}
+            </p>
+            <div className="dc-ps-tokens">
+              {tokenTeams.map((t) => (
+                <div key={t} className="dc-ps-tok">
+                  <span className="name">
+                    <span className={`dc-tdot t${t}`} /> {names[t]}
                   </span>
-                </span>
-                {!interceptorGame && (
                   <span className="row">
                     <TokenStack
-                      count={view.tokens[t]?.miscommunications ?? 0}
-                      art="token-miscommunication"
-                      label="misreads"
+                      count={view.tokens[t]?.interceptions ?? 0}
+                      art="token-interception"
+                      label={interceptorGame ? "tokens" : "interceptions"}
                     />
-                    <span>{view.tokens[t]?.miscommunications ?? 0} misread</span>
+                    <span>
+                      {view.tokens[t]?.interceptions ?? 0}{" "}
+                      {interceptorGame ? "of 2 tokens" : "intercepted"}
+                    </span>
                   </span>
-                )}
-              </div>
-            ))}
-          </div>
-          {turn && (
-            <p className="dc-ps-turn">
-              <b>
-                {turn.kind} · R{turn.round}.
-              </b>{" "}
-              {turn.text}
-            </p>
-          )}
-          <RecordLine />
-          <div className="dc-ps-acts">
-            {actions.map((a) => (
-              <Button
-                key={a.label}
-                variant={a.variant === "primary" ? "primary" : "secondary"}
-                onClick={a.onClick}
-              >
-                {a.label}
-              </Button>
-            ))}
-            <Link className="dc-ps-drills" to="/play/decrypto/solo/drills">
-              Practise intercepting →
-            </Link>
-          </div>
-        </section>
-
-        <section className="dc-ps-tapes" aria-label="Rounds">
-          <header className="dc-ps-th">
-            <h2>{mode === "keys" ? "The keywords" : "The tapes"}</h2>
-            <SegmentedControl
-              options={MODES}
-              value={mode}
-              onChange={setMode}
-              size="xs"
-              shape="rounded"
-              fullWidth={false}
-              tone="amber"
-            />
-          </header>
-          {mode === "keys" ? (
-            <div className="dc-ps-scroll">
-              <KeywordBoard
-                teams={teams}
-                names={names}
-                keywords={result.keywords}
-                sheet={view.noteSheet}
-              />
-            </div>
-          ) : (
-            <div className="dc-ps-scroll dc-tapes-list">
-              {mode === "full" && <TierLegend lines={legend} />}
-              {rounds.map((r) => (
-                <RoundTape
-                  key={r.round}
-                  round={r}
-                  open={r.round === open}
-                  detail={mode}
-                  onOpen={() => setPicked(r.round)}
-                />
+                  {!interceptorGame && (
+                    <span className="row">
+                      <TokenStack
+                        count={view.tokens[t]?.miscommunications ?? 0}
+                        art="token-miscommunication"
+                        label="misreads"
+                      />
+                      <span>{view.tokens[t]?.miscommunications ?? 0} misread</span>
+                    </span>
+                  )}
+                </div>
               ))}
             </div>
-          )}
-        </section>
+            {turn && (
+              <p className="dc-ps-turn">
+                <b>
+                  {turn.kind} · R{turn.round}.
+                </b>{" "}
+                {turn.text}
+              </p>
+            )}
+            <RecordLine />
+            <div className="dc-ps-acts">
+              {/* Phones: these live in the phone bar's ☰ sheet. */}
+              {onBack && (
+                <Button variant="secondary" className="max-lg:hidden" onClick={onBack}>
+                  Back
+                </Button>
+              )}
+              {actions.map((a) => (
+                <Button
+                  key={a.label}
+                  variant={a.variant === "primary" ? "primary" : "secondary"}
+                  className="max-lg:hidden"
+                  onClick={a.onClick}
+                >
+                  {a.label}
+                </Button>
+              ))}
+              <Link className="dc-ps-drills" to="/play/decrypto/solo/drills">
+                Practise intercepting →
+              </Link>
+            </div>
+          </section>
+
+          <section className="dc-ps-tapes" aria-label="Rounds">
+            <header className="dc-ps-th">
+              <h2>{mode === "keys" ? "The keywords" : "The tapes"}</h2>
+              <SegmentedControl
+                options={MODES}
+                value={mode}
+                onChange={setMode}
+                size="xs"
+                shape="rounded"
+                fullWidth={false}
+                tone="amber"
+              />
+            </header>
+            {mode === "keys" ? (
+              <div className="dc-ps-scroll">
+                <KeywordBoard
+                  teams={teams}
+                  names={names}
+                  keywords={result.keywords}
+                  sheet={view.noteSheet}
+                />
+              </div>
+            ) : (
+              <div ref={tapes} className="dc-ps-scroll dc-tapes-list">
+                {mode === "full" && <TierLegend lines={legend} />}
+                {rounds.map((r) => (
+                  <RoundTape
+                    key={r.round}
+                    round={r}
+                    open={r.round === open}
+                    detail={mode}
+                    onOpen={() => setPicked(r.round)}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
       </div>
-    </div>
+      <PhoneBarDock nav={nav} menu={menu} />
+    </>
   );
 }

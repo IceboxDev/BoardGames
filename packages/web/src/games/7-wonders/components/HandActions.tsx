@@ -1,7 +1,7 @@
 import type { CardId } from "@boardgames/core/games/7-wonders/types";
 import { Button, Chip } from "../../../components/ui";
 import { STAGE_NUMERAL } from "../card-utils";
-import { type BuildPrice, paymentTotal, priceLabel } from "../logic/affordability";
+import { type BuildPrice, paymentTotal, priceLabel, priceTitle } from "../logic/affordability";
 import { crestArt } from "../logic/art";
 import type { DraftInteraction } from "../logic/useDraftInteraction";
 import CardArt from "./CardArt";
@@ -75,21 +75,6 @@ export function HandCard({ ix, cardId }: { ix: DraftInteraction; cardId: CardId 
       />
     </div>
   );
-}
-
-function priceTitle(price: BuildPrice): string {
-  switch (price.kind) {
-    case "none":
-      return `${price.reason} — you can still build a wonder stage with it or sell it`;
-    case "coins":
-      return `Build for ${price.coins} coin${price.coins === 1 ? "" : "s"} to your neighbours`;
-    case "chain":
-      return "Free — you own the card it chains from";
-    case "olympia":
-      return "Free with your Statue of Zeus";
-    case "free":
-      return "Build it free";
-  }
 }
 
 /**

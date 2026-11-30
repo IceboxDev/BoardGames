@@ -1,6 +1,10 @@
 export { GameActionBar } from "./GameActionBar";
 export { GameDialogPanel, type GameDialogTone } from "./GameDialogPanel";
+export { endActionItems, GameMenu, type GameMenuGroup, type GameMenuItem } from "./GameMenu";
 export { default as GameScreen } from "./GameScreen";
+export { indexNav, type MoveNav, NO_MOVE_NAV, playbackNav } from "./move-nav";
+export { PhoneBar, type PhoneBarMode } from "./PhoneBar";
+export { PhoneBarDock } from "./PhoneBarDock";
 export { PromptRow } from "./PromptRow";
 export { SoundToggle } from "./SoundToggle";
 export { type PendingAction, UndoableActionButton, usePendingAction } from "./UndoableAction";

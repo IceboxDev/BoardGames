@@ -58,7 +58,7 @@ export function SetupBriefing({
   const line = blurb === undefined ? shell?.def.descriptions.tight : blurb;
   return (
     <div className="relative z-raised flex h-full min-h-0 w-full flex-col overflow-y-auto">
-      <div className="relative h-setup-hero shrink-0 overflow-hidden">
+      <div className="relative flex h-setup-hero shrink-0 flex-col justify-end overflow-hidden">
         {image && (
           <img
             src={image}
@@ -69,15 +69,22 @@ export function SetupBriefing({
         )}
         <div className="absolute inset-0 bg-gradient-to-b from-surface-950/25 via-surface-950/60 to-surface-950" />
         <div className="absolute inset-0 bg-gradient-to-r from-surface-950/80 via-surface-950/20 to-transparent" />
-        <div className="relative mx-auto flex h-full w-full max-w-6xl flex-col justify-end px-4 pb-3 sm:px-8">
+        {/* Room on the right for the corner button, so a long title never runs under it. */}
+        <div
+          className={cn(
+            "relative mx-auto flex h-full w-full max-w-6xl flex-col justify-end px-4 pb-3 sm:px-8",
+            Boolean(corner) && "max-sm:pr-14",
+          )}
+        >
           {corner && <div className="absolute top-3 right-4 flex gap-2 sm:right-8">{corner}</div>}
           <PageHeader
             size="xl"
-            title={title}
+            title={<span className="[@media(height<42rem)]:text-3xl">{title}</span>}
             eyebrow={eyebrow}
             subtitle={
               line ? (
-                <span className="line-clamp-2 block max-w-2xl text-sm text-fg-secondary">
+                // Left out on a short screen, where the hero is lower (`h-setup-hero`).
+                <span className="line-clamp-2 max-w-2xl text-sm text-fg-secondary [@media(height<42rem)]:hidden">
                   {line}
                 </span>
               ) : undefined

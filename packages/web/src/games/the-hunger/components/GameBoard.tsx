@@ -2,13 +2,13 @@ import type { Action, HungerPlayerView } from "@boardgames/core/games/the-hunger
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActionLog } from "../../../components/action-log";
 import { CardFan } from "../../../components/card-fan";
-import { GameScreen } from "../../../components/game-layout";
+import { type GameMenuItem, GameScreen } from "../../../components/game-layout";
 import { MicroLabel } from "../../../components/ui";
 import { useMediaQuery, WIDE_BOARD_QUERY } from "../../../hooks/useMediaQuery";
 import { mapHungerLog } from "../log-mapper";
 import { attentionFor, VIEWS, type ViewId } from "../logic/attention";
 import { useHungerInteraction } from "../logic/interaction";
-import ActionBar from "./ActionBar";
+import ActionBar, { HungerNotice } from "./ActionBar";
 import ChoiceDialogs from "./ChoiceDialogs";
 import HungerCard from "./HungerCard";
 import HuntReveal from "./HuntReveal";
@@ -144,6 +144,21 @@ export default function GameBoard({
     />
   );
 
+  // Phones: the move buttons stay in sight over the bar; Undo goes in the ☰ menu.
+  const undo = ix.undo;
+  const menu: GameMenuItem[] = undo
+    ? [
+        {
+          id: "undo",
+          label: "Undo",
+          group: "game",
+          hint: "Take back your last move, push or choice that revealed nothing",
+          onSelect: () => ix.send(undo),
+        },
+      ]
+    : [];
+  const showNotice = view.phase !== "setup" && ix.myTurn && Boolean(ix.turn);
+
   return (
     <GameScreen
       background="bg-surface-950"
@@ -153,6 +168,8 @@ export default function GameBoard({
       leftSidebar={wide ? navigator : undefined}
       sidebar={<ActionLog blocks={log} />}
       actionBar={<ActionBar ix={ix} current={current} onGo={select} />}
+      menu={menu}
+      notice={showNotice ? <HungerNotice ix={ix} current={current} onGo={select} /> : null}
       fan={
         showHand ? (
           <CardFan

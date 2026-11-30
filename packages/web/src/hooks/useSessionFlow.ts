@@ -81,6 +81,13 @@ export interface SessionFlow<TView, TAction, TResult, TSetup> {
   /** A room guest at a finished game: the host decides whether there is another. */
   readonly waitingForHost: boolean;
   /**
+   * The player is looking back at an earlier position (the phone bar's ‹):
+   * `view` is that position, `legalActions` is empty and `sendAction` does
+   * nothing until they step forward to live again. A game that animates the
+   * change between views should skip the motion while this is set.
+   */
+  readonly lookingBack: boolean;
+  /**
    * Play one of `legalActions`. `seat` claims one of this player's human seats
    * in a solo game where they hold several (Pandemic's roles); rooms ignore it.
    */
@@ -119,7 +126,14 @@ export function useSessionFlow<TView, TAction, TResult, TSetup = never>(
 ): SessionFlow<TView, TAction, TResult, TSetup> {
   const navigate = useNavigate();
   const goBackTo = useGoBackTo();
-  const { def, game, mp } = useGameShell<TView, TAction, TResult>();
+  const {
+    def,
+    game,
+    mp,
+    lookBack,
+    chrome,
+    replay: shellReplay,
+  } = useGameShell<TView, TAction, TResult>();
   const myImage = useCurrentUser().user?.image ?? null;
   const active = source === "mp" ? mp : game;
 
@@ -186,6 +200,7 @@ export function useSessionFlow<TView, TAction, TResult, TSetup = never>(
   }, [source, mp.reset, game.reset, def.slug, goBackTo]);
 
   const seats = useMemo((): SeatInfo[] => {
+    if (shellReplay) return [...shellReplay.seats];
     const ai = (strategy: string | undefined): SeatInfo => {
       const label = def.manifest ? strategyLabel(def.manifest, strategy) : undefined;
       return { name: label ? `${label} (AI)` : "AI", kind: "ai", image: null };
@@ -203,7 +218,7 @@ export function useSessionFlow<TView, TAction, TResult, TSetup = never>(
     return (lastStart?.seats ?? []).map((seat) =>
       seat.kind === "ai" ? ai(seat.strategy) : { name: "You", kind: "human", image: myImage },
     );
-  }, [source, mp.roomState, lastStart, def.manifest, myImage]);
+  }, [shellReplay, source, mp.roomState, lastStart, def.manifest, myImage]);
   const seatNames = useMemo(() => seats.map((s) => s.name), [seats]);
 
   const autoStartNow =
@@ -324,16 +339,26 @@ export function useSessionFlow<TView, TAction, TResult, TSetup = never>(
       : []),
   ];
 
+  // The phone menu's game-over group.
+  useEffect(() => {
+    chrome.set({ endActions: phase === "finished" ? endActions : [] });
+  });
+  useEffect(() => () => chrome.set({ endActions: [] }), [chrome]);
+
+  const lookingBack = lookBack.lookingBack && (phase === "playing" || phase === "finished");
+  const send: (action: TAction, seat?: number) => void =
+    source === "mp" ? (action) => mp.send(action) : game.send;
+
   return {
     source,
     phase,
-    view: active.view ?? lastView.current,
-    legalActions: active.legalActions,
+    view: lookingBack ? (lookBack.pastView as TView) : (active.view ?? lastView.current),
+    legalActions: lookingBack ? [] : active.legalActions,
     result: active.result,
     outcome: active.outcome,
     seat: active.playerIndex,
     activePlayer: active.activePlayer,
-    isMyTurn: active.isMyTurn,
+    isMyTurn: lookingBack ? false : active.isMyTurn,
     isAiThinking: active.isAiThinking,
     error: active.error,
     seats,
@@ -345,7 +370,8 @@ export function useSessionFlow<TView, TAction, TResult, TSetup = never>(
     viewReplay,
     endActions,
     waitingForHost: source === "mp" && phase === "finished" && !mp.isHost,
-    sendAction: source === "mp" ? (action) => mp.send(action) : game.send,
+    lookingBack,
+    sendAction: lookingBack ? () => {} : send,
   };
 }
 

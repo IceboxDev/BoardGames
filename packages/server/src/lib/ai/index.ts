@@ -1,9 +1,13 @@
+export type { Slot, SlotOptions } from "./concurrency";
+export { envConcurrency, limitConcurrency, SlotExpiredError } from "./concurrency";
 export type { AiFeature, AiTransportId } from "./config";
 export { aiAvailable, featureModelPin, resolveModel, resolveTransport, tierModel } from "./config";
 export { AiBudgetError, AiConfigError, causeChain, suspendedError } from "./errors";
 export type { AiStatus, StructuredGenerateArgs, TracedGeneration } from "./generate";
 export {
+  AiDeadlineError,
   aiStatus,
+  MIN_ATTEMPT_MS,
   probeAi,
   setAiTransportsForTests,
   structuredGenerate,

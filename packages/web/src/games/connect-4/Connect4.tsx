@@ -66,6 +66,7 @@ export default function Connect4({ source }: GameComponentProps) {
       names={flow.seatNames}
       isAiThinking={flow.isAiThinking}
       send={flow.sendAction}
+      lookingBack={flow.lookingBack}
     />
   );
 }

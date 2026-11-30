@@ -49,6 +49,8 @@ interface Props {
   /** Force a layout (the dev preview); defaults to the viewport. */
   orientation?: MapOrientation;
   className?: string;
+  /** Looking back at an earlier position: cubes jump, they don't glide. */
+  still?: boolean;
 }
 
 /**
@@ -65,6 +67,7 @@ export default function SensoMap({
   affectedLabel,
   orientation,
   className,
+  still = false,
 }: Props) {
   const resolved = useMapOrientation(orientation);
   const adjust = useMapPlacements(resolved);
@@ -160,7 +163,7 @@ export default function SensoMap({
           />
         ))}
       </g>
-      <CubeLayer cubes={cubes} layout={layout} ghost={ghost} />
+      <CubeLayer cubes={cubes} layout={layout} ghost={ghost} still={still} />
       {MapAdjustTools && adjust && (
         <Suspense fallback={null}>
           <MapAdjustTools layout={layout} adjust={adjust} />

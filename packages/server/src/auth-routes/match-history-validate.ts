@@ -26,6 +26,7 @@ import type {
   MatchOutcomeTeams,
   Participant,
 } from "@boardgames/core/history/types";
+import { SCENARIO_MAX } from "@boardgames/core/protocol";
 import { z } from "zod";
 
 export type ParseResult<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -196,7 +197,7 @@ function parseFreeForAll(v: Record<string, unknown>): ParseResult<MatchOutcomeFr
   // No explicit winnerUserIds — the player(s) with the highest score are
   // implicit co-winners. Point-less variants (Villainous) instead mark the sole
   // winner with `rank: 1` and keep every score at 0.
-  const scenario = asOptionalString(v.scenario, 64);
+  const scenario = asOptionalString(v.scenario, SCENARIO_MAX);
   // Drawn duel (chess / Connect 4): `draw: true` means no winner, so a crowned
   // rank alongside it would be a contradiction — mirrors the schema refinement.
   if (v.draw !== undefined && v.draw !== true) {
@@ -332,7 +333,7 @@ function parseTeams(v: Record<string, unknown>): ParseResult<MatchOutcomeTeams> 
         : undefined;
     moderator = { ...m.value, ...(role !== undefined ? { role } : {}) };
   }
-  const scenario = asOptionalString(v.scenario, 64);
+  const scenario = asOptionalString(v.scenario, SCENARIO_MAX);
 
   // Decrypto's round-by-round token record. Rebuilt boolean-by-boolean like
   // everything else in this allowlist, then cross-checked against the winner:
@@ -432,7 +433,7 @@ function parseLastStanding(v: Record<string, unknown>): ParseResult<MatchOutcome
   if (players.every((p) => p.eliminationOrder !== undefined)) {
     return { ok: false, error: "last-standing: at least one player must survive" };
   }
-  const scenario = asOptionalString(v.scenario, 64);
+  const scenario = asOptionalString(v.scenario, SCENARIO_MAX);
   return {
     ok: true,
     value: {
@@ -512,7 +513,7 @@ function parseCoop(v: Record<string, unknown>): ParseResult<MatchOutcomeCoop> {
   }
   const difficulty = asOptionalString(v.difficulty, 64);
   const details = asOptionalString(v.details, 1000);
-  const scenario = asOptionalString(v.scenario, 64);
+  const scenario = asOptionalString(v.scenario, SCENARIO_MAX);
   // Optional D&D Dungeon Master — non-competing, mirrors the teams moderator.
   let moderator: MatchOutcomeCoop["moderator"];
   if (v.moderator !== undefined && v.moderator !== null) {

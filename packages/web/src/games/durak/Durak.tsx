@@ -54,8 +54,8 @@ export default function Durak({ source }: GameComponentProps) {
       legalActions={flow.legalActions}
       names={flow.seatNames}
       images={images}
-      isAiThinking={flow.isAiThinking}
       onAction={flow.sendAction}
+      lookingBack={flow.lookingBack}
     />
   );
 }

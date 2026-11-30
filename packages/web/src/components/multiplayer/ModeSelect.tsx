@@ -91,6 +91,9 @@ const MULTIPLAYER = {
 
 type ModeCard = (typeof MODE_CARDS)[ExtraMode];
 
+/** A record row's second line, which a phone leaves out so the screen fits without scrolling. */
+const PHONE_HIDDEN = (text: string) => <span className="max-sm:hidden">{text}</span>;
+
 /** One way to play, as a briefing card. Without `onClick` it isn't built yet: a real `<button disabled>` stamped "Coming soon". */
 function ModeButton({
   card,
@@ -185,15 +188,15 @@ export function ModeSelect({
 
       <SetupSection label="Your records">
         <div
-          className={`grid w-full grid-cols-1 gap-2 sm:gap-3 ${onTournament ? "sm:grid-cols-2" : ""}`}
+          className={`grid w-full gap-2 sm:gap-3 ${onTournament ? "grid-cols-2" : "grid-cols-1"}`}
         >
           <SelectableCard
             orientation="horizontal"
             tone="emerald"
             icon={<ClockIcon className="h-4 w-4" />}
             title="Match History"
-            description="Review your past games"
-            trailing={<ArrowRightIcon className="h-4 w-4" />}
+            description={PHONE_HIDDEN("Review your past games")}
+            trailing={<ArrowRightIcon className="h-4 w-4 max-sm:hidden" />}
             onClick={onMatchHistory}
           />
           {onTournament && (
@@ -202,8 +205,8 @@ export function ModeSelect({
               tone="accent"
               icon={<TrophyIcon className="h-4 w-4" />}
               title="AI Tournament"
-              description="Watch AI strategies battle each other"
-              trailing={<ArrowRightIcon className="h-4 w-4" />}
+              description={PHONE_HIDDEN("Watch AI strategies battle each other")}
+              trailing={<ArrowRightIcon className="h-4 w-4 max-sm:hidden" />}
               onClick={onTournament}
             />
           )}

@@ -6,7 +6,7 @@ import type {
 import { useCallback } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { BoardFallback } from "../../components/RouteFallback";
-import { useGameShell } from "../../hooks/useGameShell";
+import { type GameSource, useGameShell } from "../../hooks/useGameShell";
 import { useSessionFlow } from "../../hooks/useSessionFlow";
 import { TRAINER_BASE } from "../../trainers/quiz/paths";
 import type { GameComponentProps } from "../types";
@@ -25,13 +25,17 @@ import QuiztopiaGameOver from "./components/game-over/QuiztopiaGameOver";
  * offers only what `legalActions` lists.
  */
 export default function QuiztopiaGame({ source }: GameComponentProps) {
+  // A saved table stepped through in Match History arrives as "solo" with
+  // the shell's replay set: it is the room's board, not the trainer.
+  const replay = useGameShell().replay !== undefined;
+  if (replay) return <QuiztopiaRoom source="solo" />;
   if (source === "solo") return <Navigate to={TRAINER_BASE} replace />;
-  return <QuiztopiaRoom />;
+  return <QuiztopiaRoom source="mp" />;
 }
 
-function QuiztopiaRoom() {
+function QuiztopiaRoom({ source }: { source: GameSource }) {
   const navigate = useNavigate();
-  const flow = useSessionFlow<QuiztopiaPlayerView, QuiztopiaAction, QuiztopiaResult | null>("mp");
+  const flow = useSessionFlow<QuiztopiaPlayerView, QuiztopiaAction, QuiztopiaResult | null>(source);
   const { backToMenu } = flow;
   const { mp } = useGameShell();
 

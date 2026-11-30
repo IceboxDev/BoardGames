@@ -1,4 +1,5 @@
 import { FULL_DECK } from "./ai/knowledge";
+import { getActors } from "./rules";
 import type { DurakPlayerView, GameState } from "./types";
 
 /** What `player` sees (-1 = a spectator: no hand). Only other hands are hidden. */
@@ -26,6 +27,7 @@ export function buildPlayerView(gs: GameState, player: number): DurakPlayerView 
     boutLimit: gs.boutLimit,
     thrower: gs.thrower,
     passed: gs.passed,
+    actors: getActors(gs),
     turnCount: gs.turnCount,
     outOrder: gs.outOrder,
     durak: gs.durak,

@@ -51,7 +51,14 @@ describe("overview metrics", () => {
   it("builds a column per seat in every row", () => {
     const state = createInitialState({ playerCount: 4, seed: 2, sideMode: "A" });
     const view = buildPlayerView(
-      { gameState: state, strategies: [], humanPlayers: [0], pendingAiSelections: null },
+      {
+        gameState: state,
+        strategies: [],
+        humanPlayers: [0],
+        pendingAiSelections: null,
+        moves: [],
+        sideMode: "A",
+      },
       0,
     );
     const sections = overviewMetrics(view);

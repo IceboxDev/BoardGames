@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { defineManifest } from "../../machines/manifest";
-import { CODENAMES_AI_MODELS, DEFAULT_CODENAMES_MODEL } from "./ai/models";
-import { SEAT_NAMES } from "./seating";
+import { CODENAMES_AI_MODELS } from "./ai/models";
+import { roleOf, SEAT_NAMES, TEAM_NAMES, teamOf } from "./seating";
 import { LanguageSchema } from "./words";
 
 /** Timer lengths the setup screens offer, in seconds (0 = off). */
@@ -28,7 +28,13 @@ export const codenamesManifest = defineManifest({
   slug: "codenames",
   seats: { min: 4, max: 8 },
   seatNames: SEAT_NAMES,
+  teams: {
+    names: [TEAM_NAMES[0], TEAM_NAMES[1]],
+    colors: ["red", "blue"],
+    of: (seat) => teamOf(seat),
+    role: (seat) => (roleOf(seat) === "spymaster" ? "Spymaster" : "Operative"),
+  },
   strategies: CODENAMES_AI_MODELS,
-  defaultStrategy: DEFAULT_CODENAMES_MODEL,
+  defaultStrategy: "codenames-hard",
   config: CodenamesConfigSchema,
 });

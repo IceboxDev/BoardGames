@@ -10,8 +10,8 @@ import { AI_STRATEGY_LABELS } from "./types";
 
 const strategies: Record<AIStrategyId, AIStrategy> = {
   random: {
-    pickAction(state, _player, rng) {
-      const legal = getLegalActions(state);
+    pickAction(state, player, rng) {
+      const legal = getLegalActions(state, player);
       return legal[Math.floor(rng() * legal.length)] ?? { type: "pass" };
     },
   },

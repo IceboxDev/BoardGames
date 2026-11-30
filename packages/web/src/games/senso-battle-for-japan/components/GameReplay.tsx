@@ -11,8 +11,10 @@ import {
   CLAN_LABELS,
 } from "@boardgames/core/games/senso-battle-for-japan/types";
 import { useMemo } from "react";
-import { ReplayControls, useReplayPlayback } from "../../../components/replay";
+import { playbackNav } from "../../../components/game-layout";
+import { ReplayControls, replaySpeedItems, useReplayPlayback } from "../../../components/replay";
 import useDocumentTitle from "../../../hooks/useDocumentTitle";
+import { useMediaQuery, WIDE_BOARD_QUERY } from "../../../hooks/useMediaQuery";
 import type { ReplayProps } from "../../types";
 import { cardLabel } from "../logic/cards";
 import GameBoard from "./GameBoard";
@@ -79,10 +81,12 @@ function stepsOf(replay: SensoReplay | null): { steps: ReplayStep[]; stale: bool
   }
 }
 
-export default function GameReplay({ game }: ReplayProps) {
+export default function GameReplay({ game, onBack }: ReplayProps) {
   const replay = isSensoReplay(game) ? game : null;
   const { steps, stale } = useMemo(() => stepsOf(replay), [replay]);
   const playback = useReplayPlayback(steps.length);
+  // Phones: the scrubber sits above the phone bar (its buttons are the bar's).
+  const wide = useMediaQuery(WIDE_BOARD_QUERY);
   const names = useMemo(
     () => (replay ? replay.strategies.map((s, i) => seatName(s, replay.clans[i] ?? null)) : []),
     [replay],
@@ -105,6 +109,13 @@ export default function GameReplay({ game }: ReplayProps) {
   }
   const step = steps[playback.stepIndex];
   const view = buildPlayerView(step.state, humanSeat);
+  const controls = (
+    <ReplayControls
+      playback={playback}
+      description={describe(step, names)}
+      className="border-t border-line px-3 py-2"
+    />
+  );
   return (
     <div className="flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden">
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -115,13 +126,26 @@ export default function GameReplay({ game }: ReplayProps) {
           isAiThinking={false}
           playerNames={names}
           onAction={() => {}}
+          review={{
+            nav: playbackNav(playback),
+            menu: [
+              ...(onBack
+                ? [
+                    {
+                      id: "back-to-history",
+                      label: "Back to history",
+                      group: "end" as const,
+                      onSelect: onBack,
+                    },
+                  ]
+                : []),
+              ...replaySpeedItems(playback),
+            ],
+            notice: wide ? undefined : controls,
+          }}
         />
       </div>
-      <ReplayControls
-        playback={playback}
-        description={describe(step, names)}
-        className="border-t border-line px-3 py-2"
-      />
+      {wide && controls}
     </div>
   );
 }

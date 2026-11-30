@@ -232,6 +232,7 @@ function CompanionBoard({
 
   return (
     <GameScreen
+      noPhoneBar
       background="bg-surface-950"
       contentClassName="mx-auto w-full max-w-6xl"
       actionBar={

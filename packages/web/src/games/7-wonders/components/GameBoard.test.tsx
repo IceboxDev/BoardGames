@@ -47,6 +47,8 @@ const ctx = (gameState: GameState) => ({
   strategies: [],
   humanPlayers: [0],
   pendingAiSelections: null,
+  moves: [],
+  sideMode: "A" as const,
 });
 
 function game(players = 3, edifice = false) {
@@ -148,6 +150,9 @@ describe("7 Wonders GameBoard", () => {
       .getAllByRole("button")
       .filter((b) => /−\d/.test(b.textContent ?? ""));
     expect(options[0]).toHaveTextContent("−1");
+    // Each neighbour paid is named on its own line, with its side.
+    expect(options[0]).toHaveTextContent(/your right neighbour/);
+    expect(options[1]).toHaveTextContent(/your left neighbour/);
     fireEvent.click(options[0]);
     expect(onAction).toHaveBeenCalledWith(legal[1]);
   });
@@ -238,5 +243,97 @@ describe("7 Wonders GameBoard", () => {
       { type: "discard", cardId: card },
     ]);
     expect(screen.getByTitle("Free this turn by your Statue of Zeus")).toHaveTextContent("Free");
+  });
+
+  describe("on a phone", () => {
+    /** Below `lg`: every min-width query from 64rem up stops matching. */
+    function asPhone() {
+      Object.defineProperty(window, "matchMedia", {
+        configurable: true,
+        writable: true,
+        value: (query: string) => ({
+          matches: !/min-width:\s*64rem/.test(query),
+          media: query,
+          onchange: null,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+          addListener: () => {},
+          removeListener: () => {},
+          dispatchEvent: () => false,
+        }),
+      });
+    }
+
+    it("deals the hand as tiles with no action row, and plays from the card sheet", () => {
+      asPhone();
+      const { view } = game();
+      const hand = view.me?.hand ?? [];
+      const card = hand[0];
+      const legal: SevenWondersAction[] = [{ type: "discard", cardId: card }];
+      const { onAction } = renderBoard(view, legal);
+      expect(document.querySelector("[data-testid='fan-actions']")).toBeNull();
+      const tiles = within(screen.getByRole("list", { name: "Your hand" })).getAllByRole("button");
+      expect(tiles).toHaveLength(hand.length);
+      // The pick is due: the hand says so until a card is picked up.
+      expect(screen.getByTestId("hand-due")).toBeInTheDocument();
+      fireEvent.click(tiles[0]);
+      const sheet = screen.getByRole("dialog", { name: cardIdName(card) });
+      expect(within(sheet).getByRole("button", { name: /^Build/ })).toBeDisabled();
+      expect(within(sheet).getByText(/Your next stage/)).toBeInTheDocument();
+      fireEvent.click(within(sheet).getByRole("button", { name: /^Discard/ }));
+      expect(onAction).toHaveBeenCalledWith(legal[0]);
+    });
+
+    it("closing the sheet puts the card back", () => {
+      asPhone();
+      const { view } = game();
+      const card = view.me?.hand[0] ?? "";
+      renderBoard(view, [{ type: "discard", cardId: card }]);
+      fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${cardIdName(card)},`) }));
+      const sheet = screen.getByRole("dialog", { name: cardIdName(card) });
+      fireEvent.click(within(sheet).getByRole("button", { name: "Close" }));
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(screen.getByTestId("hand-due")).toBeInTheDocument();
+    });
+
+    it("shows every seat's points and pick on the navigator, and History behind a tab", () => {
+      asPhone();
+      const { view } = game();
+      const picked: SevenWondersPlayerView = {
+        ...view,
+        players: view.players.map((p, i) => (i === 1 ? { ...p, hasSelected: true } : p)),
+      };
+      renderBoard(picked, []);
+      const nav = screen.getByRole("navigation", { name: "Game views" });
+      expect(within(nav).getByRole("button", { name: /city — \d+ VP, card chosen$/ })).toBeTruthy();
+      expect(screen.queryByTestId("rail-bar")).toBeNull();
+      fireEvent.click(within(nav).getByRole("button", { name: "History" }));
+      expect(screen.getByRole("dialog", { name: "History" })).toBeInTheDocument();
+    });
+
+    it("at game over fills the hand's slot with the standings and the results button", () => {
+      asPhone();
+      const { view } = game();
+      const over: SevenWondersPlayerView = {
+        ...view,
+        phase: "game-over",
+        me: view.me ? { ...view.me, hand: [] } : null,
+      };
+      const onShowResults = vi.fn();
+      render(
+        <GameBoard
+          view={over}
+          myIndex={0}
+          legalActions={[]}
+          onAction={vi.fn()}
+          isGameOver
+          onShowResults={onShowResults}
+        />,
+      );
+      const slot = screen.getByTestId("fan-slot");
+      expect(within(slot).getAllByRole("listitem")).toHaveLength(3);
+      fireEvent.click(within(slot).getByRole("button", { name: "Final results" }));
+      expect(onShowResults).toHaveBeenCalledTimes(1);
+    });
   });
 });

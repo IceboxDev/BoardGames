@@ -1,8 +1,9 @@
 // Every coordinate of the Durak table. The table is a fixed design canvas
 // scaled uniformly to its box (components/card-table): landscape from `sm`
 // up, portrait on phones. Seats sit round the oval clockwise with the viewer
-// at the bottom; the bout is six FIXED pair slots in the middle (a bout never
-// holds more), the stock with its trump on one side and the beaten-off pile
+// at the bottom; the bout is six FIXED pair slots in the middle (a bout holds
+// no more unless the attack limit is the defender's hand — then `boutLayout`
+// lays that bout's slots out smaller, fixed for the bout), the stock with its trump on one side and the beaten-off pile
 // on the other, so nothing on the cloth ever moves to make room.
 //
 // Components import from here and never inline a number.
@@ -25,6 +26,8 @@ export interface DurakTableLayout extends OvalTable {
   cover: { dx: number; dy: number; rotate: number };
   /** Centres of the six pair slots (the attack card's centre), in play order. */
   slots: Point[];
+  /** Where slot centres may go when a bout needs more than six. */
+  boutArea: { x0: number; x1: number; y0: number; y1: number };
   stock: Point;
   beaten: Point;
   /** The live status line and the bout line under it, on the cloth; null = above the table. */
@@ -67,6 +70,7 @@ const LANDSCAPE: DurakTableLayout = {
     { x: 800, y: 620 },
     { x: 970, y: 620 },
   ],
+  boutArea: { x0: 570, x1: 1025, y0: 400, y1: 610 },
   stock: { x: 445, y: 500 },
   beaten: { x: 1180, y: 500 },
   status: { x: 800, y: 262 },
@@ -104,6 +108,7 @@ const PORTRAIT: DurakTableLayout = {
     { x: 415, y: 905 },
     { x: 585, y: 905 },
   ],
+  boutArea: { x0: 340, x1: 630, y0: 520, y1: 930 },
   stock: { x: 425, y: 330 },
   beaten: { x: 585, y: 330 },
   // The phone's status line sits above the table, at screen size.
@@ -140,4 +145,44 @@ export function useTableOrientation(forced?: TableOrientation): TableOrientation
 /** Each seat's plate centre, indexed by position round the table (0 = the viewer). */
 export function seatPlates(layout: DurakTableLayout, n: number): Point[] {
   return platePositions(layout, n).map((p) => p.plate);
+}
+
+/**
+ * The bout's slots for `count` pairs: the six fixed ones, or — when the attack
+ * limit lets a bout run past six — a grid over the same middle with smaller
+ * cards, the rows chosen to keep the cards as big as they can be.
+ */
+export function boutLayout(layout: DurakTableLayout, count: number): DurakTableLayout {
+  if (count <= layout.slots.length) return layout;
+  const { x0, x1, y0, y1 } = layout.boutArea;
+  const pairW = layout.card.w + layout.cover.dx;
+  const pairH = layout.card.h + layout.cover.dy;
+  let best = { rows: 1, cols: count, scale: 0 };
+  for (let rows = 1; rows <= 6; rows++) {
+    const cols = Math.ceil(count / rows);
+    const sx = cols > 1 ? (x1 - x0) / (cols - 1) / pairW : 1;
+    const sy = rows > 1 ? (y1 - y0) / (rows - 1) / pairH : 1;
+    const scale = Math.min(1, sx * 0.95, sy * 0.95);
+    if (scale > best.scale) best = { rows, cols, scale };
+  }
+  const { rows, cols, scale } = best;
+  const slots: Point[] = [];
+  for (let i = 0; i < count; i++) {
+    const r = Math.floor(i / cols);
+    const c = i % cols;
+    slots.push({
+      x: cols > 1 ? x0 + ((x1 - x0) * c) / (cols - 1) : (x0 + x1) / 2,
+      y: rows > 1 ? y0 + ((y1 - y0) * r) / (rows - 1) : (y0 + y1) / 2,
+    });
+  }
+  return {
+    ...layout,
+    slots,
+    card: { w: layout.card.w * scale, h: layout.card.h * scale },
+    cover: {
+      dx: layout.cover.dx * scale,
+      dy: layout.cover.dy * scale,
+      rotate: layout.cover.rotate,
+    },
+  };
 }

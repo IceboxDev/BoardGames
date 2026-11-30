@@ -10,22 +10,22 @@ export const sensoManifest = defineManifest({
       id: "heuristic-v1",
       label: AI_STRATEGY_LABELS["heuristic-v1"],
       description: AI_STRATEGY_DESCRIPTIONS["heuristic-v1"],
-      difficulty: "Medium",
+      difficulty: "Easy",
     },
     {
       id: "shogun",
       label: AI_STRATEGY_LABELS.shogun,
       description: AI_STRATEGY_DESCRIPTIONS.shogun,
-      difficulty: "Hard",
+      difficulty: "Medium",
     },
     {
       id: "kami",
       label: AI_STRATEGY_LABELS.kami,
       description: AI_STRATEGY_DESCRIPTIONS.kami,
-      difficulty: "Master",
+      difficulty: "Hard",
     },
   ],
-  defaultStrategy: "kami",
+  defaultStrategy: "shogun",
   /** Off the ladder since 2026-11-26; old games still name them. */
   retiredStrategies: (["random", "aggressive", "tenka"] as const).map((id) => ({
     id,

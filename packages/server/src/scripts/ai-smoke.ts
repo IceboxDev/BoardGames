@@ -8,7 +8,7 @@
 //   … --yes --grid=/path/to/codenames-table.jpg                           # + Codenames grid scan
 //
 // Runs: the probe; Codenames clue, guess and clue ruling (each tier's model
-// once); Decrypto encrypt and intercept; an agent run with a tool; and, with
+// once); Decrypto encrypt and intercept; a Clocktower bot's talk and night pick; an agent run with a tool; and, with
 // --pdf, a D&D character extraction; with --grid, a Codenames grid scan. The game agents fall back to their
 // deterministic stand-ins on any failure, so the verdict is read from the AI
 // ledger: every call the step made, ok or failed, with model, time, tokens
@@ -18,7 +18,15 @@
 import "../env.ts";
 import { readFileSync } from "node:fs";
 import { basename } from "node:path";
+import { BotcConfigSchema } from "@boardgames/core/games/blood-on-the-clocktower/manifest";
+import { driveGame } from "@boardgames/core/games/blood-on-the-clocktower/online/ai/driver";
+import type {
+  AgentCall,
+  AgentRequest,
+} from "@boardgames/core/games/blood-on-the-clocktower/online/ai/types";
+import { createOnlineGame } from "@boardgames/core/games/blood-on-the-clocktower/online/create";
 import type { SpymasterCard } from "@boardgames/core/games/codenames/ai/agent";
+import { llmBotcAgent } from "../games/botc-agent";
 import { llmCodenamesAgent } from "../games/codenames-agent";
 import { openAiDecryptoAgent } from "../games/decrypto-agent";
 import { aiStatus, probeAi } from "../lib/ai";
@@ -32,6 +40,30 @@ const args = process.argv.slice(2);
 const run = args.includes("--yes");
 const pdf = args.find((a) => a.startsWith("--pdf="))?.slice("--pdf=".length);
 const grid = args.find((a) => a.startsWith("--grid="))?.slice("--grid=".length);
+
+/** A real Clocktower request of `kind`, from a bot game played without a model (no billing). */
+async function botcRequest(kind: AgentRequest["ask"]["kind"]): Promise<AgentRequest> {
+  const game = createOnlineGame({
+    names: ["Storyteller", "Ada", "Basil", "Clara", "Dorian", "Edith", "Felix", "Greta"],
+    config: BotcConfigSchema.parse({}),
+    seed: 3,
+  });
+  const bots = game.names.map((_, i) => i);
+  let found: AgentRequest | null = null;
+  await driveGame(game, {
+    bots,
+    tiers: Object.fromEntries(bots.map((i) => [String(i), "botc-regular"])),
+    agent: {
+      decide: async (request) => {
+        if (!found && request.ask.kind === kind) found = request;
+        return {};
+      },
+    },
+    until: () => found !== null,
+  });
+  if (!found) throw new Error(`no ${kind} request in the smoke game`);
+  return found;
+}
 
 const WORDS = [
   ["APPLE", "own"],
@@ -70,6 +102,15 @@ const CARDS: SpymasterCard[] = WORDS.map(([word, kind], index) => ({
 interface Step {
   name: string;
   run: () => Promise<unknown>;
+}
+
+/** A call with a minute to answer (the smoke has no game clock). */
+function smokeCall(key: string): AgentCall {
+  return {
+    signal: new AbortController().signal,
+    deadlineAt: Date.now() + 60_000,
+    trace: { game: 0, key: `smoke:${key}`, seat: 1 },
+  };
 }
 
 const STEPS: Step[] = [
@@ -111,6 +152,18 @@ const STEPS: Step[] = [
         clue: "PIANIST",
         clash: "PIANO",
       }),
+  },
+  {
+    name: "botc: a bot speaks up (Regular — balanced role)",
+    run: async () => llmBotcAgent.decide(await botcRequest("talk"), smokeCall("talk")),
+  },
+  {
+    name: "botc: a night pick (Novice — fast role)",
+    run: async () =>
+      llmBotcAgent.decide(
+        { ...(await botcRequest("night")), tier: "botc-novice" },
+        smokeCall("night"),
+      ),
   },
   {
     name: "decrypto: encrypt (Mastermind — the search)",

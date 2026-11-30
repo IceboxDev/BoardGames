@@ -1,3 +1,7 @@
+import type { ReactNode } from "react";
+import type { GameMenuItem } from "../game-layout/GameMenu";
+import { playbackNav } from "../game-layout/move-nav";
+import { PhoneBarDock } from "../game-layout/PhoneBarDock";
 import { Button } from "../ui/Button";
 import { Select } from "../ui/Select";
 import type { ReplayPlayback } from "./useReplayPlayback";
@@ -10,6 +14,13 @@ import type { ReplayPlayback } from "./useReplayPlayback";
 // Exploding Kittens (and any future replay) render this instead of
 // re-implementing the same six buttons + slider + select — previously a
 // byte-for-byte copy down to the `!important` red Pause override.
+//
+// On a phone (below `lg`) the buttons and the speed picker give way to the
+// phone bar (`ReplayDock`): only the caption, the scrubber and the counter
+// stay here.
+
+/** Phone-only: the transport's buttons live in the bar there. */
+const WIDE_ONLY = "hidden lg:inline-flex";
 
 const SPEEDS = [
   { ms: 1000, label: "1s" },
@@ -40,30 +51,57 @@ export function ReplayControls({ playback, description, className = "" }: Replay
         </p>
       )}
       <div className="flex flex-wrap items-center justify-center gap-2">
-        <Button variant="ghost" size="xs" onClick={() => goTo(0)} disabled={isFirst} title="First">
+        <Button
+          variant="ghost"
+          size="xs"
+          className={WIDE_ONLY}
+          onClick={() => goTo(0)}
+          disabled={isFirst}
+          title="First"
+        >
           ⟨⟨
         </Button>
         <Button
           variant="secondary"
           size="sm"
+          className={WIDE_ONLY}
           onClick={() => goTo(stepIndex - 1)}
           disabled={isFirst}
         >
           Prev
         </Button>
         {playing ? (
-          <Button variant="danger" size="sm" onClick={stop}>
+          <Button variant="danger" size="sm" className={WIDE_ONLY} onClick={stop}>
             Pause
           </Button>
         ) : (
-          <Button variant="primary" size="sm" onClick={play} disabled={isLast}>
+          <Button
+            variant="primary"
+            size="sm"
+            className={WIDE_ONLY}
+            onClick={play}
+            disabled={isLast}
+          >
             Play
           </Button>
         )}
-        <Button variant="secondary" size="sm" onClick={() => goTo(stepIndex + 1)} disabled={isLast}>
+        <Button
+          variant="secondary"
+          size="sm"
+          className={WIDE_ONLY}
+          onClick={() => goTo(stepIndex + 1)}
+          disabled={isLast}
+        >
           Next
         </Button>
-        <Button variant="ghost" size="xs" onClick={() => goTo(last)} disabled={isLast} title="Last">
+        <Button
+          variant="ghost"
+          size="xs"
+          className={WIDE_ONLY}
+          onClick={() => goTo(last)}
+          disabled={isLast}
+          title="Last"
+        >
           ⟩⟩
         </Button>
         {/* biome-ignore lint/correctness/noRestrictedElements: range slider — no ui Slider primitive exists (2 call sites app-wide) */}
@@ -82,6 +120,7 @@ export function ReplayControls({ playback, description, className = "" }: Replay
         <Select
           block={false}
           size="sm"
+          className={WIDE_ONLY}
           value={speed}
           onChange={(e) => setSpeed(Number(e.target.value))}
           aria-label="Playback speed"
@@ -94,5 +133,40 @@ export function ReplayControls({ playback, description, className = "" }: Replay
         </Select>
       </div>
     </div>
+  );
+}
+
+/** The replay speeds as the ☰ menu's `view` rows (the speed picker on a phone). */
+export function replaySpeedItems(playback: ReplayPlayback): GameMenuItem[] {
+  return SPEEDS.map((s) => ({
+    id: `speed-${s.ms}`,
+    label: `Speed ${s.label} a step`,
+    group: "view" as const,
+    pressed: playback.speed === s.ms,
+    onSelect: () => playback.setSpeed(s.ms),
+  }));
+}
+
+/**
+ * The phone bar for a replay on `useReplayPlayback`: ‹ › ▶ drive the
+ * playback, the speeds sit in the ☰ sheet after the replay's own `menu`
+ * (Back to history…). Nothing on a wide screen.
+ */
+export function ReplayDock({
+  playback,
+  menu = [],
+  panel,
+}: {
+  playback: ReplayPlayback;
+  menu?: readonly GameMenuItem[];
+  panel?: { label: string; content: ReactNode };
+}) {
+  return (
+    <PhoneBarDock
+      mode="review"
+      nav={playbackNav(playback)}
+      menu={[...menu, ...replaySpeedItems(playback)]}
+      panel={panel}
+    />
   );
 }

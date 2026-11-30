@@ -25,9 +25,10 @@ export function useServerNow(everyMs = 250): number {
 /**
  * Learn the offset from this view's fresh moments. The first values a page
  * sees are skipped: after a reload they may be old, and an old moment read as
- * "just now" would wind every countdown back.
+ * "just now" would wind every countdown back. A replay's past views
+ * (`enabled` false) teach nothing about today's server.
  */
-export function useServerClockSync(view: BotcView): void {
+export function useServerClockSync(view: BotcView, enabled = true): void {
   const timerStart = view.day.timer?.startedAt ?? null;
   const tick = view.day.vote?.nextTickAt ?? null;
   const clockMs = view.config.voteClockMs;
@@ -35,8 +36,8 @@ export function useServerClockSync(view: BotcView): void {
   useEffect(() => {
     const last = seen.current;
     seen.current = { timer: timerStart, tick };
-    if (!last) return;
+    if (!last || !enabled) return;
     if (timerStart !== null && timerStart !== last.timer) note(timerStart);
     else if (tick !== null && tick !== last.tick) note(tick - clockMs);
-  }, [timerStart, tick, clockMs]);
+  }, [timerStart, tick, clockMs, enabled]);
 }

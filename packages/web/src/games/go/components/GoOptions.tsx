@@ -27,6 +27,7 @@ export function goOptionFields({ value, onChange }: Props): SetupOption[] {
     {
       id: "board",
       label: "Board",
+      summary: `${value.size}×${value.size}`,
       span: "s",
       control: (
         <SegmentedControl<string>
@@ -46,6 +47,7 @@ export function goOptionFields({ value, onChange }: Props): SetupOption[] {
     {
       id: "handicap",
       label: "Handicap",
+      summary: value.handicap === 0 ? "Even" : `${value.handicap} stones`,
       span: "l",
       control: (
         <SegmentedControl<string>
@@ -63,7 +65,8 @@ export function goOptionFields({ value, onChange }: Props): SetupOption[] {
     },
     {
       id: "komi",
-      label: `Komi · ${effectiveKomi(value)}`,
+      label: "Komi",
+      summary: value.komi === null ? `Auto · ${effectiveKomi(value)}` : String(value.komi),
       span: "m",
       control: (
         <SegmentedControl<string>
@@ -79,6 +82,7 @@ export function goOptionFields({ value, onChange }: Props): SetupOption[] {
     {
       id: "clock",
       label: "Clock",
+      summary: TIME_PRESETS[value.time].label,
       span: "l",
       control: (
         <SegmentedControl<TimePreset>

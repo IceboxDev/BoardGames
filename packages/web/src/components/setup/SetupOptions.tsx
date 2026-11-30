@@ -1,5 +1,8 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { cn } from "../../lib/cn";
+import { ChevronRightIcon } from "../icons";
+import { Button } from "../ui/Button";
+import { Drawer } from "../ui/Drawer";
 import { MicroLabel } from "../ui/Label";
 import { Surface } from "../ui/Surface";
 
@@ -14,6 +17,11 @@ import { Surface } from "../ui/Surface";
 //
 // An option that only applies sometimes stays in place, disabled, with its
 // note saying why — the layout never shifts when another option changes.
+//
+// On a phone the panel is a list instead: one row per option with its label
+// and current value (`summary`), and a tap opens a bottom sheet holding the
+// option's real control. That is what lets every setup screen fit one phone
+// screen, however many options a game has.
 
 export type SetupOptionSpan = "s" | "m" | "l" | "full";
 
@@ -23,6 +31,8 @@ export interface SetupOption {
   /** How much of the row it asks for. Default `s`. */
   span?: SetupOptionSpan;
   control: ReactNode;
+  /** The current value in a few words ("19×19", "Off") — the option's row on a phone. */
+  summary: ReactNode;
   /** A short line under the control (a caption, or why it's disabled). */
   note?: ReactNode;
   /** Dims the tile; the control itself must be disabled by the caller. */
@@ -77,26 +87,88 @@ export function SetupOptions({ options }: { options: readonly SetupOption[] }) {
   if (options.length === 0) return null;
   const spans = packSpans(options.map((o) => o.span ?? "s"));
   return (
-    <Surface
-      variant="panel"
-      padding="lg"
-      className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-12"
-    >
-      {options.map((option, i) => (
-        <div
-          key={option.id}
-          className={cn(
-            "flex min-w-0 flex-col gap-1.5",
-            (option.span === "l" || option.span === "full") && "sm:col-span-2",
-            LG_SPAN[spans[i] ?? 3],
-            option.disabled && "opacity-60",
-          )}
-        >
-          <MicroLabel className="font-semibold text-fg-secondary">{option.label}</MicroLabel>
-          <div className="flex min-w-0 flex-wrap items-center gap-2">{option.control}</div>
-          {option.note && <p className="text-xs leading-snug text-fg-muted">{option.note}</p>}
-        </div>
-      ))}
-    </Surface>
+    <>
+      <SetupOptionRows options={options} className="sm:hidden" />
+      <Surface
+        variant="panel"
+        padding="lg"
+        className="hidden gap-x-6 gap-y-4 sm:grid sm:grid-cols-2 lg:grid-cols-12"
+      >
+        {options.map((option, i) => (
+          <div
+            key={option.id}
+            className={cn(
+              "flex min-w-0 flex-col gap-1.5",
+              (option.span === "l" || option.span === "full") && "sm:col-span-2",
+              LG_SPAN[spans[i] ?? 3],
+              option.disabled && "opacity-60",
+            )}
+          >
+            <MicroLabel className="font-semibold text-fg-secondary">{option.label}</MicroLabel>
+            <div className="flex min-w-0 flex-wrap items-center gap-2">{option.control}</div>
+            {option.note && <p className="text-xs leading-snug text-fg-muted">{option.note}</p>}
+          </div>
+        ))}
+      </Surface>
+    </>
+  );
+}
+
+/**
+ * Options as a phone list: label and value per row, the control in a bottom
+ * sheet. `SetupOptions` shows it below `sm`; a screen whose big control lives
+ * outside the options panel (Sky Team's destination gallery) can use it too.
+ */
+export function SetupOptionRows({
+  options,
+  className,
+}: {
+  options: readonly SetupOption[];
+  className?: string;
+}) {
+  const [openId, setOpenId] = useState<string | null>(null);
+  const open = options.find((o) => o.id === openId);
+  if (options.length === 0) return null;
+  return (
+    <>
+      <Surface
+        variant="panel"
+        padding="none"
+        className={cn("divide-y divide-line-soft", className)}
+      >
+        {options.map((option) => (
+          <Button
+            key={option.id}
+            variant="plain"
+            align="start"
+            block
+            disabled={option.disabled}
+            onClick={() => setOpenId(option.id)}
+            className="min-h-11 gap-3 rounded-none px-4 py-2 text-left"
+          >
+            <span className="shrink-0 text-sm text-fg-secondary">{option.label}</span>
+            <span className="ml-auto min-w-0 truncate text-right text-sm font-semibold text-fg-strong">
+              {option.summary}
+            </span>
+            <ChevronRightIcon className="h-4 w-4 shrink-0 text-fg-muted" />
+          </Button>
+        ))}
+      </Surface>
+      {open && (
+        <Drawer side="bottom" title={open.label} onClose={() => setOpenId(null)}>
+          <div className="flex min-w-0 flex-wrap items-center gap-2">{open.control}</div>
+          {open.note && <p className="text-sm leading-snug text-fg-muted">{open.note}</p>}
+          <Button
+            variant="primary"
+            size="lg"
+            block
+            onClick={() => setOpenId(null)}
+            className="mt-2"
+          >
+            Done
+          </Button>
+        </Drawer>
+      )}
+    </>
   );
 }

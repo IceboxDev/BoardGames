@@ -91,10 +91,10 @@ export default function GameOverScreen({
         <Parade view={view} result={result} order={order} names={names} />
 
         <div className="grid gap-6 xl:grid-cols-[3fr_2fr]">
-          <Surface variant="panel" padding="lg" className="flex flex-col gap-4">
+          <Surface variant="panel" padding="lg" className="flex flex-col gap-4 max-sm:p-4">
             <PanelHead
               title="Where the points came from"
-              note="Every score split by category, on one scale — hover a segment for its value"
+              note="Every score split by category, on one scale — tap or hover a segment for its value"
             />
             <Composition
               view={view}
@@ -104,7 +104,7 @@ export default function GameOverScreen({
               categories={categories}
             />
           </Surface>
-          <Surface variant="panel" padding="lg" className="flex flex-col gap-4">
+          <Surface variant="panel" padding="lg" className="flex flex-col gap-4 max-sm:p-4">
             <PanelHead title="Category crowns" note="Who scored the most in each" />
             <Crowns view={view} result={result} names={names} categories={categories} />
           </Surface>
@@ -306,17 +306,20 @@ function Composition({
           const b = result.breakdowns[seat];
           const p = view.players[seat];
           return (
-            <div key={seat} className="grid grid-cols-[11rem_1fr_3rem] items-center gap-3">
+            <div
+              key={seat}
+              className="grid grid-cols-[minmax(0,6.5rem)_1fr_2.25rem] items-center gap-2 sm:grid-cols-[11rem_1fr_3rem] sm:gap-3"
+            >
               <span className="flex min-w-0 items-center gap-2">
                 {p && (
                   <WonderMedallion
                     wonderId={p.wonderId}
                     side={p.side}
                     stagesBuilt={p.stagesBuilt}
-                    className="h-7 w-7"
+                    className="h-6 w-6 shrink-0 sm:h-7 sm:w-7"
                   />
                 )}
-                <span className="truncate text-sm text-fg-primary">{names[seat]}</span>
+                <span className="truncate text-xs text-fg-primary sm:text-sm">{names[seat]}</span>
               </span>
               <div
                 className="flex h-6 gap-0.5"
@@ -328,12 +331,20 @@ function Composition({
                   if (v <= 0) return null;
                   const text = `${names[seat]} · ${c.label}: ${v} VP`;
                   return (
-                    // biome-ignore lint/a11y/noStaticElementInteractions: hover readout; the same values are in each city's tally
-                    <span
+                    // A tap reads a segment out (a phone has no hover); the same
+                    // values are in each city's tally below.
+                    // biome-ignore lint/correctness/noRestrictedElements: a bar segment sized by its value; Button's chrome would distort the chart
+                    <button
+                      type="button"
                       key={c.key}
-                      className="h-full rounded-ui-md transition-opacity hover:opacity-80"
+                      className={cn(
+                        "h-full min-w-1 rounded-ui-md transition-opacity hover:opacity-80",
+                        tip === text && "ring-2 ring-fg-strong/70",
+                      )}
                       style={{ width: `${(v / max) * 100}%`, background: c.hex }}
                       title={text}
+                      aria-label={text}
+                      onClick={() => setTip((t) => (t === text ? null : text))}
                       onMouseEnter={() => setTip(text)}
                       onMouseLeave={() => setTip(null)}
                     />

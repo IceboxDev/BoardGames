@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createActor } from "xstate";
 import { botcMachine, botcSpec } from "./machine.ts";
-import { BOT_STRATEGY, BotcConfigSchema } from "./manifest.ts";
+import { BotcConfigSchema, STAND_IN_STRATEGY } from "./manifest.ts";
 import { StorytellerActionSchema } from "./online/actions.ts";
 
-const bot = { kind: "ai", strategy: BOT_STRATEGY } as const;
+const bot = { kind: "ai", strategy: STAND_IN_STRATEGY } as const;
 
 function solo(humanSeat: number, players = 7) {
   const seats = Array.from({ length: players + 1 }, (_, i) =>

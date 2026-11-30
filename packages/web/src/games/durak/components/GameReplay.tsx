@@ -10,8 +10,10 @@ import type { Action } from "@boardgames/core/games/durak/types";
 import { strategyLabel } from "@boardgames/core/machines/manifest";
 import type { MatchSummary } from "@boardgames/core/protocol";
 import { useMemo } from "react";
-import { ReplayControls, useReplayPlayback } from "../../../components/replay";
+import { playbackNav } from "../../../components/game-layout";
+import { ReplayControls, replaySpeedItems, useReplayPlayback } from "../../../components/replay";
 import useDocumentTitle from "../../../hooks/useDocumentTitle";
+import { useMediaQuery, WIDE_BOARD_QUERY } from "../../../hooks/useMediaQuery";
 import type { ReplayProps } from "../../types";
 import { cardsShort } from "../logic/cards";
 import GameBoard from "./GameBoard";
@@ -27,16 +29,15 @@ function namesOf(replay: DurakReplay, match: MatchSummary | undefined): string[]
 }
 
 function describe(step: ReplayStep, prev: ReplayStep | undefined, names: readonly string[]) {
-  const action: Action | null = step.action;
-  if (!action || !prev) return "The deal";
+  if (!step.move || !prev) return "The deal";
+  const action: Action = step.move.action;
+  const actor = step.move.seat;
   const s = prev.state;
   const name = (seat: number | null) => (seat === null ? "" : (names[seat] ?? `Seat ${seat + 1}`));
-  const actor =
-    s.phase === "attack" ? s.attackerIndex : s.phase === "defend" ? s.defenderIndex : s.thrower;
   const cards = (ids: readonly number[]) =>
     cardsShort(
       ids
-        .map((id) => s.players[actor ?? 0].hand.find((c) => c.id === id))
+        .map((id) => s.players[actor].hand.find((c) => c.id === id))
         .filter((c) => c !== undefined),
     );
   const bout = `Bout ${s.turnCount + 1}`;
@@ -67,10 +68,12 @@ function stepsOf(replay: DurakReplay | null): { steps: ReplayStep[]; stale: bool
 }
 
 /** A finished game from Match History, move by move on the same table, from the viewer's seat. */
-export default function GameReplay({ game, match }: ReplayProps) {
+export default function GameReplay({ game, match, onBack }: ReplayProps) {
   const replay = useMemo(() => parseDurakReplay(game), [game]);
   const { steps, stale } = useMemo(() => stepsOf(replay), [replay]);
   const playback = useReplayPlayback(steps.length);
+  // Phones: the scrubber sits above the phone bar (its buttons are the bar's).
+  const wide = useMediaQuery(WIDE_BOARD_QUERY);
   const names = useMemo(() => (replay ? namesOf(replay, match) : []), [replay, match]);
   const seat = match?.viewerSeat ?? (replay ? Math.max(0, replay.strategies.indexOf(null)) : 0);
   useDocumentTitle(
@@ -89,6 +92,13 @@ export default function GameReplay({ game, match }: ReplayProps) {
   }
   const step = steps[playback.stepIndex];
   const view = buildPlayerView(step.state, seat);
+  const controls = (
+    <ReplayControls
+      playback={playback}
+      description={describe(step, steps[playback.stepIndex - 1], names)}
+      className="border-t border-line px-3 py-2"
+    />
+  );
   return (
     <div className="flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden">
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -97,15 +107,27 @@ export default function GameReplay({ game, match }: ReplayProps) {
           legalActions={[]}
           names={names.map((n, i) => (i === seat ? "You" : n))}
           images={names.map(() => null)}
-          isAiThinking={false}
           onAction={() => {}}
+          review={{
+            nav: playbackNav(playback),
+            menu: [
+              ...(onBack
+                ? [
+                    {
+                      id: "back-to-history",
+                      label: "Back to history",
+                      group: "end" as const,
+                      onSelect: onBack,
+                    },
+                  ]
+                : []),
+              ...replaySpeedItems(playback),
+            ],
+            notice: wide ? undefined : controls,
+          }}
         />
       </div>
-      <ReplayControls
-        playback={playback}
-        description={describe(step, steps[playback.stepIndex - 1], names)}
-        className="border-t border-line px-3 py-2"
-      />
+      {wide && controls}
     </div>
   );
 }

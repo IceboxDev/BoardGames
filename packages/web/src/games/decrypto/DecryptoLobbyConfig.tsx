@@ -11,7 +11,7 @@ export default function DecryptoLobbyConfig({ value, onChange, isHost }: LobbyCo
   const config = configOrDefaults(decryptoManifest, value);
 
   return (
-    <div className="mx-auto mb-6 flex w-full max-w-md flex-col gap-2">
+    <div className="flex w-full flex-col gap-2">
       <Checkbox
         label="30-second clue timer (once one encryptor finishes, the other has 30s)"
         checked={config.timerEnabled}

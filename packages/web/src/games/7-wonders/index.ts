@@ -5,6 +5,7 @@ import chainsUrl from "./assets/chains.pdf";
 import baseRulesUrl from "./assets/rules.pdf";
 
 export default {
+  replayComponent: lazy(() => import("./components/GameReplay")),
   component: lazy(() => import("./SevenWonders")),
   extraMode: "companion",
   // The rulebook plus the two reference sheets that ship with it.

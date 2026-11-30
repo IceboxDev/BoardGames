@@ -83,6 +83,54 @@ describe("stand-in bots", () => {
     }
   }
 
+  // These deals once left a sober Sailor as the last good player: the bot
+  // Storyteller always made his drinking partner drunk, so he could never
+  // die and the game ran for hundreds of days.
+  for (const [players, seed] of [
+    [13, 316],
+    [15, 621],
+    [7, 1017],
+  ] as const) {
+    it(`a last good Sailor can't keep a Bad Moon Rising game going forever (${players} players, seed ${seed})`, () => {
+      const start = table(players, "bad-moon-rising", seed);
+      const { game } = run(
+        start,
+        start.names.map((_, i) => i),
+      );
+      expect(game.stage).toBe("over");
+      const days = game.timeline.filter((t) => / dawns\.$/.test(t.text)).length;
+      expect(days).toBeLessThanOrEqual(players * 2);
+    });
+  }
+
+  it("a person ready to end the day doesn't silence the bots' nominations", () => {
+    const everyone = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+    const bots = everyone.filter((s) => s !== 3);
+    const nominating = (g: BotcOnline) =>
+      g.day.timer?.kind === "nominations" && g.day.nominees.length === 0;
+    let game = run(table(8, "trouble-brewing", 5), everyone, 5000, nominating).game;
+    let nominations = 0;
+    // Seat 3 is a person who says "ready" whenever they can, for three days.
+    for (let beat = 0; beat < 3000 && game.stage !== "over"; beat++) {
+      if ((game.companion?.phase.kind === "day" ? game.companion.phase.day : 0) > 3) break;
+      const now = (game.log.at(-1)?.at ?? 0) + 1;
+      if (game.day.timer && !(game.day.ready ?? []).includes(3)) {
+        const ready = applyOnline(game, 3, { kind: "ready", ready: true }, now);
+        if (ready.ok) game = ready.game;
+      }
+      const plan = nextBotPlan(game, bots);
+      const tick = game.day.vote?.status === "running" ? game.day.vote.nextTickAt : null;
+      if (tick != null && (!plan || tick < plan.at)) {
+        game = tickVote(game, tick);
+        continue;
+      }
+      if (!plan) break;
+      if (plan.actions.some((a) => a.kind === "nominate")) nominations += 1;
+      game = runBotPlan(game, plan, plan.at).game;
+    }
+    expect(nominations).toBeGreaterThan(0);
+  });
+
   it("the bot Storyteller waits for a person's answer, and a bot town waits for its Storyteller", () => {
     const start = table(7, "trouble-brewing", 9);
     // Everyone but the Storyteller is a bot: nothing moves until the deal.

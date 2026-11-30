@@ -3,8 +3,10 @@ import { newGame, play } from "@boardgames/core/games/go/game";
 import type { Color, GoGame } from "@boardgames/core/games/go/types";
 import type { GoReview } from "@boardgames/core/protocol";
 import { useMemo } from "react";
-import { ReplayControls, useReplayPlayback } from "../../../components/replay";
+import type { GameMenuItem } from "../../../components/game-layout";
+import { ReplayControls, ReplayDock, useReplayPlayback } from "../../../components/replay";
 import { Surface } from "../../../components/ui";
+import { useMediaQuery, WIDE_BOARD_QUERY } from "../../../hooks/useMediaQuery";
 import ReviewPanel from "./analysis/ReviewPanel";
 import GoBoard, { type BoardMark } from "./board/GoBoard";
 
@@ -33,10 +35,13 @@ interface Props {
   readonly game: ReviewGame;
   readonly review?: GoReview;
   readonly reviewLoading?: boolean;
+  /** The phone bar's ☰ items from the page around it (back, SGF). */
+  readonly menu?: readonly GameMenuItem[];
 }
 
 /** A finished game stepped move by move, with KataGo's review beside it when there is one. */
-export default function ReviewBoard({ game, review, reviewLoading = false }: Props) {
+export default function ReviewBoard({ game, review, reviewLoading = false, menu = [] }: Props) {
+  const wide = useMediaQuery(WIDE_BOARD_QUERY);
   const steps = useMemo(() => positions(game), [game]);
   const playback = useReplayPlayback(steps.length, 700);
   const at = steps[playback.stepIndex] ?? steps[0];
@@ -48,6 +53,18 @@ export default function ReviewBoard({ game, review, reviewLoading = false }: Pro
   const bestPoint = best ? fromGtp(game.size, best) : undefined;
   const marks: BoardMark[] =
     bestPoint !== undefined && bestPoint !== null ? [{ point: bestPoint, tone: "best" }] : [];
+
+  const panel = (
+    <ReviewPanel
+      review={review}
+      loading={reviewLoading}
+      at={movesPlayed}
+      movers={movers}
+      onSelect={(moves) => playback.goTo(Math.min(steps.length - 1, Math.max(0, moves)))}
+    />
+  );
+  // Phones: the review opens from the bar's Analysis slot (when there is one to show).
+  const hasPanel = !reviewLoading && review !== undefined && review.status !== "unavailable";
 
   return (
     <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_22rem]">
@@ -71,12 +88,11 @@ export default function ReviewBoard({ game, review, reviewLoading = false }: Pro
           }
         />
       </div>
-      <ReviewPanel
-        review={review}
-        loading={reviewLoading}
-        at={movesPlayed}
-        movers={movers}
-        onSelect={(moves) => playback.goTo(Math.min(steps.length - 1, Math.max(0, moves)))}
+      {wide && panel}
+      <ReplayDock
+        playback={playback}
+        menu={menu}
+        panel={hasPanel ? { label: "Analysis", content: panel } : undefined}
       />
     </div>
   );

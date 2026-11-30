@@ -7,6 +7,7 @@ import { lostCount, requiredFor, wonCount } from "./rules.ts";
 import {
   BUILDING_COUNT,
   type QuiztopiaGameState,
+  type QuiztopiaRecord,
   type QuiztopiaReplayLog,
   type QuiztopiaResult,
 } from "./types.ts";
@@ -46,11 +47,15 @@ export function toResult(gs: QuiztopiaGameState): QuiztopiaResult {
   };
 }
 
-export function buildReplayLog(gs: QuiztopiaGameState): QuiztopiaReplayLog {
+/** The log; with the machine's `record` (deal, moves, draws) it is v2 and steps move by move. */
+export function buildReplayLog(
+  gs: QuiztopiaGameState,
+  record?: QuiztopiaRecord,
+): QuiztopiaReplayLog {
   const result = toResult(gs);
   return {
     slug: "quiztopia",
-    formatVersion: 1,
+    formatVersion: record ? 2 : 1,
     config: {
       playerCount: gs.playerCount,
       seats: [...gs.seats],
@@ -65,5 +70,16 @@ export function buildReplayLog(gs: QuiztopiaGameState): QuiztopiaReplayLog {
     helpUsed: gs.helpDeck.filter((c) => c.used).map((c) => c.id),
     finalBuildings: [...gs.buildings],
     playerCount: gs.playerCount,
+    ...(record
+      ? {
+          deal: {
+            buildings: [...record.deal.buildings],
+            drawPile: [...record.deal.drawPile],
+            helpDeck: record.deal.helpDeck.map((c) => ({ ...c })),
+          },
+          moves: record.moves.map((m) => ({ ...m })),
+          draws: record.draws.map((d) => ({ ...d })),
+        }
+      : {}),
   };
 }

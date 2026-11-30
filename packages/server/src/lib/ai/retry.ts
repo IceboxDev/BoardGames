@@ -52,7 +52,21 @@ export function isTransient(err: unknown): boolean {
   return TRANSIENT_ERROR.test(transientMessage(err));
 }
 
-export async function withTransientRetry<T>(label: string, run: () => Promise<T>): Promise<T> {
+export interface RetryOptions {
+  /** An aborted call is never retried (its caller no longer wants it). */
+  readonly signal?: AbortSignal;
+  /**
+   * Asked before each retry: false = stop and rethrow (e.g. too little of
+   * the caller's deadline is left for another attempt to finish).
+   */
+  readonly mayRetry?: (backoffMs: number) => boolean;
+}
+
+export async function withTransientRetry<T>(
+  label: string,
+  run: () => Promise<T>,
+  opts: RetryOptions = {},
+): Promise<T> {
   const attempts = 3;
   let lastErr: unknown;
   for (let attempt = 1; attempt <= attempts; attempt++) {
@@ -65,7 +79,12 @@ export async function withTransientRetry<T>(label: string, run: () => Promise<T>
         throw budget;
       }
       lastErr = err;
-      if (attempt === attempts || !isTransient(err)) {
+      if (opts.signal?.aborted) {
+        console.warn(`[${label}] ai call aborted (attempt ${attempt}/${attempts}): no retry`);
+        throw err;
+      }
+      const backoff = 500 * attempt;
+      if (attempt === attempts || !isTransient(err) || opts.mayRetry?.(backoff) === false) {
         console.error(
           `[${label}] ai call failed (attempt ${attempt}/${attempts}):`,
           causeChain(err),
@@ -73,7 +92,7 @@ export async function withTransientRetry<T>(label: string, run: () => Promise<T>
         throw err;
       }
       console.warn(`[${label}] ai transient error (attempt ${attempt}/${attempts}), retrying`);
-      await new Promise((resolve) => setTimeout(resolve, 500 * attempt));
+      await new Promise((resolve) => setTimeout(resolve, backoff));
     }
   }
   throw lastErr;

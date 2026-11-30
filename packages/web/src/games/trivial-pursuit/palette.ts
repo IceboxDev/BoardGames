@@ -1,4 +1,4 @@
-import { parseComposedVariant, variantConfigForSlug } from "../match-variants";
+import { parseAxes, variantConfigForSlug } from "../match-variants";
 import { type ArtsWedgeColor, TRIVIAL_PURSUIT_EDITIONS } from "./editions";
 
 /**
@@ -8,6 +8,6 @@ import { type ArtsWedgeColor, TRIVIAL_PURSUIT_EDITIONS } from "./editions";
  */
 export function artsWedgeForScenario(scenario: string | undefined): ArtsWedgeColor {
   const config = variantConfigForSlug("trivial-pursuit");
-  const edition = config ? parseComposedVariant(scenario, config).primary : undefined;
+  const edition = config ? parseAxes(scenario, config)[0] : undefined;
   return TRIVIAL_PURSUIT_EDITIONS.find((e) => e.value === edition)?.artsWedge ?? "purple";
 }

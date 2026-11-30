@@ -1,15 +1,17 @@
 import type { Color } from "@boardgames/core/games/chess/engine/types";
 import type { ChessAction, ChessPlayerView } from "@boardgames/core/games/chess/schemas";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { GameScreen } from "../../../components/game-layout";
+import { GameScreen, type MoveNav } from "../../../components/game-layout";
+import { useConfirm } from "../../../components/ui";
 import { useTurnAlert } from "../../../hooks/useTurnAlert";
 import { useMuted } from "../../../lib/sound/useMuted";
+import { awaitsAnswer, chessMenuItems } from "../logic/action-menu";
 import { positionAt } from "../logic/board-view";
 import { material } from "../logic/moves";
 import { CHESS_MUTE_KEY, playSound, soundForSan } from "../logic/sound";
 import { LOW_TIME_MS, useClockMs } from "../logic/useClockMs";
 import { useOfferNotices } from "../logic/useOfferNotices";
-import { ActionBar } from "./ActionBar";
+import { ActionBar, ChessNotice } from "./ActionBar";
 import { BoardStage } from "./BoardStage";
 import { BrowseChip } from "./BrowseChip";
 import ChessBoard from "./board/ChessBoard";
@@ -141,6 +143,33 @@ export default function GameBoard({
     return () => window.removeEventListener("keydown", onKey);
   }, [step, flip, view.history.length]);
 
+  // The phone bar: ‹ › step the same `viewing` as the keys, ☰ holds the bar's buttons.
+  const total = view.history.length;
+  const nav: MoveNav = {
+    index: viewing ?? total,
+    count: total,
+    step,
+    go: (i) => setViewing(i >= total ? null : Math.max(0, i)),
+    live,
+  };
+  const { confirm, confirmDialog } = useConfirm();
+  const resign = legal.find((a) => a.kind === "resign");
+  const menu = chessMenuItems({
+    legal,
+    send,
+    onFlip: flip,
+    muted,
+    onToggleMute: toggleMuted,
+    onResign: () => {
+      if (!resign) return;
+      void confirm({
+        title: "Resign this game?",
+        description: "Your opponent wins. This can't be undone.",
+        confirmLabel: "Resign",
+      }).then((ok) => ok && send(resign));
+    },
+  });
+
   const { taken, lead } = material(shownFen, view.history.slice(0, shownPly));
   const top: Color = orientation === "w" ? "b" : "w";
   const bottom: Color = orientation;
@@ -179,12 +208,15 @@ export default function GameBoard({
           legal={legal}
           send={send}
           onFlip={flip}
-          onStep={step}
           muted={muted}
           onToggleMute={toggleMuted}
         />
       }
+      nav={nav}
+      menu={menu}
+      notice={awaitsAnswer(legal) ? <ChessNotice legal={legal} send={send} /> : null}
     >
+      {confirmDialog}
       <BoardStage
         top={strip(top)}
         bottom={strip(bottom)}

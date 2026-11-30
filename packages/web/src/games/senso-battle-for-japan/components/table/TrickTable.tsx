@@ -33,6 +33,8 @@ interface Props {
   /** Force a canvas (the dev preview); defaults to the viewport. */
   orientation?: TableOrientation;
   className?: string;
+  /** Looking back at an earlier position: cards jump into place, nothing flies or sweeps. */
+  still?: boolean;
 }
 
 /**
@@ -42,9 +44,17 @@ interface Props {
  * on the cloth where its card always lands. The centre shows the trump, the
  * advantage row and the one status line.
  */
-export default function TrickTable({ view, names, fit = "box", orientation, className }: Props) {
+export default function TrickTable({
+  view,
+  names,
+  fit = "box",
+  orientation,
+  className,
+  still = false,
+}: Props) {
   const layout = TABLE_LAYOUTS[useMapOrientation(orientation)];
-  const reduce = useTableReducedMotion();
+  const reducedMotion = useTableReducedMotion();
+  const reduce = reducedMotion || still;
   const n = view.players.length;
   const positions = useMemo(() => seatPositions(layout, n), [layout, n]);
   const kOf = (seat: number) => relativeSeat(seat, view.me, n);

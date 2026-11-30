@@ -21,7 +21,8 @@ export default function DecryptoReplay({ game, onBack, match }: ReplayProps) {
     <GameOverScreen
       view={view}
       playerNames={replayNames(parsed.data, match)}
-      actions={onBack ? [{ label: "Back", variant: "secondary", onClick: onBack }] : []}
+      actions={[]}
+      onBack={onBack}
     />
   );
 }

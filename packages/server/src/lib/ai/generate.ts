@@ -41,6 +41,27 @@ export interface StructuredGenerateArgs {
   reasoningEffort?: "low" | "medium" | "high";
   /** Overrides env model resolution: a registry id or legacy gateway slug (game tiers pass theirs). */
   modelOverride?: string;
+  /**
+   * Epoch ms after which the caller no longer uses the answer. Each attempt's
+   * budget is capped to what is left of it, and a retry is only made if at
+   * least `MIN_ATTEMPT_MS` remains — so no attempt outlives its reader.
+   */
+  deadlineAt?: number;
+  /** Aborts the call (and any retry) — the caller gave up on it. */
+  signal?: AbortSignal;
+  /** What the call was for (game, decision, seat, prompt version…), kept on its ledger record. */
+  meta?: Record<string, string | number>;
+}
+
+/** A retry with less of the caller's deadline left than this is not started. */
+export const MIN_ATTEMPT_MS = 3_000;
+
+/** The caller's deadline passed (or it aborted) before an attempt could start. */
+export class AiDeadlineError extends Error {
+  constructor(message = "the caller's deadline passed before the call could run") {
+    super(message);
+    this.name = "AiDeadlineError";
+  }
 }
 
 const TRANSPORTS: Record<AiTransportId, AiTransport> = {
@@ -109,10 +130,14 @@ export async function structuredGenerateTraced(
     budgetMs: args.budgetMs,
     reasoningEffort: args.reasoningEffort,
     providerOptions: adapter.providerOptions({ feature: args.feature }),
+    ...(args.signal ? { abortSignal: args.signal } : {}),
     onUsage: (u: AiCallUsage) => {
       usage = sumUsage(usage, u);
     },
   };
+  /** What is left of the caller's deadline (Infinity without one). */
+  const remaining = () =>
+    args.deadlineAt === undefined ? Number.POSITIVE_INFINITY : args.deadlineAt - Date.now();
   const started = Date.now();
   const record = (ok: boolean, output: unknown, error: string | null): AiCallRecord => {
     const call: AiCallRecord = {
@@ -127,6 +152,7 @@ export async function structuredGenerateTraced(
       error,
       usage,
       attempts,
+      ...(args.meta ? { meta: args.meta } : {}),
       system: args.system ?? null,
       user: userText(args.user),
       output,
@@ -135,8 +161,11 @@ export async function structuredGenerateTraced(
     return call;
   };
   const attempt = () => {
+    if (args.signal?.aborted) throw new AiDeadlineError("the caller aborted the call");
+    const left = remaining();
+    if (left <= 0) throw new AiDeadlineError();
     attempts++;
-    return transport(request);
+    return transport({ ...request, budgetMs: Math.min(args.budgetMs, left) });
   };
   try {
     // The background transport retries its own individual HTTP calls — an outer
@@ -144,7 +173,10 @@ export async function structuredGenerateTraced(
     const output =
       transportId === "openai-background"
         ? await attempt()
-        : await withTransientRetry(args.label, attempt);
+        : await withTransientRetry(args.label, attempt, {
+            ...(args.signal ? { signal: args.signal } : {}),
+            mayRetry: (backoffMs) => remaining() - backoffMs >= MIN_ATTEMPT_MS,
+          });
     return { output, call: record(true, output, null) };
   } catch (err) {
     record(false, null, causeChain(err));

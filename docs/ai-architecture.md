@@ -14,9 +14,9 @@ A feature never names a model. It names a **role**:
 
 | Role | Meant for | Used by |
 |---|---|---|
-| `fast` | cheap, quick answers | Codenames/Decrypto Scout tiers, the health probe |
-| `balanced` | solid mid tier | Analyst tiers, the Mastermind's keyless test reader, clue rulings |
-| `smart` | the strongest text model | Mastermind tiers, D&D, descriptions, skills, agents |
+| `fast` | cheap, quick answers | Codenames/Decrypto Scout tiers, Clocktower Novice bots, the health probe |
+| `balanced` | solid mid tier | Analyst tiers, Clocktower Regular bots, the Mastermind's keyless test reader, clue rulings |
+| `smart` | the strongest text model | Mastermind tiers, Clocktower Veteran bots, D&D, descriptions, skills, agents |
 | `image` | image output | avatars |
 
 `AI_PROFILE` picks the role → model table:
@@ -76,7 +76,8 @@ An agent run records each step as its own record, with a shared `runId`.
 
 | Need | Use |
 |---|---|
-| one structured answer (JSON schema in, object out) | `structuredGenerate` / `structuredGenerateTraced` (`generate.ts`): stream transport by default, retries, ledger |
+| one structured answer (JSON schema in, object out) | `structuredGenerate` / `structuredGenerateTraced` (`generate.ts`): stream transport by default, retries, ledger. A caller with its own deadline passes `deadlineAt` (each attempt's budget is what is left; no retry with under `MIN_ATTEMPT_MS` left; `AiDeadlineError` once it has passed), `signal` (aborts the request and any retry) and `meta` (tags kept on the ledger record and its log line, e.g. a game's seed and decision key) |
+| a cap on concurrent calls | `limitConcurrency(n)` (`concurrency.ts`): `withSlot(run, { priority, deadlineAt, signal })` — lowest priority first, and a call whose deadline passes or signal aborts while queued leaves with `SlotExpiredError` instead of running |
 | an image | `generateAvatarImage` (`image.ts`) |
 | a model that calls tools until done | `defineAgent` (`agent.ts`) |
 | tools from an MCP server | `connectMcpTools(url)` (`mcp.ts`) |
@@ -125,9 +126,21 @@ AI_PROFILE=anthropic pnpm exec tsx src/scripts/ai-smoke.ts --yes   # calls it (b
 It calls each feature once and prints every call it made:
 - the probe;
 - Codenames clue (with the Mastermind's test reads), guess and clue ruling;
+- a Clocktower bot's talk (Regular) and night pick (Novice);
 - Decrypto encrypt and intercept;
 - an agent tool loop.
 
 A step fails if any call failed or a game agent answered with its stand-in. Then play Codenames / Duet / Decrypto against the AI with `pnpm dev:all` and watch for deadline trips, because the game budgets were tuned on GPT timings. Re-bench strength with `TOURNAMENT_LLM=1 pnpm --filter @boardgames/core tournament codenames|decrypto`, which follows `AI_PROFILE` too.
 
 The two generation scripts follow the profile as well (`pnpm gen-descriptions --slug <slug>`, `pnpm gen-skills`). Descriptions refuse to run on a model without hosted web search.
+
+## The one exception: Quiz Capture (`lib/quiz-capture/`)
+
+Quiz Capture (`/admin/quiz-capture`, admin only) exists to benchmark Gemini's own tools — Live input
+transcription, audio understanding, Google Search grounding — so it calls Gemini's REST API directly
+(`lib/quiz-capture/gemini.ts`, key `QUIZ_CAPTURE_GEMINI_KEY`) instead of going through a role. It
+also keeps its own ledger: the platform ledger stores full prompts, and this feature's prompts are
+friends' speech recorded at a pub. Its ledger holds model, tokens, timing and search use only, and every
+request sends `store: false`. Measured behaviour worth knowing before reusing it (2026-11-30):
+gemini-3.5-flash never runs a Google search however it is asked; no model searches when a
+`responseSchema` is set; gemini-3.1-pro-preview searches about 40 % of the time.

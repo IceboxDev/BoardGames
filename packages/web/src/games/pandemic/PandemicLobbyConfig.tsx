@@ -24,7 +24,7 @@ export default function PandemicLobbyConfig({ value, onChange }: LobbyConfigProp
   const { difficulty } = configOrDefaults(pandemicManifest, value);
 
   return (
-    <div className="mx-auto mb-4 w-full max-w-md">
+    <div className="w-full">
       <div className="mb-2 text-xs font-medium uppercase tracking-wider text-fg-secondary">
         Difficulty
       </div>

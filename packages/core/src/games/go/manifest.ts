@@ -21,7 +21,7 @@ export const GO_STRATEGIES = [
     label: "Mountain",
     description:
       "KataGo searching at full strength — stronger than any professional. Expect to lose.",
-    difficulty: "Master",
+    difficulty: "Hard",
   },
 ] as const satisfies readonly StrategyInfo[];
 

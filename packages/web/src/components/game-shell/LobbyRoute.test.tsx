@@ -23,6 +23,7 @@ const useGameShellMock = vi.fn();
 
 vi.mock("../../hooks/useGameShell", () => ({
   useGameShell: () => useGameShellMock(),
+  useOptionalGameShell: () => null,
   // GameSource etc. aren't read by the route — re-export shape kept minimal.
 }));
 

@@ -1,31 +1,71 @@
 import type { ChessAction } from "@boardgames/core/games/chess/schemas";
 import { SoundToggle } from "../../../components/game-layout";
 import { Button, Surface, useConfirm } from "../../../components/ui";
-import { useMediaQuery, WIDE_BOARD_QUERY } from "../../../hooks/useMediaQuery";
+import { claimsOf, has } from "../logic/action-menu";
 
 interface Props {
   legal: readonly ChessAction[];
   send: (action: ChessAction) => void;
   onFlip: () => void;
-  /** Step through the moves — buttons on phones, where there are no arrow keys. */
-  onStep?: (delta: number) => void;
   muted: boolean;
   onToggleMute: () => void;
   /** After the game: the extra buttons the game-over view offers. */
   extra?: React.ReactNode;
 }
 
-const has = (legal: readonly ChessAction[], kind: ChessAction["kind"]) =>
-  legal.find((a) => a.kind === kind);
+/**
+ * The phone's answer-now row: accept / decline a draw, allow / refuse a
+ * takeback. `null` while nothing waits for an answer.
+ */
+export function ChessNotice({
+  legal,
+  send,
+}: {
+  legal: readonly ChessAction[];
+  send: (action: ChessAction) => void;
+}) {
+  const acceptDraw = has(legal, "accept-draw");
+  const declineDraw = has(legal, "decline-draw");
+  const acceptTakeback = has(legal, "accept-takeback");
+  const declineTakeback = has(legal, "decline-takeback");
+  if (!acceptDraw && !declineDraw && !acceptTakeback && !declineTakeback) return null;
+  return (
+    <Surface
+      variant="raised"
+      padding="sm"
+      className="flex flex-wrap items-center justify-center gap-2 whitespace-nowrap"
+    >
+      {acceptDraw && (
+        <Button size="xs" variant="success" onClick={() => send(acceptDraw)}>
+          ½ Accept draw
+        </Button>
+      )}
+      {declineDraw && (
+        <Button size="xs" variant="secondary" onClick={() => send(declineDraw)}>
+          Decline draw
+        </Button>
+      )}
+      {acceptTakeback && (
+        <Button size="xs" variant="primary" onClick={() => send(acceptTakeback)}>
+          ↶ Allow takeback
+        </Button>
+      )}
+      {declineTakeback && (
+        <Button size="xs" variant="secondary" onClick={() => send(declineTakeback)}>
+          Refuse takeback
+        </Button>
+      )}
+    </Surface>
+  );
+}
 
 /**
  * The bar under the board. Buttons only — what you can do right now (offers,
  * answers, claims, resign) plus Flip and sound. Whose turn it is shows on the
  * player strips; guidance lives in tooltips.
  */
-export function ActionBar({ legal, send, onFlip, onStep, muted, onToggleMute, extra }: Props) {
+export function ActionBar({ legal, send, onFlip, muted, onToggleMute, extra }: Props) {
   const { confirm, confirmDialog } = useConfirm();
-  const wide = useMediaQuery(WIDE_BOARD_QUERY);
   const takeback = has(legal, "takeback");
   const requestTakeback = has(legal, "request-takeback");
   const acceptTakeback = has(legal, "accept-takeback");
@@ -35,9 +75,7 @@ export function ActionBar({ legal, send, onFlip, onStep, muted, onToggleMute, ex
   const declineDraw = has(legal, "decline-draw");
   const resign = has(legal, "resign");
   const claimWin = has(legal, "claim-win");
-  const claims = legal.filter(
-    (a): a is Extract<ChessAction, { kind: "claim-draw" }> => a.kind === "claim-draw",
-  );
+  const claims = claimsOf(legal);
 
   const onResign = async () => {
     if (!resign) return;
@@ -59,16 +97,6 @@ export function ActionBar({ legal, send, onFlip, onStep, muted, onToggleMute, ex
         <Button size="xs" variant="ghost" onClick={onFlip} title="Turn the board around (F)">
           ⇅ Flip
         </Button>
-        {onStep && !wide && (
-          <>
-            <Button size="xs" variant="ghost" onClick={() => onStep(-1)} aria-label="Previous move">
-              ‹
-            </Button>
-            <Button size="xs" variant="ghost" onClick={() => onStep(1)} aria-label="Next move">
-              ›
-            </Button>
-          </>
-        )}
         <SoundToggle muted={muted} onToggle={onToggleMute} />
       </div>
 

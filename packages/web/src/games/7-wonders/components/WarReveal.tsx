@@ -107,7 +107,7 @@ export default function WarReveal({
               animate={{ opacity: 1, x: 0 }}
               transition={{ delay: reduced ? 0 : 0.15 + i * 0.18 }}
               className={cn(
-                "grid grid-cols-[1fr_auto_1fr] items-center gap-3 rounded-card-lg bg-fill px-3 py-2 ring-1",
+                "grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 rounded-card-lg bg-fill px-2 py-2 ring-1 sm:gap-3 sm:px-3",
                 r.a === myIndex || r.b === myIndex ? "ring-accent-400/40" : "ring-line",
               )}
             >
@@ -155,6 +155,11 @@ export default function WarReveal({
   );
 }
 
+/**
+ * One side of a border. Wide, the name sits beside the medallion; on a phone
+ * it goes under it on a line of its own (beside, a 360px row cut every name
+ * to its first letter).
+ */
 function Side({
   view,
   seat,
@@ -176,19 +181,33 @@ function Side({
         align === "end" && "flex-row-reverse text-right",
       )}
     >
-      <WonderMedallion
-        wonderId={p.wonderId}
-        side={p.side}
-        stagesBuilt={p.stagesBuilt}
-        className="h-9 w-9"
-      />
-      <span className="min-w-0 truncate text-sm font-semibold text-fg-strong">{name}</span>
+      <span
+        className={cn(
+          "flex min-w-0 flex-col gap-0.5 sm:flex-row sm:items-center sm:gap-2",
+          align === "end" ? "items-end sm:flex-row-reverse" : "items-start",
+        )}
+      >
+        <WonderMedallion
+          wonderId={p.wonderId}
+          side={p.side}
+          stagesBuilt={p.stagesBuilt}
+          className="h-8 w-8 shrink-0 sm:h-9 sm:w-9"
+        />
+        <span className="max-w-full truncate text-xs font-semibold text-fg-strong sm:text-sm">
+          {name}
+        </span>
+      </span>
       {token > 0 ? (
-        <Amount kind="victory" value={`+${token}`} className="h-7 w-7" textClass="text-5xs" />
+        <Amount
+          kind="victory"
+          value={`+${token}`}
+          className="h-7 w-7 shrink-0"
+          textClass="text-5xs"
+        />
       ) : token < 0 ? (
-        <Amount kind="defeat" value="−1" className="h-7 w-7" textClass="text-5xs" />
+        <Amount kind="defeat" value="−1" className="h-7 w-7 shrink-0" textClass="text-5xs" />
       ) : (
-        <span className="text-2xs text-fg-muted">tie</span>
+        <span className="shrink-0 text-2xs text-fg-muted">tie</span>
       )}
     </span>
   );

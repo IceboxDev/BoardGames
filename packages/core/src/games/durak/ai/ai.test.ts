@@ -1,21 +1,29 @@
 import { describe, expect, it } from "vitest";
 import { createRng } from "../../../lib/rng";
-import { applyAction, createInitialState } from "../game-engine";
-import { checkAction, getActivePlayer } from "../rules";
+import { applyAction, createInitialState, DEFAULT_CONFIG } from "../game-engine";
+import { checkAction, getActors } from "../rules";
 import type { DurakConfig } from "../types";
 import { counterAction, rookieAction } from "./heuristics";
 import { seatKnowledge } from "./knowledge";
 import { candidateActions, sampleWorld, sharkAction } from "./search";
 
-const PEREVODNOY: DurakConfig = { variant: "perevodnoy", throwIn: "all", firstBoutFive: true };
+const PEREVODNOY: DurakConfig = { ...DEFAULT_CONFIG, variant: "perevodnoy" };
+const RACE: DurakConfig = { ...PEREVODNOY, throwInOpens: "any-time", throwOrder: "fastest" };
 
 describe("Durak AIs", () => {
-  it.each([2, 3, 5])("only ever choose legal moves (%i players, Perevodnoy)", (players) => {
+  it.each([
+    [2, PEREVODNOY],
+    [3, PEREVODNOY],
+    [5, PEREVODNOY],
+    [4, RACE],
+  ] as const)("only ever choose legal moves (%i players)", (players, config) => {
     for (let seed = 1; seed <= 6; seed++) {
-      const state = createInitialState(players, Array(players).fill(null), seed, PEREVODNOY);
+      const state = createInitialState(players, Array(players).fill(null), seed, config);
       const rng = createRng(seed);
       for (let step = 0; state.phase !== "game-over" && step < 2000; step++) {
-        const seat = getActivePlayer(state);
+        // Whoever may move — in a race any of them can be first.
+        const actors = getActors(state);
+        const seat = actors[step % actors.length];
         for (const a of candidateActions(state, seat))
           expect(checkAction(state, seat, a)).toBeNull();
         const pick =
@@ -25,7 +33,7 @@ describe("Durak AIs", () => {
               ? counterAction(state, seat)
               : rookieAction(state, seat);
         expect(checkAction(state, seat, pick)).toBeNull();
-        applyAction(state, pick);
+        applyAction(state, pick, seat);
       }
       expect(state.phase).toBe("game-over");
     }

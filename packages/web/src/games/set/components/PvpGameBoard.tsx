@@ -12,10 +12,18 @@ interface PvpGameBoardProps {
   view: SetPvpPlayerView;
   playerIndex: number;
   opponentName: string;
+  /** "+3" may be asked for (or withdrawn) now. */
+  canPlusThree: boolean;
   send: (action: SetPvpAction) => void;
 }
 
-export default function PvpGameBoard({ view, playerIndex, opponentName, send }: PvpGameBoardProps) {
+export default function PvpGameBoard({
+  view,
+  playerIndex,
+  opponentName,
+  canPlusThree,
+  send,
+}: PvpGameBoardProps) {
   const me = playerIndex as PlayerId;
   const opp = (1 - playerIndex) as PlayerId;
   const myState = view.players[me];
@@ -41,8 +49,45 @@ export default function PvpGameBoard({ view, playerIndex, opponentName, send }: 
 
   const selectionColor: SelectionColor = iAmSelecting ? "yellow" : "emerald";
 
+  // "+3": both players must ask; no penalty. Older saved views have no votes.
+  const votes = view.plusThreeVotes ?? [];
+  const iAsked = votes.includes(me);
+  const oppAsked = votes.includes(opp);
+  const plusThreeLabel = iAsked ? "Withdraw +3" : oppAsked ? "+3 (they agree)" : "+3 cards";
+  const plusThree = (
+    <Button
+      variant={oppAsked && !iAsked ? "solid" : "secondary"}
+      tone={oppAsked && !iAsked ? "amber" : undefined}
+      size="sm"
+      disabled={!canPlusThree}
+      aria-pressed={iAsked}
+      title="No SET on the table? Both players ask, and three more cards are dealt"
+      onClick={() => send({ type: "PLUS_THREE" })}
+    >
+      {plusThreeLabel} · {votes.length}/2
+    </Button>
+  );
+  const callSet = (
+    <Button
+      variant="solid"
+      tone="accent"
+      size="sm"
+      disabled={!canCallSet}
+      onClick={() => send({ type: "CALL_SET" })}
+      className="font-extrabold tracking-pill active:scale-95"
+    >
+      SET!
+    </Button>
+  );
+
   return (
     <GameScreen
+      notice={
+        <div className="flex items-center justify-center gap-2 py-1">
+          {callSet}
+          {plusThree}
+        </div>
+      }
       leftSidebarTitle="You"
       leftSidebar={
         <div className="flex min-h-0 flex-1 flex-col gap-3">
@@ -70,6 +115,8 @@ export default function PvpGameBoard({ view, playerIndex, opponentName, send }: 
           >
             SET!
           </Button>
+
+          <div className="flex justify-center">{plusThree}</div>
 
           <p className="text-center text-3xs text-fg-disabled">
             or press{" "}

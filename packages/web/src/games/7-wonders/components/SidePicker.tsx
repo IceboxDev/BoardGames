@@ -3,6 +3,7 @@ import type { SevenWondersAction } from "@boardgames/core/games/7-wonders/types"
 import { getWonderDef } from "@boardgames/core/games/7-wonders/wonders";
 import { motion, useReducedMotion } from "framer-motion";
 import { useState } from "react";
+import { useMediaQuery, WIDE_BOARD_QUERY } from "../../../hooks/useMediaQuery";
 import { cn } from "../../../lib/cn";
 import { effectSentence, STAGE_NUMERAL } from "../card-utils";
 import { seatLabels, seatsFrom } from "../logic/table";
@@ -41,6 +42,7 @@ const SIDES = [
  */
 export default function SidePicker({ view, myIndex, seatNames, onAction }: Props) {
   const reduced = useReducedMotion();
+  const wide = useMediaQuery(WIDE_BOARD_QUERY);
   const me = view.players[myIndex];
   const [picked, setPicked] = useState<"A" | "B" | null>(null);
   const waiting = view.me?.hasSelected ?? false;
@@ -59,24 +61,35 @@ export default function SidePicker({ view, myIndex, seatNames, onAction }: Props
   };
 
   const seats = (
-    <ul className="flex w-full flex-wrap items-center justify-center gap-2">
+    // Phones: each seat as its medallion and a mark (the name is its label) —
+    // full pills wrapped to three rows and squeezed the boards to a sliver.
+    <ul className="flex w-full flex-wrap items-center justify-center gap-1.5 sm:gap-2">
       {seatsFrom(myIndex, view.playerCount).map((seat) => {
         const p = view.players[seat];
         const ready = p.hasSelected;
         return (
           <li
             key={seat}
-            className="flex items-center gap-2 rounded-full bg-surface-900/80 py-1 pl-1 pr-3 ring-1 ring-line"
+            aria-label={`${names[seat]}: ${ready ? "ready" : "choosing"}`}
+            className="flex items-center gap-1.5 rounded-full bg-surface-900/80 py-0.5 pl-0.5 pr-2 ring-1 ring-line sm:gap-2 sm:py-1 sm:pl-1 sm:pr-3"
           >
-            <WonderMedallion wonderId={p.wonderId} side="A" stagesBuilt={0} className="h-7 w-7" />
-            <span className="text-xs font-semibold text-fg-primary">{names[seat]}</span>
+            <WonderMedallion
+              wonderId={p.wonderId}
+              side="A"
+              stagesBuilt={0}
+              className="h-6 w-6 sm:h-7 sm:w-7"
+            />
+            <span className="hidden text-xs font-semibold text-fg-primary sm:inline">
+              {names[seat]}
+            </span>
             <span
               className={cn(
                 "text-2xs font-semibold",
                 ready ? "text-emerald-300" : "text-amber-200/80",
               )}
             >
-              {ready ? "✓ ready" : "choosing…"}
+              {ready ? "✓" : "…"}
+              <span className="hidden sm:inline">{ready ? " ready" : " choosing"}</span>
             </span>
           </li>
         );
@@ -93,7 +106,7 @@ export default function SidePicker({ view, myIndex, seatNames, onAction }: Props
       className="max-w-6xl"
       footer={seats}
     >
-      <div className="grid w-full gap-5 lg:grid-cols-2">
+      <div className="grid w-full gap-3 sm:gap-5 lg:grid-cols-2">
         {SIDES.map(({ side, title, glyph, tone }, k) => {
           const stages = def.sides[side].stages;
           const vp = stages
@@ -121,9 +134,10 @@ export default function SidePicker({ view, myIndex, seatNames, onAction }: Props
             >
               <WonderBoard
                 player={{ ...me, side, stagesBuilt: 0 }}
-                className="h-56 w-full rounded-none ring-0 shadow-none"
+                compact={!wide}
+                className={cn("w-full rounded-none ring-0 shadow-none", wide ? "h-56" : "min-h-36")}
               />
-              <div className="flex flex-1 flex-col gap-3 px-5 pb-5 pt-4">
+              <div className="flex flex-1 flex-col gap-3 px-3 pb-4 pt-3 sm:px-5 sm:pb-5 sm:pt-4">
                 <div className="flex items-center gap-3">
                   <span
                     className="flex items-center gap-1.5 font-fantasy text-xl font-bold"
@@ -149,7 +163,7 @@ export default function SidePicker({ view, myIndex, seatNames, onAction }: Props
                     <li
                       // biome-ignore lint/suspicious/noArrayIndexKey: a side's stages never reorder
                       key={i}
-                      className="grid grid-cols-[1.75rem_6.5rem_1fr] items-center gap-2 px-3 py-2"
+                      className="grid grid-cols-[1.25rem_5rem_1fr] items-center gap-2 px-2.5 py-2 sm:grid-cols-[1.75rem_6.5rem_1fr] sm:px-3"
                     >
                       <span className="font-fantasy text-base font-bold text-amber-200/90">
                         {STAGE_NUMERAL[i]}

@@ -65,8 +65,8 @@ describe("seatRoom", () => {
   it("gives an AI slot without a strategy, or with an unknown one, the default", () => {
     const { seats } = seat([human("Ana"), ai(), ai("made-up")], "senso-battle-for-japan");
     expect(seats.slice(1)).toEqual([
-      { kind: "ai", strategy: "kami", userId: null, name: null },
-      { kind: "ai", strategy: "kami", userId: null, name: null },
+      { kind: "ai", strategy: "shogun", userId: null, name: null },
+      { kind: "ai", strategy: "shogun", userId: null, name: null },
     ]);
   });
 

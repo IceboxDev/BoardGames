@@ -15,4 +15,10 @@ export {
 export { type SetupChoice, SetupChoiceCards, type SetupChoiceCardsProps } from "./SetupChoiceCards";
 export { SetupHeader } from "./SetupHeader";
 export { SetupLayout } from "./SetupLayout";
-export { packSpans, type SetupOption, type SetupOptionSpan, SetupOptions } from "./SetupOptions";
+export {
+  packSpans,
+  type SetupOption,
+  SetupOptionRows,
+  type SetupOptionSpan,
+  SetupOptions,
+} from "./SetupOptions";

@@ -18,6 +18,7 @@ export async function syncTransport(req: AiTransportRequest): Promise<unknown> {
     maxRetries: 0, // retries live in withTransientRetry, one layer up
     timeout: { totalMs: req.budgetMs },
     ...(req.providerOptions ? { providerOptions: req.providerOptions } : {}),
+    ...(req.abortSignal ? { abortSignal: req.abortSignal } : {}),
   });
   req.onUsage?.(readUsage(req.modelRef, result.totalUsage, result.providerMetadata));
   return result.output;

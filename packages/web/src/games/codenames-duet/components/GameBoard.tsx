@@ -76,10 +76,19 @@ function doing(
 }
 
 /** Someone else's move: the line saying so, and what happened on the last turn under it. */
-function Watching({ last, children }: { last: LastTurnSummary | null; children: ReactNode }) {
+function Watching({
+  last,
+  echoesStatus = false,
+  children,
+}: {
+  last: LastTurnSummary | null;
+  /** The line only repeats the header's status ("… is thinking"): a phone, which stacks the two, shows the last turn instead. */
+  echoesStatus?: boolean;
+  children: ReactNode;
+}) {
   return (
     <div className="flex min-w-0 max-w-full flex-col items-center gap-1">
-      {children}
+      <div className={echoesStatus && last ? "max-sm:hidden" : "contents"}>{children}</div>
       {last && <LastTurnLine last={last} />}
     </div>
   );
@@ -137,7 +146,7 @@ export default function GameBoard({ view, names, images, onAction, error }: Game
           }
         />
       ) : (
-        <Watching last={last}>
+        <Watching last={last} echoesStatus>
           {view.giver === view.seat && me?.standIn ? (
             // Back at the table while the stand-in finishes the clue it started.
             <ThinkingLine who="Your AI stand-in" what="is finishing this clue for you…" />

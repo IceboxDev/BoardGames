@@ -57,6 +57,17 @@ describe("storyOf", () => {
       "Allows mate in 2",
     );
   });
+  it("calls the mating move checkmate and best, even when the engine had another mate", () => {
+    // `whiteScore` writes a mated position as ±10000 (the loser's sign).
+    const white = storyOf([W("g1g2")], [ev({ mate: 1 }, "g1g2"), ev({ cp: 10_000 })], 0);
+    expect(white).toMatchObject({ grade: "best", words: "Checkmate", drop: 0 });
+    const other = storyOf([B("d8d1")], [ev({ mate: -1 }, "h8h1"), ev({ cp: -10_000 })], 0);
+    expect(other).toMatchObject({ grade: "best", words: "Checkmate" });
+  });
+  it("never blames the engine's own move for a mate the search lost sight of", () => {
+    const s = storyOf([W("a2a3")], [ev({ mate: 5 }, "a2a3"), ev({ cp: 1500 })], 0);
+    expect(s).toMatchObject({ grade: "best", words: "Best move" });
+  });
 });
 
 describe("keyMoments and practice", () => {

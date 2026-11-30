@@ -14,10 +14,10 @@ import {
   CARD_EMOJI,
   CARD_LABELS,
 } from "@boardgames/core/games/exploding-kittens/types";
-import { useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { ActionLog } from "../../../components/action-log";
 import { CardDeck } from "../../../components/CardDeck";
-import { GameScreen } from "../../../components/game-layout";
+import { type GameMenuItem, GameScreen, type MoveNav } from "../../../components/game-layout";
 import { PromptRow } from "../../../components/game-layout/PromptRow";
 import { type PlayerEntry, PlayerListPanel } from "../../../components/SidePanel";
 import { AiThinkingIndicator } from "../../../components/ui";
@@ -44,6 +44,10 @@ interface GameBoardProps {
   onAction?: (action: Action) => void;
   replayMode?: boolean;
   stepDescription?: string;
+  /** Live: the player is looking back at an earlier position — nothing to answer. */
+  lookingBack?: boolean;
+  /** A match-history replay: the phone bar's review set, stepping through the replay. */
+  review?: { nav: MoveNav; menu: readonly GameMenuItem[]; notice?: ReactNode };
 }
 
 export default function GameBoard({
@@ -53,6 +57,8 @@ export default function GameBoard({
   onAction,
   replayMode = false,
   stepDescription,
+  lookingBack = false,
+  review,
 }: GameBoardProps) {
   const viewerIndex = replayMode ? 0 : myIndex;
   const naming: SeatNaming = {
@@ -64,31 +70,30 @@ export default function GameBoard({
           (state.players[seat]?.type === "human" ? `Player ${seat + 1}` : `AI ${seat}`)),
   };
   const activeDecider = getActiveDecider(state);
-  const isHumanTurn = !replayMode && activeDecider === viewerIndex && state.phase !== "game-over";
+  // An earlier position (replay, or looking back live) is shown, never answered.
+  const frozen = replayMode || lookingBack;
+  const isHumanTurn = !frozen && activeDecider === viewerIndex && state.phase !== "game-over";
 
-  const showNopeWindow =
-    !replayMode && state.phase === "nope-window" && activeDecider === viewerIndex;
+  const showNopeWindow = !frozen && state.phase === "nope-window" && activeDecider === viewerIndex;
 
-  const showExploding = !replayMode && state.phase === "exploding" && activeDecider === viewerIndex;
+  const showExploding = !frozen && state.phase === "exploding" && activeDecider === viewerIndex;
 
-  const showReinserting =
-    !replayMode && state.phase === "reinserting" && activeDecider === viewerIndex;
+  const showReinserting = !frozen && state.phase === "reinserting" && activeDecider === viewerIndex;
 
-  const showFavor =
-    !replayMode && state.phase === "resolving-favor" && activeDecider === viewerIndex;
+  const showFavor = !frozen && state.phase === "resolving-favor" && activeDecider === viewerIndex;
 
   const showChoosingTarget =
-    !replayMode && state.phase === "choosing-target" && activeDecider === viewerIndex;
+    !frozen && state.phase === "choosing-target" && activeDecider === viewerIndex;
 
   const showChoosingCardName =
-    !replayMode && state.phase === "choosing-card-name" && activeDecider === viewerIndex;
+    !frozen && state.phase === "choosing-card-name" && activeDecider === viewerIndex;
 
-  const showPeek = !replayMode && state.phase === "peeking" && activeDecider === viewerIndex;
+  const showPeek = !frozen && state.phase === "peeking" && activeDecider === viewerIndex;
 
   const showDiscardPick =
-    !replayMode && state.phase === "choosing-discard" && activeDecider === viewerIndex;
+    !frozen && state.phase === "choosing-discard" && activeDecider === viewerIndex;
 
-  const isActionPhaseForHuman = !replayMode && state.phase === "action-phase" && isHumanTurn;
+  const isActionPhaseForHuman = !frozen && state.phase === "action-phase" && isHumanTurn;
 
   // Selection state (lifted from PlayerHand for action-bar buttons)
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
@@ -157,6 +162,10 @@ export default function GameBoard({
 
   return (
     <GameScreen
+      mode={review ? "review" : "live"}
+      nav={review?.nav}
+      menu={review?.menu}
+      notice={review?.notice}
       sidebar={<ActionLog blocks={mapEKLog(state.actionLog ?? [], naming)} />}
       leftSidebarLabel="Players"
       leftSidebar={
@@ -217,10 +226,22 @@ export default function GameBoard({
           </div>
         ) : (
           <PromptRow
-            title={isHumanTurn ? "Your turn" : `AI ${activeDecider}'s turn`}
+            title={
+              lookingBack
+                ? "Looking back"
+                : isHumanTurn
+                  ? "Your turn"
+                  : `AI ${activeDecider}'s turn`
+            }
             tone={isHumanTurn ? "active" : "waiting"}
-            pulse={!isHumanTurn}
-            message={isHumanTurn ? "Respond to the dialog above" : "Waiting for AI..."}
+            pulse={!isHumanTurn && !lookingBack}
+            message={
+              lookingBack
+                ? "An earlier position"
+                : isHumanTurn
+                  ? "Respond to the dialog above"
+                  : "Waiting for AI..."
+            }
           />
         )
       }
@@ -276,7 +297,7 @@ export default function GameBoard({
 
           {showPeek && <PeekOverlay state={state} onAction={dispatch} />}
 
-          {!replayMode && !isHumanTurn && state.phase !== "game-over" && (
+          {!frozen && !isHumanTurn && state.phase !== "game-over" && (
             <AiThinkingIndicator
               message={
                 state.phase === "nope-window"

@@ -5,9 +5,10 @@ import {
   canBeat,
   checkAction,
   getTableRanks,
+  isSettled,
   nextActivePlayer,
-  roomLeft,
-  throwableCards,
+  priorityThrower,
+  simActor,
   throwerOrder,
 } from "./rules";
 import type {
@@ -25,6 +26,10 @@ export const DEFAULT_CONFIG: DurakConfig = {
   variant: "podkidnoy",
   throwIn: "all",
   firstBoutFive: true,
+  attackLimit: "six",
+  throwInOpens: "first-beaten",
+  throwOrder: "priority",
+  afterTake: "pile-on",
 };
 
 // ---------------------------------------------------------------------------
@@ -111,9 +116,9 @@ export function cloneState(state: GameState, keepLog = true): GameState {
   };
 }
 
-export function applyActionPure(state: GameState, action: Action): GameState {
+export function applyActionPure(state: GameState, action: Action, seat?: number): GameState {
   const next = cloneState(state);
-  applyAction(next, action);
+  applyAction(next, action, seat);
   return next;
 }
 
@@ -121,14 +126,15 @@ export function applyActionPure(state: GameState, action: Action): GameState {
 // Apply action (mutating)
 // ---------------------------------------------------------------------------
 
-/** Applies a legal action; throws on an illegal one, leaving the state untouched. */
-export function applyAction(state: GameState, action: Action): void {
-  const seat =
-    state.phase === "attack"
-      ? state.attackerIndex
-      : state.phase === "defend"
-        ? state.defenderIndex
-        : (state.thrower ?? -1);
+/**
+ * Applies `seat`'s legal action; throws on an illegal one, leaving the state
+ * untouched. Without a seat, the move is the clock-free next mover's (`simActor`).
+ */
+export function applyAction(
+  state: GameState,
+  action: Action,
+  seat: number = simActor(state),
+): void {
   const problem = checkAction(state, seat, action);
   if (problem) throw new Error(`Illegal ${action.type} by seat ${seat}: ${problem}`);
   applyUnchecked(state, seat, action);
@@ -153,6 +159,7 @@ export function applyUnchecked(state: GameState, seat: number, action: Action): 
       handlePass(state, seat);
       break;
   }
+  state.thrower = state.phase === "game-over" ? null : priorityThrower(state);
 }
 
 // ---------------------------------------------------------------------------
@@ -175,7 +182,6 @@ function takeFromHand(state: GameState, seat: number, cardId: number): Card {
 
 function handleAttack(state: GameState, seat: number, cardIds: readonly number[]): void {
   const opening = state.phase === "attack";
-  const pileOn = state.phase === "pile-on";
   const cards = cardIds.map((id) => takeFromHand(state, seat, id));
   for (const card of cards) state.table.push({ attack: card, defense: null, by: seat });
   log(state, {
@@ -185,18 +191,19 @@ function handleAttack(state: GameState, seat: number, cardIds: readonly number[]
     cards,
   });
 
-  if (pileOn) {
-    // Each thrower has one say while the defender is taking.
-    state.passed.push(seat);
-    advancePileOn(state);
+  if (state.phase === "pile-on") {
+    // In priority order each thrower has one say while the defender is taking.
+    if (state.config.throwOrder === "priority") state.passed.push(seat);
+    settle(state);
     return;
   }
+  if (opening) state.passed = [];
   state.phase = "defend";
-  state.thrower = null;
 }
 
 function handleDefend(state: GameState, attackIndex: number, cardId: number): void {
   const pair = state.table[attackIndex];
+  const ranksBefore = getTableRanks(state.table);
   const card = takeFromHand(state, state.defenderIndex, cardId);
   if (!canBeat(pair.attack, card, state.trumpSuit)) throw new Error("does not beat");
   pair.defense = card;
@@ -206,11 +213,13 @@ function handleDefend(state: GameState, attackIndex: number, cardId: number): vo
     card,
     attackCard: pair.attack,
   });
+  // A new rank on the table gives everyone something new to say.
+  if (!ranksBefore.has(card.rank)) state.passed = [];
   if (state.table.every((p) => p.defense !== null)) {
-    // Everything is beaten: new ranks are on the table, so everyone is asked again.
     state.phase = "throw";
-    state.passed = [];
-    advanceThrow(state);
+    // One thrower at a time: everyone is asked again once it's all beaten.
+    if (state.config.throwInOpens === "all-beaten") state.passed = [];
+    settle(state);
   }
 }
 
@@ -224,43 +233,32 @@ function handleTransfer(state: GameState, cardIds: readonly number[]): void {
   state.attackerIndex = from;
   state.defenderIndex = to;
   state.boutLimit = boutLimitFor(state, state.players[to].hand.length);
+  state.passed = [];
   state.phase = "defend";
 }
 
 function handleTake(state: GameState): void {
   log(state, { playerIndex: state.defenderIndex, action: "take" });
+  if (state.config.afterTake === "closed") {
+    resolveBout(state, false);
+    return;
+  }
   state.phase = "pile-on";
   state.passed = [];
-  advancePileOn(state);
+  settle(state);
 }
 
 function handlePass(state: GameState, seat: number): void {
   log(state, { playerIndex: seat, action: "pass" });
   state.passed.push(seat);
-  if (state.phase === "throw") advanceThrow(state);
-  else advancePileOn(state);
+  settle(state);
 }
 
-/** The first thrower, in order, who has not passed and can add a card. */
-function nextThrower(state: GameState): number | null {
-  if (roomLeft(state) === 0) return null;
-  for (const seat of throwerOrder(state)) {
-    if (state.passed.includes(seat)) continue;
-    if (throwableCards(state, seat).length > 0) return seat;
-  }
-  return null;
-}
-
-function advanceThrow(state: GameState): void {
-  const seat = nextThrower(state);
-  if (seat === null) resolveBout(state, true);
-  else state.thrower = seat;
-}
-
-function advancePileOn(state: GameState): void {
-  const seat = nextThrower(state);
-  if (seat === null) resolveBout(state, false);
-  else state.thrower = seat;
+/** Ends the bout once every thrower has had their say (all beaten, or being taken). */
+function settle(state: GameState): void {
+  if (state.phase !== "throw" && state.phase !== "pile-on") return;
+  if (!throwerOrder(state).every((seat) => isSettled(state, seat))) return;
+  resolveBout(state, state.phase === "throw");
 }
 
 // ---------------------------------------------------------------------------

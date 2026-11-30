@@ -2,7 +2,8 @@ import { evaluateColumns } from "@boardgames/core/games/connect-4/solver/analysi
 import { loadOpeningBook } from "@boardgames/core/games/connect-4/solver/book";
 import type { GameRecord, MoveRecord, Seat } from "@boardgames/core/games/connect-4/types";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { WIDE_BOARD_QUERY } from "../../../../hooks/useMediaQuery";
 import { type BoardGame, derive } from "../../logic/useAnalysisBoard";
 import { AnalysisBoard } from "./AnalysisBoard";
 
@@ -93,10 +94,35 @@ const shownPly = () => screen.getByRole("slider", { name: "Move" }).getAttribute
 
 const moveCell = (n: number) => screen.getByRole("button", { name: new RegExp(`^Move ${n}:`) });
 
+/** Phone (false) or wide (true) for `useMediaQuery(WIDE_BOARD_QUERY)`; returns the undo. */
+function setViewport(wide: boolean) {
+  const original = window.matchMedia;
+  Object.defineProperty(window, "matchMedia", {
+    configurable: true,
+    writable: true,
+    value: (query: string) => ({
+      matches: query === WIDE_BOARD_QUERY ? wide : false,
+      media: query,
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+    }),
+  });
+  return () => Object.defineProperty(window, "matchMedia", { configurable: true, value: original });
+}
+
+let restoreViewport = () => {};
+
 beforeAll(async () => {
   Element.prototype.scrollIntoView = vi.fn();
+  restoreViewport = setViewport(true);
   await loadOpeningBook(6, 5);
 });
+
+afterAll(() => restoreViewport());
 
 describe("AnalysisBoard", () => {
   it("opens on the final position and grades every move", async () => {
@@ -162,5 +188,25 @@ describe("AnalysisBoard", () => {
     expect(await card.findByText(/Try again\./)).toBeTruthy();
     fireEvent.click(await drop(holds));
     expect(await card.findByText(new RegExp(`Column ${holds + 1} — the best move`))).toBeTruthy();
+  });
+
+  it("on a phone: the bar steps, the panel is a sheet", async () => {
+    const undo = setViewport(false);
+    try {
+      renderBoard([1]);
+      // The transport's own buttons are wide-only; the bar's ‹ › step.
+      expect(screen.getByRole("button", { name: "Previous move (←)" }).className).toContain(
+        "hidden lg:inline-flex",
+      );
+      expect(screen.queryByRole("region", { name: "Moves" })).toBeNull();
+      const bar = within(screen.getByRole("navigation", { name: "Game controls" }));
+      fireEvent.click(bar.getByRole("button", { name: "Back" }));
+      expect(shownPly()).toBe("6");
+      // The analysis panel opens from the bar.
+      fireEvent.click(bar.getByRole("button", { name: "Analysis" }));
+      expect(await screen.findByRole("region", { name: "Moves" })).toBeTruthy();
+    } finally {
+      undo();
+    }
   });
 });

@@ -3,6 +3,7 @@ import { failsNeeded, teamSize } from "@boardgames/core/games/the-resistance/rul
 import { describeEvent } from "@boardgames/core/games/the-resistance/solver/explain";
 import type { SolverEvent } from "@boardgames/core/games/the-resistance/solver/posterior";
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+import { type GameMenuItem, indexNav, PhoneBarDock } from "../../../../components/game-layout";
 import { Button, Eyebrow, Select, StatTile, Surface } from "../../../../components/ui";
 import { LineChart } from "../../../../components/ui/charts";
 import { type PerspectiveOption, pct, seatNamer, useAssumptions } from "../../logic/solver";
@@ -24,6 +25,11 @@ interface SolverDashboardProps {
   header?: ReactNode;
   /** Manual entry: shown above the analysis while the timeline is at "now". */
   entry?: ReactNode;
+  /**
+   * A finished game's analysis (a replay, the game-over Solver): the phone
+   * bar steps event by event, its ☰ sheet holds these items.
+   */
+  phoneMenu?: readonly GameMenuItem[];
 }
 
 function Panel({
@@ -50,7 +56,13 @@ function Panel({
  * The Solver: exact inference over every possible set of spies, scrubbable
  * event by event, from any perspective the record allows.
  */
-export function SolverDashboard({ record, perspectives, header, entry }: SolverDashboardProps) {
+export function SolverDashboard({
+  record,
+  perspectives,
+  header,
+  entry,
+  phoneMenu,
+}: SolverDashboardProps) {
   const [assumptions, setAssumptions] = useAssumptions();
   const [perspectiveId, setPerspectiveId] = useState(perspectives[0]?.id ?? "public");
   const [cursor, setCursor] = useState<number | null>(null);
@@ -142,6 +154,7 @@ export function SolverDashboard({ record, perspectives, header, entry }: SolverD
               name={name}
               at={m.at}
               onSeek={seek}
+              barOnPhone={phoneMenu !== undefined}
             />
           </Panel>
         </div>
@@ -382,6 +395,7 @@ export function SolverDashboard({ record, perspectives, header, entry }: SolverD
           </Panel>
         </div>
       </div>
+      {phoneMenu && <PhoneBarDock nav={indexNav(m.at, eventCount, seek)} menu={phoneMenu} />}
     </div>
   );
 }

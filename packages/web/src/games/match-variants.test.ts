@@ -1,11 +1,12 @@
-import { MatchOutcomeSchema } from "@boardgames/core/protocol";
+import { MatchOutcomeSchema, SCENARIO_MAX } from "@boardgames/core/protocol";
 import { describe, expect, it } from "vitest";
 import {
-  composeVariant,
+  composeAxes,
   defaultVariantValue,
   joinMultiVariant,
-  parseComposedVariant,
+  parseAxes,
   parseMultiVariant,
+  variantAxes,
   variantConfigForSlug,
   variantSlugs,
 } from "./match-variants";
@@ -78,7 +79,7 @@ describe("variantConfigForSlug", () => {
     ]);
   });
 
-  // The stored scenario is one string capped at 64 characters on the wire
+  // The stored scenario is one string capped at SCENARIO_MAX characters on the wire
   // (`MatchOutcomeSchema`), so a multi-select must fit even when every option
   // is ticked — otherwise the record modal would reject a full selection.
   it("every multi-select's full selection fits the wire's scenario limit", () => {
@@ -303,25 +304,49 @@ describe("two-axis variants (Trivial Pursuit edition + language)", () => {
   });
 
   it("composes and parses back both halves, or either alone", () => {
-    expect(parseComposedVariant(composeVariant("Genus", "German"), config)).toEqual({
-      primary: "Genus",
-      secondary: "German",
-    });
-    expect(parseComposedVariant(composeVariant(undefined, "German"), config)).toEqual({
-      secondary: "German",
-    });
-    expect(parseComposedVariant(composeVariant("Disney", undefined), config)).toEqual({
-      primary: "Disney",
-    });
-    expect(composeVariant(undefined, undefined)).toBeUndefined();
+    expect(parseAxes(composeAxes(["Genus", "German"]), config)).toEqual(["Genus", "German"]);
+    expect(parseAxes(composeAxes([undefined, "German"]), config)).toEqual([undefined, "German"]);
+    expect(parseAxes(composeAxes(["Disney", undefined]), config)).toEqual(["Disney", undefined]);
+    expect(composeAxes([undefined, undefined])).toBeUndefined();
   });
 
   it("every edition × language pair fits the wire's scenario limit", () => {
     for (const edition of config.options) {
       for (const language of secondary.options) {
-        const scenario = composeVariant(edition.value, language.value) ?? "";
+        const scenario = composeAxes([edition.value, language.value]) ?? "";
         expect(scenario.length, scenario).toBeLessThanOrEqual(64);
       }
     }
+  });
+});
+
+describe("Durak's table rules (six axes)", () => {
+  const config = variantConfigForSlug("durak");
+  if (!config) throw new Error("durak variants missing");
+
+  it("defaults to the group's own table", () => {
+    expect(defaultVariantValue("durak")).toBe(
+      "Everyone throws in · No passing · Hand limit · Any time · Quickest first · Too late",
+    );
+  });
+
+  it("reads a record made before the throw-in rules with those left unset", () => {
+    expect(parseAxes("Everyone throws in · Passing", config)).toEqual([
+      "Everyone throws in",
+      "Passing",
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+  });
+
+  it("every combination fits the wire's scenario limit", () => {
+    const longest = variantAxes(config).map(
+      (axis) => [...axis.options].sort((a, b) => b.value.length - a.value.length)[0].value,
+    );
+    const scenario = composeAxes(longest) ?? "";
+    expect(scenario.length, scenario).toBeLessThanOrEqual(SCENARIO_MAX);
+    expect(parseAxes(scenario, config)).toEqual(longest);
   });
 });

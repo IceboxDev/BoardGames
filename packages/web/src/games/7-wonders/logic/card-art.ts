@@ -178,6 +178,15 @@ export const CARD_ASPECT = SHEET.cellW / SHEET.cellH;
  */
 export const BAND_SHARE = 110 / SHEET.cellH;
 
+/**
+ * The band below the name scroll — what the card gives and what it chains
+ * into — down to just above its key line: x 0–255, y 24–105 of the cell.
+ * Phone tiles show this, with the name set in type: the scroll's own
+ * lettering is too small to read at tile size.
+ */
+export const EFFECT_BAND: CellRegion = { x: 0, y: 24, w: SHEET.cellW, h: 81 };
+export const EFFECT_BAND_ASPECT = EFFECT_BAND.w / EFFECT_BAND.h;
+
 /** Lighten (amount > 0) or darken (< 0) a #rrggbb colour. */
 export function shade(hex: string, amount: number): string {
   const n = Number.parseInt(hex.slice(1), 16);

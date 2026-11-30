@@ -1,7 +1,7 @@
 import type { Action, Card, DurakPlayerView } from "@boardgames/core/games/durak/types";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { ActionLog } from "../../../components/action-log";
-import { GameScreen } from "../../../components/game-layout";
+import { type GameMenuItem, GameScreen, type MoveNav } from "../../../components/game-layout";
 import { Button } from "../../../components/ui/Button";
 import { mapDurakLog } from "../log-mapper";
 import { cardsShort } from "../logic/cards";
@@ -25,8 +25,11 @@ interface GameBoardProps {
   /** Who sits where (a room's names, the AIs' labels). */
   names: readonly (string | null)[];
   images: readonly (string | null)[];
-  isAiThinking: boolean;
   onAction: (action: Action) => void;
+  /** The player is looking back at an earlier position: no flights, no sweeps. */
+  lookingBack?: boolean;
+  /** A match-history replay: the phone bar's review set, stepping through the replay. */
+  review?: { nav: MoveNav; menu: readonly GameMenuItem[]; notice?: ReactNode };
 }
 
 /** The seat a transfer would pass the attack to. */
@@ -44,16 +47,19 @@ export default function GameBoard({
   legalActions,
   names,
   images,
-  isAiThinking,
   onAction,
+  lookingBack = false,
+  review,
 }: GameBoardProps) {
-  const [selected, setSelected] = useState<number[]>([]);
+  const [picked, setSelected] = useState<number[]>([]);
   const labels = useMemo(() => seatLabels(view, names), [view, names]);
   const mode = handMode(view, legalActions);
   const playable = useMemo(() => playableIds(legalActions), [legalActions]);
+  // Someone else's card in a race keeps what you picked, minus what no longer fits.
+  const selected = useMemo(() => picked.filter((id) => playable.has(id)), [picked, playable]);
 
-  // A new decision (or someone else's move) starts the selection over.
-  const decisionKey = `${view.phase}:${view.table.length}:${view.thrower}:${view.defenderIndex}:${view.turnCount}`;
+  // A new role (or a new bout) starts the selection over.
+  const decisionKey = `${mode}:${view.defenderIndex}:${view.turnCount}`;
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset on every new decision
   useEffect(() => setSelected([]), [decisionKey]);
 
@@ -155,6 +161,10 @@ export default function GameBoard({
   return (
     <GameScreen
       background="bg-surface-950"
+      mode={review ? "review" : "live"}
+      nav={review?.nav}
+      menu={review?.menu}
+      notice={review?.notice}
       leftSidebarTitle="Card count"
       leftSidebarLabel="Cards"
       leftSidebar={<CardTracker view={view} labels={labels} />}
@@ -177,7 +187,7 @@ export default function GameBoard({
           view={view}
           labels={labels}
           images={images}
-          isAiThinking={isAiThinking}
+          still={lookingBack}
           targets={targets}
           onTarget={(attackIndex) => {
             if (selected.length === 1) {

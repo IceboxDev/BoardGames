@@ -1,5 +1,6 @@
 import { setManifest } from "@boardgames/core/games/set/manifest";
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { MatchHistory } from "../../../components/match-history";
 import { Button } from "../../../components/ui/Button";
 import { SegmentedControl } from "../../../components/ui/SegmentedControl";
@@ -20,6 +21,7 @@ type HistoryTab = "trainer" | "pvp";
  * supplies the `onBack` callback that navigates back to mode select.
  */
 export default function SetMatchHistory({ onBack }: { onBack: () => void }) {
+  const navigate = useNavigate();
   const [tab, setTab] = useState<HistoryTab>("trainer");
   const { history: trainerHistory, clear: clearTrainer } = useSetHistory();
 
@@ -47,7 +49,12 @@ export default function SetMatchHistory({ onBack }: { onBack: () => void }) {
       {tab === "trainer" ? (
         <HighScores history={trainerHistory} onClear={clearTrainer} onBack={onBack} />
       ) : (
-        <MatchHistory gameSlug="set" manifest={setManifest} onBack={onBack} />
+        <MatchHistory
+          gameSlug="set"
+          manifest={setManifest}
+          onBack={onBack}
+          onSelectReplay={(id) => navigate(`/play/set/match-history/${id}`)}
+        />
       )}
     </div>
   );

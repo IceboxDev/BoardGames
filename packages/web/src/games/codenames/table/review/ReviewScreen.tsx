@@ -1,4 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
+import {
+  endActionItems,
+  type GameMenuItem,
+  indexNav,
+  PhoneBarDock,
+} from "../../../../components/game-layout";
 import type { GameOverAction } from "../../../../components/game-over";
 import { ChevronLeftIcon, ChevronRightIcon } from "../../../../components/icons";
 import { Button, IconButton } from "../../../../components/ui";
@@ -63,17 +69,22 @@ function HighlightTile({ h }: { h: Highlight }) {
   return (
     <div
       className={cn(
-        "flex min-w-44 flex-1 flex-col gap-0.5 rounded-card-lg border border-line-soft bg-gradient-to-br to-transparent px-4 py-3",
+        "flex min-w-0 flex-1 flex-col gap-0.5 rounded-card-lg border border-line-soft bg-gradient-to-br to-transparent px-3 py-2.5 sm:min-w-44 sm:px-4 sm:py-3",
         TILE_EDGE[h.tone],
       )}
     >
       <span className="text-3xs font-semibold uppercase tracking-label text-fg-muted">
         {h.label}
       </span>
-      <span className={cn("truncate text-lg font-black uppercase tracking-pill", TILE_INK[h.tone])}>
+      <span
+        className={cn(
+          "truncate text-base font-black uppercase tracking-pill sm:text-lg",
+          TILE_INK[h.tone],
+        )}
+      >
         {h.value}
       </span>
-      <span className="truncate text-3xs text-fg-secondary">{h.detail}</span>
+      <span className="text-3xs text-fg-secondary max-sm:line-clamp-2 sm:truncate">{h.detail}</span>
     </div>
   );
 }
@@ -104,6 +115,22 @@ export function ReviewScreen({
   const last = model.turns.length - 1;
   const board = useMemo(() => model.boardAt(shown), [model, shown]);
   const turnTones = model.turns.map((t) => t.tone);
+  // The phone bar steps turn by turn; its last position is the final board.
+  const turnCount = model.turns.length;
+  const nav = indexNav(shown ?? turnCount, turnCount, (i) => setShown(i >= turnCount ? null : i));
+  const menu: GameMenuItem[] = [
+    ...(onBack
+      ? [
+          {
+            id: "back-to-history",
+            label: "Back to history",
+            group: "end" as const,
+            onSelect: onBack,
+          },
+        ]
+      : []),
+    ...endActionItems(actions),
+  ];
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -125,14 +152,16 @@ export function ReviewScreen({
 
   return (
     <div className="flex min-h-0 w-full flex-1 flex-col overflow-y-auto lg:overflow-hidden">
-      <header className="relative flex shrink-0 flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 lg:px-8">
-        <div className="flex min-w-0 items-baseline gap-3">
+      {/* A phone stacks it: the result, its line in full, then the buttons as one even row. */}
+      <header className="relative flex shrink-0 flex-col gap-3 px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-6 sm:gap-y-2 lg:px-8">
+        <div className="flex min-w-0 flex-col gap-0.5 max-sm:items-center max-sm:text-center sm:flex-row sm:items-baseline sm:gap-3">
           <h1 className={cn("shrink-0 text-2xl font-black tracking-tight", TITLE_INK[tone])}>
             {title}
           </h1>
-          <p className="min-w-0 truncate text-sm text-fg-muted">{detail}</p>
+          <p className="min-w-0 text-sm text-fg-muted sm:truncate">{detail}</p>
         </div>
-        <div className="ml-auto flex flex-wrap gap-2">
+        {/* Phones: these live in the phone bar's ☰ sheet. */}
+        <div className="flex gap-2 max-lg:hidden sm:ml-auto sm:flex-wrap">
           {onBack && (
             <Button size="sm" variant="ghost" onClick={onBack}>
               Back
@@ -177,7 +206,8 @@ export function ReviewScreen({
       )}
 
       {model.highlights.length > 0 && (
-        <div className="flex shrink-0 gap-2 overflow-x-auto px-4 pt-3 lg:px-8">
+        // A phone shows them two to a row (an odd last one spans both), never a row to scroll.
+        <div className="grid shrink-0 grid-cols-2 gap-2 px-4 pt-3 sm:flex sm:overflow-x-auto lg:px-8 [&>:last-child:nth-child(odd)]:max-sm:col-span-2">
           {model.highlights.map((h) => (
             <HighlightTile key={h.label} h={h} />
           ))}
@@ -192,6 +222,7 @@ export function ReviewScreen({
               size="sm"
               icon={<ChevronLeftIcon />}
               aria-label="Previous turn"
+              className="max-lg:hidden"
               disabled={shown === 0}
               onClick={() => setShown((s) => (s === null ? last : Math.max(0, s - 1)))}
             />
@@ -200,6 +231,7 @@ export function ReviewScreen({
               size="sm"
               icon={<ChevronRightIcon />}
               aria-label="Next turn"
+              className="max-lg:hidden"
               disabled={shown === null}
               onClick={() => setShown((s) => (s === null || s >= last ? null : s + 1))}
             />
@@ -207,10 +239,16 @@ export function ReviewScreen({
               size="sm"
               variant={shown === null ? "secondary" : "ghost"}
               onClick={() => setShown(null)}
+              className="shrink-0 whitespace-nowrap"
             >
               Final board
             </Button>
-            <span className="ml-1 min-w-0 truncate text-xs text-fg-muted">{caption}</span>
+            <span className="ml-1 min-w-0 truncate text-xs text-fg-muted max-sm:hidden">
+              {caption}
+            </span>
+            <span className="ml-auto shrink-0 text-xs tabular-nums text-fg-muted sm:hidden">
+              {shown === null ? "Every card shown" : `Turn ${shown + 1} of ${last + 1}`}
+            </span>
           </div>
           <div className="flex items-center gap-4 rounded-card-lg border border-line-soft bg-fill-soft px-3 py-2">
             <div className="flex shrink-0 flex-col gap-1">
@@ -251,6 +289,7 @@ export function ReviewScreen({
           </div>
         </aside>
       </div>
+      <PhoneBarDock nav={nav} menu={menu} />
     </div>
   );
 }

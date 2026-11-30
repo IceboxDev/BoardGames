@@ -48,11 +48,14 @@ export default function CardFan<T>({
   );
 
   const handlePointerEnter = useCallback(
-    (index: number) => {
+    (index: number, pointerType: string) => {
       if (disabled || draggingIndex !== null) return;
       setHoveredIndex(index);
       clearPreviewTimer();
-      if (renderPreview) armPreview(cards[index]);
+      // A finger arms the preview only by pressing (and holding) a card: a
+      // touch "enter" with no press — a card laid out under the spot just
+      // tapped — must never open one on its own.
+      if (renderPreview && pointerType !== "touch") armPreview(cards[index]);
     },
     [disabled, draggingIndex, clearPreviewTimer, armPreview, renderPreview, cards],
   );
@@ -67,9 +70,13 @@ export default function CardFan<T>({
     setHoveredIndex(null);
   }, [dismissPreview]);
 
-  const handlePointerDown = useCallback(() => {
-    didDragRef.current = false;
-  }, []);
+  const handlePointerDown = useCallback(
+    (index: number, pointerType: string) => {
+      didDragRef.current = false;
+      if (renderPreview && pointerType === "touch" && !disabled) armPreview(cards[index]);
+    },
+    [renderPreview, disabled, armPreview, cards],
+  );
 
   const handleDragStart = useCallback(
     (index: number) => {
@@ -136,9 +143,12 @@ export default function CardFan<T>({
                   }}
                   exit={{ opacity: 0, scale: 0.8 }}
                   transition={SPRING}
-                  onPointerDown={handlePointerDown}
-                  onPointerEnter={() => handlePointerEnter(i)}
+                  onPointerDown={(e) => handlePointerDown(i, e.pointerType)}
+                  onPointerEnter={(e) => handlePointerEnter(i, e.pointerType)}
                   onPointerLeave={handlePointerLeave}
+                  onPointerUp={(e) => {
+                    if (e.pointerType === "touch") clearPreviewTimer();
+                  }}
                   onClick={() => handleClick(i)}
                   drag={!disabled}
                   dragSnapToOrigin

@@ -24,6 +24,12 @@ interface Props {
   owner?: ReactNode;
   /** Headline numbers on the right of the title row. */
   stats?: ReactNode;
+  /**
+   * Phones: the same board at a phone's scale — a slimmer header, smaller
+   * plaques, no corner ornaments — so the name, the numbers AND every stage
+   * fit the first screen of the city instead of a third of it.
+   */
+  compact?: boolean;
   className?: string;
 }
 
@@ -43,6 +49,7 @@ export default function WonderBoard({
   stageAges = [],
   owner,
   stats,
+  compact = false,
   className,
 }: Props) {
   const def = getWonderDef(player.wonderId);
@@ -108,6 +115,7 @@ export default function WonderBoard({
         }}
       />
       {corner &&
+        !compact &&
         (["tl", "tr", "bl", "br"] as const).map((c) => (
           <img
             key={c}
@@ -124,19 +132,30 @@ export default function WonderBoard({
           />
         ))}
 
-      <header className="relative flex flex-wrap items-start gap-3 px-5 pt-4 lg:flex-nowrap">
+      <header
+        className={cn(
+          "relative flex flex-wrap items-start lg:flex-nowrap",
+          compact ? "gap-x-2 gap-y-1.5 px-3 pt-2.5" : "gap-3 px-5 pt-4",
+        )}
+      >
         <span
-          className="mt-0.5 flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-surface-950/60 shadow-lg"
+          className={cn(
+            "mt-0.5 flex shrink-0 items-center justify-center rounded-full bg-surface-950/60 shadow-lg",
+            compact ? "h-8 w-8" : "h-12 w-12",
+          )}
           style={{ boxShadow: "0 0 0 2px rgb(217 165 32 / 0.85), 0 4px 10px rgb(0 0 0 / 0.5)" }}
           title={`Produces ${side.initialResource} from the start`}
         >
-          <SevenIcon name={side.initialResource} className="h-9 w-9" />
+          <SevenIcon name={side.initialResource} className={compact ? "h-6 w-6" : "h-9 w-9"} />
         </span>
         {/* Phones: the name keeps its room, and the numbers wrap below it. */}
         <div className="flex min-w-0 flex-1 basis-48 flex-col lg:basis-auto">
           <span
             // One size on every board, so switching cities never moves the header.
-            className="truncate font-fantasy text-xl font-bold leading-tight"
+            className={cn(
+              "truncate font-fantasy font-bold leading-tight",
+              compact ? "text-lg" : "text-xl",
+            )}
             style={{
               color: "#f8e7bf",
               textShadow: "0 2px 8px rgb(0 0 0 / 0.85), 0 0 22px rgb(0 0 0 / 0.6)",
@@ -183,6 +202,7 @@ export default function WonderBoard({
         buildable={buildable}
         blockedReason={blockedReason}
         onBuild={onBuild}
+        compact={compact}
       />
     </section>
   );

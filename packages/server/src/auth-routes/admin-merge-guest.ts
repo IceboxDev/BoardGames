@@ -158,6 +158,10 @@ export const GUEST_MERGE_COVERAGE = {
     // hibernate / wake. Only an admin does either; a guest stub never signs in.
     "site_state.hibernated_by",
     "site_state_log.by_user_id",
+    // Quiz Capture: an admin's own pub-quiz captures; a guest stub never signs in to capture.
+    "quiz_capture_rounds.user_id",
+    "quiz_capture_segments.user_id",
+    "quiz_capture_runs.user_id",
   ],
 } as const;
 

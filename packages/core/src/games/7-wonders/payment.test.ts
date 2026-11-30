@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { getCardDef } from "./cards";
-import { getOwnProduction, getTradeableProduction, getTradeCost, solvePayments } from "./payment";
+import {
+  getOwnProduction,
+  getTradeableProduction,
+  getTradeCost,
+  ownProductionChoices,
+  purchasesForSplit,
+  solvePayments,
+  tradeableChoices,
+  tradeCostFor,
+} from "./payment";
 import type { GameState, Payment, PlayerState, WonderId } from "./types";
 import { emptyEdificeFields, makeCardId } from "./types";
 
@@ -226,5 +235,66 @@ describe("production listing", () => {
       { wonder: "giza" },
     ]);
     expect(getTradeableProduction(state, 0)).toHaveLength(2); // glass + wood only
+  });
+});
+
+describe("purchasesForSplit — what a split buys", () => {
+  const buys = (state: GameState, cost: Parameters<typeof solvePayments>[2]) =>
+    (solvePayments(state, 0, cost) ?? []).map((p) =>
+      p.kind === "resources"
+        ? purchasesForSplit(
+            ownProductionChoices(state, 0),
+            tradeableChoices(state.players[1]),
+            tradeableChoices(state.players[2]),
+            (side, r) => tradeCostFor(state.players[0], side, r),
+            cost,
+            p,
+          )
+        : null,
+    );
+
+  it("names the goods bought from each side for every split the solver offers", () => {
+    const state = makeState([
+      { wonder: "giza", coins: 5 }, // stone
+      { wonder: "babylon" }, // wood
+      { wonder: "babylon", tableau: ["Clay Pool"] }, // wood, clay
+    ]);
+    expect(buys(state, { resources: { stone: 1, wood: 1, clay: 1 } })).toEqual([
+      { left: [], right: ["wood", "clay"] },
+      { left: ["wood"], right: ["clay"] },
+    ]);
+  });
+
+  it("uses own goods before buying", () => {
+    const state = makeState([
+      { wonder: "giza", tableau: ["Lumber Yard"] },
+      { wonder: "babylon" },
+      { wonder: "babylon" },
+    ]);
+    expect(buys(state, { resources: { wood: 1, stone: 1 } })).toEqual([{ left: [], right: [] }]);
+  });
+
+  it("prices discounted goods, and says null for a split no assignment reaches", () => {
+    const state = makeState([
+      { wonder: "giza", tableau: ["East Trading Post"] },
+      { wonder: "babylon" },
+      { wonder: "babylon" },
+    ]);
+    expect(buys(state, { resources: { wood: 1 } })).toEqual([
+      { left: [], right: ["wood"] },
+      { left: ["wood"], right: [] },
+    ]);
+    const none = purchasesForSplit(
+      [],
+      [["wood"]],
+      [],
+      () => 2,
+      { resources: { wood: 1 } },
+      {
+        left: 3,
+        right: 0,
+      },
+    );
+    expect(none).toBeNull();
   });
 });

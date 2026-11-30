@@ -28,7 +28,11 @@ interface Props {
 /** How long autoplay shows each position. */
 const AUTOPLAY_MS = 850;
 
-/** The transport under the board: ⏮ ◀ a scrub track ▶ ⏭, where the board is, autoplay. */
+/**
+ * The transport under the board: ⏮ ◀ a scrub track ▶ ⏭, where the board is,
+ * autoplay. On a phone only the track and the counter stay — the phone bar
+ * steps and plays (its ‹ › ▶ drive the same `onStep` / `onPlayingChange`).
+ */
 export function AnalysisNav({
   ply,
   total,
@@ -65,6 +69,7 @@ export function AnalysisNav({
       size="sm"
       onClick={onClick}
       disabled={disabled || off}
+      className="hidden lg:inline-flex"
     />
   );
 
@@ -151,6 +156,7 @@ export function AnalysisNav({
           onPlayingChange(!playing);
         }}
         disabled={disabled || inLine}
+        className="hidden lg:inline-flex"
       />
     </div>
   );

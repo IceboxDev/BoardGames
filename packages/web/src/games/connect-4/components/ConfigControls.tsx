@@ -54,6 +54,7 @@ export function connect4OptionFields({
     {
       id: "board",
       label: "Board",
+      summary: BOARD_LABELS[value.board],
       control: seg(
         "Board",
         BOARD_SIZES.map((b) => ({ value: b, label: BOARD_LABELS[b] })),
@@ -68,6 +69,7 @@ export function connect4OptionFields({
     {
       id: "match",
       label: "Match",
+      summary: BEST_OF_LABELS[value.bestOf],
       control: seg(
         "Match",
         BEST_OF.map((n) => ({ value: n, label: BEST_OF_LABELS[n] })),
@@ -79,6 +81,7 @@ export function connect4OptionFields({
     {
       id: "opener",
       label: value.bestOf > 1 ? "Opens game 1" : "Opens the game",
+      summary: openerWords[value.firstPlayer],
       control: seg(
         "Opens the game",
         FIRST_PLAYER_CHOICES.map((c) => ({ value: c, label: openerWords[c] })),
@@ -89,6 +92,7 @@ export function connect4OptionFields({
     {
       id: "rules",
       label: "Rules",
+      summary: value.popOut ? "PopOut" : "Classic",
       control: seg(
         "Rules",
         [
@@ -105,6 +109,7 @@ export function connect4OptionFields({
     {
       id: "assists",
       label: "Assists",
+      summary: value.assists ? "Hints & analysis" : "Off",
       span: "full",
       control: seg(
         "Assists",
