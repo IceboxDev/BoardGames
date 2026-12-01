@@ -55,6 +55,7 @@ import { codenamesScanRoutes } from "./auth-routes/codenames-scan.ts";
 import { collectionRoutes } from "./auth-routes/collection.ts";
 import { collectionVocabRoutes } from "./auth-routes/collection-vocab.ts";
 import { dndCampaignRoutes } from "./auth-routes/dnd-campaigns.ts";
+import { dndSoloRoutes } from "./auth-routes/dnd-solo.ts";
 import { duetCampaignRoutes } from "./auth-routes/duet-campaigns.ts";
 import { geographyRoutes } from "./auth-routes/geography.ts";
 import { greetingsRoutes } from "./auth-routes/greetings.ts";
@@ -391,9 +392,30 @@ app.use(
     windowMs: 60_000,
     max: 20,
     skipSafeMethods: true,
+    // Singleplayer has its own buckets below: battle moves are many and free.
+    skip: (c) => c.req.path.startsWith("/api/dnd/solo"),
     message: "You're generating too quickly — give it a minute.",
   }),
 );
+// D&D Singleplayer: each DM turn is an AI run (budgeted per run and per day in
+// lib/dnd-solo/runner.ts); battle moves are pure engine work.
+app.use(
+  "/api/dnd/solo/*",
+  rateLimit({
+    name: "dnd-solo-turns",
+    windowMs: 60_000,
+    max: 12,
+    skipSafeMethods: true,
+    // Only what wakes the DM counts here: a new run, a turn, a roll.
+    skip: (c) => {
+      const p = c.req.path;
+      return !(p === "/api/dnd/solo/runs" || p.endsWith("/turns") || p.endsWith("/roll"));
+    },
+    message: "The Dungeon Master needs a moment — slow down a little.",
+  }),
+  rateLimit({ name: "dnd-solo-moves", windowMs: 60_000, max: 300, skipSafeMethods: true }),
+);
+app.route("/api/dnd/solo", dndSoloRoutes);
 app.route("/api/dnd", dndCampaignRoutes);
 
 // Quiz trainer + wiki + search. A play-area feature, gated like the

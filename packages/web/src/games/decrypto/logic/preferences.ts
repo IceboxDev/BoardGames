@@ -1,7 +1,8 @@
 import { DECRYPTO_AI_MODELS } from "@boardgames/core/games/decrypto/ai/models";
 
 // The solo setup, remembered on this device: mode, the rivals' level, the
-// teammate's level (null = same as the rivals) and the clue timer.
+// teammate's level (null = same as the rivals), the clue timer and the
+// language (the keyword deck and the AI's clues).
 
 export type SoloMode = "standard" | "interceptor";
 
@@ -10,6 +11,7 @@ export interface DecryptoSetupPrefs {
   rivals: string;
   teammate: string | null;
   timerEnabled: boolean;
+  language: "en" | "de";
 }
 
 const KEY = "decrypto.setup.v1";
@@ -25,6 +27,7 @@ export function readSetup(): DecryptoSetupPrefs | null {
       rivals: typeof v.rivals === "string" && TIERS.has(v.rivals) ? v.rivals : "decrypto-expert",
       teammate: typeof v.teammate === "string" && TIERS.has(v.teammate) ? v.teammate : null,
       timerEnabled: v.timerEnabled === true,
+      language: v.language === "de" ? "de" : "en",
     };
   } catch {
     return null;

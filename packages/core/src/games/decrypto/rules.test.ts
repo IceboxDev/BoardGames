@@ -16,6 +16,7 @@ import {
   eligibleSeats,
   encryptorFor,
   evaluateRoundEnd,
+  foldKeyword,
   guessDrivenByAi,
   isValidCode,
   normalizeClue,
@@ -26,11 +27,13 @@ import {
 import type { Code, DecryptoContext, TeamState, Transmission } from "./types";
 import { DEFAULT_BEATS } from "./types";
 import { DECRYPTO_WORDS } from "./words";
+import { DECRYPTO_WORDS_DE } from "./words-de";
 
 function makeCtx(overrides: Partial<DecryptoContext> = {}): DecryptoContext {
   const rng = createRng(42);
   const base: DecryptoContext = {
     variant: "standard",
+    language: "en",
     seatCount: 4,
     timerEnabled: false,
     guessTimerEnabled: false,
@@ -443,5 +446,38 @@ describe("rival notes", () => {
     const ctx = makeCtx();
     // Round 1: seat 0 encrypts for White and hasn't sent its clues yet.
     expect(() => applyNote(ctx, 0, 1, "fish")).toThrow(/encryptor/);
+  });
+});
+
+describe("the German deck and clue rules", () => {
+  it("has enough distinct one-word German keywords", () => {
+    const folded = DECRYPTO_WORDS_DE.map(foldKeyword);
+    expect(new Set(folded).size).toBe(DECRYPTO_WORDS_DE.length);
+    expect(DECRYPTO_WORDS_DE.length).toBeGreaterThanOrEqual(200);
+    for (const w of DECRYPTO_WORDS_DE) expect(w).toMatch(/^\p{Lu}[\p{Ll}é]+$/u);
+  });
+
+  it("deals German keywords when the game is German", () => {
+    const teams = buildTeams({
+      variant: "standard",
+      language: "de",
+      teamPlayers: defaultTeamPlayers("standard"),
+      rng: createRng(3),
+    });
+    for (const kw of teams[0].keywords ?? []) expect(DECRYPTO_WORDS_DE).toContain(kw);
+  });
+
+  it("refuses a German keyword in a clue: folded, inflected, and ß kept as one word", () => {
+    const keywords = ["Bär", "Hund", "Straße", "Insel"];
+    expect(checkClueLegality(keywords, [], ["baer im Wald", "x", "y"], "de").ok).toBe(false);
+    expect(checkClueLegality(keywords, [], ["viele Hunde", "x", "y"], "de").ok).toBe(false);
+    expect(checkClueLegality(keywords, [], ["a", "Inseln im Meer", "y"], "de").ok).toBe(false);
+    expect(checkClueLegality(keywords, [], ["a", "b", "STRASSE"], "de").ok).toBe(false);
+    expect(checkClueLegality(keywords, [], ["Hundehütte", "Südsee", "Asphalt"], "de").ok).toBe(
+      true,
+    );
+    // English keeps its own rule: only the -s plural.
+    expect(checkClueLegality(["cat"], [], ["cats", "b", "c"]).ok).toBe(false);
+    expect(checkClueLegality(["cat"], [], ["cater", "b", "c"]).ok).toBe(true);
   });
 });

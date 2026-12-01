@@ -4,7 +4,6 @@ import type {
 } from "@boardgames/core/games/7-wonders/machine";
 import { motion, useReducedMotion } from "framer-motion";
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
-import { ClockIcon } from "../../../components/icons";
 import { Button } from "../../../components/ui";
 import { cn } from "../../../lib/cn";
 import { COLOR_HEX, TABLEAU_ORDER } from "../card-utils";
@@ -32,8 +31,6 @@ interface Props {
   onSelect: (view: ViewId, seat?: number) => void;
   /** Phone: a row of tabs instead of the left-panel list. */
   compact?: boolean;
-  /** Phone: History has no rail there — a tab at the row's end opens it. */
-  onOpenHistory?: () => void;
 }
 
 const STATUS_WORD: Record<SeatStatus, string> = {
@@ -57,7 +54,6 @@ export default function CityNavigator({
   attention,
   onSelect,
   compact = false,
-  onOpenHistory,
 }: Props) {
   const seats = seatsFrom(myIndex, view.playerCount);
   const hasEdifice = Boolean(view.edifices);
@@ -121,7 +117,6 @@ export default function CityNavigator({
         citySeat={citySeat}
         attention={attention}
         onSelect={onSelect}
-        onOpenHistory={onOpenHistory}
       />
     );
   }
@@ -519,8 +514,8 @@ function Tab({
 }
 
 /**
- * The phone's navigator: one row of the age, the table views, a medallion
- * per city and History. Each medallion carries what the desktop rail says in
+ * The phone's navigator: one row of the age, the table views and a medallion
+ * per city. Each medallion carries what the desktop rail says in
  * words — a ✓ once that seat has chosen, a breathing dot while it chooses,
  * its points underneath — so who the table waits on is visible from any
  * view. Your own medallion pulses while your pick waits and you look
@@ -535,7 +530,6 @@ function CompactNav({
   citySeat,
   attention,
   onSelect,
-  onOpenHistory,
 }: Omit<Props, "compact">) {
   const seats = seatsFrom(myIndex, view.playerCount);
   const hasEdifice = Boolean(view.edifices);
@@ -620,19 +614,6 @@ function CompactNav({
           </Button>
         );
       })}
-      {onOpenHistory && (
-        <Button
-          variant="ghost"
-          tone="accent"
-          size="xs"
-          onClick={onOpenHistory}
-          aria-haspopup="dialog"
-          aria-label="History"
-          className="shrink-0 border border-transparent px-1.5"
-        >
-          <ClockIcon className="h-5 w-5" />
-        </Button>
-      )}
     </nav>
   );
 }

@@ -1,7 +1,8 @@
 import { decryptoManifest } from "@boardgames/core/games/decrypto/manifest";
 import { configOrDefaults } from "@boardgames/core/machines/manifest";
-import { Checkbox } from "../../components/ui";
+import { Checkbox, SegmentedControl } from "../../components/ui";
 import type { LobbyConfigProps } from "../types";
+import { DECRYPTO_LANGUAGES } from "./logic/language";
 
 // Decrypto's lobby options. The VARIANT is not chosen here — it follows the
 // seat fill (four seats = 2v2 standard; three = the official 3-player
@@ -12,6 +13,16 @@ export default function DecryptoLobbyConfig({ value, onChange, isHost }: LobbyCo
 
   return (
     <div className="flex w-full flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="text-sm text-fg-secondary">Language</span>
+        <SegmentedControl
+          options={DECRYPTO_LANGUAGES}
+          value={config.language}
+          onChange={(language) => isHost && onChange({ ...config, language })}
+          shape="rounded"
+          size="sm"
+        />
+      </div>
       <Checkbox
         label="30-second clue timer (once one encryptor finishes, the other has 30s)"
         checked={config.timerEnabled}

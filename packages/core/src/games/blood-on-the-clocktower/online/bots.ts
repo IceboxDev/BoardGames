@@ -26,15 +26,21 @@ import {
 } from "./actions.ts";
 import { nightAsk, nominateAsk, playerRequest, voteAsk } from "./ai/asks.ts";
 import type { BotBrain } from "./ai/brain.ts";
-import { describePayload, flat, quoted, storytellerBrief } from "./ai/brief.ts";
-import { lieOptions } from "./ai/lies.ts";
+import { dayPartOf, describePayload, flat, quoted, storytellerBrief } from "./ai/brief.ts";
 import {
-  type BotcTier,
-  type LieOptions,
-  type StoredAnswer,
-  TALKS_PER_DAY,
-  TALKS_PER_DAY_UNWATCHED,
-} from "./ai/types.ts";
+  dawnOf,
+  FLOOR_LINES_PER_DAY,
+  FLOOR_LINES_PER_DAY_UNWATCHED,
+  floorBasis,
+  floorKey,
+  peopleInCircle,
+  rankSpeakers,
+  readingMs,
+  speakerFacts,
+  WHISPER_REPLIES_PER_DAY,
+} from "./ai/floor.ts";
+import { lieOptions } from "./ai/lies.ts";
+import type { LieOptions, StoredAnswer } from "./ai/types.ts";
 import { applyOnline, chairOf, nameOf, roomSeatOf } from "./apply.ts";
 import { type Resolution, resolutionsFor } from "./resolutions.ts";
 import type { BotcOnline, DayTimerKind, RoomSeat } from "./state.ts";
@@ -236,11 +242,15 @@ function claimLine(view: PlayerView, seed: number): string | null {
     const pool = bluffs.length > 0 ? bluffs : townsfolk;
     claim = pool[Math.floor(roll(seed, view.you, "bluff") * pool.length)] ?? claim;
   }
-  const lines = [
-    `I'm the ${CHARACTERS[claim].name}.`,
-    `For what it's worth, I'm the ${CHARACTERS[claim].name}.`,
-    `${CHARACTERS[claim].name} here. Nothing useful yet.`,
-  ];
+  const name = CHARACTERS[claim].name;
+  const lines =
+    view.config.language === "de"
+      ? [`Ich bin ${name}.`, `Für alle: ich bin ${name}.`, `${name} hier. Noch nichts Nützliches.`]
+      : [
+          `I'm the ${name}.`,
+          `For what it's worth, I'm the ${name}.`,
+          `${name} here. Nothing useful yet.`,
+        ];
   const night = view.phase.kind === "day" ? view.phase.number : 0;
   return lines[Math.floor(roll(seed, view.you, "line", night) * lines.length)] ?? null;
 }
@@ -293,7 +303,6 @@ function playerPlan(
   last: number,
   hurry: boolean,
   brain?: BotBrain,
-  watched = true,
 ): BotPlan | null {
   const view = playerView(game, seat);
   if (view.stage === "over") return null;
@@ -307,7 +316,7 @@ function playerPlan(
   }
 
   const tier = brain?.tierOf(seat) ?? null;
-  if (brain && tier) return aiPlayerPlan(game, view, last, hurry, brain, tier, watched);
+  if (brain && tier) return aiPlayerPlan(game, view, last, hurry, brain);
 
   const choice = nightChoice(view, seed);
   if (choice) return plan(seat, [choice], last + THINK_MS);
@@ -402,43 +411,12 @@ function nomineePool(view: PlayerView, seat: RoomSeat): RoomSeat[] {
     .map((t) => t.seat);
 }
 
-/** Does `text` name `name` as a word? */
-function names(text: string, name: string): boolean {
-  if (!name) return false;
-  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(`(^|[^\\p{L}])${escaped}([^\\p{L}]|$)`, "iu").test(text);
-}
-
-/** Square lines naming this seat, and whispers to it, since `since` (from others). */
-function addressedSince(view: PlayerView, since: number): string[] {
-  const myName = view.names[view.you] ?? "";
-  const nameOf = (s: number) => flat(view.names[s] ?? `Player ${s}`).slice(0, 40);
-  const square = view.chat
-    .filter((m) => m.at > since && m.from !== view.you && names(m.text, myName))
-    .map((m) => ({ at: m.at, text: `${nameOf(m.from)} (square): ${quoted(m.text)}` }));
-  const whispers = view.whispers
-    .filter((w) => w.at > since && w.from !== view.you && w.to === view.you)
-    .map((w) => ({ at: w.at, text: `${nameOf(w.from)} (whisper to you): ${quoted(w.text)}` }));
-  return [...square, ...whispers].sort((a, b) => a.at - b.at).map((m) => m.text);
-}
-
-/** What this seat has said (square + whispers) since `since`. */
-function spokenSince(view: PlayerView, since: number): { count: number; lastAt: number } {
-  const mine = [
-    ...view.chat.filter((m) => m.from === view.you && m.at >= since),
-    ...view.whispers.filter((w) => w.from === view.you && w.at >= since),
-  ];
-  return { count: mine.length, lastAt: mine.reduce((a, m) => Math.max(a, m.at), since) };
-}
-
 function aiPlayerPlan(
   game: BotcOnline,
   view: PlayerView,
   last: number,
   hurry: boolean,
   brain: BotBrain,
-  tier: BotcTier,
-  watched: boolean,
 ): BotPlan | null {
   const seat = view.you;
   const seed = game.seed;
@@ -499,44 +477,10 @@ function aiPlayerPlan(
   }
 
   const timer = view.day.timer ?? null;
-  const talking = timer !== null && (timer.kind === "discussion" || timer.kind === "nominations");
 
-  // Talk: finish saying what the last answer meant to say, one line at a time.
-  const talks: StoredAnswer[] = [];
-  for (let n = 0; ; n++) {
-    const s = brain.peek(`talk:${day}:${n}:${seat}`);
-    if (!s) break;
-    talks.push(s);
-  }
-  const prev = talks.at(-1);
-  let talkDone = true;
-  if (prev && prev.answer.kind === "talk" && talking) {
-    const said = spokenSince(view, prev.at);
-    const next = prev.answer.messages[said.count];
-    if (next) {
-      const action: PlayerAction =
-        next.to === null
-          ? { kind: "chat", text: next.text }
-          : { kind: "whisper", to: next.to, text: next.text };
-      if (applyOnline(game, seat, action, last).ok) {
-        talkDone = false;
-        const gap =
-          said.count === 0
-            ? 1500 + Math.floor(roll(seed, seat, "first", prev.at) * 8000)
-            : 3000 + Math.floor(roll(seed, seat, "gap", prev.at, said.count) * 5000);
-        return plan(seat, [action], Math.max(last + READ_MS, said.lastAt + gap, prev.at + gap));
-      }
-    } else if (
-      prev.answer.shoot !== undefined &&
-      !view.requests.some((r) => r.from === seat && r.kind === "slayer")
-    ) {
-      return plan(
-        seat,
-        [{ kind: "request", request: "slayer", targets: [prev.answer.shoot] }],
-        Math.max(last + READ_MS, said.lastAt + 2000),
-      );
-    }
-  }
+  // A whisper to this bot: answered privately and off the floor (a couple a day).
+  const reply = whisperReplyPlan(game, view, last, brain);
+  if (reply) return reply;
 
   // Nominate: one answer a day, asked again only if its nominee is gone.
   const settled = !vote || vote.result !== undefined;
@@ -605,35 +549,202 @@ function aiPlayerPlan(
     }
   }
 
-  // Speak up: once when the day's talk opens, then when someone names you or whispers.
-  if (talking && talkDone && view.chatSettings.publicOpen) {
-    const n = talks.length;
-    const cap = watched ? TALKS_PER_DAY[tier] : TALKS_PER_DAY_UNWATCHED;
-    const dawn = dawnAt(view) ?? 0;
-    const addressed = addressedSince(view, prev?.at ?? dawn);
-    if (n < cap && (n === 0 || addressed.length > 0)) {
-      const canShoot = !view.requests.some((r) => r.from === seat && r.kind === "slayer");
-      const fallbackLine =
-        n === 0 && roll(seed, seat, "talk", day) < 0.6 ? claimLine(view, seed) : null;
-      brain.ask({
-        key: `talk:${day}:${n}:${seat}`,
-        seat,
-        deadlineMs: TALK_DEADLINE_MS,
-        request: (mind, t) =>
-          playerRequest(view, mind, t, {
-            kind: "talk",
-            addressed,
-            canWhisper: view.chatSettings.whispersOpen && view.config.whispers,
-            canShoot,
-          }),
-        fallback: () => ({
-          kind: "talk",
-          messages: fallbackLine ? [{ to: null, text: fallbackLine }] : [],
-        }),
-      });
+  return null;
+}
+
+/** Answer the newest unanswered whisper to this bot, or deliver the answer already written. */
+function whisperReplyPlan(
+  game: BotcOnline,
+  view: PlayerView,
+  last: number,
+  brain: BotBrain,
+): BotPlan | null {
+  if (view.phase.kind !== "day" || !view.config.whispers || !view.chatSettings.whispersOpen) {
+    return null;
+  }
+  const seat = view.you;
+  const day = view.phase.number;
+  const dawn = dawnAt(view) ?? 0;
+  const toMe = view.whispers.filter((w) => w.to === seat && w.from !== seat && w.at >= dawn);
+  let replies = 0;
+  for (const w of toMe) {
+    const key = `whisper-reply:${day}:${seat}:${w.id}`;
+    const stored = brain.peek(key);
+    if (stored) {
+      const m = stored.answer.kind === "talk" ? stored.answer.messages[0] : undefined;
+      if (!m) continue;
+      replies += 1;
+      const sent = view.whispers.some(
+        (x) => x.from === seat && x.to === w.from && x.at >= w.at && x.text === m.text,
+      );
+      if (sent) continue;
+      const action: PlayerAction = { kind: "whisper", to: w.from, text: m.text };
+      if (!applyOnline(game, seat, action, last).ok) continue;
+      return plan(seat, [action], Math.max(last + READ_MS, stored.at + 600));
     }
+    if (replies >= WHISPER_REPLIES_PER_DAY) return null;
+    // Only the newest whisper from each sender is worth an answer.
+    if (toMe.some((x) => x.from === w.from && x.id > w.id)) continue;
+    const from = flat(view.names[w.from] ?? `Player ${w.from}`).slice(0, 40);
+    brain.ask({
+      key,
+      seat,
+      deadlineMs: TALK_DEADLINE_MS,
+      request: (mind, t) =>
+        playerRequest(view, mind, t, {
+          kind: "whisper-reply",
+          from: w.from,
+          said: `${from}: ${quoted(w.text)}`,
+        }),
+      fallback: () => ({ kind: "talk", messages: [] }),
+    });
+    return null;
   }
   return null;
+}
+
+// ── The floor: the AI bots' square talk, one speaker at a time (ai/floor.ts) ──
+
+/** Who has the floor now, and the line they're writing (or have written). */
+export interface FloorState {
+  /** The square as it stood when this line was asked for (`floorBasis`). */
+  readonly basis: number;
+  readonly speaker: RoomSeat;
+  /** The decision's key (`floorKey`): any other floor call in flight is stale. */
+  readonly key: string;
+  /** The answer, once written (a line to say: passes are skipped over). */
+  readonly stored?: StoredAnswer;
+  /** A person sits in the circle: lines wait until one of them asks to hear the next. */
+  readonly watched: boolean;
+  /** A person asked to hear the line on this basis. */
+  readonly called: boolean;
+}
+
+const FLOOR_PARTS: ReadonlySet<string> = new Set(["discussion", "nominations", "defence"]);
+
+/** A floor answer's square line, if it has one (a pass has none). */
+function floorLine(stored: StoredAnswer | undefined): string | null {
+  if (stored?.answer.kind !== "talk") return null;
+  return stored.answer.messages.find((m) => m.to === null)?.text ?? null;
+}
+
+/**
+ * The floor right now: the judge's pick among the AI player bots and their
+ * line. Asking the brain starts the line being written (the machine puts the
+ * decision to the agent), so the speaker's line is always on its way.
+ */
+export function floorState(
+  game: BotcOnline,
+  bots: readonly RoomSeat[],
+  brain: BotBrain,
+): FloorState | null {
+  const phase = game.companion?.phase;
+  if (game.stage !== "play" || phase?.kind !== "day" || !game.chatSettings.publicOpen) return null;
+  const seats = bots.filter((s) => s !== STORYTELLER_SEAT && brain.tierOf(s) !== null);
+  const first = seats[0];
+  if (first === undefined) return null;
+  const views = new Map(seats.map((s) => [s, playerView(game, s)] as const));
+  const sample = views.get(first);
+  if (!sample || !FLOOR_PARTS.has(dayPartOf(sample) ?? "")) return null;
+
+  const day = phase.day;
+  const basis = floorBasis(game);
+  const people = peopleInCircle(game, bots);
+  const watched = people.length > 0;
+  const cap = watched ? FLOOR_LINES_PER_DAY : FLOOR_LINES_PER_DAY_UNWATCHED;
+  const passed = (seat: RoomSeat) => {
+    const stored = brain.peek(floorKey(day, basis, seat));
+    return stored !== undefined && floorLine(stored) === null;
+  };
+  const facts = seats.flatMap((seat) => {
+    const view = views.get(seat);
+    if (!view || view.town.find((t) => t.seat === seat)?.left) return [];
+    return [
+      speakerFacts(game, seat, {
+        people,
+        holdsInfo: view.me.inbox.some((d) => d.payload.kind !== "evil-team"),
+        passed: passed(seat),
+        cap,
+      }),
+    ];
+  });
+  const speaker = rankSpeakers(facts, (seat) => roll(game.seed, "floor", day, basis, seat))[0];
+  if (speaker === undefined) return null;
+  const view = views.get(speaker);
+  if (!view) return null;
+
+  const key = floorKey(day, basis, speaker);
+  const dawn = dawnOf(game) ?? 0;
+  const mine = game.chat.filter((m) => m.from === speaker && m.at >= dawn);
+  const lastMine = mine.at(-1)?.id ?? -1;
+  const nameOf = (s: number) => flat(game.names[s] ?? `Player ${s}`).slice(0, 40);
+  const sinceYouSpoke = game.chat
+    .filter((m) => m.at >= dawn && m.id > lastMine)
+    .slice(-12)
+    .map((m) => `${nameOf(m.from)}: ${quoted(m.text)}`);
+  const fallbackLine =
+    mine.length === 0 && roll(game.seed, speaker, "talk", day) < 0.6
+      ? claimLine(view, game.seed)
+      : null;
+  const stored = brain.ask({
+    key,
+    seat: speaker,
+    deadlineMs: TALK_DEADLINE_MS,
+    request: (mind, t) =>
+      playerRequest(view, mind, t, {
+        kind: "floor",
+        sinceYouSpoke,
+        canWhisper:
+          game.config.whispers &&
+          game.chatSettings.whispersOpen &&
+          !game.whispers.some((w) => w.from === speaker && w.at >= dawn),
+        canShoot: !game.requests.some((r) => r.from === speaker && r.kind === "slayer"),
+      }),
+    fallback: () => ({
+      kind: "talk",
+      messages: fallbackLine ? [{ to: null, text: fallbackLine }] : [],
+    }),
+  });
+  return {
+    basis,
+    speaker,
+    key,
+    ...(stored ? { stored } : {}),
+    watched,
+    called: brain.floorCalled() === basis,
+  };
+}
+
+/** The floor's next line, when it may be spoken: asked for (a person in the circle) or read in time. */
+function floorPlan(
+  game: BotcOnline,
+  bots: readonly RoomSeat[],
+  brain: BotBrain,
+  last: number,
+): BotPlan | null {
+  const floor = floorState(game, bots, brain);
+  const stored = floor?.stored;
+  const line = floorLine(stored);
+  if (!floor || !stored || line === null) return null;
+  if (floor.watched && !floor.called) return null;
+  const seat = floor.speaker;
+  const actions: BotMove[] = [{ kind: "chat", text: line }];
+  if (stored.answer.kind === "talk") {
+    const whisper = stored.answer.messages.find((m) => m.to !== null);
+    if (whisper && whisper.to !== null) {
+      const w: PlayerAction = { kind: "whisper", to: whisper.to, text: whisper.text };
+      if (applyOnline(game, seat, w, last).ok) actions.push(w);
+    }
+    const shoot = stored.answer.shoot;
+    if (shoot !== undefined && !game.requests.some((r) => r.from === seat && r.kind === "slayer")) {
+      actions.push({ kind: "request", request: "slayer", targets: [shoot] });
+    }
+  }
+  const prev = game.chat.at(-1);
+  const at = floor.watched
+    ? Math.max(last + READ_MS, stored.at + 300)
+    : Math.max(last + READ_MS, stored.at, prev ? prev.at + readingMs(prev.text) : 0);
+  return plan(seat, actions, at);
 }
 
 // ── The bot Storyteller ─────────────────────────────────────────────────
@@ -988,20 +1099,21 @@ export function nextBotPlan(
   if (game.stage === "over" || bots.length === 0) return null;
   const last = lastActionAt(game);
   const hurry = game.stage === "play" && everyoneReady(game, bots);
-  // Someone at the table who isn't a bot reads the square.
-  const watched = bots.length < game.names.length;
   let best: BotPlan | null = null;
   for (const seat of bots) {
     if (skip.has(seat)) continue;
     const p =
       seat === STORYTELLER_SEAT
         ? storytellerPlan(game, last, bots, brain)
-        : playerPlan(game, seat, last, hurry, brain, watched);
+        : playerPlan(game, seat, last, hurry, brain);
     if (!p) continue;
     if (!best || p.at < best.at || (p.at === best.at && (p.priority ?? 0) < (best.priority ?? 0))) {
       best = p;
     }
   }
+  // The AI bots' square talk: one speaker at a time (floorState).
+  const floor = brain ? floorPlan(game, bots, brain, last) : null;
+  if (floor && !skip.has(floor.seat) && (!best || floor.at < best.at)) best = floor;
   return best;
 }
 

@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Button } from "../ui/Button";
 import { packSpans, SetupOptionRows, SetupOptions } from "./SetupOptions";
 
@@ -73,5 +73,47 @@ describe("SetupOptions", () => {
   it("renders nothing without options", () => {
     const { container } = render(<SetupOptions options={[]} />);
     expect(container.firstChild).toBeNull();
+  });
+
+  describe("fitted to the phone screen", () => {
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    });
+
+    const many = ["A", "B", "C", "D", "E", "F"].map((name) => ({
+      id: name,
+      label: `Option ${name}`,
+      summary: `Value ${name}`,
+      control: <Button>Pick {name}</Button>,
+    }));
+
+    function renderInBox(heightPx: number) {
+      vi.stubGlobal(
+        "ResizeObserver",
+        class {
+          observe() {}
+          disconnect() {}
+        },
+      );
+      vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(heightPx);
+      render(<SetupOptionRows options={many} fit />);
+    }
+
+    it("shows the rows that fit and gathers the rest behind More options", () => {
+      renderInBox(4 * 45); // room for four rows
+      expect(screen.getByText("Value C")).toBeTruthy();
+      expect(screen.queryByText("Value D")).toBeNull();
+      expect(screen.getByText("3 more")).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: /More options/ }));
+      for (const name of ["D", "E", "F"])
+        expect(screen.getByRole("button", { name: `Pick ${name}` })).toBeTruthy();
+    });
+
+    it("shows every row when they all fit", () => {
+      renderInBox(6 * 45);
+      expect(screen.getByText("Value F")).toBeTruthy();
+      expect(screen.queryByText(/more$/)).toBeNull();
+    });
   });
 });

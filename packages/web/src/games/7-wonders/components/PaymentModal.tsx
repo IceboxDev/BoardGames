@@ -18,6 +18,8 @@ interface PaymentModalProps {
   rightName: string;
   /** What each option buys from each side, aligned with `options` (public). */
   bought?: readonly (Purchases | null)[];
+  /** The card's own printed coin cost, paid to the bank with any way of paying coins. */
+  bankCoins?: number;
   onPick: (payment: Payment) => void;
   onClose: () => void;
 }
@@ -35,6 +37,7 @@ export default function PaymentModal({
   leftName,
   rightName,
   bought,
+  bankCoins = 0,
   onPick,
   onClose,
 }: PaymentModalProps) {
@@ -71,6 +74,7 @@ export default function PaymentModal({
                 leftName={leftName}
                 rightName={rightName}
                 bought={bought?.[i] ?? null}
+                bankCoins={bankCoins}
               />
             </Button>
           ))}
@@ -89,8 +93,10 @@ function PaymentRow({
   leftName,
   rightName,
   bought,
+  bankCoins,
 }: {
   payment: Payment;
+  bankCoins: number;
   leftName: string;
   rightName: string;
   bought: Purchases | null;
@@ -111,7 +117,7 @@ function PaymentRow({
       </span>
     );
   }
-  const total = paymentTotal(payment);
+  const total = paymentTotal(payment) + bankCoins;
   if (total === 0) return <span>Free</span>;
   return (
     <span className="flex w-full items-center gap-3 text-sm">
@@ -121,6 +127,14 @@ function PaymentRow({
         )}
         {payment.right > 0 && (
           <SideLine side="right" name={rightName} goods={bought?.right} coins={payment.right} />
+        )}
+        {bankCoins > 0 && (
+          <span className="flex items-center gap-1.5 text-xs text-fg-secondary">
+            <span className="min-w-0 flex-1 truncate text-left">
+              The card's own cost, to the bank
+            </span>
+            <Coins n={bankCoins} />
+          </span>
         )}
       </span>
       <span className="flex shrink-0 items-center gap-0.5 font-bold tabular-nums">

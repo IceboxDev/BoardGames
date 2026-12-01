@@ -155,7 +155,7 @@ const STEPS: Step[] = [
   },
   {
     name: "botc: a bot speaks up (Regular — balanced role)",
-    run: async () => llmBotcAgent.decide(await botcRequest("talk"), smokeCall("talk")),
+    run: async () => llmBotcAgent.decide(await botcRequest("floor"), smokeCall("floor")),
   },
   {
     name: "botc: a night pick (Novice — fast role)",

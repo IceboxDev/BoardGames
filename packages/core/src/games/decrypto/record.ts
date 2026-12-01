@@ -30,6 +30,8 @@ export type LoggedTransmission = z.infer<typeof LoggedTransmissionSchema>;
 export const DecryptoReplayLogSchema = z.object({
   formatVersion: z.literal(1),
   variant: z.enum(["standard", "interceptor"]),
+  /** Logs from before the German deck (2026-12-01) carry none: English. */
+  language: z.enum(["en", "de"]).optional(),
   seed: z.number(),
   keywords: z.tuple([z.array(z.string()).nullable(), z.array(z.string()).nullable()]),
   rounds: z.array(

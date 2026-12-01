@@ -109,6 +109,13 @@ interface GameScreenProps {
    * there on a phone, in any phase, so nothing moves.
    */
   fanActionsWideOnly?: boolean;
+  /**
+   * Phones (below `lg`): the fan slot is as tall as the `fan` itself instead
+   * of the fixed `h-fan`, and the hand runs down to the phone bar with no
+   * gutter under it — for a `CardFan`, whose cards shrink with the screen's
+   * width (and only with it, so the slot still never moves mid-game).
+   */
+  fanFitsPhone?: boolean;
   /** A game-wide control bar pinned to the very bottom of the column — from
    *  the screen edge (under the left rail) to the History rail — on every
    *  view, fan or no fan. For games whose controls outgrow one fixed
@@ -166,6 +173,7 @@ export default function GameScreen({
   fan,
   fanActions,
   fanActionsWideOnly = false,
+  fanFitsPhone = false,
   actionBar,
   children,
   noPadding,
@@ -332,7 +340,8 @@ export default function GameScreen({
             <div
               data-testid="fan-slot"
               className={cn(
-                "flex h-fan shrink-0 items-center justify-center",
+                "flex shrink-0 items-center justify-center",
+                wide || !fanFitsPhone ? "h-fan" : "items-end",
                 DEBUG_LAYOUT && "border-2 border-pink-400 bg-pink-400/10",
               )}
             >
@@ -362,7 +371,13 @@ export default function GameScreen({
         {showPhoneBar && (
           // The bar runs edge to edge under the board: it cancels the
           // gutter's side and bottom padding so it sits on the screen edge.
-          <div className="-mx-2 -mb-2 shrink-0">
+          // A phone fan meets it with no gap: the hand is held from the bar.
+          <div
+            className={cn(
+              "-mx-2 -mb-2 shrink-0",
+              fanFitsPhone && fan != null && notice == null && "-mt-2",
+            )}
+          >
             <PhoneBar
               mode={mode}
               nav={barNav}

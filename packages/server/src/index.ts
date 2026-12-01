@@ -15,6 +15,7 @@ import { startGoReviewRunner } from "./games/go-reviews.ts";
 import { startPopularityFiller } from "./lib/chess-trainer/farm-popularity.ts";
 import { markStaleProcessingCampaigns } from "./lib/dnd-campaigns-db.ts";
 import { markStaleProcessingCharacters } from "./lib/dnd-characters-db.ts";
+import { failStaleTurns } from "./lib/dnd-solo/store.ts";
 import { installProcessGuards } from "./lib/process-guards.ts";
 import { getContentStore } from "./lib/quiz/content-store.ts";
 import { triggerSkillRecompute } from "./lib/skill-ratings.ts";
@@ -31,6 +32,7 @@ try {
   await initDb();
   await markStaleProcessingCampaigns();
   await markStaleProcessingCharacters();
+  await failStaleTurns();
   // Skill ratings self-heal at boot when the ENGINE moved — a deploy that
   // changed the config version or a catalog weight vector refits here, so the
   // hex charts never render numbers this build's maths disowns. A history

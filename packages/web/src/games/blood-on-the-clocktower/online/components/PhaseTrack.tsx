@@ -100,7 +100,7 @@ export function PhaseTrack({ view }: { view: BotcView }) {
       data-testid="phase-track"
       data-part={part}
       className={cn(
-        "flex h-16 shrink-0 items-center gap-3 rounded-card-xl border px-3 transition-colors duration-700",
+        "flex h-16 min-w-0 shrink-0 items-center gap-3 overflow-hidden rounded-card-xl border px-3 transition-colors duration-700",
         night ? "border-purple-400/30 bg-purple-950/50" : "border-line-soft bg-surface-900/60",
       )}
     >
@@ -124,7 +124,8 @@ export function PhaseTrack({ view }: { view: BotcView }) {
                 )}
               >
                 <span aria-hidden>{STEP_ICON[t.step]}</span>
-                <span className={cn(!on && "hidden md:inline")}>{t.label}</span>
+                {/* On a phone the lit icon is enough: the status beside it names the part. */}
+                <span className={cn(on ? "hidden sm:inline" : "hidden md:inline")}>{t.label}</span>
               </span>
             </li>
           );

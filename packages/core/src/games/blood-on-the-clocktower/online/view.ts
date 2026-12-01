@@ -80,6 +80,17 @@ export const WakePromptViewSchema = z.discriminatedUnion("kind", [
 ]);
 export type WakePromptView = z.infer<typeof WakePromptViewSchema>;
 
+export const FloorViewSchema = z
+  .object({
+    speaker: RoomSeatSchema,
+    /** "writing": the line is on its way; "ready": it is written, waiting to be heard. */
+    status: z.enum(["writing", "ready"]),
+    /** Someone asked to hear it: it is said the moment it is written. */
+    called: z.boolean(),
+  })
+  .strict();
+export type FloorView = z.infer<typeof FloorViewSchema>;
+
 const CommonViewShape = {
   you: RoomSeatSchema,
   stage: StageSchema,
@@ -94,6 +105,13 @@ const CommonViewShape = {
   chat: z.array(ChatMessageSchema),
   chatSettings: z.object({ publicOpen: z.boolean(), whispersOpen: z.boolean() }).strict(),
   requests: z.array(RequestSchema),
+  /**
+   * The AI bots' floor (ai/floor.ts), when a person sits in the circle: who
+   * speaks next, whether the line is written yet, and whether someone asked
+   * to hear it. Set by the machine (`botcSpec.getPlayerView`), never by the
+   * game: it names a seat and nothing else.
+   */
+  floor: FloorViewSchema.nullable().optional(),
 };
 
 export const PlayerViewSchema = z

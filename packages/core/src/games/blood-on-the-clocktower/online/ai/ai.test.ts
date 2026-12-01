@@ -8,7 +8,7 @@ import { playerView } from "../view.ts";
 import { playerBrief } from "./brief.ts";
 import { driveGame } from "./driver.ts";
 import { isLegalLie } from "./lies.ts";
-import { sanitize } from "./sanitize.ts";
+import { clip, sanitize } from "./sanitize.ts";
 import type { AgentRequest, BotcAiAgent, LieOptions } from "./types.ts";
 
 function table(players: number, edition: "trouble-brewing" | "bad-moon-rising", seed: number) {
@@ -62,16 +62,22 @@ const scripted: BotcAiAgent = {
         return ask.onTheBlock
           ? { nominee: null, notes }
           : { nominee: ask.candidates[0] ?? null, accusation: "I don't trust them.", notes };
-      case "talk":
+      case "floor":
         return {
-          messages: [
-            { to: null, text: `I'm the ${request.brief.you.character ?? "nobody"}.` },
-            ...(ask.canWhisper ? [{ to: 0, text: "Just checking in." }] : []),
-          ],
+          say: `I'm the ${request.brief.you.character ?? "nobody"}.`,
+          // A whisper to the next player along, so whisper replies happen too.
+          whisper: ask.canWhisper
+            ? {
+                to: request.brief.town.find((t) => !t.you && t.seat > request.seat)?.seat ?? 0,
+                text: "Just checking in.",
+              }
+            : null,
           shootAt: null,
           notes,
           claim: request.brief.you.character,
         };
+      case "whisper-reply":
+        return { reply: "Noted.", notes, claim: null };
     }
   },
 };
@@ -97,6 +103,32 @@ describe("AI bots on a scripted agent", () => {
       expect(kinds.has("nominate")).toBe(true);
     });
   }
+
+  it("whispers are answered off the floor: a reply goes straight back, and only to the whisperer", async () => {
+    const start = table(8, "trouble-brewing", 31);
+    const replies: { seat: number; to: number | null }[] = [];
+    const result = await driveGame(start, {
+      ...allAi(start),
+      agent: scripted,
+      onThought: (thought, decision) => {
+        const ask = decision.request.ask;
+        if (ask.kind !== "whisper-reply" || thought.answer.kind !== "talk") return;
+        for (const m of thought.answer.messages) {
+          replies.push({ seat: thought.seat, to: m.to });
+          expect(m.to).toBe(ask.from);
+        }
+      },
+    });
+    expect(replies.length).toBeGreaterThan(0);
+    // Each reply was delivered as a whisper back to whoever whispered.
+    const back = result.game.whispers.filter((w) => w.text === "Noted.");
+    expect(back.length).toBeGreaterThan(0);
+    for (const w of back) {
+      expect(
+        result.game.whispers.some((x) => x.from === w.to && x.to === w.from && x.at <= w.at),
+      ).toBe(true);
+    }
+  });
 
   it("an agent that answers nonsense or throws still finishes the game, on the stand-in", async () => {
     for (const agent of [garbage, broken]) {
@@ -171,6 +203,29 @@ describe("AI bots on a scripted agent", () => {
     expect(asked).toBeGreaterThan(0);
   });
 
+  it("a German table: the bots are told so, and the stand-in's own lines are German", async () => {
+    const start = createOnlineGame({
+      names: ["Storyteller", "Ada", "Basil", "Clara", "Dorian", "Edith", "Felix", "Greta"],
+      config: BotcConfigSchema.parse({ language: "de" }),
+      seed: 44,
+    });
+    const languages = new Set<string>();
+    // A broken agent: every answer is the stand-in's, so its lines are what reach the square.
+    const result = await driveGame(start, {
+      ...allAi(start),
+      agent: broken,
+      onThought: (_t, d) => {
+        if (d.request.role === "player") languages.add(d.request.brief.language);
+      },
+    });
+    expect([...languages]).toEqual(["de"]);
+    const lines = result.game.chat.map((m) => m.text);
+    expect(lines.length).toBeGreaterThan(0);
+    expect(
+      lines.every((t) => /^Ich bin |^Für alle: |hier\. Noch nichts Nützliches\.$/.test(t)),
+    ).toBe(true);
+  });
+
   it("Bad Moon Rising bots stay stand-ins (no AI for that script yet)", async () => {
     const start = table(9, "bad-moon-rising", 4);
     const result = await driveGame(start, { ...allAi(start), agent: scripted });
@@ -238,16 +293,14 @@ describe("answers are held to the request", () => {
       kind: "nominate",
       nominee: null,
     });
-    const talk: AgentRequest = {
+    const floor: AgentRequest = {
       ...base,
-      ask: { kind: "talk", addressed: [], canWhisper: true, canShoot: false },
+      ask: { kind: "floor", sinceYouSpoke: [], canWhisper: true, canShoot: false },
     };
-    const said = sanitize(talk, {
-      messages: [
-        { to: 3, text: "note to self" },
-        { to: null, text: "  hello   town " },
-        { to: 1, text: "psst" },
-      ],
+    // One line, trimmed; one whisper; a shot it may not take is dropped.
+    const said = sanitize(floor, {
+      say: "  hello   town ",
+      whisper: { to: 1, text: "psst" },
       shootAt: 2,
     });
     expect(said?.answer).toEqual({
@@ -257,6 +310,25 @@ describe("answers are held to the request", () => {
         { to: 1, text: "psst" },
       ],
     });
+    // A whisper to yourself is dropped; a pass is no line at all.
+    expect(
+      sanitize(floor, { say: null, whisper: { to: 3, text: "note to self" } })?.answer,
+    ).toEqual({ kind: "talk", messages: [] });
+    const reply: AgentRequest = {
+      ...base,
+      ask: { kind: "whisper-reply", from: 2, said: 'Basil: "who are you?"' },
+    };
+    expect(sanitize(reply, { reply: "The Chef." })?.answer).toEqual({
+      kind: "talk",
+      messages: [{ to: 2, text: "The Chef." }],
+    });
+  });
+
+  it("a long line is cut after its last whole sentence, else at a word — never mid-word", () => {
+    const two = `${"a".repeat(200)}. ${"b".repeat(200)}.`;
+    expect(clip(two, 300)).toBe(`${"a".repeat(200)}.`);
+    expect(clip("one two three four", 12)).toBe("one two…");
+    expect(clip("short", 300)).toBe("short");
   });
 
   const stRequest = (

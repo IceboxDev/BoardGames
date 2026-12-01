@@ -30,6 +30,10 @@ export interface CardFanProps<T> {
   /** Max fan rotation in degrees (default 15). Smaller for fewer cards. */
   maxRotation?: number;
 
+  /** The full hand the cards are sized for on a narrow slot (default 7): the
+   *  card size, and the fan's height, stay put as the hand shrinks. */
+  fitCards?: number;
+
   /** Preview delay in ms (default 700). */
   previewDelay?: number;
 }

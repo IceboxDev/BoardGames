@@ -417,6 +417,16 @@ function applyPlayer(
       });
     }
 
+    case "hear-next": {
+      // "Hear Ada": the AI bots' next square line, asked for by a person in
+      // the circle. The game itself doesn't change — the machine's floor does
+      // (ai/floor.ts) — so this only checks the square is open to talk in.
+      if (isSt) return no("Only a player in the circle can ask to hear the next line");
+      if (game.stage !== "play" || kind !== "day") return no("The town talks by day");
+      if (!game.chatSettings.publicOpen) return no("The Storyteller has closed the town square");
+      return ok(game);
+    }
+
     case "dismiss-info": {
       const list = game.inbox[seat] ?? [];
       if (!list.some((d) => d.id === a.id)) return no("No such message");

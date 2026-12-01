@@ -31,6 +31,8 @@ export const BotcConfigSchema = z.object({
   whispers: z.boolean().default(true),
   /** Whether the town square chat stays open while the town sleeps. */
   publicChatAtNight: z.boolean().default(false),
+  /** The language the bots talk in (the square, whispers, accusations). The screens stay English. */
+  language: z.enum(["en", "de"]).default("en"),
 });
 export type BotcConfig = z.infer<typeof BotcConfigSchema>;
 

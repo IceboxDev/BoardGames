@@ -22,6 +22,7 @@ import {
   rejectAction,
 } from "../../machines/action-validation.ts";
 import type { GameOutcome } from "../../machines/outcome.ts";
+import type { StartSeat } from "../../machines/seats.ts";
 import type { GameMachineSpec } from "../../machines/types.ts";
 import { isEvilPlayer } from "./companion.ts";
 import { type BotcConfig, botcManifest, STORYTELLER_SEAT } from "./manifest.ts";
@@ -31,17 +32,20 @@ import {
   aiCostOf,
   aiRecordOf,
   brainFor,
+  callFloor,
+  dropThinking,
   EMPTY_MEMORY,
   remember,
   startThinking,
 } from "./online/ai/brain.ts";
+import { floorBasis } from "./online/ai/floor.ts";
 import { type Thought, think } from "./online/ai/think.ts";
 import type { BotcAiAgent, Decision } from "./online/ai/types.ts";
 import { applyOnline, setConnected, tickVote } from "./online/apply.ts";
-import { BOT_NAMES, nextBotPlan, runBotPlan } from "./online/bots.ts";
+import { BOT_NAMES, type FloorState, floorState, nextBotPlan, runBotPlan } from "./online/bots.ts";
 import { createOnlineGame } from "./online/create.ts";
 import type { BotcOnline, BotcReplayLog } from "./online/state.ts";
-import { type BotcView, viewFor } from "./online/view.ts";
+import { type BotcView, type FloorView, viewFor } from "./online/view.ts";
 
 /** The longest the machine sleeps between looks at the clock. */
 const MAX_TIMER_MS = 60_000;
@@ -74,6 +78,27 @@ export interface BotcContext {
   memory: AiMemory;
   /** The game's AI bill reached its cap (`withBotcAgent` `budgetUsd`): every bot is the stand-in now. */
   aiCapped: boolean;
+}
+
+/** The AI bots' floor now (who speaks next, their line), or null — no AI, or no talk now. */
+function floorOf(context: BotcContext): FloorState | null {
+  if (!context.aiOn || context.aiCapped || !context.game) return null;
+  return floorState(
+    context.game,
+    context.bots,
+    brainFor(context.memory, context.tiers, context.game),
+  );
+}
+
+/** What the views show of the floor: only with a person in the circle, who asks for each line. */
+function floorView(context: BotcContext): FloorView | null {
+  const floor = floorOf(context);
+  if (!floor?.watched) return null;
+  return {
+    speaker: floor.speaker,
+    status: floor.stored ? "ready" : "writing",
+    called: floor.called,
+  };
 }
 
 /** The planner's brain for this context: `undefined` (all stand-ins) without an agent. */
@@ -152,9 +177,24 @@ export const botcMachine = setup({
       if (!context.aiOn || !context.game || context.game.stage === "over") return;
       const needs: Decision[] = [];
       nextBotPlan(context.game, context.bots, skipped(context), brainOf(context, needs));
-      if (needs.length === 0) return;
+      // Something was said, or the floor closed: the line being written for the
+      // old square is dead. Stopping its actor aborts the model call.
+      const current = floorOf(context)?.key ?? null;
+      const stale = Object.keys(context.memory.thinking).filter(
+        (k) => k.startsWith("floor:") && k !== current,
+      );
+      if (needs.length === 0 && stale.length === 0) return;
+      for (const k of stale) enqueue.stopChild(`think:${k}`);
       for (const d of needs) enqueue.spawnChild("think", { id: `think:${d.key}`, input: d });
-      enqueue.assign({ memory: startThinking(context.memory, needs, Date.now()) });
+      enqueue.assign({
+        memory: startThinking(dropThinking(context.memory, stale), needs, Date.now()),
+      });
+    }),
+    /** "Hear Ada": the line on the floor is said as soon as it is written. */
+    callFloor: assign(({ context, event }) => {
+      if (event.type !== "PLAYER_ACTION" || event.action.kind !== "hear-next") return {};
+      if (!context.game) return {};
+      return { memory: callFloor(context.memory, floorBasis(context.game)) };
     }),
     keepThought: enqueueActions(({ context, event, enqueue }) => {
       if (event.type !== "BOT_THOUGHT") return;
@@ -230,7 +270,7 @@ export const botcMachine = setup({
         },
       },
       on: {
-        PLAYER_ACTION: { target: ".routing", actions: "apply" },
+        PLAYER_ACTION: { target: ".routing", actions: ["apply", "callFloor"] },
         SEAT_CONNECTION: { target: ".routing", actions: "trackConnection" },
         BOT_THOUGHT: { target: ".routing", actions: ["keepThought", "checkBudget"] },
       },
@@ -333,6 +373,40 @@ function validateBotcAction(
   return acceptAction({ type: "PLAYER_ACTION", player, action: parsed.value });
 }
 
+/**
+ * Everyone's name at the table. A person keeps theirs (the server fills a solo
+ * player's from their account, so the bots talk to them by name); a person
+ * without one is "You" at a solo table. A bot takes its seat's town name
+ * (`BOT_NAMES`) — unless a person already has it, then a spare one, so the
+ * town never has two Adas.
+ */
+export function seatNamesOf(seats: readonly StartSeat[]): string[] {
+  const solo = seats.some((s) => s.kind === "ai");
+  const people = seats.map((s, i) =>
+    s.kind === "ai"
+      ? null
+      : s.name
+        ? s.name
+        : i === STORYTELLER_SEAT
+          ? solo
+            ? "You (Storyteller)"
+            : "Storyteller"
+          : solo
+            ? "You"
+            : `Player ${i}`,
+  );
+  const taken = new Set(people.flatMap((n) => (n ? [n.toLowerCase()] : [])));
+  const usual = (i: number) => {
+    const name = BOT_NAMES[i];
+    return name && !taken.has(name.toLowerCase()) ? name : null;
+  };
+  const spare = BOT_NAMES.slice(1).filter(
+    (n) =>
+      !taken.has(n.toLowerCase()) && !seats.some((s, i) => s.kind === "ai" && BOT_NAMES[i] === n),
+  );
+  return seats.map((_, i) => people[i] ?? usual(i) ?? spare.shift() ?? `Bot ${i}`);
+}
+
 /** Good is team 0, evil team 1 — by each player's alignment when it ended; the Storyteller moderates. */
 function outcomeOf(game: BotcOnline): GameOutcome | null {
   const phase = game.companion?.phase;
@@ -365,23 +439,9 @@ export const botcSpec: GameMachineSpec<
   manifest: botcManifest,
 
   buildStart: ({ seats, config, seed }) => {
-    // A solo seat has no room name: with bots at the table, it's "You".
-    const solo = seats.some((s) => s.kind === "ai");
     return {
       type: "START",
-      names: seats.map((s, i) =>
-        s.kind === "ai"
-          ? (BOT_NAMES[i] ?? `Bot ${i}`)
-          : s.name
-            ? s.name
-            : i === STORYTELLER_SEAT
-              ? solo
-                ? "You (Storyteller)"
-                : "Storyteller"
-              : solo
-                ? "You"
-                : `Player ${i}`,
-      ),
+      names: seatNamesOf(seats),
       config,
       seed,
       bots: seats.flatMap((s, i) => (s.kind === "ai" ? [i] : [])),
@@ -394,7 +454,9 @@ export const botcSpec: GameMachineSpec<
   getPlayerView(snapshot, player) {
     const game = snapshot.context.game;
     if (!game) throw new Error("botcSpec.getPlayerView called before the game started");
-    return viewFor(game, player);
+    const view = viewFor(game, player);
+    const floor = floorView(snapshot.context);
+    return floor ? { ...view, floor } : view;
   },
 
   getLegalActions: legalActionsFor,

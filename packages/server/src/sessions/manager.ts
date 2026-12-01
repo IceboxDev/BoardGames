@@ -8,6 +8,7 @@ import { getServerGame } from "../games/registry.ts";
 import { gameLog } from "../lib/game-log.ts";
 import { saveMatch } from "../matches/store.ts";
 import { handleLeaveRoom, handleRoomWsClose } from "./room-manager.ts";
+import { withAccountNames } from "./seat-names.ts";
 import { prepareStart } from "./start.ts";
 import type { ClientToServerMessage, ServerToClientMessage } from "./types.ts";
 
@@ -455,14 +456,19 @@ async function startSession(params: {
     }
   }
 
+  // A game whose bots talk to people by name: a solo player's seat takes their
+  // account's first name (rooms already name every person).
+  let seats = params.seats;
+  if (game.namesSoloPlayers && params.roomCode === undefined) {
+    try {
+      seats = await withAccountNames(params.seats);
+    } catch (err) {
+      console.error(`[session] ${params.gameSlug}: player names unavailable:`, err);
+    }
+  }
+
   const chainKey = chainKeyFor(params);
-  const prepared = prepareStart(
-    game.spec,
-    params.seats,
-    rawConfig,
-    undefined,
-    recentLogsFor(chainKey),
-  );
+  const prepared = prepareStart(game.spec, seats, rawConfig, undefined, recentLogsFor(chainKey));
   if (!prepared.ok) return prepared;
 
   const active: ActiveSession = {
@@ -470,7 +476,7 @@ async function startSession(params: {
     actor: createActor(game.createMachine()),
     spec: game.spec,
     gameSlug: params.gameSlug,
-    seats: params.seats,
+    seats,
     seed: prepared.seed,
     players: params.players,
     ...(params.roomCode ? { roomCode: params.roomCode } : {}),
@@ -487,7 +493,7 @@ async function startSession(params: {
   }
 
   gameLog(params.gameSlug, active.id, `session created (${params.roomCode ? "room" : "solo"})`, {
-    seats: params.seats.map((s) => (s.kind === "ai" ? s.strategy : "human")),
+    seats: seats.map((s) => (s.kind === "ai" ? s.strategy : "human")),
     seed: prepared.seed,
   });
   subscribeSession(active);

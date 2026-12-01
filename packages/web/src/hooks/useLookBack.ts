@@ -58,7 +58,11 @@ export function sessionViews(frames: readonly ViewFrame[], sessionId: string | n
 export function useLookBack(sessionId: string | null, frames: readonly ViewFrame[]): LookBack {
   const views = useMemo(() => sessionViews(frames, sessionId), [frames, sessionId]);
   // The position on screen, tied to its session; null = live (the newest view).
-  const [shown, setShown] = useState<{ sessionId: string; index: number } | null>(null);
+  // `seen` = the newest position when the player stepped back: anything past
+  // it arrived while they were looking away.
+  const [shown, setShown] = useState<{ sessionId: string; index: number; seen: number } | null>(
+    null,
+  );
   const count = Math.max(0, views.length - 1);
   const looking =
     shown !== null && shown.sessionId === sessionId ? Math.min(shown.index, count) : null;
@@ -67,15 +71,24 @@ export function useLookBack(sessionId: string | null, frames: readonly ViewFrame
   const go = useCallback(
     (i: number) => {
       const target = Math.min(count, Math.max(0, i));
-      setShown(target >= count || sessionId === null ? null : { sessionId, index: target });
+      setShown((prev) =>
+        target >= count || sessionId === null
+          ? null
+          : {
+              sessionId,
+              index: target,
+              seen: prev !== null && prev.sessionId === sessionId ? prev.seen : count,
+            },
+      );
     },
     [count, sessionId],
   );
   const step = useCallback((by: 1 | -1) => go(index + by), [go, index]);
 
+  const unseen = looking !== null && shown !== null && count > shown.seen;
   const nav = useMemo<MoveNav>(
-    () => ({ index, count, go, step, live: looking === null, disabled: count === 0 }),
-    [index, count, go, step, looking],
+    () => ({ index, count, go, step, live: looking === null, unseen, disabled: count === 0 }),
+    [index, count, go, step, looking, unseen],
   );
 
   return {

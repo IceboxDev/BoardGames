@@ -40,6 +40,20 @@ describe("useLookBack", () => {
     expect(result.current.pastView).toBeNull();
   });
 
+  it("marks a position as unseen only once one arrives after stepping back", () => {
+    const frames = [frame("s1", 0), frame("s1", 1), frame("s1", 2)];
+    const { result, rerender } = setup(frames);
+    act(() => result.current.nav.step(-1));
+    act(() => result.current.nav.step(-1));
+    expect(result.current.nav.unseen).toBe(false);
+    act(() => result.current.nav.step(1));
+    expect(result.current.nav.unseen).toBe(false);
+    rerender({ id: "s1", frames: [...frames, frame("s1", 3)] });
+    expect(result.current.nav.unseen).toBe(true);
+    act(() => result.current.nav.go(99));
+    expect(result.current.nav.unseen).toBe(false);
+  });
+
   it("a new session starts live", () => {
     const frames = [frame("s1", 0), frame("s1", 1)];
     const { result, rerender } = setup(frames);

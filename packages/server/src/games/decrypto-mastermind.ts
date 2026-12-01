@@ -1,7 +1,12 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { EncryptInput, GuessInput } from "@boardgames/core/games/decrypto/ai/agent";
 import { type ClueNote, type GuessNote, noteText } from "@boardgames/core/games/decrypto/notes";
-import { ALL_CODES, clueWords, normalizeClue } from "@boardgames/core/games/decrypto/rules";
+import {
+  ALL_CODES,
+  clueContainsKeyword,
+  foldKeyword,
+  normalizeClue,
+} from "@boardgames/core/games/decrypto/rules";
 import { type Code, MAX_CLUE_LENGTH } from "@boardgames/core/games/decrypto/types";
 import { z } from "zod";
 import { causeChain, structuredGenerate, tierModel } from "../lib/ai";
@@ -13,6 +18,7 @@ import {
   GUESS_JSON_SCHEMA,
   guessUser,
   interceptSystem,
+  languageNote,
   mistakesText,
   RawGuessSchema,
   RULES_PRIMER,
@@ -297,11 +303,7 @@ export function legalCandidate(clue: string, input: EncryptInput): boolean {
   const n = normalizeClue(clue);
   if (n.length === 0 || clue.trim().length > MAX_CLUE_LENGTH) return false;
   if (input.forbiddenClues.includes(n)) return false;
-  const words = clueWords(n);
-  return !input.keywords.some((k) => {
-    const kw = k.toLowerCase();
-    return words.some((w) => w === kw || w === `${kw}s`);
-  });
+  return !input.keywords.some((k) => clueContainsKeyword(n, k, input.language));
 }
 
 // ---------------------------------------------------------------------------
@@ -729,6 +731,8 @@ function readerUser(input: EncryptInput, purpose: "decode" | "intercept", clues:
     sections.push(`YOUR TEAM'S PAST MISREADS:\n${mistakesText(input.ownDecodeMistakes)}`);
   }
   sections.push(`CANDIDATES:\n${clues.map((c, i) => `  ${i + 1}. "${c}"`).join("\n")}`);
+  const lang = languageNote(input.language);
+  if (lang) sections.unshift(lang);
   return sections.join("\n\n");
 }
 
@@ -819,8 +823,9 @@ meaning from some angle. For each numbered item — one column's clues — name 
 best guesses at the hidden keyword, best first. Single words.`;
 
 function sameWord(guess: string, keyword: string): boolean {
-  const g = guess.toLowerCase().replace(/[^a-zà-ÿ]/g, "");
-  const k = keyword.toLowerCase().replace(/[^a-zà-ÿ]/g, "");
+  // Folded (Bär = Baer), any script's letters kept.
+  const g = foldKeyword(guess).replace(/[^\p{L}]/gu, "");
+  const k = foldKeyword(keyword).replace(/[^\p{L}]/gu, "");
   if (g.length === 0) return false;
   return g === k || g === `${k}s` || `${g}s` === k || g === `${k}es` || `${g}es` === k;
 }
@@ -840,14 +845,16 @@ async function nameItems(
   model: string,
   items: readonly { text: string; keyword: string }[],
   ms: number,
+  language?: "en" | "de",
 ): Promise<number[]> {
+  const lang = languageNote(language);
   const raw = await withSlot(() =>
     structuredGenerate({
       feature: "decrypto",
       label: "decrypto:master:expose",
       modelOverride: model,
       system: EXPOSE_SYSTEM,
-      user: `ITEMS:\n${items.map((it, i) => `  ${i + 1}. ${it.text}`).join("\n")}`,
+      user: `${lang ? `${lang}\n\n` : ""}ITEMS:\n${items.map((it, i) => `  ${i + 1}. ${it.text}`).join("\n")}`,
       schemaName: "decrypto_expose",
       jsonSchema: EXPOSE_JSON_SCHEMA,
       budgetMs: ms,
@@ -891,7 +898,7 @@ async function exposures(
     baseItems.length === 0
       ? Promise.resolve([] as number[][])
       : settledBy(
-          models.map((m) => nameItems(m, baseItems, ms)),
+          models.map((m) => nameItems(m, baseItems, ms, input.language)),
           ms,
         ),
     Promise.all(
@@ -905,6 +912,7 @@ async function exposures(
                 keyword: keywordAt(g.pos),
               })),
               ms,
+              input.language,
             ),
           ),
           ms,
@@ -1519,7 +1527,7 @@ async function keywordHypotheses(input: GuessInput): Promise<string | null> {
       label: "decrypto:master:hypotheses",
       modelOverride: smartModel(),
       system: HYP_SYSTEM,
-      user: `THE RIVAL'S PUBLIC CLUE TABLE:\n${digitTable(input.targetRevealedClues)}`,
+      user: `${languageNote(input.language) ? `${languageNote(input.language)}\n\n` : ""}THE RIVAL'S PUBLIC CLUE TABLE:\n${digitTable(input.targetRevealedClues)}`,
       schemaName: "decrypto_hypotheses",
       jsonSchema: HYP_JSON_SCHEMA,
       budgetMs: 20_000,

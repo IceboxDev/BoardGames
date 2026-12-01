@@ -1495,6 +1495,8 @@
   }
   .dc-tapes {
     padding-right: 0.5rem;
+    /* Short and scrolling, newest round in view (tap a tape for its whole list). */
+    height: 7rem;
   }
   .dc-tapes-grid {
     grid-template-columns: 0.7rem repeat(4, minmax(0, 1fr));
@@ -1513,15 +1515,42 @@
     width: 1.2rem;
     height: 1.2rem;
   }
+  /* The right column becomes one row: the lamps beside the key (and a timer
+     or the ask button stacked by the key), so the slot is no taller than it
+     needs to be. */
   .dc-slot-col.right {
-    flex-direction: column-reverse;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-auto-flow: row;
+    align-items: center;
+    column-gap: 0.5rem;
+    row-gap: 0.35rem;
   }
-  .dc-slot-col.left .dc-infocard {
+  .dc-slot-col.right > .dc-lamps {
+    grid-column: 1;
+    grid-row: 1 / span 3;
+  }
+  .dc-slot-col.right > :not(.dc-lamps) {
+    grid-column: 2;
+  }
+  .dc-slot-col.right .dc-key,
+  .dc-slot-col.right .dc-keyplate {
+    min-width: 9.5rem;
+  }
+  /* On a phone the left column shows only the AI teammate's read, when there
+     is one (the reveal's code card repeats the verdict table's "Meant" column). */
+  .dc-slot-col.left .dc-infocard,
+  .dc-slot-col.left .dc-card {
     display: none;
   }
-  .dc-slot-col.left:not(:has(.dc-card)) {
+  .dc-slot-col.left:not(:has(.dc-advice)) {
     display: none;
   }
+  .dc-slot-col.left .dc-last.dc-advice {
+    display: flex;
+    max-height: 9rem;
+  }
+
   .dc-slot {
     height: auto;
     min-height: var(--dc-slot-h);
@@ -1540,7 +1569,7 @@
   .dc-slot-col.left .dc-card {
     flex: 0 0 9.5rem;
   }
-  .dc-slot-col.left .dc-last {
+  .dc-slot-col.left .dc-last:not(.dc-advice) {
     display: none;
   }
   .dc-card-digits span {

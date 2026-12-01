@@ -1,9 +1,9 @@
 import { DECRYPTO_AI_MODELS } from "@boardgames/core/games/decrypto/ai/models";
 import { decryptoManifest } from "@boardgames/core/games/decrypto/manifest";
 import { useState } from "react";
-import { Link } from "react-router-dom";
 import { PvAISetupScreen } from "../../../components/setup";
 import { Checkbox, SegmentedControl } from "../../../components/ui";
+import { DECRYPTO_LANGUAGES, languageLabel } from "../logic/language";
 import { type DecryptoSetupPrefs, readSetup, type SoloMode, saveSetup } from "../logic/preferences";
 
 // The strategy axis is the RIVALS' tier; the teammate's tier is its own
@@ -19,6 +19,7 @@ export default function SetupScreen({ onStart }: { onStart: (setup: DecryptoSetu
   const [mode, setMode] = useState<SoloMode>(saved?.mode ?? "standard");
   const [teammate, setTeammate] = useState<string>(saved?.teammate ?? SAME);
   const [timerEnabled, setTimerEnabled] = useState(saved?.timerEnabled ?? false);
+  const [language, setLanguage] = useState<"en" | "de">(saved?.language ?? "en");
 
   return (
     <PvAISetupScreen
@@ -39,6 +40,7 @@ export default function SetupScreen({ onStart }: { onStart: (setup: DecryptoSetu
           rivals,
           teammate: teammate === SAME ? null : teammate,
           timerEnabled,
+          language,
         };
         saveSetup(prefs);
         onStart(prefs);
@@ -105,17 +107,18 @@ export default function SetupScreen({ onStart }: { onStart: (setup: DecryptoSetu
           ),
         },
         {
-          id: "practice",
-          label: "Practice",
-          summary: "Intercept drills",
+          id: "language",
+          label: "Language",
+          summary: languageLabel(language),
           span: "s",
           control: (
-            <Link
-              to="/play/decrypto/solo/drills"
-              className="text-sm text-accent-400 underline-offset-2 hover:underline"
-            >
-              Intercept drills →
-            </Link>
+            <SegmentedControl
+              options={DECRYPTO_LANGUAGES}
+              value={language}
+              onChange={setLanguage}
+              selectionMode="toggle"
+              size="sm"
+            />
           ),
         },
       ]}

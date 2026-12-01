@@ -24,15 +24,6 @@ export function isBotcTier(id: string | undefined): id is BotcTier {
   return (BOTC_TIERS as readonly string[]).includes(id ?? "");
 }
 
-/** How many times a bot may speak up in one day (each a decision, so each a model call). */
-export const TALKS_PER_DAY: Record<BotcTier, number> = {
-  "botc-novice": 2,
-  "botc-regular": 3,
-  "botc-veteran": 4,
-};
-/** With no person in the town to read it, the bots talk less (it costs money). */
-export const TALKS_PER_DAY_UNWATCHED = 2;
-
 // ── A bot's memory ──────────────────────────────────────────────────────
 
 /** A bot's private notebook, rewritten by the model with each answer it gives. */
@@ -66,6 +57,8 @@ export interface PlayerBrief {
   readonly edition: string;
   /** The script, as an id: its characters go in the (cached) system prompt, not the brief. */
   readonly editionId: Edition;
+  /** The language the bot talks in (the table's `language` option). */
+  readonly language: "en" | "de";
   readonly you: {
     readonly seat: RoomSeat;
     readonly name: string;
@@ -145,12 +138,21 @@ export type PlayerAsk =
       readonly onTheBlock: string | null;
     }
   | {
-      readonly kind: "talk";
-      /** Messages since you last spoke that name you or were whispered to you. */
-      readonly addressed: readonly string[];
+      /** It's your turn to speak in the square (the floor, floor.ts). */
+      readonly kind: "floor";
+      /** Square lines since you last spoke there, quoted ("Ada: \"…\""), oldest first. */
+      readonly sinceYouSpoke: readonly string[];
+      /** You may also start one whisper (at most one a day). */
       readonly canWhisper: boolean;
       /** You may publicly claim a Slayer shot (anyone may; only a real Slayer's works). */
       readonly canShoot: boolean;
+    }
+  | {
+      /** Someone whispered to you: answer them (or not), privately. */
+      readonly kind: "whisper-reply";
+      readonly from: RoomSeat;
+      /** What they whispered, quoted. */
+      readonly said: string;
     };
 
 export type StorytellerAsk =
@@ -314,9 +316,17 @@ export const RawNominateSchema = z.object({
   notes: Notes,
   claim: Claim,
 });
-export const RawTalkSchema = z.object({
-  messages: z.array(z.object({ to: z.number().int().nullable(), text: z.string() })),
+/** The floor: one square line (or null to pass), maybe one whisper, maybe a Slayer shot. */
+export const RawFloorSchema = z.object({
+  say: z.string().nullable(),
+  whisper: z.object({ to: z.number().int(), text: z.string() }).nullable().optional(),
   shootAt: z.number().int().nullable().optional(),
+  notes: Notes,
+  claim: Claim,
+});
+/** A whisper back (or null: no reply). */
+export const RawWhisperReplySchema = z.object({
+  reply: z.string().nullable(),
   notes: Notes,
   claim: Claim,
 });

@@ -27,6 +27,8 @@ export type Code = [Digit, Digit, Digit];
 export type DraftCode = [Digit | null, Digit | null, Digit | null];
 export type GuessPurpose = "decode" | "intercept";
 export type DecryptoVariant = "standard" | "interceptor";
+/** The keyword deck and the language the AI plays in. */
+export type DecryptoLanguage = "en" | "de";
 
 export const MAX_CLUE_LENGTH = 40;
 export const MAX_CHAT_LENGTH = 300;
@@ -148,6 +150,7 @@ export interface KeywordTiebreak {
 
 export interface DecryptoContext {
   variant: DecryptoVariant;
+  language: DecryptoLanguage;
   /** Seats at the table: 3 (Interceptor variant) or 4–8 (two teams). */
   seatCount: number;
   timerEnabled: boolean;
@@ -269,6 +272,7 @@ export type DecryptoMachineEvent =
   | {
       type: "START";
       variant?: DecryptoVariant;
+      language?: DecryptoLanguage;
       /** Seats at the table (standard: 4–8; defaults to 4, or 3 for the variant). */
       seatCount?: number;
       timerEnabled?: boolean;
@@ -383,6 +387,7 @@ export interface RevealedClueView {
 
 export interface DecryptoPlayerView {
   variant: DecryptoVariant;
+  language: DecryptoLanguage;
   phase: DecryptoViewPhase;
   round: number;
   maxRounds: number;

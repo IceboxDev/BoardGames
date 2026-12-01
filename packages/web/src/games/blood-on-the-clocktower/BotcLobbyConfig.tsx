@@ -77,6 +77,24 @@ export function botcOptionFields(
       ),
     },
     {
+      id: "language",
+      label: "Bots speak",
+      summary: cfg.language === "de" ? "Deutsch" : "English",
+      span: "s",
+      control: (
+        <SegmentedControl
+          options={[
+            { value: "en", label: "English" },
+            { value: "de", label: "Deutsch", title: "The bots talk in German" },
+          ]}
+          value={cfg.language}
+          onChange={(language) => isHost && set({ language })}
+          shape="rounded"
+          size="sm"
+        />
+      ),
+    },
+    {
       id: "talking",
       label: "Talking",
       summary:

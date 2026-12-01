@@ -86,6 +86,7 @@ export function viewFromReplay(log: DecryptoReplayLog, match?: MatchSummary): De
   };
   return {
     variant: log.variant,
+    language: log.language ?? "en",
     phase: "gameOver",
     round: log.result.rounds,
     maxRounds: maxRounds(log.variant),

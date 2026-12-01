@@ -186,6 +186,7 @@ function buildEncryptInput(ctx: DecryptoContext, tx: Transmission): EncryptInput
     variant: ctx.variant,
     decoder: guesserTier(ctx, tx, "decode"),
     interceptor: guesserTier(ctx, tx, "intercept"),
+    language: ctx.language,
   };
 }
 
@@ -204,6 +205,7 @@ function buildGuessInput(
     targetRevealedClues: revealedCluesFor(ctx, tx.team),
     pastDecodeMistakes: purpose === "decode" ? decodeMistakesFor(ctx, tx.team) : [],
     round: ctx.round,
+    language: ctx.language,
   };
 }
 
@@ -217,7 +219,7 @@ function sanitizeCluesOrNull(
   const clues = raw.map((c) => (typeof c === "string" ? c.trim().slice(0, MAX_CLUE_LENGTH) : ""));
   const triple = clues as [string, string, string];
   const team = ctx.teams[tx.team];
-  const legality = checkClueLegality(team.keywords, team.usedClues, triple);
+  const legality = checkClueLegality(team.keywords, team.usedClues, triple, ctx.language);
   return legality.ok ? triple : null;
 }
 
@@ -343,6 +345,7 @@ function settleAll(
 
 const initialContext: DecryptoContext = {
   variant: "standard",
+  language: "en",
   seatCount: 4,
   timerEnabled: false,
   guessTimerEnabled: false,
@@ -490,6 +493,7 @@ function aiActors(agent: DecryptoAiAgent) {
                 model: modelForSeat(ctx, seat),
                 rivalRevealedClues: revealedCluesFor(ctx, (1 - team) as Team),
                 columnReads: columnReadsFor(ctx, team),
+                language: ctx.language,
               };
               const named = agent.nameKeywords;
               const raw = named
@@ -621,8 +625,10 @@ export const decryptoMachine = setup({
             ? model
             : DEFAULT_DECRYPTO_MODEL;
         });
+        const language: DecryptoContext["language"] = event.language === "de" ? "de" : "en";
         return {
           variant,
+          language,
           seatCount: seats,
           timerEnabled: event.timerEnabled === true,
           guessTimerEnabled: event.guessTimerEnabled === true,
@@ -631,7 +637,12 @@ export const decryptoMachine = setup({
           rng,
           humanPlayers,
           aiModels,
-          teams: buildTeams({ variant, teamPlayers: defaultTeamPlayers(variant, seats), rng }),
+          teams: buildTeams({
+            variant,
+            language,
+            teamPlayers: defaultTeamPlayers(variant, seats),
+            rng,
+          }),
           round: 0,
           current: [],
           txIdx: 0,
@@ -1223,7 +1234,12 @@ function validateDecryptoAction(
     const tx = pendingClueTransmissions(ctx).find((t) => t.encryptor === player);
     if (!tx) return rejectAction("you have no clues to give right now");
     const team = ctx.teams[tx.team];
-    const legality = checkClueLegality(team.keywords, team.usedClues, parsed.value.clues);
+    const legality = checkClueLegality(
+      team.keywords,
+      team.usedClues,
+      parsed.value.clues,
+      ctx.language,
+    );
     if (!legality.ok) return rejectAction(legality.reason);
     return acceptAction(toEvent(player, { kind: "submit-clues", clues: parsed.value.clues }));
   }
@@ -1296,6 +1312,7 @@ function validateDecryptoAction(
 interface DecryptoReplayLog {
   formatVersion: 1;
   variant: DecryptoContext["variant"];
+  language: DecryptoContext["language"];
   seed: number;
   keywords: [string[] | null, string[] | null];
   rounds: DecryptoContext["history"];
@@ -1328,6 +1345,7 @@ export const decryptoSpec: GameMachineSpec<
     type: "START",
     variant: seats.length === 3 ? "interceptor" : "standard",
     seatCount: seats.length,
+    language: config.language,
     timerEnabled: config.timerEnabled,
     guessTimerEnabled: config.guessTimerEnabled,
     humanPlayers: humanSeats(seats),
@@ -1382,6 +1400,7 @@ export const decryptoSpec: GameMachineSpec<
     return {
       formatVersion: 1,
       variant: ctx.variant,
+      language: ctx.language,
       seed: ctx.seed,
       keywords: [
         ctx.teams[0].keywords ? [...ctx.teams[0].keywords] : null,

@@ -14,9 +14,9 @@ A feature never names a model. It names a **role**:
 
 | Role | Meant for | Used by |
 |---|---|---|
-| `fast` | cheap, quick answers | Codenames/Decrypto Scout tiers, Clocktower Novice bots, the health probe |
+| `fast` | cheap, quick answers | Codenames/Decrypto Scout tiers, Clocktower Novice bots, D&D Singleplayer chronicle folding + immersion rewrites (`dnd-summary`), the health probe |
 | `balanced` | solid mid tier | Analyst tiers, Clocktower Regular bots, the Mastermind's keyless test reader, clue rulings |
-| `smart` | the strongest text model | Mastermind tiers, Clocktower Veteran bots, D&D, descriptions, skills, agents |
+| `smart` | the strongest text model | Mastermind tiers, Clocktower Veteran bots, D&D (DM tool + pack compile on `dnd-extract`, the Singleplayer Dungeon Master agent on `dnd-dm`, `AI_MODEL_DND_DM`), descriptions, skills, agents |
 | `image` | image output | avatars |
 
 `AI_PROFILE` picks the role → model table:

@@ -21,7 +21,7 @@ import type { BotMind, PlayerBrief, StorytellerBrief, TownSeatBrief } from "./ty
 
 /** How much of the story and the square a brief carries (a model's context costs money). */
 const STORY_LIMIT = 60;
-const SQUARE_LIMIT = 60;
+const SQUARE_LIMIT = 80;
 const WHISPER_LIMIT = 30;
 /** The Storyteller balances on the Grimoire and the claims; the square is only colour. */
 const ST_SQUARE_LIMIT = 20;
@@ -166,6 +166,7 @@ export function playerBrief(view: PlayerView, mind: BotMind): PlayerBrief {
   return {
     edition: EDITION_NAME[view.edition],
     editionId: view.edition,
+    language: view.config.language,
     you: {
       seat: view.you,
       name: nameOf(names, view.you),

@@ -14,11 +14,13 @@ export interface MoveNav {
   readonly count: number;
   readonly step: (by: 1 | -1) => void;
   readonly go: (index: number) => void;
-  /**
-   * Live games: false while the player looks back at an earlier position.
-   * The bar marks › with a dot then (the game went on meanwhile).
-   */
+  /** Live games: false while the player looks back at an earlier position. */
   readonly live?: boolean;
+  /**
+   * Live games: the game went on while the player looked back — a position
+   * arrived they haven't seen. The bar marks › with a dot only then.
+   */
+  readonly unseen?: boolean;
   /** Replays: autoplay running. With `togglePlay`, the review bar's ▶ works. */
   readonly playing?: boolean;
   readonly togglePlay?: () => void;

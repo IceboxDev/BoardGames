@@ -23,6 +23,7 @@
 // alone — a busy laptop makes the hook slower, never red (docs/testing.md).
 
 import { spawn } from "node:child_process";
+import { availableMb, HEADROOM_MB, suiteMb, TYPECHECK_MB } from "./lib/test-resources.mjs";
 
 const PACKAGES = ["core", "server", "web"];
 /** Who builds on whom: a change to the key can break each listed package. */
@@ -52,7 +53,7 @@ let failed = false;
 
 /** The command for one job: the typecheck script, or the arbitrated test run. */
 const COMMANDS = {
-  typecheck: (pkg) => ["nice", "-n", "10", "pnpm", "--filter", `@boardgames/${pkg}`, "typecheck"],
+  typecheck: (pkg) => ["nice", "-n", "10", "node", "scripts/typecheck.mjs", pkg],
   test: (pkg) => ["node", "scripts/test-run.mjs", pkg],
 };
 
@@ -92,6 +93,20 @@ async function lane(script, quiet) {
 }
 
 // Typecheck output is held back (printed on failure) so the test lane's
-// output reads cleanly.
-await Promise.all([lane("typecheck", true), lane("test", false)]);
+// output reads cleanly. Side by side only when the biggest typecheck and the
+// biggest suite fit in memory together; otherwise one lane after the other
+// (each job also waits for its own room — `waitForMemory`).
+const bothMb =
+  Math.max(...targets.map((p) => TYPECHECK_MB[p] ?? 2000)) +
+  Math.max(...targets.map((p) => suiteMb(p))) +
+  HEADROOM_MB;
+if (process.env.CI || availableMb() >= bothMb) {
+  await Promise.all([lane("typecheck", true), lane("test", false)]);
+} else {
+  console.log(
+    `pre-commit: ${availableMb()} MB free, under the ${bothMb} MB both lanes need — typechecks first, then tests`,
+  );
+  await lane("typecheck", true);
+  await lane("test", false);
+}
 process.exit(failed ? 1 : 0);

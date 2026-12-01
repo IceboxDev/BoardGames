@@ -252,3 +252,48 @@ async function fetchAllRsvpByUser(
   }
   return out;
 }
+
+// ── Saving an edit ────────────────────────────────────────────────────
+//
+// The member edits the MERGED map (a yes RSVP shows as "can", a no RSVP hides
+// the day) and the client PUTs the whole of it back. Storing that body as-is
+// wrote the merge into their marks: every day hidden by a no RSVP was deleted
+// and every yes RSVP became a stored "can" — and the activity trail logged all
+// of it as the member's own edit (2026-11-30: adding one day logged three
+// "removed" days the member never saw). So a save applies only what differs
+// from the map the member was shown, and keeps every other stored mark.
+
+export interface AvailabilityEdit {
+  /** The stored marks after the save. */
+  readonly next: AvailabilityRecord;
+  /** What the member changed, against what they were shown. */
+  readonly added: AvailabilityRecord;
+  readonly changed: AvailabilityRecord;
+  readonly removed: string[];
+}
+
+export function applyAvailabilityEdit(
+  stored: AvailabilityRecord,
+  shown: AvailabilityRecord,
+  body: AvailabilityRecord,
+): AvailabilityEdit {
+  const next: AvailabilityRecord = { ...stored };
+  const added: AvailabilityRecord = {};
+  const changed: AvailabilityRecord = {};
+  const removed: string[] = [];
+  for (const date of new Set([...Object.keys(shown), ...Object.keys(body)])) {
+    const before = shown[date];
+    const after = body[date];
+    if (before === after) continue;
+    if (after === undefined) {
+      delete next[date];
+      removed.push(date);
+    } else {
+      next[date] = after;
+      if (before === undefined) added[date] = after;
+      else changed[date] = after;
+    }
+  }
+  removed.sort();
+  return { next, added, changed, removed };
+}

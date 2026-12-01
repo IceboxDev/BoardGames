@@ -5,7 +5,7 @@ import {
   solverInReach,
 } from "@boardgames/core/games/connect-4/solver/analysis";
 import type { GameRecord, Seat } from "@boardgames/core/games/connect-4/types";
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useMemo, useState } from "react";
 import { type GameMenuItem, type MoveNav, PhoneBarDock } from "../../../../components/game-layout";
 import { useStepHotkeys } from "../../../../components/replay";
 import { MicroLabel, SegmentedControl } from "../../../../components/ui";
@@ -153,8 +153,17 @@ export function AnalysisBoard({
   const practiceGrade = practiceIndex === null ? undefined : analysis.grades[practiceIndex];
   const practiceStory = practiceGrade ? moveStory(practiceGrade) : null;
 
-  const go = (to: number) => dispatch({ type: "go", ply: to });
-  const step = (by: 1 | -1) => dispatch({ type: "step", by });
+  // A step or jump the player asks for stops autoplay, or autoplay's next step
+  // would undo it (‹ pressed during autoplay used to bounce straight forward).
+  const go = (to: number) => {
+    setPlaying(false);
+    dispatch({ type: "go", ply: to });
+  };
+  const step = (by: 1 | -1) => {
+    setPlaying(false);
+    dispatch({ type: "step", by });
+  };
+  const advance = useCallback(() => dispatch({ type: "step", by: 1 }), [dispatch]);
   const stopPractice = () => dispatch({ type: "stop-practice" });
   const leaveLine = () => dispatch({ type: "leave-line" });
   useStepHotkeys({
@@ -491,6 +500,7 @@ export function AnalysisBoard({
               onPlayingChange={setPlaying}
               onGo={go}
               onStep={step}
+              onAdvance={advance}
               ticks={ticks}
               disabled={practice !== null}
             />

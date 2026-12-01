@@ -29,6 +29,7 @@ import {
   GUESS_JSON_SCHEMA,
   guessUser,
   interceptSystem,
+  languageNote,
   RawEncryptSchema,
   RawGuessSchema,
 } from "./decrypto-prompts";
@@ -210,11 +211,21 @@ function standInClues(input: EncryptInput): Encrypted {
 
 async function oneCallEncryptNoted(input: EncryptInput): Promise<Encrypted> {
   let answer = await callEncrypt(input);
-  let legality = checkClueLegality(input.keywords, input.forbiddenClues, answer.clues);
+  let legality = checkClueLegality(
+    input.keywords,
+    input.forbiddenClues,
+    answer.clues,
+    input.language,
+  );
   if (!legality.ok) {
     // One corrective re-prompt with the violation, then give up on the LLM.
     answer = await callEncrypt(input, legality.reason);
-    legality = checkClueLegality(input.keywords, input.forbiddenClues, answer.clues);
+    legality = checkClueLegality(
+      input.keywords,
+      input.forbiddenClues,
+      answer.clues,
+      input.language,
+    );
     if (!legality.ok) return standInClues(input);
   }
   return answer;
@@ -287,7 +298,7 @@ export async function nameKeywords(input: NameKeywordsInput): Promise<string[]> 
     modelOverride: modelForTier(input.model),
     system:
       "You play Decrypto. The game is tied on points, so each team must name the opposing team's four secret keywords. Each keyword is a single common noun (e.g. OCEAN, TIGER, CANDLE). Every clue below was given for the keyword with that number. Name the one word you think each keyword most likely is — a single word, not a description.",
-    user: columns.join("\n"),
+    user: [languageNote(input.language), ...columns].filter(Boolean).join("\n"),
     schemaName: "decrypto_keywords",
     jsonSchema: NAME_KEYWORDS_JSON_SCHEMA,
     budgetMs: GUESS_BUDGET_MS,
@@ -311,7 +322,9 @@ export const openAiDecryptoAgent = {
           oneCallEncryptNoted,
           modelForTier,
         });
-        if (checkClueLegality(input.keywords, input.forbiddenClues, answer.clues).ok) {
+        if (
+          checkClueLegality(input.keywords, input.forbiddenClues, answer.clues, input.language).ok
+        ) {
           return answer;
         }
         return await oneCallEncryptNoted(input);

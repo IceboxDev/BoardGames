@@ -4,6 +4,8 @@ import { DECRYPTO_AI_MODELS } from "./ai/models";
 import { TEAM_BY_SEAT } from "./rules";
 
 export const DecryptoConfigSchema = z.object({
+  /** The keyword deck and the AI's language: English or German. */
+  language: z.enum(["en", "de"]).default("en"),
   /** A 30-second limit on writing clues. */
   timerEnabled: z.boolean().default(false),
   /** A 90-second limit on each team's guess (not in the rulebook — a room option). */

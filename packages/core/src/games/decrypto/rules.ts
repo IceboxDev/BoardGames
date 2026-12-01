@@ -4,6 +4,7 @@ import type {
   DecodeMistake,
   DecryptoAction,
   DecryptoContext,
+  DecryptoLanguage,
   DecryptoResult,
   DecryptoVariant,
   DecryptoViewPhase,
@@ -17,6 +18,7 @@ import type {
 } from "./types";
 import { INTERCEPTOR_MAX_ROUNDS, STANDARD_MAX_ROUNDS, TOKENS_TO_WIN } from "./types";
 import { DECRYPTO_WORDS } from "./words";
+import { DECRYPTO_WORDS_DE } from "./words-de";
 
 // ---------------------------------------------------------------------------
 // Decrypto pure rules. Single source of truth for legality, eligibility,
@@ -64,13 +66,15 @@ export function maxRounds(variant: DecryptoVariant): number {
 
 export interface SetupInput {
   variant: DecryptoVariant;
+  /** Which keyword deck to deal from (default English). */
+  language?: DecryptoLanguage;
   /** Seat lists per team; variant team 1 is the solo interceptor. */
   teamPlayers: [number[], number[]];
   rng: Rng;
 }
 
 export function buildTeams(input: SetupInput): [TeamState, TeamState] {
-  const deck = shuffle(DECRYPTO_WORDS, input.rng);
+  const deck = shuffle(input.language === "de" ? DECRYPTO_WORDS_DE : DECRYPTO_WORDS, input.rng);
   const draw = (offset: number): [string, string, string, string] =>
     deck.slice(offset, offset + 4) as [string, string, string, string];
   const team = (t: Team): TeamState => ({
@@ -152,9 +156,38 @@ export function normalizeClue(clue: string): string {
   return clue.trim().toLowerCase().replace(/\s+/g, " ");
 }
 
-/** A normalized clue's words — what the keyword rule compares. */
+/** A normalized clue's words — what the keyword rule compares (any script's letters, ß included). */
 export function clueWords(normalized: string): string[] {
-  return normalized.split(/[^a-z0-9à-ÿ]+/i).filter((w) => w.length > 0);
+  return normalized.split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 0);
+}
+
+/** The comparison form of a word: lowercase, umlauts and ß spelled out (Bär = BAER). */
+export function foldKeyword(word: string): string {
+  return word
+    .normalize("NFKC")
+    .trim()
+    .toLowerCase()
+    .replace(/ß/g, "ss")
+    .replace(/ä/g, "ae")
+    .replace(/ö/g, "oe")
+    .replace(/ü/g, "ue");
+}
+
+/** Plural and case endings a keyword may carry inside a clue: English adds -s; German -e, -en, -er, -n, -s, -es, -ern, -nen. */
+const KEYWORD_ENDINGS: Record<DecryptoLanguage, readonly string[]> = {
+  en: ["", "s"],
+  de: ["", "s", "e", "es", "en", "n", "er", "ern", "nen"],
+};
+
+/** Whether a clue uses `keyword` as one of its words (folded, plural endings included). */
+export function clueContainsKeyword(
+  clue: string,
+  keyword: string,
+  language: DecryptoLanguage = "en",
+): boolean {
+  const kw = foldKeyword(keyword);
+  const endings = KEYWORD_ENDINGS[language];
+  return clueWords(foldKeyword(clue)).some((word) => endings.some((e) => word === kw + e));
 }
 
 export type ClueLegality = { ok: true } | { ok: false; reason: string };
@@ -170,6 +203,7 @@ export function checkClueLegality(
   keywords: readonly string[] | null,
   usedClues: readonly string[],
   clues: readonly [string, string, string],
+  language: DecryptoLanguage = "en",
 ): ClueLegality {
   const normalized = clues.map(normalizeClue);
   for (let i = 0; i < 3; i++) {
@@ -187,8 +221,7 @@ export function checkClueLegality(
       };
     }
     for (const keyword of keywords ?? []) {
-      const kw = keyword.toLowerCase();
-      if (clueWords(clue).some((word) => word === kw || word === `${kw}s`)) {
+      if (clueContainsKeyword(clue, keyword, language)) {
         return { ok: false, reason: `clue ${i + 1} contains your keyword "${keyword}"` };
       }
     }
@@ -517,7 +550,7 @@ export function applySubmitClues(
   const tx = ctx.current[idx];
   if (!tx) throw new Error("you have no clues to give right now");
   const team = ctx.teams[tx.team];
-  const legality = checkClueLegality(team.keywords, team.usedClues, clues);
+  const legality = checkClueLegality(team.keywords, team.usedClues, clues, ctx.language);
   if (!legality.ok) throw new Error(legality.reason);
 
   const trimmed = clues.map((c) => c.trim()) as [string, string, string];

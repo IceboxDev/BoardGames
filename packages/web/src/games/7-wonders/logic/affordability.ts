@@ -1,5 +1,6 @@
 import type { CardId, Payment } from "@boardgames/core/games/7-wonders/types";
 import { cardIdName } from "@boardgames/core/games/7-wonders/types";
+import { defOf } from "../card-utils";
 
 /** The build and wonder moves of one turn, already unwrapped from Babylon's `play-seventh`. */
 export type InnerAction =
@@ -16,7 +17,8 @@ export type InnerAction =
 export type BuildPrice =
   | { kind: "chain" }
   | { kind: "free" }
-  | { kind: "coins"; coins: number }
+  /** `coins` in all: `bank` of them the card's own printed coin cost, the rest to neighbours. */
+  | { kind: "coins"; coins: number; bank?: number }
   | { kind: "olympia" }
   | { kind: "none"; reason: string };
 
@@ -48,13 +50,18 @@ export function sortPayments(payments: Payment[]): Payment[] {
   return out.sort((a, b) => rank(a) - rank(b) || paymentTotal(a) - paymentTotal(b));
 }
 
-export function priceOf(play: Payment[], alreadyBuilt: boolean): BuildPrice {
+/**
+ * `bank` is the card's own coin cost (Clay Pit, Ore Vein… print 1 coin):
+ * paid with any way of paying except a chain or Olympia's free build.
+ */
+export function priceOf(play: Payment[], alreadyBuilt: boolean, bank = 0): BuildPrice {
   if (play.some((p) => p.kind === "chain")) return { kind: "chain" };
-  const coins = play.filter((p) => p.kind === "resources").map(paymentTotal);
+  const coins = play.filter((p) => p.kind === "resources").map((p) => paymentTotal(p) + bank);
   const min = coins.length > 0 ? Math.min(...coins) : null;
   if (min === 0) return { kind: "free" };
   if (play.some((p) => p.kind === "free-build")) return { kind: "olympia" };
-  if (min !== null) return { kind: "coins", coins: min };
+  if (min !== null)
+    return bank > 0 ? { kind: "coins", coins: min, bank } : { kind: "coins", coins: min };
   return {
     kind: "none",
     reason: alreadyBuilt ? "Already in your city" : "Can't afford it, even buying from neighbours",
@@ -76,7 +83,7 @@ export function cardOptions(
       mine.flatMap((a) => (a.type === "build-wonder" ? [a.payment] : [])),
     );
     out.set(id, {
-      price: priceOf(play, built.has(cardIdName(id))),
+      price: priceOf(play, built.has(cardIdName(id)), defOf(id).cost.coins ?? 0),
       play,
       wonder,
       canDiscard: mine.some((a) => a.type === "discard"),
@@ -108,7 +115,7 @@ export function priceTitle(price: BuildPrice): string {
     case "none":
       return `${price.reason} — you can still build a wonder stage with it or sell it`;
     case "coins":
-      return `Build for ${price.coins} coin${price.coins === 1 ? "" : "s"} to your neighbours`;
+      return coinsSentence(price.coins, price.bank ?? 0);
     case "chain":
       return "Free — you own the card it chains from";
     case "olympia":
@@ -116,4 +123,11 @@ export function priceTitle(price: BuildPrice): string {
     case "free":
       return "Build it free";
   }
+}
+
+function coinsSentence(coins: number, bank: number): string {
+  const n = (k: number) => `${k} coin${k === 1 ? "" : "s"}`;
+  if (bank === 0) return `Build for ${n(coins)} to your neighbours`;
+  if (bank === coins) return `Build for ${n(coins)} — its printed cost, paid to the bank`;
+  return `Build for ${n(coins)}: ${n(bank)} to the bank, ${n(coins - bank)} to your neighbours`;
 }

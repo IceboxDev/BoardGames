@@ -63,6 +63,8 @@ export function ViewReplay({
       else if (e.key === "Home") setIndex(0);
       else if (e.key === "End") setIndex(count);
       else return;
+      // A step the player asks for stops autoplay, or its next step would undo it.
+      setPlaying(false);
       e.preventDefault();
     };
     window.addEventListener("keydown", onKey);
@@ -94,8 +96,14 @@ export function ViewReplay({
     const nav: MoveNav = {
       index,
       count,
-      step: (by) => setIndex((i) => Math.min(count, Math.max(0, i + by))),
-      go: (i) => setIndex(Math.min(count, Math.max(0, i))),
+      step: (by) => {
+        setPlaying(false);
+        setIndex((i) => Math.min(count, Math.max(0, i + by)));
+      },
+      go: (i) => {
+        setPlaying(false);
+        setIndex(Math.min(count, Math.max(0, i)));
+      },
       playing,
       togglePlay: () => {
         if (playing) setPlaying(false);

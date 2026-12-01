@@ -7,7 +7,8 @@
 //   pnpm exec tsx src/scripts/botc-bench.ts --yes --tier=botc-regular --players=7,10 --games=2
 //
 // Flags: --tier (one for the whole table), --players (comma list), --games
-// (per size), --seed0, --parallel (games at once, default 2), --label.
+// (per size), --seed0, --parallel (games at once, default 2), --label,
+// --language=de (a German table).
 // Reports good's win rate with its 95 % confidence interval (the stand-in
 // bots: ~7 %), how often the Demon was executed, the share of stand-in
 // answers and why (timeout / error / refused), cost and latency. A win rate
@@ -42,6 +43,7 @@ const games = Number(flag("games") ?? 1);
 const seed0 = Number(flag("seed0") ?? 9001);
 const parallel = Number(flag("parallel") ?? 2);
 const label = flag("label") ?? `${tier}-${Date.now()}`;
+const language = flag("language") === "de" ? "de" : "en";
 
 if (!args.includes("--yes")) {
   console.log("Bills the model on every bot decision. Re-run with --yes.");
@@ -77,7 +79,7 @@ interface GameLine {
 
 async function playOne(players: number, seed: number): Promise<GameLine> {
   const names = Array.from({ length: players + 1 }, (_, i) => BOT_NAMES[i] ?? `P${i}`);
-  const start = createOnlineGame({ names, config: BotcConfigSchema.parse({}), seed });
+  const start = createOnlineGame({ names, config: BotcConfigSchema.parse({ language }), seed });
   const bots = names.map((_, i) => i);
   let costUsd = 0;
   let totalMs = 0;

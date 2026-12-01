@@ -98,6 +98,12 @@ export interface ServerGame {
    * Chess uses it to let a player claim a game the opponent abandoned.
    */
   readonly observesConnections?: boolean;
+  /**
+   * A solo player's seat takes the first name on their account (otherwise it
+   * has none). For games whose bots talk to people by name — Clocktower's,
+   * which said "you" to the person and of them alike.
+   */
+  readonly namesSoloPlayers?: boolean;
 }
 
 function logAiCost(
@@ -201,6 +207,8 @@ const SERVER_GAMES: readonly ServerGame[] = [
         : botcSpec.machine,
     // Seats come and go all evening: a dropped Storyteller pauses the vote clock.
     observesConnections: true,
+    // The bots talk to a solo player by their name, not "You".
+    namesSoloPlayers: true,
     // The Storyteller's own Clocktower history gets the game too.
     afterGameOver: async (ended) => {
       const log = BotcReplayLogSchema.safeParse(ended.replayLog).data;

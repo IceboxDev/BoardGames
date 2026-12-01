@@ -25,7 +25,7 @@ import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSyn
 import { loadavg, tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { availableMb, workersFor } from "./lib/test-resources.mjs";
+import { availableMb, suiteMb, waitForMemory, workersFor } from "./lib/test-resources.mjs";
 
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const FLAKES = join(ROOT, "scratch", "test-flakes.jsonl");
@@ -146,6 +146,7 @@ function logFlake(pkg, f, workers) {
 }
 
 async function runPackage(pkg) {
+  await waitForMemory(suiteMb(pkg), `test-run: ${pkg}`);
   const workers = CI ? null : workersFor(pkg);
   console.log(
     `test-run: ${pkg} — ${workers === null ? "default" : workers} worker(s), ${availableMb()} MB free`,

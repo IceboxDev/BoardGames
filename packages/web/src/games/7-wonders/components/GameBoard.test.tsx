@@ -8,6 +8,7 @@ import type { CardId, GameState, SevenWondersAction } from "@boardgames/core/gam
 import { cardIdName } from "@boardgames/core/games/7-wonders/types";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { defOf } from "../card-utils";
 import GameBoard from "./GameBoard";
 
 let restore: (() => void) | null = null;
@@ -137,7 +138,8 @@ describe("7 Wonders GameBoard", () => {
 
   it("asks how to pay when there is more than one way, cheapest first", () => {
     const { view } = game();
-    const card = view.me?.hand[0] ?? "";
+    // A card with no printed coin cost, so each way costs exactly its trade coins.
+    const card = view.me?.hand.find((id) => !defOf(id).cost.coins) ?? "";
     const legal: SevenWondersAction[] = [
       { type: "play-card", cardId: card, payment: { kind: "resources", left: 2, right: 0 } },
       { type: "play-card", cardId: card, payment: { kind: "resources", left: 0, right: 1 } },
@@ -264,19 +266,16 @@ describe("7 Wonders GameBoard", () => {
       });
     }
 
-    it("deals the hand as tiles with no action row, and plays from the card sheet", () => {
+    it("deals the hand as a fan with no action row, and plays from the card sheet", () => {
       asPhone();
       const { view } = game();
       const hand = view.me?.hand ?? [];
       const card = hand[0];
       const legal: SevenWondersAction[] = [{ type: "discard", cardId: card }];
       const { onAction } = renderBoard(view, legal);
+      // No action row on a phone: the hand is the fan, and a tap opens the card sheet.
       expect(document.querySelector("[data-testid='fan-actions']")).toBeNull();
-      const tiles = within(screen.getByRole("list", { name: "Your hand" })).getAllByRole("button");
-      expect(tiles).toHaveLength(hand.length);
-      // The pick is due: the hand says so until a card is picked up.
-      expect(screen.getByTestId("hand-due")).toBeInTheDocument();
-      fireEvent.click(tiles[0]);
+      fireEvent.click(fanCard(card));
       const sheet = screen.getByRole("dialog", { name: cardIdName(card) });
       expect(within(sheet).getByRole("button", { name: /^Build/ })).toBeDisabled();
       expect(within(sheet).getByText(/Your next stage/)).toBeInTheDocument();
@@ -288,15 +287,15 @@ describe("7 Wonders GameBoard", () => {
       asPhone();
       const { view } = game();
       const card = view.me?.hand[0] ?? "";
-      renderBoard(view, [{ type: "discard", cardId: card }]);
-      fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${cardIdName(card)},`) }));
+      const { onAction } = renderBoard(view, [{ type: "discard", cardId: card }]);
+      fireEvent.click(fanCard(card));
       const sheet = screen.getByRole("dialog", { name: cardIdName(card) });
       fireEvent.click(within(sheet).getByRole("button", { name: "Close" }));
       expect(screen.queryByRole("dialog")).toBeNull();
-      expect(screen.getByTestId("hand-due")).toBeInTheDocument();
+      expect(onAction).not.toHaveBeenCalled();
     });
 
-    it("shows every seat's points and pick on the navigator, and History behind a tab", () => {
+    it("shows every seat's points and pick on the navigator, and History in the phone bar", () => {
       asPhone();
       const { view } = game();
       const picked: SevenWondersPlayerView = {
@@ -306,8 +305,9 @@ describe("7 Wonders GameBoard", () => {
       renderBoard(picked, []);
       const nav = screen.getByRole("navigation", { name: "Game views" });
       expect(within(nav).getByRole("button", { name: /city — \d+ VP, card chosen$/ })).toBeTruthy();
-      expect(screen.queryByTestId("rail-bar")).toBeNull();
-      fireEvent.click(within(nav).getByRole("button", { name: "History" }));
+      // The phone bar opens History and the full Cities rail.
+      const bar = screen.getByTestId("phone-bar");
+      fireEvent.click(within(bar).getByRole("button", { name: "History" }));
       expect(screen.getByRole("dialog", { name: "History" })).toBeInTheDocument();
     });
 

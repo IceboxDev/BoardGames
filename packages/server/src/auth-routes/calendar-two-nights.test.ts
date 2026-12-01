@@ -198,6 +198,31 @@ describe("two nights on one date", () => {
     expect(map[DATE]).toBeUndefined();
   });
 
+  it("saving the calendar keeps the marks a no RSVP hides and stores no yes RSVP", async () => {
+    // A marked DATE "can" (beforeEach).
+    await lockOpen(DATE);
+    const no = await post(as(A), "/api/calendar/rsvp", { date: DATE, status: "no" });
+    expect(no.status).toBe(200);
+    const shown = await availabilityOf(A);
+    expect(shown[DATE]).toBeUndefined();
+    // The member adds one day to the map they were shown and saves it whole.
+    const put = await post(
+      as(A),
+      "/api/user/availability",
+      { ...shown, "2999-06-01": "maybe" },
+      "PUT",
+    );
+    expect(put.status).toBe(200);
+    const { rows } = await client.execute({
+      sql: "SELECT date_key, status FROM user_availability_days WHERE user_id = ? ORDER BY date_key",
+      args: [A],
+    });
+    expect(rows.map((r) => [r.date_key, r.status])).toEqual([
+      [DATE, "can"],
+      ["2999-06-01", "maybe"],
+    ]);
+  });
+
   it("only two slots exist", async () => {
     const res = await post(admin(), "/api/admin/calendar/lock", { date: `${DATE}_3` });
     expect(res.status).toBe(400);

@@ -25,6 +25,8 @@ export type AiFeature =
   | "decrypto"
   | "dnd"
   | "dnd-extract"
+  | "dnd-dm"
+  | "dnd-summary"
   | "avatar"
   | "descriptions"
   | "skills"
@@ -44,6 +46,9 @@ const FEATURE_ROLES: Record<AiFeature, AiRole> = {
   decrypto: "smart",
   dnd: "smart",
   "dnd-extract": "smart",
+  // Singleplayer: the Dungeon Master agent, and the chronicle folding that keeps its memory short.
+  "dnd-dm": "smart",
+  "dnd-summary": "fast",
   avatar: "image",
   descriptions: "smart",
   skills: "smart",
@@ -57,6 +62,8 @@ const MODEL_ENV: Partial<Record<AiFeature, string>> = {
   "codenames-scan": "AI_MODEL_CODENAMES_SCAN",
   dnd: "AI_MODEL_DND",
   "dnd-extract": "AI_MODEL_DND_EXTRACT",
+  "dnd-dm": "AI_MODEL_DND_DM",
+  "dnd-summary": "AI_MODEL_DND_SUMMARY",
   avatar: "AI_MODEL_AVATAR",
   descriptions: "AI_MODEL_DESCRIPTIONS",
   skills: "AI_MODEL_SKILLS",

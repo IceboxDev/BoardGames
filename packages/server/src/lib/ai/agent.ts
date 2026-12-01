@@ -47,6 +47,8 @@ export interface AgentRun {
   /** Summed over the steps; null when no step could be priced. */
   costUsd: number | null;
   model: string;
+  /** The assistant/tool messages this run produced — append them to resume a paused run. */
+  messages: ModelMessage[];
 }
 
 function stepCost(ref: ModelRef, step: StepResult<ToolSet>): number | null {
@@ -148,7 +150,14 @@ export function defineAgent<TOOLS extends ToolSet>(spec: AgentSpec<TOOLS>) {
             stepStarted = Date.now();
           },
         });
-        return { runId, text: result.text, steps: result.steps, costUsd, model: ref.id };
+        return {
+          runId,
+          text: result.text,
+          steps: result.steps,
+          costUsd,
+          model: ref.id,
+          messages: [...result.responseMessages],
+        };
       } catch (err) {
         record({ ok: false, usage: readUsage(ref, undefined, undefined), error: causeChain(err) });
         throw err;

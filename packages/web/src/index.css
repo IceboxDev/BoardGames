@@ -446,16 +446,17 @@
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 @utility h-setup-hero {
-  height: var(--layout-setup-hero-h);
+  /* A minimum, never a cap: a title that wraps to two lines grows the hero
+     instead of pushing its eyebrow into the top edge (Blood on the
+     Clocktower on a phone). */
+  min-height: var(--layout-setup-hero-h);
   /* A short phone screen (360×640 after the browser's bars): a lower hero, so
-     a game's main screen still fits without scrolling — growing for a title
-     that wraps rather than clipping it. */
+     a game's main screen still fits without scrolling. */
   @media (height < 42rem) {
-    height: auto;
     min-height: var(--layout-setup-hero-h-short);
   }
   @media (width >= 64rem) {
-    height: var(--layout-setup-hero-h-wide);
+    min-height: var(--layout-setup-hero-h-wide);
   }
 }
 @utility h-table-header {

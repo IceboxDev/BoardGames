@@ -9,7 +9,7 @@
  * rules, so an injected agent may be slow or throw — but the fallback itself
  * must be synchronous-fast, throw-free, and always legal.
  */
-import type { Code, DecodeMistake, Digit } from "../types";
+import type { Code, DecodeMistake, DecryptoLanguage, Digit } from "../types";
 
 export interface RevealedClue {
   round: number;
@@ -47,6 +47,8 @@ export interface EncryptInput {
   decoder: string | null;
   /** Who intercepts them: the AI tier of the intercepting seat, or null for a person. */
   interceptor: string | null;
+  /** The game's language (keywords and clues); absent = English. */
+  language?: DecryptoLanguage;
 }
 
 export interface GuessInput {
@@ -68,6 +70,8 @@ export interface GuessInput {
    */
   pastDecodeMistakes: DecodeMistake[];
   round: number;
+  /** The game's language (keywords and clues); absent = English. */
+  language?: DecryptoLanguage;
 }
 
 /** Clues with what they meant — the note is untrusted; the machine parses it. */
@@ -89,6 +93,8 @@ export interface NameKeywordsInput {
   rivalRevealedClues: RevealedClue[];
   /** What this team's interceptions took each rival column to mean, digit order (null = no read). */
   columnReads: (string | null)[];
+  /** The game's language; absent = English. */
+  language?: DecryptoLanguage;
 }
 
 export interface DecryptoAiAgent {

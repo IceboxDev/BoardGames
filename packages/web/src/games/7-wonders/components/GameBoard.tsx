@@ -5,8 +5,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import ActionLog from "../../../components/action-log/ActionLog";
 import { CardFan } from "../../../components/card-fan";
 import GameScreen from "../../../components/game-layout/GameScreen";
-import { Drawer } from "../../../components/ui";
 import { useMediaQuery, WIDE_BOARD_QUERY } from "../../../hooks/useMediaQuery";
+import { defOf } from "../card-utils";
 import { mapSevenWondersLog } from "../log-mapper";
 import { SHEET_URL } from "../logic/card-art";
 import { paymentPurchases } from "../logic/purchases";
@@ -19,7 +19,6 @@ import DiscardPickerOverlay from "./DiscardPickerOverlay";
 import FinalStandings from "./FinalStandings";
 import HandActions, { HandCard } from "./HandActions";
 import PaymentModal from "./PaymentModal";
-import PhoneHand from "./PhoneHand";
 import ChainsView from "./views/ChainsView";
 import CityView from "./views/CityView";
 import EdificeView from "./views/EdificeView";
@@ -72,11 +71,11 @@ function rememberedView(): ViewId {
  * the hand that every card game shares. The hand and its buttons stay put on
  * every view; the views are for looking.
  *
- * A phone gets its own hand and controls: the hand as a grid of readable
- * tiles (`PhoneHand`), a tap opening the card sheet (`CardSheet`) with the
- * buttons the desktop keeps in its action row — so the row is dropped there
- * and its height goes to the board — and History behind a tab in the
- * navigator instead of a rail bar of its own.
+ * A phone keeps the fan, its cards shrunk to the screen's width and the slot
+ * shrunk to them (`fanFitsPhone`); a tap opens the card sheet (`CardSheet`)
+ * with the buttons the desktop keeps in its action row — so the row is
+ * dropped there and its height goes to the board. The phone bar opens the full Cities
+ * rail and History in sheets.
  */
 export default function GameBoard({
   view,
@@ -100,16 +99,12 @@ export default function GameBoard({
     isGameOver,
     frozen: lookingBack,
   });
-  const [historyOpen, setHistoryOpen] = useState(false);
   // Phone: a card opened to read while it isn't your pick (a live pick opens
   // the sheet through the selection itself).
   const [inspect, setInspect] = useState<CardId | null>(null);
   useEffect(() => {
     if (ix.selectable || !ix.hand.includes(inspect ?? "")) setInspect(null);
   }, [ix.selectable, ix.hand, inspect]);
-  useEffect(() => {
-    if (wide) setHistoryOpen(false);
-  }, [wide]);
   const n = view.playerCount;
   const me = Math.max(0, myIndex);
 
@@ -200,7 +195,7 @@ export default function GameBoard({
     [view.actionLog, myIndex, names],
   );
 
-  const navigator = (
+  const navigator = (compact: boolean) => (
     <CityNavigator
       view={view}
       myIndex={myIndex}
@@ -209,8 +204,7 @@ export default function GameBoard({
       citySeat={citySeat}
       attention={attention}
       onSelect={select}
-      compact={!wide}
-      onOpenHistory={() => setHistoryOpen(true)}
+      compact={compact}
     />
   );
 
@@ -220,38 +214,41 @@ export default function GameBoard({
         background="bg-surface-950"
         backdrop={TABLE_BACKDROP}
         fitTo={FIT}
-        leftSidebar={wide ? navigator : undefined}
+        // Phones: the full rail (names, points, coins, shields, who has
+        // picked) opens from the phone bar's Cities button, History from
+        // its History button; the board keeps the compact row of tabs.
+        leftSidebar={navigator(false)}
         leftSidebarLabel="Cities"
-        sidebar={wide ? <ActionLog blocks={log} /> : undefined}
-        mobileRails="none"
+        sidebar={<ActionLog blocks={log} />}
         fanActionsWideOnly
+        fanFitsPhone
         fan={
           isGameOver ? (
-            <FinalStandings
-              view={view}
-              myIndex={myIndex}
-              names={names}
-              onShowResults={wide ? undefined : onShowResults}
-            />
-          ) : ix.hand.length > 0 && !wide ? (
-            <PhoneHand ix={ix} onOpen={openCard} />
-          ) : ix.hand.length > 0 ? (
+            // The hand is gone for good: on a phone the slot grows to hold the order.
+            <div className={wide ? "h-full w-full" : "h-fan w-full"}>
+              <FinalStandings
+                view={view}
+                myIndex={myIndex}
+                names={names}
+                onShowResults={wide ? undefined : onShowResults}
+              />
+            </div>
+          ) : (
+            // An empty hand is an empty fan of the same height: the board never moves.
             <CardFan
               cards={ix.hand}
               getCardId={(id: CardId) => id}
               renderCard={(id) => <HandCard ix={ix} cardId={id} />}
               renderPreview={(id) => <CardArt cardId={id} variant="showcase" />}
-              onCardClick={(id) => ix.select(id)}
-              disabled={!ix.selectable}
+              // A phone has no action row: a tap opens the card sheet.
+              onCardClick={(id) => (wide ? ix.select(id) : openCard(id))}
+              disabled={wide && !ix.selectable}
             />
-          ) : (
-            // An empty hand keeps its slot (and the buttons above it): the board never moves.
-            <span aria-hidden />
           )
         }
         fanActions={<HandActions ix={ix} isGameOver={isGameOver} onShowResults={onShowResults} />}
       >
-        {!wide && navigator}
+        {!wide && navigator(true)}
         {current === "city" && <CityView ix={ix} seat={citySeat} names={names} />}
         {current === "table" && (
           <TableView ix={ix} names={names} onOpen={(seat) => select("city", seat)} />
@@ -267,18 +264,15 @@ export default function GameBoard({
         <CardSheet ix={ix} cardId={sheetCard} onClose={closeCard} />
       )}
 
-      {historyOpen && !wide && (
-        <Drawer side="bottom" title="History" onClose={() => setHistoryOpen(false)}>
-          <ActionLog blocks={log} />
-        </Drawer>
-      )}
-
       {ix.paymentPick && (
         <PaymentModal
           cardId={ix.paymentPick.cardId}
           intent={ix.paymentPick.intent}
           options={ix.paymentPick.options}
           bought={bought}
+          bankCoins={
+            ix.paymentPick.intent === "play" ? (defOf(ix.paymentPick.cardId).cost.coins ?? 0) : 0
+          }
           leftName={names[leftOf(me, n)]}
           rightName={names[rightOf(me, n)]}
           onPick={ix.pay}

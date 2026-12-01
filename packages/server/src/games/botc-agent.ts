@@ -51,7 +51,8 @@ const PRIORITY: Record<AgentRequest["ask"]["kind"], number> = {
   "st-heir": 0,
   vote: 1,
   nominate: 1,
-  talk: 2,
+  "whisper-reply": 1,
+  floor: 2,
 };
 
 /**

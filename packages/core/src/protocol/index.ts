@@ -23,6 +23,7 @@ export * from "./http/collection.ts";
 export * from "./http/companion-records.ts";
 export * from "./http/decrypto.ts";
 export * from "./http/dnd.ts";
+export * from "./http/dnd-solo.ts";
 export * from "./http/duet-campaign.ts";
 export * from "./http/exit.ts";
 export * from "./http/games.ts";

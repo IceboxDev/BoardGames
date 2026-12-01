@@ -39,6 +39,8 @@ export const PlayerActionSchema = z.discriminatedUnion("kind", [
   action("dismiss-info", { id: z.number().int() }),
   /** The town square. */
   action("chat", { text: Text }),
+  /** "Hear Ada": let the AI bot who has the floor say its line (rooms with AI bots). */
+  action("hear-next", {}),
   /** A private message to a player, or to the Storyteller (room seat 0). */
   action("whisper", { to: RoomSeatSchema, text: Text }),
   /** Nominate a player (or call for a Traveller's exile). */

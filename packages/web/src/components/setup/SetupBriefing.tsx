@@ -12,8 +12,8 @@ import { PageHeader } from "../ui/PageHeader";
 // Every solo setup screen: the game's own 16:9 art as a hero with the title
 // over it, then the screen's sections (`SetupChoiceCards`, `SetupOptions`)
 // and a footer with the summary and Start. On a laptop (1280×800 and up)
-// the whole screen fits without scrolling — the hero has one fixed height
-// (`h-setup-hero`) and the sections size to their content; on a phone it
+// the whole screen fits without scrolling — the hero has one minimum height
+// (`h-setup-hero`, taller only for a title that wraps) and the sections size to their content; on a phone it
 // scrolls and the footer stays pinned to the bottom of the screen.
 //
 // The art is the game's catalog thumbnail (read from the game shell), so a
@@ -72,7 +72,7 @@ export function SetupBriefing({
         {/* Room on the right for the corner button, so a long title never runs under it. */}
         <div
           className={cn(
-            "relative mx-auto flex h-full w-full max-w-6xl flex-col justify-end px-4 pb-3 sm:px-8",
+            "relative mx-auto flex w-full max-w-6xl flex-1 flex-col justify-end px-4 pt-8 pb-3 sm:px-8 [@media(height<42rem)]:pt-2",
             Boolean(corner) && "max-sm:pr-14",
           )}
         >
@@ -138,7 +138,14 @@ export function SetupSection({
   children: ReactNode;
 }) {
   return (
-    <section className={cn("flex min-w-0 flex-col gap-2", grow && "min-h-0 flex-1")}>
+    <section
+      className={cn(
+        "flex min-w-0 flex-col gap-2",
+        grow && "min-h-0 flex-1",
+        // A phone options list that fits itself to the screen takes the leftover height.
+        "max-sm:has-[[data-option-rows-fit]]:flex-1",
+      )}
+    >
       <div className="flex h-4 items-center justify-between gap-3">
         <Eyebrow as="h2" size="sm" inheritColor className="leading-4 text-fg-secondary">
           {label}

@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createActor } from "xstate";
-import { botcSpec, withBotcAgent } from "./machine.ts";
+import { botcSpec, seatNamesOf, withBotcAgent } from "./machine.ts";
 import { BotcConfigSchema } from "./manifest.ts";
+import type { OnlineAction } from "./online/actions.ts";
 import type { AgentRequest, BotcAiAgent } from "./online/ai/types.ts";
+import { nextBotPlan } from "./online/bots.ts";
 import { BotcReplayLogSchema } from "./online/state.ts";
 
 function allBots(
@@ -38,7 +40,8 @@ const quick: BotcAiAgent = {
     if (ask.kind === "vote") return { raise: true };
     if (ask.kind === "nominate")
       return { nominee: ask.onTheBlock ? null : (ask.candidates[0] ?? null) };
-    return { messages: [{ to: null, text: "Hello, town." }] };
+    if (ask.kind === "whisper-reply") return { reply: null };
+    return { say: "Hello, town.", whisper: null, shootAt: null };
   },
 };
 
@@ -92,12 +95,12 @@ describe("the machine with AI bots", () => {
       },
     };
     const actor = allBots(hanging);
-    // Into day 1: the town's first talk is asked of every bot at once.
-    for (let i = 0; i < 10 && signals.length < 3; i++) await vi.advanceTimersByTimeAsync(5_000);
-    expect(signals.length).toBeGreaterThan(2);
-    // The earliest asks are past their deadlines by now; those calls were aborted then.
+    // The first decision goes out (one at a time: bots don't think in a burst).
+    for (let i = 0; i < 20 && signals.length === 0; i++) await vi.advanceTimersByTimeAsync(5_000);
+    expect(signals.length).toBeGreaterThan(0);
+    // Past every deadline (30 s at most), that call was aborted then.
     await vi.advanceTimersByTimeAsync(31_000);
-    const early = signals.slice(0, 3);
+    const early = signals.slice(0, 1);
     expect(early.every((s) => s.aborted)).toBe(true);
     // The stand-in's answers move the game on; wait until a newer call is out.
     for (let i = 0; i < 40 && signals.every((s) => s.aborted); i++) {
@@ -148,5 +151,101 @@ describe("the machine with AI bots", () => {
     expect(actor.getSnapshot().context.game?.stage).toBe("play");
     expect(actor.getSnapshot().context.memory.answers).toEqual({});
     actor.stop();
+  });
+});
+
+describe("the floor, with a person in the circle", () => {
+  it("one bot speaks at a time, only when the person asks; the person's own line cancels the one being written", async () => {
+    const calls: { key: string; signal: AbortSignal }[] = [];
+    // A model that takes 4 s to answer.
+    const slow: BotcAiAgent = {
+      decide(request, call) {
+        calls.push({ key: call.trace.key, signal: call.signal });
+        return new Promise((resolve) => {
+          setTimeout(() => resolve(quick.decide(request, call)), 4_000);
+        });
+      },
+    };
+    const person = 1;
+    const seats = Array.from({ length: 8 }, (_, i) =>
+      i === person
+        ? ({ kind: "human" } as const)
+        : ({ kind: "ai", strategy: "botc-regular" } as const),
+    );
+    const actor = createActor(withBotcAgent(slow)).start();
+    actor.send(botcSpec.buildStart({ seats, config: BotcConfigSchema.parse({}), seed: 5 }));
+    const game = () => {
+      const g = actor.getSnapshot().context.game;
+      if (!g) throw new Error("no game");
+      return g;
+    };
+    const send = (action: OnlineAction) =>
+      actor.send({ type: "PLAYER_ACTION", player: person, action });
+    const floor = () => {
+      const view = botcSpec.getPlayerView(actor.getSnapshot(), person);
+      return view.floor ?? null;
+    };
+    const floorCalls = () =>
+      Object.keys(actor.getSnapshot().context.memory.thinking).filter((k) =>
+        k.startsWith("floor:"),
+      );
+    // The person plays as the stand-in would, but never talks unasked.
+    const play = () => {
+      const plan = nextBotPlan(game(), [person]);
+      if (plan && plan.at <= Date.now()) {
+        for (const a of plan.actions) if (a.kind !== "chat") send(a as OnlineAction);
+      }
+    };
+
+    // Into day 1, until a bot's line is written and waiting.
+    for (let i = 0; i < 400 && floor()?.status !== "ready"; i++) {
+      play();
+      expect(floorCalls().length).toBeLessThanOrEqual(1);
+      await vi.advanceTimersByTimeAsync(1_000);
+    }
+    const waiting = floor();
+    expect(waiting?.status).toBe("ready");
+    const botLines = () => game().chat.filter((m) => m.from !== person && m.from !== 0);
+    // Nothing is said until the person asks — however long they wait.
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(botLines()).toHaveLength(0);
+
+    // "Hear Ada": the line is said, by the bot that had the floor.
+    send({ kind: "hear-next" });
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(botLines().map((m) => m.from)).toEqual([waiting?.speaker]);
+
+    // The next speaker's line is already being written…
+    await vi.advanceTimersByTimeAsync(500);
+    expect(floor()?.status).toBe("writing");
+    const writing = calls.at(-1);
+    expect(writing?.key.startsWith("floor:")).toBe(true);
+    // …until the person speaks: that line is dropped and its call aborted.
+    send({ kind: "chat", text: "Hold on, everyone." });
+    await vi.advanceTimersByTimeAsync(100);
+    expect(writing?.signal.aborted).toBe(true);
+    expect(floorCalls()).toHaveLength(1);
+    expect(floorCalls()[0]).not.toBe(writing?.key);
+    actor.stop();
+  });
+});
+
+describe("names at the table", () => {
+  it("a person keeps their own name; a bot never shares it; unnamed solo seats are 'You'", () => {
+    const ai = { kind: "ai", strategy: "botc-regular" } as const;
+    expect(seatNamesOf([ai, { kind: "human", name: "Ada" }, ai, ai, ai, ai])).toEqual([
+      "Storyteller",
+      "Ada",
+      "Basil",
+      "Clara",
+      "Dorian",
+      "Edith",
+    ]);
+    // A person named like a bot's usual seat name takes it; that bot gets a spare name.
+    const names = seatNamesOf([ai, ai, { kind: "human", name: "ada" }, ai, ai, ai]);
+    expect(names[2]).toBe("ada");
+    expect(names.filter((n) => n.toLowerCase() === "ada")).toHaveLength(1);
+    expect(new Set(names).size).toBe(names.length);
+    expect(seatNamesOf([ai, { kind: "human" }, ai, ai, ai, ai])[1]).toBe("You");
   });
 });

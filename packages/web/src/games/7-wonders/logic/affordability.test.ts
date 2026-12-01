@@ -6,6 +6,10 @@ const r = (left: number, right: number) => ({ kind: "resources", left, right }) 
 describe("affordability", () => {
   it("prices a card from its legal payments", () => {
     expect(priceOf([r(0, 0)], false)).toEqual({ kind: "free" });
+    // A printed coin cost (Clay Pit: 1 coin) is never free, chains and Olympia aside.
+    expect(priceOf([r(0, 0)], false, 1)).toEqual({ kind: "coins", coins: 1, bank: 1 });
+    expect(priceOf([r(2, 0)], false, 1)).toEqual({ kind: "coins", coins: 3, bank: 1 });
+    expect(priceOf([r(0, 0), { kind: "free-build" }], false, 1)).toEqual({ kind: "olympia" });
     expect(priceOf([r(2, 0), r(1, 2)], false)).toEqual({ kind: "coins", coins: 2 });
     expect(priceOf([r(2, 0), { kind: "chain" }], false)).toEqual({ kind: "chain" });
     expect(priceOf([{ kind: "free-build" }], false)).toEqual({ kind: "olympia" });

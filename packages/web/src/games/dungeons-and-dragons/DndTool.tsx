@@ -29,6 +29,8 @@ import { PartySetup } from "./PartySetup";
 
 // The beamer screen rides its own chunk: a projector never needs the DM tool.
 const BeamerScreen = lazy(() => import("./BeamerScreen"));
+// Singleplayer (the AI Dungeon Master) rides its own chunk too.
+const AdventureApp = lazy(() => import("./adventure/AdventureApp"));
 
 const BG = "bg-gradient-to-b from-dnd-ink via-surface-950 to-black";
 
@@ -41,6 +43,14 @@ export default function DndTool(_props: GameComponentProps) {
         element={
           <Suspense fallback={<BoardFallback />}>
             <BeamerScreen />
+          </Suspense>
+        }
+      />
+      <Route
+        path="adventure/*"
+        element={
+          <Suspense fallback={<BoardFallback />}>
+            <AdventureApp />
           </Suspense>
         }
       />

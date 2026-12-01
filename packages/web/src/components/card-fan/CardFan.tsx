@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import CardPreview from "./CardPreview";
 import type { CardFanProps } from "./types";
 import { useFanLayout } from "./use-fan-layout";
@@ -17,6 +17,7 @@ export default function CardFan<T>({
   disabled = false,
   maxRotation = 15,
   previewDelay = PREVIEW_DELAY_MS,
+  fitCards = 7,
 }: CardFanProps<T>) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [containerWidth, setContainerWidth] = useState(600);
@@ -30,9 +31,11 @@ export default function CardFan<T>({
   } = useHoverPreview<T>(previewDelay);
   const didDragRef = useRef(false);
 
-  useEffect(() => {
+  // Measured before the first paint, so a phone never shows a full-size fan first.
+  useLayoutEffect(() => {
     const el = containerRef.current;
     if (!el) return;
+    setContainerWidth(el.clientWidth);
     const ro = new ResizeObserver(([entry]) => {
       setContainerWidth(entry.contentRect.width);
     });
@@ -40,12 +43,11 @@ export default function CardFan<T>({
     return () => ro.disconnect();
   }, []);
 
-  const { cards: layout, fanWidth } = useFanLayout(
-    cards.length,
-    hoveredIndex,
-    maxRotation,
-    containerWidth,
-  );
+  const {
+    cards: layout,
+    fanWidth,
+    cardScale,
+  } = useFanLayout(cards.length, hoveredIndex, maxRotation, containerWidth, fitCards);
 
   const handlePointerEnter = useCallback(
     (index: number, pointerType: string) => {
@@ -115,7 +117,8 @@ export default function CardFan<T>({
         className="relative w-full"
         style={{ clipPath: "inset(-200px -200px 0px -200px)" }}
       >
-        <div className="relative mx-auto" style={{ width: fanWidth, height: 240 }}>
+        {/* As tall as the (scaled) cards: on a phone the slot shrinks to the hand. */}
+        <div className="relative mx-auto" style={{ width: fanWidth, height: 240 * cardScale }}>
           <AnimatePresence mode="popLayout">
             {cards.map((card, i) => {
               const pos = layout[i];
@@ -129,7 +132,9 @@ export default function CardFan<T>({
                   key={id}
                   className="absolute bottom-0 cursor-grab active:cursor-grabbing"
                   style={{
-                    left: pos.x,
+                    // Laid out at full width (every game draws its face for 160px) and
+                    // scaled as a whole, so a phone's fan is the same fan, smaller.
+                    left: pos.x - (160 * (1 - cardScale)) / 2,
                     width: 160,
                     transformOrigin: "bottom center",
                     willChange: "transform",
@@ -138,7 +143,7 @@ export default function CardFan<T>({
                     x: pos.hoverX,
                     y: pos.y,
                     rotate: pos.rotation,
-                    scale: pos.scale,
+                    scale: pos.scale * cardScale,
                     zIndex: pos.zIndex,
                   }}
                   exit={{ opacity: 0, scale: 0.8 }}
@@ -153,7 +158,7 @@ export default function CardFan<T>({
                   drag={!disabled}
                   dragSnapToOrigin
                   dragMomentum={false}
-                  whileDrag={{ scale: 1.1, zIndex: 100, rotate: 0 }}
+                  whileDrag={{ scale: 1.1 * cardScale, zIndex: 100, rotate: 0 }}
                   onDragStart={() => handleDragStart(i)}
                   onDrag={handleDrag}
                   onDragEnd={(_, info) => handleDragEnd(i, info.point)}

@@ -219,6 +219,7 @@ export function buildPlayerView(
 
   return {
     variant: ctx.variant,
+    language: ctx.language,
     phase,
     round: ctx.round,
     maxRounds: maxRounds(ctx.variant),

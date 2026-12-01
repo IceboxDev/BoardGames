@@ -23,13 +23,36 @@ import {
 export interface AiMemory {
   /** Every answer, by decision key (keys name the day/night, so they never collide). */
   readonly answers: Readonly<Record<string, StoredAnswer>>;
-  /** Decisions put to the agent and not back yet: key → when asked. */
-  readonly thinking: Readonly<Record<string, number>>;
+  /**
+   * Decisions put to the agent and not back yet: key → when asked, and whose.
+   * A seat has at most one at a time: each answer rewrites the seat's
+   * notebook, so two at once would lose one of them.
+   */
+  readonly thinking: Readonly<Record<string, { readonly at: number; readonly seat: RoomSeat }>>;
   /** Each AI seat's notebook (room seat as a string; "0" = the Storyteller). */
   readonly minds: Readonly<Record<string, BotMind>>;
+  /**
+   * The floor basis a person in the circle asked to hear the next line on
+   * ("Hear Ada", `hear-next`), or null. A line on that basis is spoken as soon
+   * as it is written; anything said in the square makes a new basis.
+   */
+  readonly floorCalled: number | null;
 }
 
-export const EMPTY_MEMORY: AiMemory = { answers: {}, thinking: {}, minds: {} };
+export const EMPTY_MEMORY: AiMemory = { answers: {}, thinking: {}, minds: {}, floorCalled: null };
+
+/** A person asked to hear the next line, on the square as it stands (`basis`). */
+export function callFloor(memory: AiMemory, basis: number): AiMemory {
+  return memory.floorCalled === basis ? memory : { ...memory, floorCalled: basis };
+}
+
+/** Forget decisions being thought about (their calls were aborted: the floor moved on). */
+export function dropThinking(memory: AiMemory, keys: readonly string[]): AiMemory {
+  if (keys.length === 0) return memory;
+  const thinking = { ...memory.thinking };
+  for (const k of keys) delete thinking[k];
+  return { ...memory, thinking };
+}
 
 export interface DecisionSpec {
   readonly key: string;
@@ -48,6 +71,8 @@ export interface BotBrain {
   ask(spec: DecisionSpec): StoredAnswer | undefined;
   /** Each AI player's public claim, from its notebook (room seat → character), for the Storyteller. */
   claims(): Readonly<Record<string, string>>;
+  /** The basis a person asked to hear the next line on (`AiMemory.floorCalled`). */
+  floorCalled(): number | null;
 }
 
 /** Only Trouble Brewing has AI so far; Bad Moon Rising seats keep the stand-in. */
@@ -69,9 +94,11 @@ export function brainFor(
     return ai && isBotcTier(t) ? t : null;
   };
   const asked = new Set<string>();
+  const busy = new Set(Object.values(memory.thinking).map((t) => t.seat));
   return {
     tierOf,
     peek: (key) => memory.answers[key],
+    floorCalled: () => memory.floorCalled,
     claims: () => {
       const out: Record<string, string> = {};
       for (const [seat, mind] of Object.entries(memory.minds)) {
@@ -83,10 +110,10 @@ export function brainFor(
       const stored = memory.answers[spec.key];
       if (stored) return stored;
       const tier = tierOf(spec.seat);
-      if (!needs || !tier || memory.thinking[spec.key] !== undefined || asked.has(spec.key)) {
-        return undefined;
-      }
+      // One decision per seat at a time (its notebook is rewritten by each answer).
+      if (!needs || !tier || asked.has(spec.key) || busy.has(spec.seat)) return undefined;
       asked.add(spec.key);
+      busy.add(spec.seat);
       needs.push({
         game: game.seed,
         key: spec.key,
@@ -136,7 +163,7 @@ export function startThinking(
 ): AiMemory {
   if (decisions.length === 0) return memory;
   const thinking = { ...memory.thinking };
-  for (const d of decisions) thinking[d.key] = at;
+  for (const d of decisions) thinking[d.key] = { at, seat: d.seat };
   return { ...memory, thinking };
 }
 
@@ -158,5 +185,6 @@ export function remember(memory: AiMemory, thought: Thought, at: number): AiMemo
     },
     thinking,
     minds: thought.mind ? { ...memory.minds, [String(thought.seat)]: thought.mind } : memory.minds,
+    floorCalled: memory.floorCalled,
   };
 }

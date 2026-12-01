@@ -253,6 +253,15 @@ Always commit a full guess: a structured best guess beats no attempt.
 Keep every reasoning field to one terse sentence.`;
 }
 
+/**
+ * The game's language, for every user prompt: the instructions stay English,
+ * but a German game's keywords, clues and readings are all German.
+ */
+export function languageNote(language: "en" | "de" | undefined): string | null {
+  if (language !== "de") return null;
+  return "LANGUAGE: This game is played in GERMAN. The keywords are German words. Every clue, keyword guess, column reading and reason you write must be in German — natural, everyday German as a German table would say it, with ä, ö, ü and ß kept (never ae/oe/ue/ss). Judge associations as a German speaker would.";
+}
+
 export function encryptUser(input: EncryptInput, violation?: string): string {
   const sections = [
     `SECRET CODE: ${input.code.join("-")}  (clue 1 -> keyword #${input.code[0]}, clue 2 -> keyword #${input.code[1]}, clue 3 -> keyword #${input.code[2]})`,
@@ -271,6 +280,8 @@ export function encryptUser(input: EncryptInput, violation?: string): string {
       `YOUR PREVIOUS ANSWER BROKE A RULE: ${violation}. Produce three NEW clues that follow every hard rule.`,
     );
   }
+  const lang = languageNote(input.language);
+  if (lang) sections.unshift(lang);
   return sections.join("\n\n");
 }
 
@@ -293,5 +304,7 @@ export function guessUser(input: GuessInput, violation?: string): string {
   if (violation) {
     sections.push(`YOUR PREVIOUS ANSWER WAS INVALID: ${violation}. Answer again.`);
   }
+  const lang = languageNote(input.language);
+  if (lang) sections.unshift(lang);
   return sections.join("\n\n");
 }

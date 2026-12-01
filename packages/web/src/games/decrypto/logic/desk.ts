@@ -2,7 +2,7 @@ import {
   canonicalDecryptoModel,
   DECRYPTO_AI_MODELS,
 } from "@boardgames/core/games/decrypto/ai/models";
-import { clueWords, normalizeClue } from "@boardgames/core/games/decrypto/rules";
+import { clueContainsKeyword, normalizeClue } from "@boardgames/core/games/decrypto/rules";
 import type {
   Code,
   DecryptoPlayerView,
@@ -107,8 +107,7 @@ export function clueProblem(
     const first = normalized.indexOf(n);
     if (first !== i) return { line: i, text: `Duplicate — lines ${first + 1} and ${i + 1} match` };
     for (const keyword of view.myKeywords ?? []) {
-      const kw = keyword.toLowerCase();
-      if (clueWords(n).some((w) => w === kw || w === `${kw}s`)) {
+      if (clueContainsKeyword(n, keyword, view.language)) {
         return { line: i, text: `Keyword — “${raw}” contains ${keyword}` };
       }
     }

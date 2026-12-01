@@ -1,6 +1,11 @@
 import type { CharacterId } from "@boardgames/core/games/blood-on-the-clocktower/characters";
 import type { ReactNode } from "react";
-import { BoardLayer, BoardOverlay, BoardSurface } from "../../../../components/board";
+import {
+  BoardLayer,
+  BoardOverlay,
+  BoardSurface,
+  useBoardCoords,
+} from "../../../../components/board";
 import { cn } from "../../../../lib/cn";
 import { CharacterIcon } from "../../companion/ui";
 
@@ -34,6 +39,8 @@ export interface SquareSeat {
   readonly hand?: { up: boolean; locked: boolean } | null;
   /** Greyed out: not a valid pick right now. */
   readonly disabled?: boolean;
+  /** An AI bot who has the floor: its line is being written, or waits to be heard. */
+  readonly typing?: boolean;
 }
 
 /**
@@ -70,6 +77,24 @@ function arrowBetween(a: { x: number; y: number }, b: { x: number; y: number }) 
 /** A token's box: room for a name a little wider than the token, while the chairs allow it. */
 function slotWidth(n: number): number {
   return Math.max(TOKEN, Math.min(TOKEN * 1.75, (2 * Math.PI * RADIUS) / Math.max(1, n)));
+}
+
+/** The square size the centre's text is drawn for; a smaller square scales it down. */
+const CENTER_DESIGN_PX = 640;
+
+/**
+ * The centre's words, scaled with the square: the screens write them at fixed
+ * sizes, and on a small phone square a full-size title ran into the seats.
+ */
+function CenterScaled({ children }: { children: ReactNode }) {
+  const { surfaceSize } = useBoardCoords();
+  const side = surfaceSize ? Math.min(surfaceSize.width, surfaceSize.height) : CENTER_DESIGN_PX;
+  const zoom = Math.max(0.55, Math.min(1, side / CENTER_DESIGN_PX));
+  return (
+    <div className="flex flex-col items-center gap-2 text-center" style={{ zoom }}>
+      {children}
+    </div>
+  );
 }
 
 const TONE_RING: Record<NonNullable<SeatTone>, string> = {
@@ -133,6 +158,14 @@ function Token({
             )}
           >
             ✋
+          </span>
+        )}
+        {s.typing && (
+          <span
+            title="Has something to say"
+            className="absolute -bottom-1 -left-1 rounded-full border border-line-strong bg-surface-800 px-1 text-xs"
+          >
+            💬
           </span>
         )}
         {s.connected !== undefined && (
@@ -211,11 +244,11 @@ export function TownSquare({
   const to = arrow ? seats.findIndex((s) => s.seat === arrow.to) : -1;
   const pointing = from >= 0 && to >= 0 && from !== to ? arrowBetween(at(from), at(to)) : null;
   return (
-    <div className="flex min-h-0 flex-1 items-center justify-center">
+    <div className="flex min-h-0 min-w-0 flex-1 items-center justify-center [container-type:size]">
       <BoardSurface
         viewBox={{ x: 0, y: 0, width: SIZE, height: SIZE }}
         aria-label={ariaLabel}
-        className="aspect-square h-full max-h-full w-full max-w-full"
+        className="aspect-square size-[min(100cqw,100cqh)] shrink-0"
         overlays={
           <>
             {seats.map((s, i) => (
@@ -229,7 +262,7 @@ export function TownSquare({
             ))}
             {center && (
               <BoardOverlay at={{ x: CENTER, y: CENTER }} width={440}>
-                <div className="flex flex-col items-center gap-2 text-center">{center}</div>
+                <CenterScaled>{center}</CenterScaled>
               </BoardOverlay>
             )}
           </>

@@ -162,6 +162,12 @@ export const GUEST_MERGE_COVERAGE = {
     "quiz_capture_rounds.user_id",
     "quiz_capture_segments.user_id",
     "quiz_capture_runs.user_id",
+    // D&D Singleplayer: a member's own adventure runs and DM turns, and the admin who
+    // compiled / published a pack. A guest stub never signs in to play or publish.
+    "dnd_adventure_packs.created_by",
+    "dnd_adventure_versions.published_by",
+    "dnd_solo_runs.user_id",
+    "dnd_solo_turns.user_id",
   ],
 } as const;
 

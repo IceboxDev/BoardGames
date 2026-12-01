@@ -67,6 +67,7 @@ export const HIBERNATION_POLICY: Readonly<Record<string, HibernationClass>> = {
   "/api/avatars": "online",
   "/api/bgg": "online",
   "/api/dnd": "online",
+  "/api/dnd/solo": "online",
   "/api/trainers": "online",
   "/api/games": "online",
   "/api/bga": "online",

@@ -25,7 +25,7 @@
     "check:briefing": "node scripts/check-briefing-geometry.mjs",
     "lint:fix": "biome check --write packages/",
     "format": "biome format --write packages/",
-    "typecheck": "pnpm -r typecheck",
+    "typecheck": "node scripts/typecheck.mjs",
     "test": "node scripts/test-run.mjs core server web",
     "test:heavy": "pnpm --filter @boardgames/core test:heavy",
     "geography-import": "tsx scripts/geography-import.ts",

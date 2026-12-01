@@ -18,7 +18,7 @@ import type {
 } from "@boardgames/core/games/blood-on-the-clocktower/online/ai/types";
 
 /** Bumped with any change to a prompt or schema; every call's ledger record carries it. */
-export const BOTC_PROMPT_VERSION = "botc-3";
+export const BOTC_PROMPT_VERSION = "botc-6";
 
 // ── System prompts ──────────────────────────────────────────────────────
 
@@ -67,6 +67,23 @@ ALWAYS
   ~1200 characters): claims heard, your reads on each player, your plan and your own
   claim/bluff. If nothing changed, answer null and it stays as it is.`;
 
+export type BotcLanguage = "en" | "de";
+
+/**
+ * The table's language: what the bot says out loud (its line, whisper,
+ * accusation, whisper reply). Briefs and notebooks stay as they are.
+ */
+const LANGUAGE: Record<BotcLanguage, string> = {
+  en: "",
+  de: `
+LANGUAGE: this table plays in German. Write everything you SAY in natural, casual German (Du-Form)
+— "say", "whisper" text, "accusation", "reply". Character names are NEVER translated: always the
+English name exactly as on the script ("Ich bin der Mayor", "Clara ist die Chef") — never
+Bürgermeister, Köchin, Bibliothekar — so everyone can find them on the script. Players' names stay as
+they are. Your notebook may stay in English.
+`,
+};
+
 /** Every character on the script, for the system prompt. */
 function almanac(edition: Edition): string {
   return `Characters on the script:\n${scriptOf(edition)
@@ -84,9 +101,9 @@ function once(key: string, build: () => string): string {
 }
 
 /** The player bots' system prompt for one script (stable, so the provider caches it). */
-export function playerSystem(edition: Edition): string {
+export function playerSystem(edition: Edition, language: BotcLanguage = "en"): string {
   return once(
-    `player:${edition}`,
+    `player:${edition}:${language}`,
     () => `You are one player in an online game of Blood on the Clocktower.
 
 ${RULES}
@@ -94,7 +111,7 @@ ${RULES}
 ${PLAYBOOK}
 
 ${almanac(edition)}
-
+${LANGUAGE[language]}
 Answer only with the JSON the schema asks for.`,
   );
 }
@@ -122,7 +139,7 @@ Answer only with the JSON the schema asks for.`,
 
 export function systemPrompt(request: AgentRequest): string {
   return request.role === "player"
-    ? playerSystem(request.brief.editionId)
+    ? playerSystem(request.brief.editionId, request.brief.language)
     : storytellerSystem(request.brief.editionId);
 }
 
@@ -247,18 +264,22 @@ function questionText(r: Extract<AgentRequest, { role: "player" }>): string {
           ", ",
         )}.\nAnswer "nominee" with a seat number, or null to nominate nobody now. "accusation": one short line you say as you nominate (or null).\n${NOTES_LINE}`;
     }
-    case "talk":
-      return `TALK. The town is talking (${b.dayPart ?? "day"}).${
-        ask.addressed.length > 0
-          ? `\nSaid to you since you last spoke (their words, quoted):\n${ask.addressed.map((l) => `- ${l}`).join("\n")}`
-          : ""
-      }\nSay 0–2 short messages — or none (an empty list) if you have nothing NEW to add: never repeat a question or point already made in the square. "to": null for the town square${
-        ask.canWhisper ? ", or a seat number to whisper privately (0 = the Storyteller)" : ""
-      }. Answer what was said to you; share or bluff your character and information as your team needs.${
+    case "floor":
+      return `YOUR TURN TO SPEAK. The town is talking (${b.dayPart ?? "day"}) and it's your turn: one person at a time, so everyone can read every line.${
+        ask.sinceYouSpoke.length > 0
+          ? `\nSaid in the square since you last spoke there (their words, quoted), oldest first:\n${ask.sinceYouSpoke.map((l) => `- ${l}`).join("\n")}`
+          : "\nNobody has spoken since you last did."
+      }\nSay ONE short line (one or two sentences) in "say" that moves the conversation on: answer what was just said to you or about you, and share or bluff your character and information as your team needs. Never repeat a point already made. If you truly have nothing new, "say": null and you pass.${
+        ask.canWhisper
+          ? ` "whisper": one private message with your line ({"to": a seat number, 0 = the Storyteller, "text": …}) — only when it matters; else null.`
+          : ` "whisper": null.`
+      }${
         ask.canShoot
-          ? ` "shootAt": a seat number to publicly use the Slayer's shot (only if you are or claim the Slayer), else null.`
+          ? ` "shootAt": a seat number to publicly use the Slayer's shot with your line (only if you are or claim the Slayer), else null.`
           : ` "shootAt": null.`
       }\n${NOTES_LINE}`;
+    case "whisper-reply":
+      return `A WHISPER. ${ask.said}\nWhisper back one short line in "reply" — or null if it needs no answer (a whisper back is private: only they read it).\n${NOTES_LINE}`;
   }
 }
 
@@ -387,21 +408,30 @@ export function answerSchema(request: AgentRequest): {
           notes,
         }),
       };
-    case "talk":
+    case "floor": {
+      const ask = request.ask;
       return {
-        name: "botc_talk",
+        name: "botc_floor",
         schema: strict({
-          messages: {
-            type: "array",
-            items: strict({
-              to: intOrNull(request.ask.canWhisper ? [0, ...others] : []),
-              text: { type: "string" },
-            }),
-          },
-          shootAt: intOrNull(request.ask.canShoot ? others : []),
+          say: { type: ["string", "null"] },
+          whisper: ask.canWhisper
+            ? {
+                anyOf: [
+                  strict({ to: intOf([0, ...others]), text: { type: "string" } }),
+                  { type: "null" },
+                ],
+              }
+            : { type: "null" },
+          shootAt: intOrNull(ask.canShoot ? others : []),
           claim,
           notes,
         }),
+      };
+    }
+    case "whisper-reply":
+      return {
+        name: "botc_whisper_reply",
+        schema: strict({ reply: { type: ["string", "null"] }, claim, notes }),
       };
   }
 }

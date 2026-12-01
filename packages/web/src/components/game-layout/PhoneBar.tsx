@@ -48,15 +48,18 @@ export interface PhoneBarProps {
 }
 
 export function PhoneBar({ mode, nav, onMenu, left, panel, menuDot }: PhoneBarProps) {
+  const stepOff = nav.disabled === true || nav.count === 0;
+  // A hold stops the moment its button runs out of steps.
   const back = useHoldRepeat(
     () => nav.step(-1),
     () => nav.go(0),
+    !stepOff && nav.index > 0,
   );
   const forward = useHoldRepeat(
     () => nav.step(1),
     () => nav.go(nav.count),
+    !stepOff && nav.index < nav.count,
   );
-  const stepOff = nav.disabled === true || nav.count === 0;
 
   const slot = (id: SlotId): ReactNode => {
     switch (id) {
@@ -126,7 +129,7 @@ export function PhoneBar({ mode, nav, onMenu, left, panel, menuDot }: PhoneBarPr
             label={nav.live === false ? "Live" : "Forward"}
             icon={<ChevronRightIcon className="h-6 w-6" />}
             disabled={stepOff || nav.index >= nav.count}
-            dot={nav.live === false}
+            dot={nav.unseen === true}
             hold={forward}
           />
         );

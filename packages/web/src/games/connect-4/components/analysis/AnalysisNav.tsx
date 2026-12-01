@@ -18,7 +18,10 @@ interface Props {
   playing: boolean;
   onPlayingChange: (playing: boolean) => void;
   onGo: (ply: number) => void;
+  /** A step the player asked for: it also stops autoplay. */
   onStep: (by: 1 | -1) => void;
+  /** Autoplay's own step forward. */
+  onAdvance: () => void;
   /** The slips, as ticks on the track: after which move, in what colour. */
   ticks: readonly { ply: number; fill: string }[];
   /** Off while practising (the task sets the position). */
@@ -41,6 +44,7 @@ export function AnalysisNav({
   onPlayingChange,
   onGo,
   onStep,
+  onAdvance,
   ticks,
   disabled = false,
 }: Props) {
@@ -52,9 +56,9 @@ export function AnalysisNav({
       onPlayingChange(false);
       return;
     }
-    const timer = setTimeout(() => onStep(1), AUTOPLAY_MS);
+    const timer = setTimeout(onAdvance, AUTOPLAY_MS);
     return () => clearTimeout(timer);
-  }, [playing, atEnd, disabled, inLine, onPlayingChange, onStep]);
+  }, [playing, atEnd, disabled, inLine, onPlayingChange, onAdvance]);
 
   const at = (p: number) => `${(total === 0 ? 0 : p / total) * 100}%`;
   const plyAt = (e: PointerEvent<HTMLDivElement>) => {

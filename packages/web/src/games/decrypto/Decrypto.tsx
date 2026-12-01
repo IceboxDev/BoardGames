@@ -18,10 +18,16 @@ import type { DecryptoSetupPrefs } from "./logic/preferences";
  * rivals') against an AI team. Interceptor: a two-AI team transmits and you
  * intercept from seat 2.
  */
-function toSoloStart({ mode, rivals, teammate, timerEnabled }: DecryptoSetupPrefs): SoloStart {
+function toSoloStart({
+  mode,
+  rivals,
+  teammate,
+  timerEnabled,
+  language,
+}: DecryptoSetupPrefs): SoloStart {
   const rival: SeatRequest = { kind: "ai", strategy: rivals };
   const partner: SeatRequest = { kind: "ai", strategy: teammate ?? rivals };
-  const config: DecryptoConfig = { timerEnabled, guessTimerEnabled: false };
+  const config: DecryptoConfig = { timerEnabled, guessTimerEnabled: false, language };
   return mode === "interceptor"
     ? { seats: [rival, rival, { kind: "human" }], config }
     : { seats: [{ kind: "human" }, partner, rival, rival], config };

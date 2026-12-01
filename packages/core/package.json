@@ -30,6 +30,12 @@
     "./games/connect-4/solver/*": "./src/games/connect-4/solver/*.ts",
     "./games/connect-4/search/*": "./src/games/connect-4/search/*.ts",
     "./games/durak/*": "./src/games/durak/*.ts",
+    "./games/dungeons-and-dragons/*": "./src/games/dungeons-and-dragons/*.ts",
+    "./games/dungeons-and-dragons/engine/*": "./src/games/dungeons-and-dragons/engine/*.ts",
+    "./games/dungeons-and-dragons/srd/*": "./src/games/dungeons-and-dragons/srd/*.ts",
+    "./games/dungeons-and-dragons/pack/*": "./src/games/dungeons-and-dragons/pack/*.ts",
+    "./games/dungeons-and-dragons/run/*": "./src/games/dungeons-and-dragons/run/*.ts",
+    "./games/dungeons-and-dragons/ai/*": "./src/games/dungeons-and-dragons/ai/*.ts",
     "./games/go/*": "./src/games/go/*.ts",
     "./games/go/ai/*": "./src/games/go/ai/*.ts",
     "./games/go/fast/*": "./src/games/go/fast/*.ts",
@@ -65,7 +71,8 @@
     "tournament": "tsx src/tournament/cli.ts",
     "bench:hunger": "tsx src/games/the-hunger/bench.ts",
     "c4-book": "tsx src/games/connect-4/solver/build-book.ts",
-    "c4-wasm": "tsx src/games/connect-4/solver/build-wasm.ts"
+    "c4-wasm": "tsx src/games/connect-4/solver/build-wasm.ts",
+    "dnd-srd": "tsx src/games/dungeons-and-dragons/srd/import/import.ts"
   },
   "dependencies": {
     "@standard-schema/spec": "^1.1.0",

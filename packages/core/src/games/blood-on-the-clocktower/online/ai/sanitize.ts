@@ -11,16 +11,19 @@ import {
   type Answer,
   type BotMind,
   type LieOptions,
+  RawFloorSchema,
   RawNightSchema,
   RawNominateSchema,
   RawStHeirSchema,
   RawStInfoSchema,
-  RawTalkSchema,
   RawVoteSchema,
+  RawWhisperReplySchema,
 } from "./types.ts";
 
 /** Longest line a bot may say (the square takes 500). */
 const MAX_LINE = 400;
+/** A floor line is one or two sentences: anything longer is cut here. */
+const FLOOR_LINE = 300;
 
 /** A character named in a model's words ("Fortune Teller", "fortune-teller") → its id. */
 export function characterIdOf(
@@ -56,6 +59,19 @@ function claimOf(text: string | null | undefined, edition: Edition): string | un
     characterIdOf(words, edition) ??
     sheetOrderOf(edition).find((c) => new RegExp(`\\b${CHARACTERS[c].name}\\b`, "i").test(words));
   return id ? CHARACTERS[id].name : words.slice(0, 40);
+}
+
+/**
+ * `text` cut to `max` characters where a reader won't notice: after the last
+ * whole sentence that fits, else at a word, with an ellipsis.
+ */
+export function clip(text: string | null, max: number): string | null {
+  if (text === null || text.length <= max) return text;
+  const head = text.slice(0, max);
+  const sentence = Math.max(head.lastIndexOf(". "), head.lastIndexOf("! "), head.lastIndexOf("? "));
+  if (sentence >= max / 2) return head.slice(0, sentence + 1);
+  const word = head.lastIndexOf(" ");
+  return `${head.slice(0, word > 0 ? word : max - 1).trimEnd()}…`;
 }
 
 function line(text: string | null | undefined): string | null {
@@ -167,18 +183,22 @@ export function sanitize(
         mind: mindOf(r.data),
       };
     }
-    case "talk": {
-      const r = RawTalkSchema.safeParse(raw);
+    case "floor": {
+      const r = RawFloorSchema.safeParse(raw);
       if (!r.success) return null;
       const town = request.brief.town.map((t) => t.seat);
-      const messages = r.data.messages.flatMap((m): { to: RoomSeat | null; text: string }[] => {
-        const text = line(m.text);
-        if (!text) return [];
-        if (m.to === null || m.to === undefined) return [{ to: null, text }];
-        // A whisper to someone at the table (or the Storyteller), when whispers are open.
-        if (!ask.canWhisper || m.to === request.seat) return [];
-        return m.to === 0 || town.includes(m.to) ? [{ to: m.to, text }] : [];
-      });
+      const say = clip(line(r.data.say), FLOOR_LINE);
+      const w = r.data.whisper;
+      const whisperText = line(w?.text);
+      // One whisper, to someone at the table (or the Storyteller), when it may start one.
+      const whisper =
+        ask.canWhisper &&
+        w &&
+        whisperText &&
+        w.to !== request.seat &&
+        (w.to === 0 || town.includes(w.to))
+          ? { to: w.to, text: whisperText }
+          : null;
       const shoot =
         ask.canShoot &&
         r.data.shootAt != null &&
@@ -189,9 +209,18 @@ export function sanitize(
       return {
         answer: {
           kind: "talk",
-          messages: messages.slice(0, 4),
+          messages: [...(say ? [{ to: null, text: say }] : []), ...(whisper ? [whisper] : [])],
           ...(shoot !== undefined ? { shoot } : {}),
         },
+        mind: mindOf(r.data),
+      };
+    }
+    case "whisper-reply": {
+      const r = RawWhisperReplySchema.safeParse(raw);
+      if (!r.success) return null;
+      const reply = line(r.data.reply);
+      return {
+        answer: { kind: "talk", messages: reply ? [{ to: ask.from, text: reply }] : [] },
         mind: mindOf(r.data),
       };
     }

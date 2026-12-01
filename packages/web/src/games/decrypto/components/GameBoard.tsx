@@ -320,12 +320,9 @@ export default function GameBoard({ view, playerNames, images, onAction, error }
           ? "Waiting for your three lines"
           : `${operatorName(view, t.encryptor, playerNames)} is writing…`,
     }));
-    left =
-      encrypting && myTx ? (
-        <CodeCard code={myTx.code} label={`Your code · ${roundTag}`} />
-      ) : (
-        <InfoCard eyebrow={roundTag} title="Clue writing" />
-      );
+    // No code card: the typing sheet's lines (digit + keyword, in code order)
+    // and the 1st/2nd/3rd badges on the windows already show the code.
+    left = <InfoCard eyebrow={roundTag} title={encrypting ? "Your clues" : "Clue writing"} />;
     mid =
       encrypting && myTx ? (
         <TypingSheet

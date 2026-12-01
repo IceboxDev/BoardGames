@@ -4,6 +4,7 @@ import { GameActionBar, type GameMenuItem, GameScreen } from "../../../../compon
 import { Button, ErrorAlert } from "../../../../components/ui";
 import { cn } from "../../../../lib/cn";
 import { ChatRail } from "../components/ChatRail";
+import { FloorButton } from "../components/FloorButton";
 import { PhaseBanner } from "../components/PhaseBanner";
 import { PhaseTrack } from "../components/PhaseTrack";
 import { type SquareSeat, TownSquare } from "../components/TownSquare";
@@ -50,6 +51,7 @@ function useTownSeats(): SquareSeat[] {
               ? "selected"
               : null,
       hand: handOf(view, t.seat),
+      typing: view.floor?.speaker === t.seat,
     };
   });
 }
@@ -228,7 +230,7 @@ function usePlayerMoves() {
     canNominate,
     readyLabel,
     ready,
-    any: ack || hand !== null || canNominate || Boolean(readyLabel),
+    any: ack || hand !== null || canNominate || Boolean(readyLabel) || Boolean(view.floor),
   };
 }
 
@@ -238,6 +240,7 @@ function PlayerMoves({ onNominate }: { onNominate: () => void }) {
   const { ack, hand, canNominate, readyLabel, ready } = usePlayerMoves();
   return (
     <>
+      <FloorButton />
       {ack && (
         <Button
           size="sm"
@@ -317,6 +320,7 @@ export function PlayerScreen() {
       }
       leftSidebarLabel="You"
       sidebar={<ChatRail />}
+      sidebarTitle="Town"
       actionBar={
         review ? undefined : (
           <ActionBar onNominate={() => setDialog("nominate")} onClaim={() => setDialog("claim")} />
@@ -332,7 +336,7 @@ export function PlayerScreen() {
       }
     >
       <PhaseTrack view={view} />
-      <div className="relative flex min-h-0 flex-1">
+      <div className="relative flex min-h-0 min-w-0 flex-1">
         <TownSquare
           seats={seats}
           clockAt={clockChair(view)}
