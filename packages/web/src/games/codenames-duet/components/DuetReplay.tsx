@@ -3,9 +3,9 @@ import { useMemo } from "react";
 import { EmptyState } from "../../../components/ui";
 import { ReviewScreen } from "../../codenames/table";
 import type { ReplayProps } from "../../types";
-import { buildDuetReview, duetDetail } from "../logic";
+import { buildDuetReview, duetDetail, duetSeatNames } from "../logic";
 
-export default function DuetReplay({ game, onBack }: ReplayProps) {
+export default function DuetReplay({ game, onBack, match }: ReplayProps) {
   const parsed = useMemo(() => DuetReplayLogSchema.safeParse(game), [game]);
   const model = useMemo(
     () =>
@@ -16,10 +16,15 @@ export default function DuetReplay({ game, onBack }: ReplayProps) {
             turns: parsed.data.turns,
             tokensTotal: parsed.data.tokensTotal,
             tiers: parsed.data.ai,
-            names: [null, null],
+            names: duetSeatNames(
+              parsed.data.ai.map((tier, seat) => {
+                const s = match?.seats.find((x) => x.seat === seat);
+                return { kind: tier ? "ai" : "human", name: s?.name ?? null };
+              }),
+            ),
           })
         : null,
-    [parsed],
+    [parsed, match],
   );
   if (!parsed.success || !model) {
     return <EmptyState title="This replay can't be shown" description="Its format is unknown." />;

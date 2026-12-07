@@ -111,7 +111,7 @@ export default function GameBoard({ view, names, images, onAction, error }: Game
   useTurnAlert(duetAlertLabel(view));
   useTableKeys({ onEscape: () => setStripTurn(null) });
 
-  const cards = duetGridCards(view, { showKey, chosen, choosable, owed });
+  const cards = duetGridCards(view, { showKey, chosen, choosable, owed, names });
   const faceDown = view.cards.filter((c) => !c.found).map((c) => c.word);
   const now = doing(view, names);
   const last = duetLastTurn(view, names);

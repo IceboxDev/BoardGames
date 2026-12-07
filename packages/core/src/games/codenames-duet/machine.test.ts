@@ -65,7 +65,16 @@ describe("duet machine", () => {
     expect(send(giver, { kind: "give-clue", clue: { word: "zqx", count: 1 } })).toBe(true);
     expect(send(giver, { kind: "chat", text: "hint hint" })).toBe(false);
     expect(send(1 - giver, { kind: "chat", text: "hmm" })).toBe(true);
-    const input = JSON.stringify(buildDuetGuessInput(actor.getSnapshot().context.game));
-    expect(input).not.toMatch(/assassin|bystander|"kind"/);
+    // The guesser sees its OWN side, as a player does — never its partner's.
+    const game = actor.getSnapshot().context.game;
+    const input = buildDuetGuessInput(game);
+    const guesser = (1 - giver) as 0 | 1;
+    expect(input.ownKey?.every((k) => k.mine === game.key[k.index]?.[guesser])).toBe(true);
+    const flipped = {
+      ...game,
+      key: game.key.map((p) => (giver === 0 ? [p[1], p[1]] : [p[0], p[0]]) as typeof p),
+    };
+    expect(buildDuetGuessInput(flipped)).toEqual(input);
+    expect(JSON.stringify(input)).not.toMatch(/"kind"/);
   });
 });

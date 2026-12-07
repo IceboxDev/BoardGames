@@ -8,6 +8,7 @@ import { lazy, type ReactNode, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import type { GameOverAction } from "../../components/game-over";
 import { BoardFallback, RouteFallback } from "../../components/RouteFallback";
+import { useCurrentUser } from "../../hooks/useCurrentUser";
 import { type SessionFlow, type SoloStart, useSessionFlow } from "../../hooks/useSessionFlow";
 import { useGoBackTo } from "../../lib/history-trail";
 import type { GameComponentProps } from "../types";
@@ -16,6 +17,7 @@ import { useMissionOutcome } from "./campaign/useMissionOutcome";
 import GameBoard from "./components/GameBoard";
 import GameOverScreen from "./components/GameOverScreen";
 import SetupScreen, { type DuetSetup } from "./components/SetupScreen";
+import { duetSeatNames } from "./logic";
 
 const SoloCampaigns = lazy(() => import("./campaign/CampaignRoutes"));
 const PlayCampaignRoutes = lazy(() =>
@@ -72,8 +74,12 @@ export function DuetTable({
   const goBackTo = useGoBackTo();
   const mission = flow.view?.campaign ?? null;
   const outcome = useMissionOutcome(mission);
+  // Solo seats you as "You": Duet names both partners, so it takes your first name.
+  const myName = useCurrentUser().user?.name?.trim().split(/\s+/)[0] || null;
   if (!flow.view) return <BoardFallback />;
-  const names = flow.seats.map((s) => (source === "mp" && s.kind === "human" ? s.name : null));
+  const names = duetSeatNames(
+    flow.seats.map((s) => ({ kind: s.kind, name: source === "mp" ? s.name : myName })),
+  );
   const images = flow.seats.map((s) => s.image);
   if (flow.phase === "finished") {
     const actions: GameOverAction[] = mission

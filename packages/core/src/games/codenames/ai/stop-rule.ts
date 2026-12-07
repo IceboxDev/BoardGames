@@ -20,6 +20,7 @@
  * agent and the bench.
  */
 import type { GuessInput } from "./agent";
+import { effectiveOpponentNeed } from "./situation";
 
 /** Agents a team finds per clue before it has shown its own rate. */
 export const PRIOR_RATE = 1.8;
@@ -237,7 +238,8 @@ export function stopStateOf(input: GuessInput): { state: StopState; table: RaceT
   return {
     state: {
       need: input.agentsLeft,
-      opponentNeed: input.opponentAgentsLeft,
+      // What they still have to clue: words their earlier clues owe count as found next turn.
+      opponentNeed: effectiveOpponentNeed(input) ?? input.opponentAgentsLeft,
       faceDown: input.words.length,
       assassins: 1,
     },
@@ -317,6 +319,32 @@ export function duetPicksToTake(
   let taken = n > 0 ? 1 : 0;
   while (taken < n && (touch[taken] ?? 0) > stopAt(taken)) taken++;
   return taken;
+}
+
+/**
+ * Duet: the measured odds split a miss into bystander and assassin as classic
+ * boards do (one assassin in 25). A Duet guesser's own key gives each word its
+ * real chance of being the assassin on the partner's side (`ownKey`, from
+ * `codenames-duet/key-odds.ts`) — a word that is the guesser's own assassin is
+ * their assassin one time in three. Of a word's chance not to be an agent,
+ * the key's share is the assassin, the rest a bystander.
+ */
+export function withKeyRisk(
+  odds: readonly PickOdds[],
+  listed: readonly { index: number }[],
+  ownKey: readonly { index: number; agentChance: number; assassinChance: number }[],
+): PickOdds[] {
+  const byIndex = new Map(ownKey.map((k) => [k.index, k]));
+  return odds.map((o, i) => {
+    const card = listed[i]?.index;
+    const k = card === undefined ? undefined : byIndex.get(card);
+    if (!k) return o;
+    const total = o.own + o.bystander + o.opponent + o.assassin || 1;
+    const own = o.own / total;
+    const notAgent = 1 - k.agentChance;
+    const share = notAgent > 0 ? Math.min(1, k.assassinChance / notAgent) : 0;
+    return { own, opponent: 0, assassin: (1 - own) * share, bystander: (1 - own) * (1 - share) };
+  });
 }
 
 /** How many of a scored guesser's listed words to take, by the game's race (classic or Duet). */

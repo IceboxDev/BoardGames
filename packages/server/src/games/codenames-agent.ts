@@ -8,6 +8,7 @@ import type {
   GuessOutput,
   JudgeInput,
   JudgeOutput,
+  OperativeTuning,
   PublicTurn,
   SpymasterCardKind,
   SpymasterTurn,
@@ -25,6 +26,7 @@ import {
   closesTheBoard,
   clueSituation,
   clueUrgency,
+  effectiveOpponentNeed,
   guessSituation,
   pendingTargets,
   publicOwed,
@@ -36,6 +38,7 @@ import {
   oddsOfListed,
   scoredTake,
   stopStateOf,
+  withKeyRisk,
 } from "@boardgames/core/games/codenames/ai/stop-rule";
 import {
   type Clue,
@@ -56,6 +59,7 @@ import {
   structuredGenerateTraced,
   tierModel,
 } from "../lib/ai";
+import { type DuetPickModel, winChance, worthTouching } from "./codenames-duet-pick.ts";
 
 /**
  * LLM-backed Codenames / Duet agent, bound per session while AI is available
@@ -395,6 +399,18 @@ const OPERATIVE_PLAYBOOK = `PLAYBOOK
 - Words the other team's clue pointed at but that they didn't find are probably theirs — avoid them.
 - A miss ends the turn (and may help the other team); the assassin loses the game. When unsure, stop — unless the game is about to be lost anyway.`;
 
+/**
+ * Duet's own operative playbook. Duet has no other team, and a bystander ends
+ * the turn and spends its token — exactly what stopping does (the standard
+ * game; a mission's spent free mistakes cost a second token, said in the
+ * situation) — so a fair bet costs nothing extra; only the assassin loses.
+ */
+const DUET_OPERATIVE_PLAYBOOK = `PLAYBOOK
+- Rank the face-down words by how strongly the clue points to them, from a typical player's point of view.
+- Your partner's number counts the words for the current clue; take those first.
+- Words your partner's EARLIER clues pointed at that you didn't find are still face down and very likely theirs: after the current clue's words, take the best of them too (name its clue in \`for\`).
+- There is no other team. A bystander ends the turn and spends the turn's token — the same as stopping — so a miss costs nothing more than stopping would; only the assassin loses the game. Keep going while a word is a fair bet; stop when nothing left is likely theirs.`;
+
 /** How many words a scored operative lists: every guess it may still use, at most its agents left. */
 function scoredListLength(input: GuessInput): number {
   return Math.max(
@@ -417,18 +433,91 @@ ${SCORED_STOP}`;
 const ALLIN_TEXT = (n: number) =>
   `The other team needs ONE agent and will almost surely win on its next turn, so stopping now loses: the referee touches your list in order until a miss. Rank EXACTLY ${n} face-down word${n === 1 ? "" : "s"} — the most likely ones to be YOUR agents, best first — even when every remaining one is a long shot: what matters is which word is LIKELIER than the others, not how sure you are. Words left over from your earlier clues and more words for the current clue all count (the rules allow the number + 1, for any word). Avoid only the words the other team's clues point at and the likeliest assassin. Give each a probability (0–1) and a few words on why. In \`reasoning\`, say how you read the clue in one sentence.`;
 
-function guessSystem(input: GuessInput, reader = false, scored = false, allin = false): string {
+/**
+ * Duet: how the guesser's own key side bears on the partner's (`key-odds.ts`
+ * in core does the counting; the model is given the result, never asked to
+ * work it out).
+ */
+const DUET_KEY_RULES = `YOUR KEY
+- You see YOUR side of the key; your partner sees theirs. Your guesses are judged against THEIR side.
+- The sides are linked. Of your 9 agents, 3 are also their agents and 1 is their ASSASSIN. Of your 13 bystanders, 5 are their agents and 1 is their assassin. Of your 3 assassins, 1 is their agent and 1 is their assassin. Each word below carries those odds, updated by every guess so far.
+- Read the clue first, exactly as you would without a key: the key never changes what the clue points to, and a word the clue clearly names keeps its confidence whatever your side says.
+- Use your side for two things only: between two words the clue fits about equally, prefer the one with the better odds; and a word that is YOUR ASSASSIN is their assassin one time in three — touch it only when the clue points at it unmistakably, never as a doubtful extra guess.
+- A word your partner touched as a bystander on one of YOUR clues is a bystander on YOUR side only. Words you touched as THEIR bystander are already gone from the list.`;
+
+/** A word that is the guesser's own assassin is touched only when stated at least this sure. */
+const OWN_ASSASSIN_FLOOR = Number(process.env.CODENAMES_DUET_ASSASSIN_FLOOR ?? 0.55);
+
+const OWN_KEY_WORD = {
+  agent: "your agent",
+  bystander: "your bystander",
+  assassin: "your ASSASSIN",
+};
+
+const pct = (p: number) => `${Math.round(p * 100)}%`;
+
+/** The face-down words, each with the guesser's own key entry and the odds on the partner's side. */
+function duetWordsText(
+  words: GuessInput["words"],
+  ownKey: NonNullable<GuessInput["ownKey"]>,
+): string {
+  const byIndex = new Map(ownKey.map((k) => [k.index, k]));
+  const lines = words.map((w) => {
+    const k = byIndex.get(w.index);
+    const odds = k
+      ? ` — ${OWN_KEY_WORD[k.mine]} · ${pct(k.agentChance)} their agent · ${pct(k.assassinChance)} their assassin`
+      : "";
+    return `- ${w.word.toUpperCase()}${odds}`;
+  });
+  return `FACE-DOWN WORDS (your side of the key; odds for your partner's side):\n${lines.join("\n")}`;
+}
+
+/**
+ * Duet's history from the guesser's seat. The input's turns are told from
+ * the side being judged: "us" = the partner's clues (this guesser answered
+ * them), "them" = the guesser's own clues (the partner answered).
+ */
+function duetGuessHistoryText(history: readonly PublicTurn[]): string {
+  if (history.length === 0) return "(no clues yet)";
+  return history
+    .map((t, i) => {
+      const clue = t.clue ? `${t.clue.word.toUpperCase()} ${formatClueCount(t.clue.count)}` : "—";
+      const partners = t.by === "us";
+      const side = partners ? "THEIR" : "YOUR";
+      const guesses = t.guesses
+        .map(
+          (g) =>
+            `${g.word.toUpperCase()}→${g.result === "own" ? "agent" : g.result === "bystander" ? `bystander on ${side} side` : RESULT_WORD[g.result]}`,
+        )
+        .join(", ");
+      const who = partners ? "Partner's clue" : "Your clue";
+      const touched = partners ? "you touched" : "your partner touched";
+      return `${i + 1}. ${who}: ${clue}${guesses ? ` — ${touched} ${guesses}` : " — nothing touched"}`;
+    })
+    .join("\n");
+}
+
+function guessSystem(
+  input: GuessInput,
+  reader = false,
+  scored = false,
+  allin = false,
+  duetPlaybook = false,
+): string {
   const lang = LANGUAGE_NAME[input.language];
   return [
     input.mode === "duet"
       ? "You are guessing in Codenames: Duet. Your partner gave a clue pointing at agents on their key. A bystander ends the turn; an assassin loses the game."
       : "You are an operative in Codenames. Your spymaster gave a clue pointing at your team's agents.",
     `The words are ${lang}.`,
+    ...(input.mode === "duet" && input.ownKey ? [DUET_KEY_RULES] : []),
     scored || allin
       ? input.mode === "duet"
         ? SCORED_PLAYBOOK.replace(/\n- Words the other team's clue[^\n]*/, "")
         : SCORED_PLAYBOOK
-      : OPERATIVE_PLAYBOOK,
+      : input.mode === "duet" && duetPlaybook
+        ? DUET_OPERATIVE_PLAYBOOK
+        : OPERATIVE_PLAYBOOK,
     allin
       ? ALLIN_TEXT(scoredListLength(input))
       : scored
@@ -450,11 +539,13 @@ function guessUser(input: GuessInput, notes = false, scored = false): string {
   return [
     `CLUE: ${input.clue.word.toUpperCase()} ${formatClueCount(input.clue.count)}`,
     `Guesses allowed: ${limit}`,
-    `FACE-DOWN WORDS: ${input.words.map((w) => w.word.toUpperCase()).join(", ")}`,
+    input.mode === "duet" && input.ownKey
+      ? duetWordsText(input.words, input.ownKey)
+      : `FACE-DOWN WORDS: ${input.words.map((w) => w.word.toUpperCase()).join(", ")}`,
     `SITUATION:\n${guessSituation(input, scored)
       .lines.map((l) => `- ${l}`)
       .join("\n")}`,
-    `CLUES SO FAR:\n${historyText(input.history)}`,
+    `CLUES SO FAR:\n${input.mode === "duet" && input.ownKey ? duetGuessHistoryText(input.history) : historyText(input.history)}`,
     ...(dossier ? [dossier] : []),
   ].join("\n\n");
 }
@@ -717,12 +808,42 @@ const CONFIDENCE_FLOOR: Record<CodenamesAiModel, number> = {
   "codenames-hard": 0.5,
   // The Mastermind's own operative commits further: its spymaster plays every
   // clue out on exactly this operative (and rules out any that walk into the
-  // assassin), so a bolder reader gets clues chosen for it. Env override for the bench.
-  "codenames-expert": Number(process.env.CODENAMES_MASTER_FLOOR) || 0.35,
+  // assassin), so a bolder reader gets clues chosen for it. In Duet it stops
+  // as `DUET_OPERATIVE` says instead.
+  "codenames-expert": 0.35,
+};
+
+/**
+ * Duet's own stop rule per tier, over `CONFIDENCE_FLOOR` — the real guesser and
+ * the spymaster's play-outs alike (`duetProfileOf`, `operativeProfile`). The
+ * Mastermind: floor 0.6, and in the endgame (≤ 5 tokens after this turn) while
+ * more than 1.2 agents are left per token after it, down to 0.35. On Fable
+ * this won 80/80 in Prague (f12b, 2026-12-07; floor 0.35: 139/144, all losses
+ * assassins on 0.40–0.72 picks; floor 0.6 alone: 78/80 on the same seeds).
+ * The tempo numbers were chosen on f7–f9. A bench arm replaces it
+ * (`ClueInput.duetTuning.operative`, arm parts `opfloor` / `tempo`).
+ */
+export const DUET_OPERATIVE: Partial<Record<CodenamesAiModel, OperativeTuning>> = {
+  "codenames-expert": { floor: 0.6, tempo: { pace: 1.2, floor: 0.35, within: 5 } },
 };
 
 /** With the game about to be lost, a long shot beats stopping. */
 const DESPERATE_FLOOR = 0.2;
+
+/**
+ * Duet: is the pair behind the timer at pick `i` of this turn — counting the
+ * `i` picks before it as found, are more than `pace` agents still to find per
+ * token left after this turn? (Unknown timer: never behind.)
+ */
+export function behindAt(
+  input: { totalAgentsLeft?: number; turnsLeft?: number },
+  i: number,
+  pace: number,
+): boolean {
+  if (input.totalAgentsLeft === undefined || input.turnsLeft === undefined) return false;
+  const left = input.totalAgentsLeft - i;
+  return left / Math.max(1, input.turnsLeft - 1) > pace;
+}
 
 // ---------------------------------------------------------------------------
 // Spend: every model call an answer took, for the game's notes
@@ -995,6 +1116,8 @@ async function bestByTestRead(
   if (!chosen) throw new Error("no candidate");
   const left = CLUE_STEP_MS - (Date.now() - startedAt);
   if (left < MIN_READ_MS || pool.length === 1) return { pick: chosen, read: null };
+  if (input.duetTuning?.value && aiGuessers(input))
+    return bestByValue(spend, input, pool, startedAt, input.duetTuning.value);
   const budget = Math.min(READ_BUDGET_MS, left - 1_000);
   const readers = readersFor(input);
   const reads = await Promise.all(
@@ -1007,8 +1130,12 @@ async function bestByTestRead(
   const kindOf = (card: number) => input.cards.find((c) => c.index === card)?.kind;
   const urgency = clueUrgency(input);
   const scoreOf = (c: Candidate, its: readonly ReadPick[][]) =>
-    its.reduce((sum, r) => sum + readScore(r, kindOf, c.clue.count, c.targets, urgency), 0) /
-    its.length;
+    its.reduce(
+      (sum, r) =>
+        sum +
+        readScore(r, kindOf, c.clue.count, c.targets, urgency, input.duetTuning?.read === true),
+      0,
+    ) / its.length;
   let best: { pick: Candidate; read: ReadPick[] | null; score: number } = {
     pick: chosen,
     read: null,
@@ -1022,6 +1149,93 @@ async function bestByTestRead(
     if (score > best.score) best = { pick: candidate, read: its[0] ?? null, score };
   });
   return { pick: best.pick, read: best.read };
+}
+
+/** The spymaster's own pick wins a close call by this much P(win). */
+const VALUE_OWN_EDGE = 0.005;
+/** The leaders by value are played out once more before one is chosen. */
+const VALUE_REPLAY = 2;
+
+/**
+ * Duet bench arm `value`: every idea is guessed by the AI partner's real
+ * operative pipeline (`runGuess`: its prompt, floor and stop), and scored by
+ * the chance of winning from where the turn leaves the pair — the win table
+ * at (agents still hidden on both sides, tokens after this turn); a touch of
+ * the assassin is a lost game. The leaders are played out again, so the pick
+ * rests on two turns, not one lucky one.
+ */
+async function bestByValue(
+  spend: Spend,
+  input: ClueInput,
+  pool: Candidate[],
+  startedAt: number,
+  table: NonNullable<NonNullable<ClueInput["duetTuning"]>["value"]>,
+): Promise<{ pick: Candidate; read: ReadPick[] | null }> {
+  const [chosen] = pool;
+  if (!chosen) throw new Error("no candidate");
+  const model = {
+    features: [],
+    agent: [],
+    assassin: [],
+    win: { ...table.win },
+    ...(table.winModel ? { winModel: [...table.winModel] } : {}),
+  } as DuetPickModel;
+  const kindOf = (card: number) => input.cards.find((c) => c.index === card)?.kind;
+  const tier = (input.operatives?.[0] ?? input.model) as CodenamesAiModel;
+  const profile = operativeProfile(input, tier);
+  const total = input.totalAgentsLeft ?? input.agentsLeft;
+  const tokensAfter = Math.max(0, (input.turnsLeft ?? 1) - 1);
+  const timeLeft = () => CLUE_STEP_MS - (Date.now() - startedAt);
+  const values = new Map<Candidate, number[]>();
+  const reads = new Map<Candidate, number[]>();
+  const touched = new Set<Candidate>();
+  const play = async (ideas: readonly Candidate[]) => {
+    const budget = Math.min(GUESS_BUDGET_MS, timeLeft() - 2_000);
+    if (budget < MIN_READ_MS) return;
+    await Promise.all(
+      ideas.map(async (idea) => {
+        const out = await runGuess(
+          spend,
+          guessInputFor(input, idea.clue, tier),
+          profile,
+          budget,
+        ).catch(() => null);
+        if (!out) return;
+        let found = 0;
+        let lost = false;
+        for (const card of out.picks) {
+          const kind = kindOf(card);
+          if (kind === "own") {
+            found++;
+            continue;
+          }
+          lost = kind === "assassin";
+          break;
+        }
+        if (lost) touched.add(idea);
+        const v = lost ? 0 : winChance(model, total - found, tokensAfter);
+        values.set(idea, [...(values.get(idea) ?? []), v]);
+        if (!reads.has(idea)) reads.set(idea, out.picks);
+      }),
+    );
+  };
+  const meanOf = (idea: Candidate) => {
+    const vs = values.get(idea) ?? [];
+    return vs.reduce((a, b) => a + b, 0) / vs.length + (idea === chosen ? VALUE_OWN_EDGE : 0);
+  };
+  const ranked = () => {
+    const all = [...values.keys()].sort((a, b) => meanOf(b) - meanOf(a));
+    const clean = table.safe ? all.filter((idea) => !touched.has(idea)) : all;
+    return clean.length > 0 ? clean : all;
+  };
+  await play(pool);
+  if (timeLeft() >= MIN_READ_MS) await play(ranked().slice(0, table.safe ? 3 : VALUE_REPLAY));
+  const best = ranked()[0] ?? chosen;
+  const read = reads.get(best);
+  return {
+    pick: best,
+    read: read ? read.map((card) => ({ card, confidence: 1 })) : null,
+  };
 }
 
 /**
@@ -1078,7 +1292,7 @@ export function aiGuessers(input: ClueInput): boolean {
 export function simulatedGuessers(input: ClueInput): GuessProfile[] {
   const guessers = input.operatives ?? [];
   if (aiGuessers(input)) {
-    const profile = profileOf(guessers[0] as CodenamesAiModel);
+    const profile = operativeProfile(input, guessers[0] as CodenamesAiModel);
     // Two samples of the one guesser: a clue must read twice, not once by luck.
     return [profile, profile];
   }
@@ -1232,6 +1446,39 @@ async function targetedClues(
   });
 }
 
+/** Hunted ideas that join the test reads (each read costs a guesser call per reader). */
+const HUNT_READS = 4;
+/** The hunt must leave the test reads this much of the clue step. */
+const HUNT_DEADLINE_MS = 25_000;
+
+/** The Duet endgame hunt's proposals: clues for every pair / triple / all of the side's last 2–5 agents. */
+async function huntLeftovers(
+  spend: Spend,
+  input: ClueInput,
+  startedAt: number,
+): Promise<Candidate[]> {
+  const left = input.cards.filter((c) => !c.revealed && c.kind === "own").map((c) => c.index);
+  if (left.length < 2 || left.length > 5) return [];
+  const groups: number[][] = [];
+  if (left.length <= 4) groups.push(left);
+  if (left.length >= 4) groups.push(...triplesOf(left));
+  if (left.length <= 4 && left.length > 2) groups.push(...pairsOf(left));
+  const remaining = HUNT_DEADLINE_MS - (Date.now() - startedAt);
+  if (remaining <= 0) return [];
+  // Each proposal on its own clock: one slow reader never costs the others.
+  const all = await Promise.all(
+    groups.flatMap((group) =>
+      [secondReaderModel(), modelForTier(input.model)].map((model) =>
+        within(
+          targetedClues(spend, input, group, model).catch(() => [] as Candidate[]),
+          remaining,
+        ),
+      ),
+    ),
+  );
+  return all.flatMap((c) => c ?? []);
+}
+
 async function bestByPlayOut(
   spend: Spend,
   input: ClueInput,
@@ -1253,11 +1500,12 @@ async function bestByPlayOut(
   /** A one-higher variant → the clue it raises. */
   const raisedOf = new Map<Candidate, Candidate>();
   const doomed = new Set<Candidate>();
-  // With the other team one agent from winning, only finishing now counts:
+  // With the other team one turn from winning — one agent left, or a clue in
+  // hand for all but one (`effectiveOpponentNeed`) — only finishing now counts:
   // a play-out that finds every agent left is worth FINISH_VALUE more, and a
   // clue that ever finishes is not ruled out by the assassin (losing either way).
   const finishMode =
-    masterPart("FINISH") && input.mode === "classic" && (input.opponentAgentsLeft ?? 99) <= 1;
+    masterPart("FINISH") && input.mode === "classic" && (effectiveOpponentNeed(input) ?? 99) <= 1;
   const finishes = (picks: readonly number[]) => {
     let found = 0;
     for (const card of picks) {
@@ -1516,6 +1764,10 @@ async function giveClue(input: ClueInput): Promise<ClueOutput> {
         ? (["fresh", "phrase", "category", "big"] as const).map((lens) => brainstorm(lens))
         : []),
     ];
+    const hunting =
+      !search && master && input.mode === "duet" && input.duetTuning?.hunt
+        ? huntLeftovers(spend, input, startedAt)
+        : null;
     const first = await callClue(spend, input).catch((err: unknown) => {
       console.warn(`[codenames] slow or failed clue; asking quickly: ${causeChain(err)}`);
       return callClue(spend, input, undefined, true);
@@ -1540,6 +1792,23 @@ async function giveClue(input: ClueInput): Promise<ClueOutput> {
       );
     }
     if (pool.length === 0) return { ...fallbackClue(input), ...spend.fields };
+
+    // Duet endgame hunt (bench arm `hunt`): the side's last few agents, every
+    // pair / triple / all of them, each handed to two readers for a clue that
+    // links exactly those. The leftovers are where the turns go (2026-12-04:
+    // with 2 left the giver said "1" 73 times, "2" 45 times; 16 of 19 losses
+    // one agent short). The hunted ideas go to the test reads beside the rest.
+    if (hunting) {
+      const hunted = await hunting;
+      const known = new Set(pool.map((c) => foldWord(c.clue.word)));
+      const fresh = hunted.filter((c) => legal(c) && !known.has(foldWord(c.clue.word)));
+      // Bigger groups first; they take the read slots after the model's own choice.
+      fresh.sort((a, b) => b.targets.length - a.targets.length);
+      const kept = fresh.filter(
+        (c, i) => fresh.findIndex((d) => foldWord(d.clue.word) === foldWord(c.clue.word)) === i,
+      );
+      pool = [...pool.slice(0, 1), ...kept.slice(0, HUNT_READS), ...pool.slice(1)];
+    }
 
     const { pick, read } = search
       ? {
@@ -1596,10 +1865,90 @@ export interface GuessProfile {
    */
   desperate?: "floor" | "allin";
   /**
+   * Duet: how the guesser's own key side is used (`GuessInput.ownKey`).
+   * `prompt`: listed with its odds in the prompt; `veto`: a word that is the
+   * guesser's own assassin is dropped unless it is stated at least
+   * `OWN_ASSASSIN_FLOOR` (default); `both`. Bench arms only.
+   */
+  duetKey?: "prompt" | "veto" | "both";
+  /** Duet: the Duet operative playbook (`DUET_OPERATIVE_PLAYBOOK`) instead of the classic one. */
+  duetPlaybook?: boolean;
+  /**
+   * Duet sudden death: `owed` (default) — the model rates which face-down words
+   * complete the partner's clues still owed words, and code weighs that with
+   * the exact key odds (`suddenDeathGuess`); `plain` — the ordinary guess with
+   * a placeholder clue (before 2026-12-03). Bench arms only.
+   */
+  suddenDeath?: "owed" | "plain";
+  /**
+   * Duet's final turn (the next turn end starts sudden death): `push`
+   * (default) — after its sure picks the guesser keeps touching the likeliest
+   * words, since a bystander now only brings on the sudden death that
+   * stopping would, where any miss loses; `stop` — the floor ends the turn as
+   * on any other (before 2026-12-04). Bench arms only.
+   */
+  finalTurn?: "push" | "stop";
+  /** Independent reads of the clue merged by `consensus` (default 1). Bench arms only. */
+  votes?: number;
+  /** Duet: the lowest confidence touched before the final turn, above the tier's own floor. */
+  duetFloor?: number;
+  /**
+   * Duet: in the endgame (at most `within` tokens after this turn) while the
+   * pair is behind — more than `pace` agents still to find per token after this
+   * turn — picks down to `floor` are touched although they are under the
+   * profile's own `floor` (`OperativeTuning.tempo`, `DUET_OPERATIVE`).
+   */
+  tempo?: { pace: number; floor: number; within: number };
+  /**
+   * Duet before the final turn: after its sure picks the guesser goes on to a
+   * listed word whose agent chance (its read and the key) is at least this
+   * many times its assassin chance — a bystander there costs nothing but the
+   * turn, which ends anyway. Bench arms only.
+   */
+  duetExtras?: number;
+  /** Duet: guess on within the clue's number while agent ≥ this × assassin chance. Bench arms only. */
+  duetCommit?: number;
+  /**
+   * Duet: the calibrated pick rule (`codenames-duet-pick.ts`) replaces the
+   * confidence floor before sudden death. Bench arms only, fitted by
+   * `scripts/codenames-duet-calibrate.ts`.
+   */
+  duetPick?: DuetPickModel;
+  /**
    * Reads the word dossiers too (CODENAMES_DOSSIERS) — a tier's own AI
    * operative, sharing its spymaster's knowledge. Never the "people" judges.
    */
   notes?: boolean;
+}
+
+/**
+ * The operative a clue will be guessed by, as the spymaster pictures it: the
+ * tier's own (in Duet, `duetProfileOf`), or with the arm's stop rule when a
+ * bench arm set one (`ClueInput.duetTuning.operative`) — the play-outs must
+ * stop where the real guesser does.
+ */
+export function operativeProfile(input: ClueInput, tier: CodenamesAiModel): GuessProfile {
+  const arm = input.duetTuning?.operative;
+  if (arm) return withOperative(profileOf(tier), arm);
+  return input.mode === "duet" ? duetProfileOf(tier) : profileOf(tier);
+}
+
+/** How a tier's own AI operative guesses in Duet: `DUET_OPERATIVE` over `profileOf`. */
+export function duetProfileOf(tier: CodenamesAiModel): GuessProfile {
+  return withOperative(profileOf(tier), DUET_OPERATIVE[tier]);
+}
+
+/** A profile with a bench arm's operative stop rule applied (none: unchanged). */
+export function withOperative(
+  profile: GuessProfile,
+  op: OperativeTuning | undefined,
+): GuessProfile {
+  if (!op) return profile;
+  return {
+    ...profile,
+    ...(op.floor !== undefined ? { floor: op.floor } : {}),
+    ...(op.tempo ? { tempo: { ...op.tempo } } : {}),
+  };
 }
 
 /** How a tier's own AI operative guesses. */
@@ -1648,24 +1997,44 @@ async function runGuess(
     profile.desperate === "allin" &&
     input.mode === "classic" &&
     guessSituation(input).urgency === "desperate";
-  const raw = await spend.call({
-    feature: "codenames",
-    label: "codenames-guess",
-    modelOverride: profile.model,
-    system: guessSystem(input, false, race, allin),
-    user: guessUser(input, profile.notes === true, race || allin),
-    schemaName: "codenames_guess",
-    jsonSchema: GUESS_JSON_SCHEMA,
-    budgetMs,
-    reasoningEffort: guessEffort(),
-  });
-  const parsed = RawGuessSchema.parse(raw);
+  // The key stays out of the prompt unless an arm asks for it: listing it with
+  // its odds made the guesser find fewer agents (duet-key bench k2: race −2.7,
+  // t −4.1); the veto below uses it in code instead.
+  const asked =
+    profile.duetKey === "prompt" || profile.duetKey === "both"
+      ? input
+      : { ...input, ownKey: undefined };
+  const ask = () =>
+    spend
+      .call({
+        feature: "codenames",
+        label: "codenames-guess",
+        modelOverride: profile.model,
+        system: guessSystem(asked, false, race, allin, profile.duetPlaybook === true),
+        user: guessUser(asked, profile.notes === true, race || allin),
+        schemaName: "codenames_guess",
+        jsonSchema: GUESS_JSON_SCHEMA,
+        budgetMs,
+        reasoningEffort: guessEffort(),
+      })
+      .then((raw) => RawGuessSchema.parse(raw));
+  const votes = Math.max(1, profile.votes ?? 1);
+  const parsed =
+    votes === 1
+      ? await ask()
+      : consensus(
+          (await Promise.allSettled(Array.from({ length: votes }, ask)))
+            .filter((r) => r.status === "fulfilled")
+            .map((r) => (r as PromiseFulfilledResult<z.infer<typeof RawGuessSchema>>).value),
+          votes,
+        );
   const listed: { index: number; confidence: number; why: string; earlier: boolean }[] = [];
   const thisClue = foldWord(input.clue.word);
   // Scored: only the rules' limit (number + 1); whether the extra goes to a
   // leftover or one more for this clue is the race's call, from the probabilities.
+  // Duet's playbook: the game has no guess limit (RULES.md), only the floor stops.
   const allowed =
-    race || allin
+    race || allin || (input.mode === "duet" && profile.duetPlaybook)
       ? parsed.picks.slice(0, input.guessesLeft ?? undefined)
       : capPicks(parsed.picks, input);
   for (const pick of allowed) {
@@ -1675,18 +2044,84 @@ async function runGuess(
     const earlier = clueWordOf(pick.for) !== thisClue && clueWordOf(pick.for) !== "";
     listed.push({ index, confidence: pick.confidence, why: pick.why, earlier });
   }
+  if (input.ownKey && profile.duetKey !== "prompt") {
+    // The guesser's own assassin is the partner's one time in three (`key-odds.ts`).
+    const mine = new Map(input.ownKey.map((k) => [k.index, k.mine]));
+    const safe = listed.filter(
+      (l) => mine.get(l.index) !== "assassin" || l.confidence >= OWN_ASSASSIN_FLOOR,
+    );
+    if (safe.length > 0 && safe.length < listed.length) listed.splice(0, listed.length, ...safe);
+  }
   let take: number;
   if (allin) {
     take = Math.min(listed.length, input.agentsLeft);
   } else if (race) {
-    take = scoredTake(input, oddsOfListed(listed, input.clue.count));
+    const odds = oddsOfListed(listed, input.clue.count);
+    take = scoredTake(input, input.ownKey ? withKeyRisk(odds, listed, input.ownKey) : odds);
+  } else if (
+    input.mode === "duet" &&
+    profile.duetPick &&
+    input.ownKey &&
+    !input.suddenDeath &&
+    (input.turnsLeft ?? 0) > 0 &&
+    input.totalAgentsLeft !== undefined
+  ) {
+    take = fittedTake(input, listed, profile.duetPick);
   } else {
     const desperate = guessSituation(input).urgency === "desperate";
-    const floor = desperate ? DESPERATE_FLOOR : profile.floor;
-    take = listed.findIndex((l, i) => i > 0 && l.confidence < floor);
+    // Duet before the final turn: a doubtful extra pick risks the assassin for
+    // one agent the pair has turns left to find another way.
+    const duetFloor =
+      input.mode === "duet" && profile.duetFloor && (input.turnsLeft ?? 0) > 1
+        ? profile.duetFloor
+        : 0;
+    const floor = Math.max(desperate ? DESPERATE_FLOOR : profile.floor, duetFloor);
+    // Tempo (bench arms): in the endgame, picks the floor would stop are still
+    // touched, down to `tempo.floor`, while the agents left before pick i,
+    // spread over the tokens after this turn, run faster than `tempo.pace`.
+    // Early on the pace is high by arithmetic alone (15 over 8 = 1.9), not
+    // behind: f12's first game took a 0.55 assassin at 8 tokens.
+    const endgame = (input.turnsLeft ?? Infinity) - 1 <= (profile.tempo?.within ?? -1);
+    const tempo = input.mode === "duet" && !desperate && endgame ? profile.tempo : undefined;
+    const floorAt = (i: number) =>
+      tempo && behindAt(input, i, tempo.pace) ? Math.min(floor, tempo.floor) : floor;
+    take = listed.findIndex((l, i) => i > 0 && l.confidence < floorAt(i));
     if (take === -1) take = listed.length;
+    // Duet (bench arm `duetCommit`): within the clue's number a stop costs
+    // the turn just as a bystander does, so go on while the key keeps the
+    // assassin `duetCommit` times less likely than an agent.
+    const commit = input.mode === "duet" ? (profile.duetCommit ?? 0) : 0;
+    const key = commit > 0 ? input.ownKey : undefined;
+    if (key && typeof input.clue.count === "number") {
+      const odds = new Map(key.map((k) => [k.index, k]));
+      while (take < Math.min(listed.length, input.clue.count)) {
+        const l = listed[take];
+        const k = l && odds.get(l.index);
+        if (!l || !k) break;
+        const p = 1 - (1 - l.confidence) * (1 - k.agentChance);
+        if (l.confidence < 0.2 || p < commit * k.assassinChance) break;
+        take++;
+      }
+    }
   }
   const kept = listed.slice(0, take);
+  if (
+    input.mode === "duet" &&
+    input.turnsLeft === 1 &&
+    !input.suddenDeath &&
+    input.ownKey &&
+    profile.finalTurn !== "stop"
+  ) {
+    kept.push(...finalTurnExtras(input, listed, kept));
+  } else if (
+    input.mode === "duet" &&
+    (input.turnsLeft ?? 0) > 1 &&
+    !input.suddenDeath &&
+    input.ownKey &&
+    profile.duetExtras
+  ) {
+    kept.push(...turnExtras(input, listed, kept, profile.duetExtras));
+  }
   const picks = kept.map((l) => l.index);
   const notes: NonNullable<GuessOutput["notes"]> = kept.map((l) => ({
     card: l.index,
@@ -1696,13 +2131,313 @@ async function runGuess(
   return { picks, notes, reasoning: parsed.reasoning, listed };
 }
 
+// ---------------------------------------------------------------------------
+// Duet sudden death
+// ---------------------------------------------------------------------------
+
+const SUDDEN_DEATH_JSON_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    reasoning: {
+      type: "string",
+      description: "One or two sentences: which clues still owe words and what fits them.",
+    },
+    candidates: {
+      type: "array",
+      maxItems: 8,
+      description: "Face-down words that could be an owed word of one of your partner's clues.",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        properties: {
+          word: { type: "string" },
+          clue: { type: "string", description: "The partner's clue word it would complete." },
+          probability: {
+            type: "number",
+            minimum: 0,
+            maximum: 1,
+            description: "How likely this word is that clue's missing word.",
+          },
+          why: { type: "string", description: "A few words." },
+        },
+        required: ["word", "clue", "probability", "why"],
+      },
+    },
+  },
+  required: ["reasoning", "candidates"],
+};
+
+const RawSuddenDeathSchema = z.object({
+  reasoning: z.string(),
+  candidates: z.array(
+    z.object({ word: z.string(), clue: z.string(), probability: z.number(), why: z.string() }),
+  ),
+});
+
+function suddenDeathSystem(input: GuessInput): string {
+  return [
+    "You are playing Codenames: Duet, and the timer has run out: SUDDEN DEATH. There is no clue any more. You touch one word at a time; if it is not one of your partner's agents (a bystander or an assassin on their side of the key), the game is lost.",
+    `The words are ${LANGUAGE_NAME[input.language]}.`,
+    "Your best evidence is your partner's earlier clues that still OWE words: a clue for k words that found fewer than k on its turn still points at its missing words — and every missing word is certainly one of their agents. A missing word may have been found on a later turn (as an extra guess), so check what was touched since.",
+    "Rate the face-down words that could be the missing word of an owed clue: for each, the clue it would complete and the probability (0–1) that it is that clue's missing word — honest and calibrated, the probabilities for one clue's word adding up to at most its missing count. Prefer the reading your partner most plausibly meant when they gave the clue, with the board as it was then. Leave the list empty when nothing is owed or nothing fits.",
+  ].join("\n\n");
+}
+
+function suddenDeathUser(input: GuessInput): string {
+  const owed = unfinishedClues(input);
+  return [
+    `Your partner still has ${input.agentsLeft} agent${input.agentsLeft === 1 ? "" : "s"} hidden among the face-down words.`,
+    `FACE-DOWN WORDS: ${input.words.map((w) => w.word.toUpperCase()).join(", ")}`,
+    `PARTNER'S CLUES STILL OWING WORDS (by the count on their own turn): ${
+      owed.length === 0
+        ? "none"
+        : owed.map((c) => `${c.word.toUpperCase()} — ${c.missing} more`).join("; ")
+    }`,
+    `CLUES SO FAR:\n${duetGuessHistoryText(input.history)}`,
+  ].join("\n\n");
+}
+
+/**
+ * One sudden-death pick. Every face-down word's chance of being a partner's
+ * agent mixes two sources: the model's read of which words complete the
+ * partner's clues still owed words (those are agents for certain), and for
+ * the agents no clue accounts for, the exact odds from the guesser's own key
+ * side (`key-odds.ts`). The likeliest word is touched.
+ */
+async function suddenDeathGuess(
+  spend: Spend,
+  input: GuessInput,
+  profile: GuessProfile,
+): Promise<GuessOutput> {
+  const ownKey = input.ownKey ?? [];
+  const owed = unfinishedClues(input);
+  const owedTotal = Math.min(
+    input.agentsLeft,
+    owed.reduce((n, c) => n + c.missing, 0),
+  );
+  let read: z.infer<typeof RawSuddenDeathSchema> = { reasoning: "", candidates: [] };
+  if (owedTotal > 0) {
+    const raw = await spend.call({
+      feature: "codenames",
+      label: "codenames-sudden-death",
+      modelOverride: profile.model,
+      system: suddenDeathSystem(input),
+      user: suddenDeathUser(input),
+      schemaName: "codenames_sudden_death",
+      jsonSchema: SUDDEN_DEATH_JSON_SCHEMA,
+      budgetMs: GUESS_BUDGET_MS,
+      reasoningEffort: guessEffort(),
+    });
+    read = RawSuddenDeathSchema.parse(raw);
+  }
+  // Per owed clue, its candidates' probabilities scaled to at most its missing count.
+  const missingOf = new Map(owed.map((c) => [foldWord(c.word), c.missing]));
+  const byClue = new Map<string, { index: number; p: number; why: string }[]>();
+  for (const c of read.candidates) {
+    const index = indexOfWord(input.words, c.word);
+    const clue = foldWord(c.clue);
+    if (index === null || !missingOf.has(clue)) continue;
+    const list = byClue.get(clue) ?? [];
+    if (!list.some((x) => x.index === index))
+      list.push({ index, p: Math.min(0.95, Math.max(0, c.probability)), why: c.why });
+    byClue.set(clue, list);
+  }
+  const fromClues = new Map<number, { p: number; why: string }>();
+  for (const [clue, list] of byClue) {
+    const total = list.reduce((n, x) => n + x.p, 0);
+    const cap = missingOf.get(clue) ?? 1;
+    const scale = total > cap ? cap / total : 1;
+    for (const x of list) {
+      const prev = fromClues.get(x.index);
+      const p = x.p * scale;
+      fromClues.set(x.index, {
+        p: prev ? 1 - (1 - prev.p) * (1 - p) : p,
+        why: prev?.why ?? x.why,
+      });
+    }
+  }
+  // The agents no owed clue explains are spread by the key odds.
+  const unexplained = input.agentsLeft > 0 ? (input.agentsLeft - owedTotal) / input.agentsLeft : 0;
+  const keyOf = new Map(ownKey.map((k) => [k.index, k]));
+  const scored = input.words.map((w) => {
+    const key = keyOf.get(w.index);
+    const prior = (key?.agentChance ?? 0) * unexplained;
+    const clue = fromClues.get(w.index);
+    const p = 1 - (1 - (clue?.p ?? 0)) * (1 - prior);
+    return { index: w.index, p, assassin: key?.assassinChance ?? 0, clue };
+  });
+  scored.sort((a, b) => b.p - a.p || a.assassin - b.assassin);
+  const best = scored[0];
+  if (!best) return { ...fallbackGuess(input), ...spend.fields };
+  return {
+    picks: [best.index],
+    notes: [
+      {
+        card: best.index,
+        confidence: Math.round(best.p * 100) / 100,
+        why: best.clue?.why ?? "the likeliest word by the key alone",
+      },
+    ],
+    reasoning: read.reasoning || "Sudden death: no clue owes a word, so the key's odds decide.",
+    ...spend.fields,
+  };
+}
+
+/**
+ * Duet's final turn: words to touch after the sure picks, likeliest first, up
+ * to the partner's agents still hidden. A word's chance of being their agent
+ * mixes the guesser's own read (its listed confidence) with the key odds; a
+ * word that is likelier their assassin than their agent is never touched.
+ */
+function finalTurnExtras<T extends { index: number; confidence: number; why: string }>(
+  input: GuessInput,
+  listed: readonly T[],
+  kept: readonly T[],
+): T[] {
+  const room = input.agentsLeft - kept.length;
+  if (room <= 0) return [];
+  const taken = new Set(kept.map((k) => k.index));
+  const read = new Map(listed.map((l) => [l.index, l]));
+  const ranked = (input.ownKey ?? [])
+    .filter((k) => !taken.has(k.index))
+    .map((k) => {
+      const own = read.get(k.index);
+      const p = 1 - (1 - (own?.confidence ?? 0)) * (1 - k.agentChance);
+      return { k, own, p };
+    })
+    .filter((x) => x.p > x.k.assassinChance)
+    .sort((a, b) => b.p - a.p || a.k.assassinChance - b.k.assassinChance)
+    .slice(0, room);
+  return ranked.map(
+    (x) =>
+      ({
+        ...(x.own ?? {}),
+        index: x.k.index,
+        confidence: Math.round(x.p * 100) / 100,
+        why:
+          x.own?.why ??
+          "final turn: a bystander costs nothing now, so the likeliest word by the key",
+      }) as T,
+  );
+}
+
+/**
+ * Duet, bench arm `fit` (`GuessProfile.duetPick`): the first listed word is
+ * always touched; each later one while the fitted model says its agent gain
+ * outweighs its assassin loss (`worthTouching`). Every earlier pick is
+ * assumed an agent — had it missed, the turn would be over already.
+ */
+function fittedTake(
+  input: GuessInput,
+  listed: readonly { index: number; confidence: number }[],
+  model: DuetPickModel,
+): number {
+  const odds = new Map((input.ownKey ?? []).map((k) => [k.index, k]));
+  const count = typeof input.clue.count === "number" ? input.clue.count : 0;
+  const total = input.totalAgentsLeft ?? input.agentsLeft;
+  const tokensAfter = (input.turnsLeft ?? 1) - 1;
+  let take = Math.min(1, listed.length);
+  while (take < Math.min(listed.length, input.agentsLeft)) {
+    const l = listed[take];
+    const k = l && odds.get(l.index);
+    if (!l || !k) break;
+    const verdict = worthTouching(
+      model,
+      {
+        confidence: l.confidence,
+        rank: take,
+        clueCount: count,
+        foundThisTurn: take,
+        agentChance: k.agentChance,
+        assassinChance: k.assassinChance,
+        mine: k.mine,
+      },
+      total - take,
+      tokensAfter,
+    );
+    if (!verdict.go) break;
+    take++;
+  }
+  return take;
+}
+
+/** Before the final turn: listed words (clue-backed) whose agent chance beats `ratio` × the assassin's. */
+function turnExtras<T extends { index: number; confidence: number; why: string }>(
+  input: GuessInput,
+  listed: readonly T[],
+  kept: readonly T[],
+  ratio: number,
+): T[] {
+  const room = input.agentsLeft - kept.length;
+  if (room <= 0) return [];
+  const taken = new Set(kept.map((k) => k.index));
+  const key = new Map((input.ownKey ?? []).map((k) => [k.index, k]));
+  const out: T[] = [];
+  for (const l of listed) {
+    if (out.length >= room) break;
+    if (taken.has(l.index)) continue;
+    const k = key.get(l.index);
+    if (!k) continue;
+    const p = 1 - (1 - l.confidence) * (1 - k.agentChance);
+    if (l.confidence >= 0.3 && p >= ratio * k.assassinChance) out.push(l);
+    else break;
+  }
+  return out;
+}
+
+/**
+ * Several independent reads of one clue merged into one: a word's confidence
+ * is its mean over the reads (a read that left it out counts 0), the list
+ * ordered by that mean. A word only one read was sure of loses its place.
+ */
+function consensus(
+  reads: z.infer<typeof RawGuessSchema>[],
+  votes: number,
+): z.infer<typeof RawGuessSchema> {
+  if (reads.length === 0) throw new Error("no guess read succeeded");
+  const words = new Map<string, { pick: RawPick; sum: number; first: number }>();
+  reads.forEach((read) => {
+    read.picks.forEach((pick, i) => {
+      const key = foldWord(pick.word);
+      const seen = words.get(key);
+      if (seen) {
+        seen.sum += pick.confidence;
+        seen.first = Math.min(seen.first, i);
+      } else words.set(key, { pick, sum: pick.confidence, first: i });
+    });
+  });
+  const n = Math.max(votes, reads.length);
+  const picks = [...words.values()]
+    .map((w) => ({ ...w.pick, confidence: w.sum / n, first: w.first }))
+    .sort((a, b) => b.confidence - a.confidence || a.first - b.first)
+    .map(({ first: _first, ...pick }) => pick);
+  return { reasoning: reads[0]?.reasoning ?? "", picks };
+}
+
 /** An operative's turn as `profile` plays it — the stand-in's picks if the model fails. */
-export async function guessWith(input: GuessInput, profile: GuessProfile): Promise<GuessOutput> {
+/** A guess as the bench sees it: `listed` is the whole read before the stop (absent in sudden death and on a fallback). */
+export type ListedGuess = GuessOutput & {
+  listed?: { index: number; confidence: number; earlier: boolean }[];
+};
+
+export async function guessWith(input: GuessInput, profile: GuessProfile): Promise<ListedGuess> {
   const spend = new Spend();
+  if (input.suddenDeath && input.ownKey && profile.suddenDeath !== "plain") {
+    try {
+      return await suddenDeathGuess(spend, input, profile);
+    } catch (err) {
+      console.error(`[codenames] sudden-death guess failed; guessing plainly: ${causeChain(err)}`);
+    }
+  }
   try {
-    const { listed: _listed, ...out } = await runGuess(spend, input, profile);
+    const { listed, ...out } = await runGuess(spend, input, profile);
     if (out.picks.length === 0) return { ...fallbackGuess(input), ...spend.fields };
-    return { ...out, ...spend.fields };
+    return {
+      ...out,
+      ...spend.fields,
+      listed: listed.map((l) => ({ index: l.index, confidence: l.confidence, earlier: l.earlier })),
+    };
   } catch (err) {
     console.error(`[codenames] guess failed; using fallback: ${causeChain(err)}`);
     return { ...fallbackGuess(input), ...spend.fields };
@@ -1717,7 +2452,12 @@ export async function guessListed(input: GuessInput, profile: GuessProfile) {
 }
 
 async function guess(input: GuessInput): Promise<GuessOutput> {
-  return guessWith(input, profileOf(codenamesModelOf(input.model)));
+  const tier = codenamesModelOf(input.model);
+  const { listed: _listed, ...out } = await guessWith(
+    input,
+    input.mode === "duet" ? duetProfileOf(tier) : profileOf(tier),
+  );
+  return out;
 }
 
 // ---------------------------------------------------------------------------

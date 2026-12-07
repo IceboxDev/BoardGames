@@ -1,6 +1,15 @@
 import type { ClueInput, GuessInput } from "@boardgames/core/games/codenames/ai/agent";
 import { describe, expect, it } from "vitest";
-import { capPicks, clueWordOf, ideaSizes, toCandidate } from "./codenames-agent";
+import {
+  behindAt,
+  capPicks,
+  clueWordOf,
+  duetProfileOf,
+  ideaSizes,
+  operativeProfile,
+  profileOf,
+  toCandidate,
+} from "./codenames-agent";
 
 // The SOFTWARE 4 turn from a real game: CAP was still owed from PROOFREADING.
 const input: ClueInput = {
@@ -191,5 +200,47 @@ describe("codenames agent — a leftover named with its number", () => {
         capPicks([pick("gold", "METAL"), pick("wire", label)], guess).map((p) => p.word),
       ).toEqual(["gold", "wire"]);
     }
+  });
+});
+
+describe("codenames agent — a bench arm's operative stop rule", () => {
+  it("is behind when the agents left per token after this turn run faster than the pace", () => {
+    // 6 left, 4 tokens (this turn's included): 6 / 3 = 2 — not above 2.
+    expect(behindAt({ totalAgentsLeft: 6, turnsLeft: 4 }, 0, 2)).toBe(false);
+    // 7 left: 7 / 3 > 2.
+    expect(behindAt({ totalAgentsLeft: 7, turnsLeft: 4 }, 0, 2)).toBe(true);
+    // The picks before pick i count as found: at i = 1, 6 / 3 = 2 again.
+    expect(behindAt({ totalAgentsLeft: 7, turnsLeft: 4 }, 1, 2)).toBe(false);
+    // The last token: whatever is left must go now (divide by 1, not 0).
+    expect(behindAt({ totalAgentsLeft: 3, turnsLeft: 1 }, 0, 2)).toBe(true);
+    // No timer known: never behind.
+    expect(behindAt({}, 0, 2)).toBe(false);
+  });
+
+  it("plays the Mastermind's Duet guesses at 0.6 with the endgame tempo, classic at 0.35", () => {
+    const tier = "codenames-expert" as const;
+    expect(duetProfileOf(tier)).toMatchObject({
+      floor: 0.6,
+      tempo: { pace: 1.2, floor: 0.35, within: 5 },
+    });
+    expect(profileOf(tier).floor).toBe(0.35);
+    expect(profileOf(tier).tempo).toBeUndefined();
+    // The spymaster pictures the guesser the game will really use.
+    expect(operativeProfile({ ...input, mode: "duet" }, tier)).toEqual(duetProfileOf(tier));
+    // Tiers with no Duet rule of their own keep their classic floor.
+    expect(duetProfileOf("codenames-hard")).toEqual(profileOf("codenames-hard"));
+  });
+
+  it("gives the spymaster's play-outs the arm's floor and tempo, and the tier's without one", () => {
+    const tier = "codenames-expert" as const;
+    expect(operativeProfile(input, tier)).toEqual(profileOf(tier));
+    const tuned = {
+      ...input,
+      duetTuning: { operative: { floor: 0.6, tempo: { pace: 2, floor: 0.35, within: 5 } } },
+    };
+    expect(operativeProfile(tuned, tier)).toMatchObject({
+      floor: 0.6,
+      tempo: { pace: 2, floor: 0.35, within: 5 },
+    });
   });
 });

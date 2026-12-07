@@ -59,11 +59,67 @@ export interface ClueInput {
   /** Duet only: turns left on the timer (0 = sudden death). */
   turnsLeft?: number;
   /**
+   * Duet only: distinct agents still hidden across both sides. With it the
+   * giver reads the timer as a shared one (`duetPace`); without it, as before
+   * 2026-12-03 (its own agents against every turn left).
+   */
+  totalAgentsLeft?: number;
+  /**
    * Who will guess this clue: each guessing seat's AI tier, or null for a
    * person. The Mastermind test-reads its ideas the way they will be read.
    * Absent = unknown (read as for a person).
    */
   operatives?: (CodenamesAiModel | null)[];
+  /**
+   * Duet bench arms only — never set by the machines. Each arm's spymaster
+   * tuning travels with its own input, so arms run in one process can't
+   * leak settings into each other (module globals did, 2026-12-04).
+   */
+  duetTuning?: DuetClueTuning;
+}
+
+/** How a Duet spymaster reads the race (`clueUrgency`, `clueSituation`, `readScore`). Bench arms only. */
+export interface DuetClueTuning {
+  /** A pace above this counts as behind the timer (default `DUET_PACE.behind`, 1.4 — "bold"). */
+  behind?: number;
+  /** Told to plan its whole side into about as many groups as it has clues left. */
+  plan?: boolean;
+  /**
+   * The endgame hunt: with 2–5 of its agents left, every pair / triple / the
+   * whole rest of them is handed to reader models for a clue linking exactly
+   * those, and the answers join the ideas the guesser test-reads (Analyst).
+   */
+  hunt?: boolean;
+  /** Test reads priced the Duet way: a bystander after a find is free, an unread target costs 0.05. */
+  read?: boolean;
+  /**
+   * Each idea is played out on the real guesser pipeline and scored by the
+   * win table at the turn's end (`codenames-duet-pick.ts` `winChance`):
+   * `win` keyed `${agents}:${tokens}`, `winModel` the smooth fallback.
+   */
+  value?: {
+    win: Readonly<Record<string, number>>;
+    winModel?: readonly number[];
+    /** Rule out an idea any of whose play-outs touched the assassin; replay the top 3. */
+    safe?: boolean;
+  };
+  /**
+   * The arm's own operative stop rule (`GuessProfile.floor` / `.tempo`), so the
+   * spymaster's play-outs read each clue as the real guesser will.
+   */
+  operative?: OperativeTuning;
+}
+
+/**
+ * How an AI operative stops (Duet: `DUET_OPERATIVE`, or a bench arm's): `floor` replaces the tier's
+ * confidence floor; with `tempo`, in the endgame (at most `tempo.within`
+ * tokens after this turn) while the pair is behind — more than `tempo.pace`
+ * agents still to find per token after this turn — picks down to
+ * `tempo.floor` are touched as well.
+ */
+export interface OperativeTuning {
+  floor?: number;
+  tempo?: { pace: number; floor: number; within: number };
 }
 
 /** What one agent answer cost (summed over its model calls), and the ledger ids. */
@@ -106,6 +162,24 @@ export interface GuessInput {
   turnsLeft?: number;
   /** Duet only: distinct agents still hidden across both sides (the pair needs all 15). */
   totalAgentsLeft?: number;
+  /** Duet only: the timer ran out — one word at a time, no clue, any miss loses. */
+  suddenDeath?: boolean;
+  /**
+   * Duet only: the guesser's own side of the key for each face-down word (a
+   * player sees their own side), with what it says about the partner's side —
+   * the chance the word is their agent or their assassin (`key-odds.ts`).
+   */
+  ownKey?: {
+    index: number;
+    mine: "agent" | "bystander" | "assassin";
+    agentChance: number;
+    assassinChance: number;
+  }[];
+  /**
+   * The turns so far. In Duet, from the side the guess is judged against:
+   * "us" = the partner's clues (this guesser answered them), "them" = the
+   * guesser's own clues.
+   */
   history: PublicTurn[];
 }
 

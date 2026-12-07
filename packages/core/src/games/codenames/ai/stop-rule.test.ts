@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { MEASURED_ODDS, observedRate, oddsOf, picksToTake, raceTable } from "./stop-rule";
+import {
+  duetPicksToTake,
+  duetTable,
+  MEASURED_ODDS,
+  observedRate,
+  oddsOf,
+  picksToTake,
+  raceTable,
+  withKeyRisk,
+} from "./stop-rule";
 
 const even = raceTable({ us: 1.8, them: 1.8 });
 /** Words stated at these probabilities, read through the measured odds. */
@@ -64,5 +73,34 @@ describe("where the turn stops", () => {
     expect(oddsOf(0.3, true).opponent).toBeGreaterThan(oddsOf(0.4, true).opponent);
     expect(oddsOf(0.3, true).own).toBeLessThan(oddsOf(0.3).own);
     expect(oddsOf(0)).toEqual(MEASURED_ODDS.within[0]?.odds);
+  });
+});
+
+describe("Duet: the guesser's own key in the stop", () => {
+  const ODDS = { own: 0.5, bystander: 0.48, opponent: 0, assassin: 0.02 };
+  const key = (index: number, assassinChance: number, agentChance = 1 / 3) => ({
+    index,
+    agentChance,
+    assassinChance,
+  });
+
+  it("gives a word that is the guesser's own assassin a third of its miss as the assassin", () => {
+    const [own, bystander] = withKeyRisk(
+      [ODDS, ODDS],
+      [{ index: 4 }, { index: 7 }],
+      [key(4, 1 / 3), key(7, 1 / 13, 5 / 13)],
+    );
+    expect(own?.own).toBeCloseTo(0.5);
+    expect(own?.assassin).toBeCloseTo(0.5 * (1 / 3 / (2 / 3)));
+    expect(bystander?.assassin).toBeCloseTo(0.5 * (1 / 13 / (8 / 13)));
+  });
+
+  it("stops short of a risky second word it would take on a classic board", () => {
+    const state = { sideLeft: 5, totalLeft: 10, tokens: 6 };
+    const table = duetTable(2);
+    const plain = [ODDS, { ...ODDS, own: 0.45, bystander: 0.53 }];
+    expect(duetPicksToTake(plain, state, table)).toBe(2);
+    const risky = withKeyRisk(plain, [{ index: 1 }, { index: 2 }], [key(1, 1 / 9), key(2, 1 / 3)]);
+    expect(duetPicksToTake(risky, state, table)).toBe(1);
   });
 });

@@ -10,7 +10,9 @@
  *     left − owed)" — owed counted from the public record, so both sides do
  *     the same sum — and that covers everything (`closesTheBoard`). It needs
  *     words owed: with none, the clue just carries its number
- *   - when the other side is about to win, a safe clue loses: go for it all
+ *   - when the other side is about to win, a safe clue loses: go for it all —
+ *     and "about to win" counts their words still owed from earlier clues
+ *     as already clued (`effectiveOpponentNeed`)
  *   - what the other side's clue didn't find is probably theirs
  */
 import { type ClueCount, formatClueCount } from "../clue-rules";
@@ -89,6 +91,72 @@ export function closesTheBoard(input: ClueInput, targets: readonly number[]): bo
 
 export type Urgency = "desperate" | "behind" | "even" | "ahead";
 
+/**
+ * The other team's words still owed by the public record, oldest clue first:
+ * each of their clues adds its number minus the agents they found on its turn,
+ * and a turn that found MORE than its number (the +1 spent on an old word),
+ * or a 0 / ∞ clue, pays the debt down by what it found. At most the agents
+ * they have left. The same public count as `publicOwed`, read for them.
+ */
+export function opponentOwed(input: {
+  history: readonly PublicTurn[];
+  opponentAgentsLeft?: number;
+}): number {
+  let owed = 0;
+  for (const turn of input.history) {
+    if (turn.by !== "them" || !turn.clue) continue;
+    const found = turn.guesses.filter((g) => g.result === "opponent").length;
+    const count = turn.clue.count;
+    const number = typeof count === "number" ? count : 0;
+    owed = Math.max(0, owed + number - found);
+  }
+  return Math.min(owed, input.opponentAgentsLeft ?? owed);
+}
+
+/**
+ * How far the other team really is from winning: the agents they still have
+ * to CLUE. Words their earlier clues still owe are already clued — the table
+ * knows them, and the rules' unlimited clue (our ∞ agreement) lets them
+ * collect every one next turn — so 3 left with a 3 still owed is a team one
+ * turn from winning, not three agents away (game 83: the AI read 2 v 3 as
+ * even, gave a 1, and lost to the people cashing their SCI-FI 3). At least 1
+ * while they have anything left: they still need a turn.
+ */
+export function effectiveOpponentNeed(input: {
+  history: readonly PublicTurn[];
+  opponentAgentsLeft?: number;
+}): number | undefined {
+  const left = input.opponentAgentsLeft;
+  if (left === undefined || left <= 0) return left;
+  return Math.max(1, left - opponentOwed(input));
+}
+
+/** The race for the side about to play, classic: our need against theirs as it really is. */
+export function raceUrgency(input: {
+  agentsLeft: number;
+  history: readonly PublicTurn[];
+  opponentAgentsLeft?: number;
+}): Urgency {
+  return urgencyOf(input.agentsLeft, effectiveOpponentNeed(input));
+}
+
+/** The other team's owed words, as a SITUATION line (null when they owe none). */
+function opponentOwedLine(input: {
+  history: readonly PublicTurn[];
+  opponentAgentsLeft?: number;
+}): string | null {
+  const left = input.opponentAgentsLeft;
+  const owed = opponentOwed(input);
+  if (left === undefined || owed === 0) return null;
+  const toClue = left - owed;
+  const words = `${owed} word${owed === 1 ? "" : "s"}`;
+  return `But the other team's earlier clues still owe ${words} by the public record (each clue's number minus what it found): ${
+    toClue === 0
+      ? "every agent they have left is already clued — treat them as able to win on their next turn."
+      : `those agents are already clued, so they have only ${toClue} more to clue — treat them as ${toClue === 1 ? "able to win on their next turn" : `${toClue} agents from winning`}.`
+  }`;
+}
+
 /** How the race stands for the side about to play (classic). */
 export function urgencyOf(need: number, opponentNeed: number | undefined): Urgency {
   if (opponentNeed === undefined) return "even";
@@ -105,10 +173,12 @@ export function clueSituation(input: ClueInput): string[] {
     lines.push(
       `Score: your team needs ${input.agentsLeft} more agent${input.agentsLeft === 1 ? "" : "s"}; the other team needs ${input.opponentAgentsLeft ?? "?"}.`,
     );
-    const urgency = urgencyOf(input.agentsLeft, input.opponentAgentsLeft);
+    const owedLine = opponentOwedLine(input);
+    if (owedLine) lines.push(owedLine);
+    const urgency = raceUrgency(input);
     if (urgency === "desperate") {
       lines.push(
-        `URGENT: the other team needs only 1 agent and will very likely win on its next turn. A cautious clue loses the game. Aim at ALL ${input.agentsLeft} of your remaining agents if any link can carry them (give that number, or ∞), accepting more risk — only the assassin is still worth avoiding at all costs.`,
+        `URGENT: the other team will very likely win on its next turn. A cautious clue loses the game. Aim at ALL ${input.agentsLeft} of your remaining agents if any link can carry them (give that number, or ∞), accepting more risk — only the assassin is still worth avoiding at all costs.`,
       );
     } else if (urgency === "behind") {
       lines.push(
@@ -117,6 +187,24 @@ export function clueSituation(input: ClueInput): string[] {
     } else if (urgency === "ahead") {
       lines.push(
         "You are well ahead: play safe. Small, precise clues win from here; never risk the assassin.",
+      );
+    }
+  } else if (duetPace(input)) {
+    const paced = duetPace(input) ?? { ownClues: 1, pace: input.agentsLeft };
+    lines.push(
+      `Agents still hidden on your side of the key: ${input.agentsLeft} (on both sides together: ${input.totalAgentsLeft}). Turns left on the timer: ${input.turnsLeft} — shared with your partner, who gives every other clue, so you give about ${paced.ownClues} more. To finish in time your clues need about ${paced.pace.toFixed(1)} agents each.`,
+    );
+    const urgency = clueUrgency(input);
+    if (urgency === "desperate" || urgency === "behind") {
+      lines.push(
+        "You are behind the timer: be bold — link as many of your agents as one precise word truly carries. A clue for one word loses the race unless nothing else is safe.",
+      );
+    } else if (urgency === "ahead") {
+      lines.push("You have time: a precise clue beats a risky big one.");
+    }
+    if (input.duetTuning?.plan && input.agentsLeft > 1) {
+      lines.push(
+        `Plan your whole side before you choose: split your ${input.agentsLeft} hidden agents into about ${paced.ownClues} groups (more words per group if fewer clues remain), so no word is left alone at the end — each lone word costs a whole turn of the shared timer. Give one group of that plan now, taking the hardest word into a group early while it still has partners; a group whose words your partner may also find is fine.`,
       );
     }
   } else {
@@ -138,7 +226,9 @@ export function clueSituation(input: ClueInput): string[] {
     );
     if (total === 1 && total < input.agentsLeft) {
       lines.push(
-        "Exactly one leftover: don't spend this clue on it. Clue other words — your operatives get number + 1 guesses, and the extra one is for that leftover.",
+        duetPace(input)
+          ? "Exactly one leftover: don't spend this clue on it. Clue other words — Duet has no guess limit, so your partner can take the leftover on any later turn."
+          : "Exactly one leftover: don't spend this clue on it. Clue other words — your operatives get number + 1 guesses, and the extra one is for that leftover.",
       );
     }
   }
@@ -196,13 +286,14 @@ export interface GuessSituation {
  */
 export function guessSituation(input: GuessInput, stopByScore = false): GuessSituation {
   const lines: string[] = [];
-  const urgency =
-    input.mode === "classic" ? urgencyOf(input.agentsLeft, input.opponentAgentsLeft) : "even";
+  const urgency = input.mode === "classic" ? raceUrgency(input) : "even";
 
   if (input.mode === "classic") {
     lines.push(
       `Score: your team needs ${input.agentsLeft} more agent${input.agentsLeft === 1 ? "" : "s"}; the other team needs ${input.opponentAgentsLeft ?? "?"}.`,
     );
+    const owedLine = opponentOwedLine(input);
+    if (owedLine) lines.push(owedLine);
   } else if (input.turnsLeft !== undefined) {
     lines.push(
       `Agents still hidden on your partner's key: ${input.agentsLeft}. Turns left: ${input.turnsLeft}.`,
@@ -212,7 +303,7 @@ export function guessSituation(input: GuessInput, stopByScore = false): GuessSit
     // No advice on boldness: the score decides from the probabilities.
   } else if (urgency === "desperate") {
     lines.push(
-      "URGENT: the other team needs just 1 agent and will very likely win on its next turn. Stopping early loses: use every guess you are allowed, including the +1, on your best remaining candidates.",
+      "URGENT: the other team will very likely win on its next turn. Stopping early loses: use every guess you are allowed, including the +1, on your best remaining candidates.",
     );
   } else if (urgency === "ahead") {
     lines.push("You are ahead: touch only what you are confident in, and stop when unsure.");
@@ -282,10 +373,43 @@ const RISK: Record<Urgency, { unread: number; miss: number }> = {
  * The spymaster's race, Duet included: classic reads the score; Duet reads
  * the timer (agents still hidden on this side against the turns left).
  */
+/**
+ * Duet's timer is shared: the two players give clues in turn, so of `turns`
+ * left this side gives about half (the first of them now), and every agent
+ * still hidden on either side needs one of the same tokens. The pace is the
+ * agents a clue of ours must find on average to finish in time — the harder
+ * of the two counts.
+ */
+export function duetPace(input: ClueInput): { ownClues: number; pace: number } | null {
+  const turns = input.turnsLeft;
+  if (input.mode !== "duet" || turns === undefined || input.totalAgentsLeft === undefined)
+    return null;
+  if (turns <= 0) return null;
+  const ownClues = Math.ceil(turns / 2);
+  return {
+    ownClues,
+    pace: Math.max(input.agentsLeft / ownClues, input.totalAgentsLeft / turns),
+  };
+}
+
+/**
+ * A pace above this is behind (a careful 1–2 a clue won't finish); at or below
+ * the lower, there's time. `behind` was 2 until 2026-12-07: every Fable run
+ * since f1 (Analyst 92.5 %, Mastermind 80/80 in f12b) played the "bold" 1.4.
+ */
+export const DUET_PACE: Readonly<{ behind: number; ahead: number }> = { behind: 1.4, ahead: 1.2 };
+
 export function clueUrgency(input: ClueInput): Urgency {
-  if (input.mode === "classic") return urgencyOf(input.agentsLeft, input.opponentAgentsLeft);
+  if (input.mode === "classic") return raceUrgency(input);
   const turns = input.turnsLeft;
   if (turns === undefined) return "even";
+  const paced = duetPace(input);
+  if (paced) {
+    if (turns <= 1) return "desperate";
+    if (paced.pace > (input.duetTuning?.behind ?? DUET_PACE.behind)) return "behind";
+    if (paced.pace <= DUET_PACE.ahead) return "ahead";
+    return "even";
+  }
   if (turns <= 1) return "desperate";
   if (input.agentsLeft > turns * 2) return "behind";
   if (input.agentsLeft <= turns) return "ahead";
@@ -318,8 +442,11 @@ export function readScore(
   count: ClueCount,
   targets: readonly number[],
   urgency: Urgency = "even",
+  duetRead = false,
 ): number {
-  const risk = RISK[urgency];
+  // Duet's own pricing (bench tuning `read`): a bystander after a find only
+  // ends a turn that ends anyway, and an unread target stays owed for a later +1.
+  const risk = duetRead ? { unread: 0.05, miss: 0 } : RISK[urgency];
   const reach = typeof count === "number" && count > 0 ? count : ranking.length;
   const found = new Set<number>();
   let score = 0;
@@ -332,7 +459,9 @@ export function readScore(
       continue;
     }
     if (kind === "assassin") return score - 6;
-    score -= (kind === "opponent" ? 1 : score === 0 ? 0.4 : 0.1) * risk.miss;
+    score -=
+      (kind === "opponent" ? 1 : score === 0 ? 0.4 : 0.1) *
+      (score === 0 ? Math.max(risk.miss, 0.6) : risk.miss);
     break;
   }
   return score - targets.filter((t) => !found.has(t)).length * risk.unread;

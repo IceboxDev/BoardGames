@@ -1,14 +1,18 @@
 import { describe, expect, it } from "vitest";
-import type { ClueInput, GuessInput } from "./agent";
+import type { ClueInput, GuessInput, PublicTurn } from "./agent";
 import {
   closesTheBoard,
   clueSituation,
   clueUrgency,
+  duetPace,
+  effectiveOpponentNeed,
   guessSituation,
+  opponentOwed,
   pendingTargets,
   readScore,
   urgencyOf,
 } from "./situation";
+import { stopStateOf } from "./stop-rule";
 
 function clueInput(over: Partial<ClueInput> = {}): ClueInput {
   return {
@@ -66,6 +70,123 @@ describe("codenames AI situation", () => {
     expect(urgencyOf(4, 1)).toBe("desperate");
     expect(clueSituation(clueInput({ opponentAgentsLeft: 1 })).join("\n")).toMatch(/URGENT/);
     expect(guessSituation(guessInput({ opponentAgentsLeft: 1 })).urgency).toBe("desperate");
+  });
+
+  describe("the other team's owed words (game 83)", () => {
+    // Game 83's endgame: the AI needs 2 (FLUT, RENNEN); the people need 3 and
+    // their SCI-FI 3 just missed on its first touch — all three still owed.
+    const game83: PublicTurn[] = [
+      {
+        by: "us",
+        clue: { word: "Nacht", count: 3 },
+        guesses: [
+          { word: "Tau", result: "own" },
+          { word: "Museum", result: "own" },
+          { word: "Bar", result: "own" },
+        ],
+      },
+      {
+        by: "them",
+        clue: { word: "tier", count: 3 },
+        guesses: [
+          { word: "Esel", result: "opponent" },
+          { word: "Bulle", result: "opponent" },
+          { word: "Schnecke", result: "opponent" },
+        ],
+      },
+      {
+        by: "us",
+        clue: { word: "Kalorien", count: 2 },
+        guesses: [
+          { word: "Speck", result: "own" },
+          { word: "Muffin", result: "own" },
+        ],
+      },
+      {
+        by: "them",
+        clue: { word: "nazis", count: 2 },
+        guesses: [
+          { word: "Japan", result: "opponent" },
+          { word: "Schädel", result: "opponent" },
+        ],
+      },
+      {
+        by: "us",
+        clue: { word: "teuer", count: 2 },
+        guesses: [
+          { word: "Preis", result: "own" },
+          { word: "Villa", result: "own" },
+        ],
+      },
+      {
+        by: "them",
+        clue: { word: "sci-fi", count: 3 },
+        guesses: [{ word: "Zauberer", result: "bystander" }],
+      },
+    ];
+    const before = (over: Partial<ClueInput> = {}) =>
+      clueInput({ history: game83, agentsLeft: 2, opponentAgentsLeft: 3, ...over });
+
+    it("counts a clue in hand for all their agents as one turn from winning", () => {
+      expect(opponentOwed(before())).toBe(3);
+      expect(effectiveOpponentNeed(before())).toBe(1);
+      expect(clueUrgency(before())).toBe("desperate");
+      const text = clueSituation(before()).join("\n");
+      expect(text).toMatch(/still owe 3 words/);
+      expect(text).toMatch(/URGENT/);
+    });
+
+    it("tells the operatives and moves their stop rule too", () => {
+      const g = guessInput({ history: game83, agentsLeft: 2, opponentAgentsLeft: 3 });
+      expect(guessSituation(g).urgency).toBe("desperate");
+      expect(stopStateOf(g)?.state.opponentNeed).toBe(1);
+    });
+
+    it("without the owed clue, 2 v 3 is an even race", () => {
+      const settled = game83.slice(0, 5);
+      expect(effectiveOpponentNeed(before({ history: settled }))).toBe(3);
+      expect(clueUrgency(before({ history: settled }))).toBe("even");
+      expect(clueSituation(before({ history: settled })).join("\n")).not.toMatch(/still owe/);
+    });
+
+    it("a +1 spent on an old word, or a 0 / ∞ clue, pays the debt down", () => {
+      const cashed: PublicTurn[] = [
+        ...game83,
+        {
+          by: "them",
+          clue: { word: "zeit", count: 1 },
+          guesses: [
+            { word: "Zukunft", result: "opponent" },
+            { word: "Riese", result: "opponent" },
+          ],
+        },
+      ];
+      expect(opponentOwed({ history: cashed, opponentAgentsLeft: 1 })).toBe(1);
+      expect(opponentOwed({ history: cashed, opponentAgentsLeft: 5 })).toBe(2);
+      const unlimited: PublicTurn[] = [
+        ...game83,
+        {
+          by: "them",
+          clue: { word: "mond", count: "unlimited" },
+          guesses: [{ word: "Riese", result: "opponent" }],
+        },
+      ];
+      expect(opponentOwed({ history: unlimited, opponentAgentsLeft: 5 })).toBe(2);
+    });
+
+    it("a partly owed clue: 4 left with 2 owed is two from winning", () => {
+      const partly: PublicTurn[] = [
+        {
+          by: "them",
+          clue: { word: "tier", count: 3 },
+          guesses: [{ word: "Esel", result: "opponent" }],
+        },
+      ];
+      expect(effectiveOpponentNeed({ history: partly, opponentAgentsLeft: 4 })).toBe(2);
+      expect(clueUrgency(before({ history: partly, agentsLeft: 3, opponentAgentsLeft: 4 }))).toBe(
+        "behind",
+      );
+    });
   });
 
   it("reads the other team's unfinished clue as a warning", () => {
@@ -304,5 +425,31 @@ describe("the race shifts a clue's risks", () => {
     expect(duet(9, 4)).toBe("behind");
     expect(duet(3, 5)).toBe("ahead");
     expect(duet(6, 4)).toBe("even");
+  });
+
+  it("reads a Duet timer as shared once it knows both sides' agents", () => {
+    const duet = (agentsLeft: number, turnsLeft: number, totalAgentsLeft: number): ClueInput => ({
+      model: "codenames-expert",
+      mode: "duet",
+      language: "en",
+      cards: [],
+      history: [],
+      agentsLeft,
+      turnsLeft,
+      totalAgentsLeft,
+    });
+    // 6 of ours, 6 tokens: the old read says "ahead"; we give only 3 of those clues.
+    expect(clueUrgency({ ...duet(6, 6, 9), totalAgentsLeft: undefined })).toBe("ahead");
+    expect(duetPace(duet(6, 6, 9))).toEqual({ ownClues: 3, pace: 2 });
+    // Behind from a pace above 1.4 ("bold", the default since 2026-12-07).
+    expect(clueUrgency(duet(6, 6, 9))).toBe("behind");
+    expect(duetPace(duet(4, 6, 7))?.pace).toBeCloseTo(4 / 3);
+    expect(clueUrgency(duet(4, 6, 7))).toBe("even");
+    expect(clueUrgency(duet(7, 6, 10))).toBe("behind");
+    expect(clueUrgency(duet(2, 6, 4))).toBe("ahead");
+    expect(clueUrgency(duet(3, 1, 3))).toBe("desperate");
+    const lines = clueSituation(duet(7, 6, 10)).join(" ");
+    expect(lines).toContain("you give about 3 more");
+    expect(lines).toContain("be bold");
   });
 });

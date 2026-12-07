@@ -65,6 +65,12 @@ export function Avatar({
     ? "ring-2 ring-[var(--avatar-accent)]/60 ring-offset-2 ring-offset-surface-950"
     : "";
   const style = { "--avatar-accent": accentHex ?? DEFAULT_ACCENT } as CSSProperties;
+  // A monogram's tint is mixed into an opaque fill, so an avatar laid over
+  // another (a pair, a stack) never shows the one beneath through it.
+  const tinted = {
+    ...style,
+    backgroundColor: "color-mix(in srgb, var(--avatar-accent) 20%, var(--color-surface-900))",
+  } as CSSProperties;
 
   if (image) {
     return (
@@ -85,11 +91,11 @@ export function Avatar({
         role="img"
         aria-label={name || "Player"}
         data-fallback="silhouette"
-        style={style}
+        style={tinted}
         className={cn(
           sizeCls,
           ringCls,
-          "inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-[var(--avatar-accent)]/20 text-[var(--avatar-accent)]/80",
+          "inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full text-[var(--avatar-accent)]/80",
           className,
         )}
       >
@@ -102,11 +108,11 @@ export function Avatar({
     <span
       role="img"
       aria-label={name}
-      style={style}
+      style={tinted}
       className={cn(
         sizeCls,
         ringCls,
-        "inline-flex shrink-0 items-center justify-center rounded-full bg-[var(--avatar-accent)]/20 font-bold uppercase text-[var(--avatar-accent)]",
+        "inline-flex shrink-0 items-center justify-center rounded-full font-bold uppercase text-[var(--avatar-accent)]",
         className,
       )}
     >

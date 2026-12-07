@@ -170,7 +170,7 @@ function Desk({ campaign, mode }: { campaign: CampaignDetail; mode: DeskMode }) 
             ? `${tries} ${tries === 1 ? "game" : "games"} here`
             : cleared
               ? "Cleared"
-              : "New"
+              : `New · level ${missionDifficulty(city)}`
         }
         trailing={
           <span className="flex gap-1.5">
@@ -191,7 +191,7 @@ function Desk({ campaign, mode }: { campaign: CampaignDetail; mode: DeskMode }) 
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 pt-4 pb-28 lg:gap-5 lg:px-6 lg:pt-6 lg:pb-10">
         <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
           <div className="flex min-w-0 items-center gap-3">
-            <TeamAvatars campaign={campaign} />
+            <TeamAvatars campaign={campaign} size="sm" />
             <div className="min-w-0">
               <h1 className="truncate font-card text-2xl font-bold text-fg-strong">
                 {campaign.name}
@@ -208,7 +208,7 @@ function Desk({ campaign, mode }: { campaign: CampaignDetail; mode: DeskMode }) 
             <StatTile
               label="Won"
               value={`${progress.wins}`}
-              sub={`of ${progress.gamesPlayed}`}
+              sub={progress.gamesPlayed > 0 ? `of ${progress.gamesPlayed}` : undefined}
               size="md"
             />
           </div>
@@ -403,7 +403,8 @@ function Legend({ className, label }: { className: string; label: string }) {
 
 function Pill({ value, label, warn = false }: { value: number; label: string; warn?: boolean }) {
   return (
-    <span className="flex h-9 min-w-11 flex-col items-center justify-center rounded-ui-md bg-fill">
+    // One width for both, so the turns and mistakes boxes line up row under row.
+    <span className="flex h-9 w-16 flex-col items-center justify-center rounded-ui-md bg-fill">
       <b
         className={cn(
           "font-card text-base leading-none tabular-nums",

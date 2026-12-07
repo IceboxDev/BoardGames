@@ -45,7 +45,13 @@ function playedOnce() {
   return { s, giver, a, b };
 }
 
-const NO_CTX = { showKey: true, chosen: [], choosable: () => false, owed: new Set<number>() };
+const NO_CTX = {
+  showKey: true,
+  chosen: [],
+  choosable: () => false,
+  owed: new Set<number>(),
+  names: [null, null],
+};
 
 describe("duet table logic", () => {
   it("lists the viewer's own clues with what each still owes", () => {

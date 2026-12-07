@@ -30,6 +30,7 @@ import {
   type TableShape,
 } from "../codenames/machine";
 import { aiCostOf, personClueNote } from "../codenames/notes";
+import { duetKeyOdds } from "./key-odds";
 import { type DuetConfig, duetManifest, TOTAL_AGENTS } from "./manifest";
 import { buildDuetView } from "./player-view";
 import { applyReclaims, handOver, handOverProblem, markAway, markBack } from "./presence";
@@ -127,12 +128,13 @@ export function buildDuetClueInput(state: DuetState): ClueInput {
     history: giverHistory(state, side),
     agentsLeft: agentsLeftOn(state, side),
     turnsLeft: state.tokens,
+    totalAgentsLeft: TOTAL_AGENTS - agentsFound(state),
     // The partner guesses this clue.
     operatives: [state.ai[partnerOf(side)] ?? null],
   };
 }
 
-/** The guesser's input — the cards they may touch, never a key side. */
+/** The guesser's input — the cards they may touch and their OWN key side (never the partner's). */
 export function buildDuetGuessInput(state: DuetState): GuessInput {
   const guesser = guesserOf(state);
   const clue =
@@ -149,9 +151,16 @@ export function buildDuetGuessInput(state: DuetState): GuessInput {
     })),
     clue,
     guessesLeft: state.phase === "sudden-death" ? 1 : null,
+    suddenDeath: state.phase === "sudden-death",
     agentsLeft: agentsLeftOn(state, judgedSide(state)),
     totalAgentsLeft: TOTAL_AGENTS - agentsFound(state),
     turnsLeft: state.tokens,
+    ownKey: duetKeyOdds(state).map((o) => ({
+      index: o.card,
+      mine: o.mine,
+      agentChance: o.agent,
+      assassinChance: o.assassin,
+    })),
     // The guesser reads its partner's clues: from the giver's side, "us" are
     // the clues this guesser has been answering. The live clue isn't history.
     history: history(state, judgedSide(state), false),

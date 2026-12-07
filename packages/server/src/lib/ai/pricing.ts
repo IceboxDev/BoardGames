@@ -6,8 +6,8 @@ import type { ModelRef } from "./models";
 // The gateway reports each call's billed dollars (`providerMetadata.gateway
 // .cost`); a direct provider doesn't, so the ledger computes it from these
 // list prices (USD per million tokens). A model missing here records a null
-// cost. Prices as of 2026-10-06 (platform.claude.com pricing); update the
-// date with the numbers.
+// cost. Prices as of 2026-12-07 (platform.claude.com/docs/en/about-claude/pricing;
+// Claude Platform on AWS bills the same USD rates); update the date with the numbers.
 
 interface Price {
   input: number;
@@ -22,7 +22,7 @@ interface Price {
 
 const PRICES: Record<string, Price> = {
   "anthropic:claude-opus-5-5": { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
-  "anthropic:claude-sonnet-5-5": { input: 2, output: 10, cacheRead: 0.2, cacheWrite: 2.5 },
+  "anthropic:claude-sonnet-5-5": { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
   "anthropic:claude-haiku-5-5": {
     input: 0.1,
     output: 0.5,
@@ -32,6 +32,7 @@ const PRICES: Record<string, Price> = {
     long: { input: 0.5, output: 2.5, cacheRead: 0.05, cacheWrite: 0.625 },
   },
   "anthropic:claude-fable-5-1": { input: 10, output: 50, cacheRead: 0.25, cacheWrite: 12.5 },
+  "anthropic:claude-fable-5-2": { input: 8, output: 40, cacheRead: 0.2, cacheWrite: 10 },
 };
 
 export function hasListPrice(ref: ModelRef): boolean {
