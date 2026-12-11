@@ -37,6 +37,7 @@ export function PhoneBarDock({
           onMenu={() => setMenuOpen(true)}
           left={null}
           panel={panel ? { label: panel.label, onOpen: () => setPanelOpen(true) } : null}
+          again={menu.find((i) => i.again) ?? null}
         />
       </div>
       {menuOpen && <GameMenu items={menu} onClose={() => setMenuOpen(false)} />}

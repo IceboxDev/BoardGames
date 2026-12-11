@@ -60,6 +60,17 @@ export const TONE_RING: Record<Tone, string> = {
   neutral: "ring-1 ring-line",
 };
 
+// Tinted panel — a static surface raised as a warning or a state (a rail
+// card in sudden death): a hairline border and a faint wash in the tone's
+// hue, over the panel's own fill. Pair with ink from TONE_TEXT.
+export const TONE_PANEL: Record<CoreTone, string> = {
+  accent: "border-accent-400/40 bg-accent-500/10",
+  amber: "border-amber-400/40 bg-amber-500/10",
+  sky: "border-sky-400/40 bg-sky-500/10",
+  emerald: "border-emerald-400/40 bg-emerald-500/10",
+  rose: "border-rose-400/40 bg-rose-500/10",
+};
+
 // Strong emphasis ring — SegmentedControl's `emphasizeActive` switches.
 export const TONE_RING_STRONG: Record<CoreTone, string> = {
   accent: "ring-1 ring-accent-400/60",

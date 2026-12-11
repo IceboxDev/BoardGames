@@ -18,6 +18,7 @@ vi.mock("react-pdf", () => ({
 }));
 
 const useGameShellMock = vi.fn();
+const NO_GAME = { view: null, result: null, reset: () => {} };
 vi.mock("../../hooks/useGameShell", () => ({
   useGameShell: () => useGameShellMock(),
   useOptionalGameShell: () => useGameShellMock(),
@@ -30,6 +31,7 @@ import RulesRoute from "./RulesRoute";
 // sentinel so we can prove Back does NOT fall through to the catalog (the bug).
 function setup() {
   useGameShellMock.mockReturnValue({
+    game: NO_GAME,
     def: {
       slug: "lost-cities",
       title: "Lost Cities",
@@ -96,6 +98,7 @@ describe("rules viewer — back-button behavior", () => {
 
   it("a game with no rulebook shows no rules button", () => {
     useGameShellMock.mockReturnValue({
+      game: NO_GAME,
       def: { slug: "set", title: "Set", soloMode: "trainer" },
     });
     const router = createMemoryRouter(

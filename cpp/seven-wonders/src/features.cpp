@@ -26,8 +26,9 @@ void encodeFeatures(const GameState& st, int perspective, float* out) {
   int idx = 0;
 
   // Per-seat blocks, in seat-relative order (self, +1, +2, ...).
-  for (int k = 0; k < N; k++) {
-    const PlayerState& p = st.players[(perspective + k) % N];
+  assert(st.n == NET_N);
+  for (int k = 0; k < NET_N; k++) {
+    const PlayerState& p = st.players[(perspective + k) % NET_N];
     int sci[3], wild, milSum = 0;
     scienceCounts(p, sci, wild);
     for (int m = 0; m < p.numTokens; m++) milSum += p.militaryTokens[m];

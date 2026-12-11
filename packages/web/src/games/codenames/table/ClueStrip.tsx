@@ -70,38 +70,6 @@ function ClueChip({
   );
 }
 
-/** One side's count in the strip's score slot: a dot, a name, a number. */
-export function ScorePill({
-  dotClass,
-  label,
-  labelClass,
-  value,
-  active = false,
-  title,
-}: {
-  dotClass: string;
-  label: string;
-  labelClass: string;
-  value: number | string;
-  /** Its turn now: ringed; otherwise slightly dimmed. */
-  active?: boolean;
-  title: string;
-}) {
-  return (
-    <span
-      title={title}
-      className={cn(
-        "flex h-6 items-center gap-1.5 rounded-full bg-fill px-2 text-3xs font-black uppercase tracking-pill",
-        active ? "ring-1 ring-fg-strong/40" : "opacity-80",
-      )}
-    >
-      <span className={cn("h-2 w-2 rounded-full", dotClass)} aria-hidden />
-      <span className={labelClass}>{label}</span>
-      <span className="text-xs tabular-nums text-fg-strong">{value}</span>
-    </span>
-  );
-}
-
 export function ClueStrip({
   mode,
   clues,

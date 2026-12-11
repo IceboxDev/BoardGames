@@ -251,6 +251,7 @@ export function applyReveal(state: GameState): GameState {
         action: "build-wonder",
         cardId: sel.cardId,
         payment: sel.payment,
+        ...(sel.participate && { participate: true }),
       });
     } else {
       discard.push(sel.cardId);

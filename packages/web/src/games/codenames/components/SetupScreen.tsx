@@ -1,7 +1,6 @@
 import { codenamesManifest } from "@boardgames/core/games/codenames/manifest";
 import { useState } from "react";
-import { PvAISetupScreen } from "../../../components/setup";
-import { SegmentedControl } from "../../../components/ui";
+import { optionChoice, PvAISetupScreen } from "../../../components/setup";
 import { type TableOptions, tableOptionFields } from "../table";
 
 export type SoloRole = "spymaster" | "operative";
@@ -44,17 +43,14 @@ export default function SetupScreen({ onStart }: { onStart: (setup: CodenamesSet
           summary: role === "spymaster" ? "Spymaster" : "Operative",
           span: "s",
           note: ROLE_NOTE[role],
-          control: (
-            <SegmentedControl
-              options={[
-                { value: "operative", label: "Operative" },
-                { value: "spymaster", label: "Spymaster" },
-              ]}
-              value={role}
-              onChange={setRole}
-              selectionMode="toggle"
-              size="sm"
-            />
+          about: "Which job you take on the Red team; the AI does the other.",
+          choice: optionChoice(
+            role,
+            [
+              { value: "operative", label: "Operative", hint: ROLE_NOTE.operative },
+              { value: "spymaster", label: "Spymaster", hint: ROLE_NOTE.spymaster },
+            ],
+            setRole,
           ),
         },
         ...tableOptionFields(options, setOptions),

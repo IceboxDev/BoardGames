@@ -90,7 +90,7 @@ export function ClueComposer({
   const hint = problem ? (
     <span className={TONE_TEXT.amber}>{problem}</span>
   ) : asking && verdict?.kind === "soft" ? (
-    <span className="text-amber-200">
+    <span className={TONE_TEXT.amber}>
       {verdict.message} The rulebook lets {ask?.judge} allow it — ask quietly.
     </span>
   ) : ask?.refused && !word.trim() ? (

@@ -242,6 +242,11 @@ export default function GameBoard({
               renderPreview={(id) => <CardArt cardId={id} variant="showcase" />}
               // A phone has no action row: a tap opens the card sheet.
               onCardClick={(id) => (wide ? ix.select(id) : openCard(id))}
+              // Drag a card up onto the board to build it; one that can't be
+              // built opens (sheet / selection) to show why and what it can do.
+              onCardPlay={(id) => {
+                if (!ix.buildCard(id) && ix.selected !== id) (wide ? ix.select : openCard)(id);
+              }}
               disabled={wide && !ix.selectable}
             />
           )

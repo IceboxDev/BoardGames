@@ -4,8 +4,8 @@ import {
   botcManifest,
 } from "@boardgames/core/games/blood-on-the-clocktower/manifest";
 import { configOrDefaults } from "@boardgames/core/machines/manifest";
-import type { SetupOption } from "../../components/setup";
-import { CheckRow, FieldGroup, SegmentedControl } from "../../components/ui";
+import { OptionControl, optionChoice, type SetupOption } from "../../components/setup";
+import { CheckRow, FieldGroup } from "../../components/ui";
 import type { LobbyConfigProps } from "../types";
 
 // The online table's options. Seat 0 is the Storyteller (the lobby's seat
@@ -13,9 +13,9 @@ import type { LobbyConfigProps } from "../types";
 // parses this with the manifest's schema on Start.
 
 const VOTE_SPEEDS = [
-  { value: 1000, label: "Brisk" },
-  { value: 1500, label: "Normal" },
-  { value: 2500, label: "Slow" },
+  { value: 1000, label: "Brisk", hint: "One second on each voter." },
+  { value: 1500, label: "Normal", hint: "One and a half seconds on each voter." },
+  { value: 2500, label: "Slow", hint: "Two and a half seconds on each voter." },
 ] as const;
 
 /** The table's options as fields: the solo bots setup lays them out across its panel. */
@@ -24,23 +24,30 @@ export function botcOptionFields(
   set: (patch: Partial<BotcConfig>) => void,
   isHost = true,
 ): SetupOption[] {
+  const locked = !isHost;
   return [
     {
       id: "edition",
       label: "Script",
       summary: EDITION_NAME[cfg.edition],
-      span: "l",
-      control: (
-        <SegmentedControl
-          options={[
-            { value: "trouble-brewing", label: EDITION_NAME["trouble-brewing"] },
-            { value: "bad-moon-rising", label: EDITION_NAME["bad-moon-rising"] },
-          ]}
-          value={cfg.edition}
-          onChange={(edition) => isHost && set({ edition })}
-          shape="rounded"
-          size="sm"
-        />
+      span: "m",
+      about: "Which set of characters the town is dealt from.",
+      choice: optionChoice(
+        cfg.edition,
+        [
+          {
+            value: "trouble-brewing",
+            label: EDITION_NAME["trouble-brewing"],
+            hint: "The starter script: plenty of information, one Demon, the Imp.",
+          },
+          {
+            value: "bad-moon-rising",
+            label: EDITION_NAME["bad-moon-rising"],
+            hint: "Harder: more deaths, more protection and four possible Demons.",
+          },
+        ],
+        (edition) => set({ edition }),
+        locked,
       ),
     },
     {
@@ -48,17 +55,23 @@ export function botcOptionFields(
       label: "Demon bluffs",
       summary: cfg.demonSkill === "new" ? "New Demon" : "Experienced",
       span: "s",
-      control: (
-        <SegmentedControl
-          options={[
-            { value: "new", label: "New Demon", title: "Safer bluffs" },
-            { value: "experienced", label: "Experienced", title: "Bolder bluffs" },
-          ]}
-          value={cfg.demonSkill}
-          onChange={(demonSkill) => isHost && set({ demonSkill })}
-          shape="rounded"
-          size="sm"
-        />
+      about: "Which three not-in-play characters the Demon is shown to bluff as.",
+      choice: optionChoice(
+        cfg.demonSkill,
+        [
+          {
+            value: "new",
+            label: "New Demon",
+            hint: "Safer bluffs with nothing to invent, like the Soldier or Monk.",
+          },
+          {
+            value: "experienced",
+            label: "Experienced",
+            hint: "Bolder bluffs that need fresh made-up information every day.",
+          },
+        ],
+        (demonSkill) => set({ demonSkill }),
+        locked,
       ),
     },
     {
@@ -66,14 +79,12 @@ export function botcOptionFields(
       label: "Vote clock",
       summary: VOTE_SPEEDS.find((s) => s.value === cfg.voteClockMs)?.label ?? "Custom",
       span: "s",
-      control: (
-        <SegmentedControl
-          options={VOTE_SPEEDS.map((s) => ({ value: s.value, label: s.label }))}
-          value={cfg.voteClockMs}
-          onChange={(voteClockMs) => isHost && set({ voteClockMs })}
-          shape="rounded"
-          size="sm"
-        />
+      about: "How long the clock hand rests on each player during a vote.",
+      choice: optionChoice(
+        cfg.voteClockMs as number,
+        VOTE_SPEEDS.map((s) => ({ value: s.value as number, label: s.label, hint: s.hint })),
+        (voteClockMs) => set({ voteClockMs }),
+        locked,
       ),
     },
     {
@@ -81,17 +92,15 @@ export function botcOptionFields(
       label: "Bots speak",
       summary: cfg.language === "de" ? "Deutsch" : "English",
       span: "s",
-      control: (
-        <SegmentedControl
-          options={[
-            { value: "en", label: "English" },
-            { value: "de", label: "Deutsch", title: "The bots talk in German" },
-          ]}
-          value={cfg.language}
-          onChange={(language) => isHost && set({ language })}
-          shape="rounded"
-          size="sm"
-        />
+      about: "The language the bots talk in. The screens and character names stay English.",
+      choice: optionChoice(
+        cfg.language,
+        [
+          { value: "en", label: "English" },
+          { value: "de", label: "Deutsch" },
+        ],
+        (language) => set({ language }),
+        locked,
       ),
     },
     {
@@ -102,21 +111,25 @@ export function botcOptionFields(
           .filter(Boolean)
           .join(" · ") || "Off",
       span: "l",
+      about:
+        "Whether players can whisper privately by day, and whether the town square stays open at night.",
       control: (
-        <div className="grid w-full gap-2 sm:grid-cols-2">
+        // One column of `minmax(0, 1fr)`: a row's one-line description never
+        // widens the grid past a phone sheet.
+        <div className="grid w-full min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
           <CheckRow
             checked={cfg.whispers}
             disabled={!isHost}
             onChange={() => set({ whispers: !cfg.whispers })}
             title="Private whispers"
-            description="Players may whisper each other by day. The Storyteller reads every whisper."
+            description="Whisper each other by day; the Storyteller reads all."
           />
           <CheckRow
             checked={cfg.publicChatAtNight}
             disabled={!isHost}
             onChange={() => set({ publicChatAtNight: !cfg.publicChatAtNight })}
             title="Town chat at night"
-            description="Keep the town square open while everyone sleeps."
+            description="The square stays open while the town sleeps."
           />
         </div>
       ),
@@ -131,7 +144,7 @@ export default function BotcLobbyConfig({ value, onChange, isHost = true }: Lobb
     <div className="flex flex-col gap-4">
       {botcOptionFields(cfg, set, isHost).map((field) => (
         <FieldGroup key={field.id} label={String(field.label)}>
-          {field.control}
+          <OptionControl option={field} />
         </FieldGroup>
       ))}
     </div>

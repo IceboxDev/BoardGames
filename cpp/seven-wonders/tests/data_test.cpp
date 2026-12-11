@@ -3,6 +3,9 @@
 #include "sw/wonders.hpp"
 #include "tinytest.hpp"
 
+// These cases are written for a 5-seat table (createInitialState's default).
+static constexpr int N = 5;
+
 using namespace sw;
 
 // Base (non-guild) deck size for one age at player count N.

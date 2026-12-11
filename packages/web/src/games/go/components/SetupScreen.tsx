@@ -1,7 +1,6 @@
 import { goManifest } from "@boardgames/core/games/go/manifest";
 import { useState } from "react";
-import { PvAISetupScreen } from "../../../components/setup";
-import { SegmentedControl } from "../../../components/ui";
+import { optionChoice, PvAISetupScreen } from "../../../components/setup";
 import { DEFAULT_OPTIONS, type GoOptionsValue } from "../logic/options";
 import { goOptionFields } from "./GoOptions";
 
@@ -28,19 +27,15 @@ export default function SetupScreen({ onStart }: { onStart: (setup: GoSoloSetup)
           label: "You play",
           summary: color === "black" ? "Black" : color === "white" ? "White" : "Random",
           span: "s",
-          control: (
-            <SegmentedControl<ColorChoice>
-              options={[
-                { value: "black", label: "● Black" },
-                { value: "white", label: "○ White" },
-                { value: "random", label: "Random" },
-              ]}
-              value={color}
-              onChange={setColor}
-              size="sm"
-              fullWidth
-              aria-label="Your colour"
-            />
+          about: "Which colour you take. Black moves first unless there is a handicap.",
+          choice: optionChoice<ColorChoice>(
+            color,
+            [
+              { value: "black", label: "● Black" },
+              { value: "white", label: "○ White" },
+              { value: "random", label: "Random" },
+            ],
+            setColor,
           ),
         },
         ...goOptionFields({ value: options, onChange: setOptions }),

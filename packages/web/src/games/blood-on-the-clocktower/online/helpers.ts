@@ -8,6 +8,7 @@ import {
   CharacterIdSchema,
   type CompanionState,
 } from "@boardgames/core/games/blood-on-the-clocktower/schema";
+import { artUrl, residentUrl } from "../art";
 
 /** A `<select>` value as a character id, or `null` for "none". */
 export function asCharacter(value: string): CharacterId | null {
@@ -93,4 +94,15 @@ export function handOf(view: BotcView, roomSeat: number): { up: boolean; locked:
   const i = vote.order.indexOf(roomSeat);
   if (i === -1) return null;
   return { up: vote.hands[i] ?? false, locked: i < vote.locked };
+}
+
+/** The picture for room seat `seat` (see `BotcOnlineApi.pictures`); a replay goes by name. */
+export function seatPicture(
+  pictures: readonly (string | null)[] | undefined,
+  names: readonly string[],
+  seat: number,
+): string | null {
+  if (pictures) return pictures[seat] ?? null;
+  if (seat === 0) return artUrl("token-storyteller") ?? null;
+  return residentUrl(names[seat]) ?? null;
 }

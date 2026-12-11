@@ -13,25 +13,31 @@ interface Props {
   onPick?: (key: string | null) => void;
   /** Drop keys with at least one legal drop right now. */
   droppable?: ReadonlySet<string>;
+  /** Smaller pieces in a lower row (the phone's small board). */
+  compact?: boolean;
 }
 
 const key = (type: PocketType) => `${type.toUpperCase()}@`;
 
 /** The pieces in hand. Click one, then a square, to drop it. */
-export function PocketTray({ pockets, color, picked, onPick, droppable }: Props) {
+export function PocketTray({ pockets, color, picked, onPick, droppable, compact }: Props) {
   const pocket = pockets?.[color];
   const any = pocket ? POCKET_ORDER.some((t) => pocket[t] > 0) : false;
   return (
-    <div className="flex h-8 items-center gap-1">
+    <div className={cn("flex items-center gap-1", compact ? "h-6" : "h-8")}>
       <span className="sr-only">{color === "w" ? "White" : "Black"} pieces in hand:</span>
-      {!any && <span className="text-xs text-fg-disabled">No pieces in hand</span>}
+      {!any && (
+        <span className={cn("text-fg-disabled", compact ? "text-2xs" : "text-xs")}>
+          No pieces in hand
+        </span>
+      )}
       {pocket &&
         POCKET_ORDER.filter((t) => pocket[t] > 0).map((t) => {
           const piece = (color === "w" ? t.toUpperCase() : t) as keyof typeof PIECE_URL;
           const active = !!onPick && (droppable?.has(key(t)) ?? false);
           const content = (
             <>
-              <img src={PIECE_URL[piece]} alt="" className="size-7" />
+              <img src={PIECE_URL[piece]} alt="" className={compact ? "size-5" : "size-7"} />
               {pocket[t] > 1 && (
                 <span className="text-xs font-bold text-fg-strong">×{pocket[t]}</span>
               )}

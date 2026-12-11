@@ -8,7 +8,7 @@ import type { CoverTone, GridCard } from "./WordGrid";
 // aimed at and how each of those cards fared, every touch with the AI's
 // confidence and reason, and the board as it stood for any turn. Built from
 // the game-over view or a saved replay; Duet builds the same shapes
-// (`codenames-duet/logic.ts`), so one screen shows both.
+// (`codenames-duet/logic/review.ts`), so one screen shows both.
 
 export type Verdict = "hit" | "bystander" | "opponent" | "assassin";
 

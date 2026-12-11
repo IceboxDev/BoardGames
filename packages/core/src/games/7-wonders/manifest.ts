@@ -20,13 +20,20 @@ export const sevenWondersManifest = defineManifest({
       difficulty: "Easy",
     },
     {
+      id: "heuristic",
+      label: "Architect",
+      description:
+        "Weighs every card for points, war, science, the goods it saves buying, and what it denies the next city. Won all 300 of its tournament games against Random.",
+      difficulty: "Medium",
+    },
+    {
       id: "search",
       label: "Strategist",
       description:
-        "Searches sampled deals for the strongest play. Falls back to Random where the search engine isn't installed.",
+        "Searches sampled deals for the strongest play at 5 players. Plays as Architect where the search engine can't.",
       difficulty: "Hard",
     },
   ],
-  defaultStrategy: "search",
+  defaultStrategy: "heuristic",
   config: SevenWondersConfigSchema,
 });

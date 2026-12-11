@@ -14,6 +14,10 @@
    its display type down so the fold still holds the whole page. */
 @custom-variant roomy (@media (min-height: 52rem));
 
+/* Short phones (the smallest in regular use is 320×541): screen-filling
+   stories that must never scroll (Wrapped) tighten their pieces and type. */
+@custom-variant short (@media (max-height: 620px));
+
 /* ── The PALETTE ─────────────────────────────────────────────────────────
    `@theme static` (not plain `@theme`) on purpose. Tailwind v4 tree-shakes a
    theme block down to the tokens some utility actually references — and the
@@ -413,6 +417,11 @@
   height: 26rem;
 }
 
+/* Flush under the sticky top nav: a pinned bar that must leave no strip of
+   scrolling content showing between itself and the nav. */
+@utility top-nav {
+  top: var(--layout-nav-h);
+}
 @utility top-below-nav {
   top: calc(var(--layout-nav-h) + --spacing(2));
 }

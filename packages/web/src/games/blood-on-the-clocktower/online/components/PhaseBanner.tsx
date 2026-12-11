@@ -2,11 +2,22 @@ import type { BotcView } from "@boardgames/core/games/blood-on-the-clocktower/on
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useState } from "react";
 import { cn } from "../../../../lib/cn";
+import { type ArtName, artUrl } from "../../art";
 import { type Announcement, announcementOf } from "../day-parts";
+import { Emblem } from "./Art";
 
 /** How long an announcement stays up — shorter once a vote is on, whose panel it covers. */
 const SHOW_MS = 2800;
 const VOTE_SHOW_MS = 1800;
+
+/** The painted scene behind each kind of announcement (the end: the winners' scene). */
+const SCENE: Record<Announcement["tone"], ArtName> = {
+  night: "scene-night",
+  day: "scene-day",
+  vote: "scene-vote",
+  grave: "scene-grave",
+  end: "scene-good",
+};
 
 const TONE: Record<Announcement["tone"], string> = {
   night: "border-purple-300/40 bg-purple-950/90",
@@ -40,6 +51,15 @@ export function PhaseBanner({ view }: { view: BotcView }) {
     return () => clearTimeout(id);
   }, [key]);
 
+  const scene = shown
+    ? artUrl(
+        shown.tone === "end" && view.phase.kind === "ended" && view.phase.winner === "evil"
+          ? "scene-evil"
+          : SCENE[shown.tone],
+      )
+    : undefined;
+  const frame = artUrl("frame-banner");
+
   return (
     <div className="pointer-events-none absolute inset-0 z-raised flex items-center justify-center p-4">
       <AnimatePresence>
@@ -53,15 +73,41 @@ export function PhaseBanner({ view }: { view: BotcView }) {
             exit={{ opacity: 0, scale: 0.98, y: -8 }}
             transition={{ duration: 0.35, ease: "easeOut" }}
             className={cn(
-              "flex max-w-md flex-col items-center gap-2 rounded-card-2xl border px-8 py-6 text-center shadow-2xl backdrop-blur",
-              TONE[shown.tone],
+              "relative w-full max-w-xl overflow-hidden rounded-card-2xl shadow-2xl",
+              !scene && cn("border backdrop-blur", TONE[shown.tone]),
             )}
           >
-            <span aria-hidden className="text-5xl">
-              {shown.icon}
+            {scene && (
+              <>
+                <img
+                  src={scene}
+                  alt=""
+                  draggable={false}
+                  className="absolute inset-0 size-full object-cover"
+                />
+                <span className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(8,6,10,0.78)_0%,rgba(8,6,10,0.55)_55%,rgba(8,6,10,0.25)_100%)]" />
+              </>
+            )}
+            {frame && (
+              <img
+                src={frame}
+                alt=""
+                draggable={false}
+                className="pointer-events-none absolute inset-0 z-lift size-full"
+              />
+            )}
+            <span className="relative z-lift flex aspect-[3/1] min-h-40 flex-col items-center justify-center gap-1 px-14 py-6 text-center">
+              <Emblem
+                emoji={shown.icon}
+                className="size-16 text-5xl drop-shadow-[0_4px_8px_rgba(0,0,0,0.7)]"
+              />
+              <span className="font-serif text-3xl font-black text-fg-strong drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]">
+                {shown.title}
+              </span>
+              <span className="text-base text-fg-primary drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]">
+                {shown.detail}
+              </span>
             </span>
-            <span className="text-3xl font-black text-fg-strong">{shown.title}</span>
-            <span className="text-base text-fg-secondary">{shown.detail}</span>
           </motion.div>
         )}
       </AnimatePresence>

@@ -12,7 +12,8 @@ import { useState } from "react";
 import { Button, Input, Modal, ModalBody, ModalFooter, Select } from "../../../../components/ui";
 import { cn } from "../../../../lib/cn";
 import { CharacterIcon } from "../../companion/ui";
-import { InfoCard } from "../components/InfoCard";
+import { NoteCard } from "../components/Art";
+import { InfoCard, isEvilNews } from "../components/InfoCard";
 import { usePlayer } from "../context";
 import { asCharacter } from "../helpers";
 
@@ -196,6 +197,12 @@ export function WakeDialog({ onHide }: { onHide: () => void }) {
 /** Something the Storyteller just told you. */
 export function InfoDialog({ delivery }: { delivery: Delivery }) {
   const { view, act } = usePlayer();
+  // Shown while you're woken: this IS the wake — one card, not a second dialog.
+  // Night info is only ever given to someone woken for it, even if the
+  // Storyteller has put them back to sleep by the time they read it.
+  const awake =
+    Boolean(view.me.wake) ||
+    (delivery.when.startsWith("Night") && delivery.payload.kind !== "you-are");
   const done = () => {
     act({ kind: "dismiss-info", id: delivery.id });
     if (
@@ -207,9 +214,20 @@ export function InfoDialog({ delivery }: { delivery: Delivery }) {
     }
   };
   return (
-    <Modal onClose={done} size="sm" eyebrow={delivery.when} title="The Storyteller shows you">
+    <Modal
+      onClose={done}
+      size="sm"
+      eyebrow={awake ? "You are awake" : delivery.when}
+      title={
+        awake && view.me.shown
+          ? CHARACTERS[view.me.shown.character].name
+          : "The Storyteller shows you"
+      }
+    >
       <ModalBody>
-        <InfoCard payload={delivery.payload} names={view.names} />
+        <NoteCard evil={isEvilNews(delivery.payload)}>
+          <InfoCard payload={delivery.payload} names={view.names} />
+        </NoteCard>
       </ModalBody>
       <ModalFooter>
         <Button size="sm" onClick={done}>

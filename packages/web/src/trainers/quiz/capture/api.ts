@@ -7,8 +7,13 @@ import {
   CaptureSlotSchema,
   MusicAcceptResponseSchema,
   MusicJobSchema,
+  MusicListenResponseSchema,
   MusicSegmentResponseSchema,
+  MusicUploadChunkResponseSchema,
+  MusicUploadStartResponseSchema,
   OkResponseSchema,
+  PictureJobSchema,
+  PictureRoundsResponseSchema,
   type QuizAudioPassRequest,
   QuizCaptureTokenSchema,
   type QuizDetectRequest,
@@ -51,6 +56,8 @@ export const captureApi = {
     slots: (CaptureSlot | null)[];
     startedAt: number | null;
     endedAt: number | null;
+    category?: string | null;
+    categorySource?: "host" | "questions" | null;
   }) =>
     apiFetch(`${P}/rounds`, {
       method: "POST",
@@ -70,19 +77,33 @@ export const captureApi = {
       response: z.unknown(),
       signal: within(10000),
     }),
-  segment: (body: { night: string; round: number; n: number; wav: string }) =>
+  uploadStart: (body: { bytes: number; chunks: number; sha256: string }) =>
+    apiFetch(`${P}/music/upload/start`, {
+      method: "POST",
+      body,
+      response: MusicUploadStartResponseSchema,
+      signal: within(20000),
+    }),
+  uploadChunk: (body: { upload: string; index: number; data: string }) =>
+    apiFetch(`${P}/music/upload/chunk`, {
+      method: "POST",
+      body,
+      response: MusicUploadChunkResponseSchema,
+      signal: within(60000),
+    }),
+  segment: (body: { night: string; round: number; n: number; upload: string }) =>
     apiFetch(`${P}/music/segment`, {
       method: "POST",
       body,
       response: MusicSegmentResponseSchema,
       signal: within(400000),
     }),
-  reveal: (body: { seg: string; wav: string; samples?: number }) =>
+  reveal: (body: { seg: string; upload: string; samples?: number }) =>
     apiFetch(`${P}/music/reveal`, {
       method: "POST",
       body,
       response: MusicJobSchema,
-      signal: within(180000),
+      signal: within(30000),
     }),
   job: (id: string) =>
     apiFetch(`${P}/music/job?id=${encodeURIComponent(id)}`, {
@@ -102,5 +123,29 @@ export const captureApi = {
       body,
       response: CaptureSlotSchema,
       signal: within(20000),
+    }),
+  pictures: (body: { night: string; afterRound: number; image: string }) =>
+    apiFetch(`${P}/pictures`, {
+      method: "POST",
+      body,
+      response: PictureJobSchema,
+      signal: within(120000),
+    }),
+  pictureJob: (id: string) =>
+    apiFetch(`${P}/pictures/job?id=${encodeURIComponent(id)}`, {
+      response: PictureJobSchema,
+      signal: within(15000),
+    }),
+  pictureRounds: (night: string) =>
+    apiFetch(`${P}/pictures?night=${encodeURIComponent(night)}`, {
+      response: PictureRoundsResponseSchema,
+      signal: within(15000),
+    }),
+  musicListen: (body: { round: number; wav: string; seconds: number }) =>
+    apiFetch(`${P}/music/listen`, {
+      method: "POST",
+      body,
+      response: MusicListenResponseSchema,
+      signal: within(60000),
     }),
 };

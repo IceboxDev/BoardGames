@@ -16,6 +16,7 @@ import { z } from "zod";
 import {
   Button,
   ErrorAlert,
+  Eyebrow,
   Field,
   Input,
   LoadingState,
@@ -26,7 +27,9 @@ import {
 import { useCurrentUser } from "../../../hooks/useCurrentUser";
 import { cn } from "../../../lib/cn";
 import { errorMessageOf } from "../../../lib/error-message";
-import { TimerTokens } from "../components/TimerTokens";
+import { CN_FILL, CN_FILL_INK } from "../../codenames/table";
+import { AgentsCard, TimerCard } from "../components/DuetStatus";
+import { LOW_TOKENS } from "../logic";
 import { newTableGameId, useCampaign, useRecordTableGame } from "./api";
 import { cityName, listCities, missionNumbers, missionRule } from "./mission-copy";
 import { COMPANION_BASE, campaignPath } from "./paths";
@@ -137,9 +140,7 @@ function Tracker({ campaign, city }: { campaign: CampaignDetail | null; city: Ci
       <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 pt-4 pb-10 sm:pt-8">
         <header className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-2xs font-bold uppercase tracking-eyebrow text-accent-300">
-              {campaign ? `Companion · ${campaign.name}` : "Companion"}
-            </p>
+            <Eyebrow>{campaign ? `Companion · ${campaign.name}` : "Companion"}</Eyebrow>
             <h1 className="truncate font-card text-2xl font-bold text-fg-strong">{title}</h1>
             {city && <p className="text-xs text-fg-secondary">{missionRule(city)}</p>}
           </div>
@@ -271,59 +272,18 @@ function LiveGame({
 
   return (
     <>
-      <Surface variant="raised" padding="md" className="flex flex-col gap-4">
-        <div className="flex items-baseline justify-between">
-          <MicroLabel>Agents found</MicroLabel>
-          <span className="flex items-baseline gap-1">
-            <span className="font-card text-4xl font-black leading-none tabular-nums text-fg-strong">
-              {game.agentsFound}
-            </span>
-            <span className="text-sm text-fg-muted">/ {TOTAL_AGENTS}</span>
-          </span>
-        </div>
-        <div className="grid grid-cols-15 gap-1" aria-hidden>
-          {Array.from({ length: TOTAL_AGENTS }, (_, i) => (
-            <span
-              // biome-ignore lint/suspicious/noArrayIndexKey: pips are positional
-              key={i}
-              className={cn(
-                "h-2 rounded-full",
-                i < game.agentsFound ? "bg-cn-green" : "bg-fill-strong",
-              )}
-            />
-          ))}
-        </div>
-        <div
-          className={cn(
-            "flex flex-col gap-2 rounded-card-lg border p-3",
-            suddenDeath ? "border-amber-400/40 bg-amber-500/10" : "border-line-soft bg-fill-soft",
-          )}
-        >
-          <div className="flex items-baseline justify-between">
-            <MicroLabel>{suddenDeath ? "Sudden death" : "Turns left"}</MicroLabel>
-            <span className="text-sm font-black tabular-nums text-fg-strong">
-              {game.tokens}
-              <span className="text-xs font-normal text-fg-muted"> / {game.tokensTotal}</span>
-            </span>
-          </div>
-          <TimerTokens
-            tokens={game.tokens}
-            tokensTotal={game.tokensTotal}
-            mistakesLeft={game.mistakesTotal === null ? null : game.mistakesLeft}
-            mistakesTotal={game.mistakesTotal}
-            size="lg"
-          />
-          <p className={cn("text-xs", suddenDeath ? "text-amber-200" : "text-fg-secondary")}>
-            {suddenDeath
-              ? "No more clues: take turns picking a card. Any bystander or the assassin loses."
-              : game.mistakesTotal === null
-                ? "Every token is bystander side: each turn costs one."
-                : game.mistakesLeft === 0
-                  ? "No free mistakes left: a bystander now costs two turns."
-                  : `${game.mistakesLeft} free ${game.mistakesLeft === 1 ? "mistake" : "mistakes"} left (tan tokens).`}
-          </p>
-        </div>
-      </Surface>
+      <div className="flex flex-col gap-3">
+        <AgentsCard found={game.agentsFound} active={!over} />
+        <TimerCard
+          tokens={game.tokens}
+          tokensTotal={game.tokensTotal}
+          mistakesLeft={game.mistakesTotal === null ? null : game.mistakesLeft}
+          mistakesTotal={game.mistakesTotal}
+          suddenDeath={suddenDeath}
+          warn={suddenDeath || (!over && game.tokens <= LOW_TOKENS)}
+          size="lg"
+        />
+      </div>
 
       {over ? (
         <Result
@@ -351,13 +311,13 @@ function LiveGame({
             <TrackButton
               label="Agent"
               hint={game.agentsFound === TOTAL_AGENTS - 1 ? "The last one wins" : "Keep guessing"}
-              className="border-cn-green-deep bg-cn-green text-white"
+              className={cn(CN_FILL.green, CN_FILL_INK.green)}
               onClick={() => act({ type: "agent" })}
             />
             <TrackButton
               label="Bystander"
               hint={bystanderCost}
-              className="border-cn-tan-deep bg-cn-tan text-cn-cover-ink"
+              className={cn(CN_FILL.tan, CN_FILL_INK.tan)}
               onClick={() => act({ type: "bystander" })}
             />
             {!suddenDeath && (

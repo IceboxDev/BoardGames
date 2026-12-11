@@ -1,6 +1,6 @@
-import { formatClueCount } from "@boardgames/core/games/codenames/clue-rules";
 import type { AppealRuling, TurnEnd, TurnRecord } from "@boardgames/core/games/codenames/types";
-import type { LogAction, LogBlock, LogVariant } from "../../../components/action-log";
+import type { LogAction, LogBlock } from "../../../components/action-log";
+import { clueLogEntry, endLogEntry, type TouchOutcome, touchLogEntry } from "../table";
 import { RESULT_TEXT, seatLabel, teamName } from "./labels";
 
 const END_TEXT: Record<TurnEnd, string> = {
@@ -44,44 +44,27 @@ export function mapCodenamesLog(
         ],
       });
     });
-    if (turn.clue) {
-      actions.push({
-        key: "clue",
-        icon: "🗝",
-        variant: "action",
-        spans: [
-          `${seatLabel(turn.team, names)}: `,
-          {
-            text: `${turn.clue.word.toUpperCase()} ${formatClueCount(turn.clue.count)}`,
-            bold: true,
-          },
-        ],
-      });
-    }
+    if (turn.clue) actions.push(clueLogEntry(seatLabel(turn.team, names), turn.clue));
     turn.guesses.forEach((g, i) => {
-      const own = g.result === turn.team;
-      const variant: LogVariant =
+      const outcome: TouchOutcome =
         g.result === "assassin"
-          ? "danger"
-          : own
-            ? "success"
+          ? "assassin"
+          : g.result === turn.team
+            ? "hit"
             : g.result === "bystander"
-              ? "neutral"
-              : "warning";
-      actions.push({
-        key: `g${i}`,
-        icon: g.result === "assassin" ? "☠" : own ? "✓" : "✗",
-        variant,
-        spans: [
-          `${seatLabel(g.by, names)} touched `,
-          { text: (words[g.card] ?? "?").toUpperCase(), bold: true },
-          ` — ${RESULT_TEXT[g.result]}`,
-        ],
-      });
+              ? "bystander"
+              : "opponent";
+      actions.push(
+        touchLogEntry(
+          i,
+          seatLabel(g.by, names),
+          words[g.card] ?? "?",
+          outcome,
+          RESULT_TEXT[g.result],
+        ),
+      );
     });
-    if (turn.end) {
-      actions.push({ key: "end", icon: "·", variant: "info", spans: [END_TEXT[turn.end]] });
-    }
+    if (turn.end) actions.push(endLogEntry(END_TEXT[turn.end]));
     return { key: t, label: `Turn ${t + 1} · ${teamName(turn.team)}`, actions };
   });
 }

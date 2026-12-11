@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkQuestions, polishAllowed, sameQuestion } from "./questions.ts";
+import { checkQuestions, looksLikeQuestion, polishAllowed, sameQuestion } from "./questions.ts";
 import {
   align,
   lyricOverlap,
@@ -161,5 +161,27 @@ describe("question checks", () => {
         "In which month is the Munich Security Conference held?",
       ),
     ).toBe(false);
+  });
+  it("drops what is not a question (2026-11-30: 'Green vomit sun' closed a round)", () => {
+    expect(looksLikeQuestion("Green vomit sun")).toBe(false);
+    expect(looksLikeQuestion("Name either one of the breakaway regions of Georgia.")).toBe(true);
+    expect(looksLikeQuestion("Monrovia is the capital of which African country")).toBe(true);
+    expect(looksLikeQuestion("The high jump record is 2.39 metres")).toBe(false);
+    expect(
+      looksLikeQuestion(
+        `Rearrange the letters of the words "gonna tickle" to get the name of a famous person.`,
+      ),
+    ).toBe(true);
+    expect(
+      looksLikeQuestion(
+        "In terms of area, what is the second largest island in the Mediterranean Sea?",
+      ),
+    ).toBe(true);
+    const { questions, dropped } = checkQuestions(
+      { questions: [{ n: 6, text: "Green vomit sun", complete: true }] },
+      6,
+    );
+    expect(questions).toEqual([]);
+    expect(dropped[0]?.why).toBe("not-a-question");
   });
 });

@@ -18,7 +18,7 @@ import type { GameOverAction } from "../../../../components/game-over";
 import { useStepHotkeys } from "../../../../components/replay/useStepHotkeys";
 import { useMediaQuery, WIDE_BOARD_QUERY } from "../../../../hooks/useMediaQuery";
 import { EvalBar, type GraphTick } from "../../analysis/EvalBar";
-import { type PositionEval, reviewGame, type Score } from "../../analysis/grade";
+import { type PositionEval, reviewGame, type Score, winPercent } from "../../analysis/grade";
 import { legalAt, lineText, playLine, terminalScore } from "../../analysis/line";
 import { judge, keyMoments, practiceQueue, storyOf } from "../../analysis/review-model";
 import { useAnalysis } from "../../analysis/useAnalysis";
@@ -398,18 +398,20 @@ export function ReviewBoard({
               {
                 from: (analysis.evals[current]?.best ?? "").slice(0, 2),
                 to: (analysis.evals[current]?.best ?? "").slice(2, 4),
-                tone: "best",
+                tone: "hint",
               },
             ]
           : []
         : shownLines.slice(0, 3).flatMap((l, i) => {
             const uci = l.pv[0];
+            const top = shownLines[0]?.score;
             return uci
               ? [
                   {
                     from: uci.slice(0, 2),
                     to: uci.slice(2, 4),
                     tone: i === 0 ? ("best" as const) : ("alt" as const),
+                    scale: i === 0 || !top ? 1 : lineScale(top, l.score),
                   },
                 ]
               : [];
@@ -593,4 +595,15 @@ export function ReviewBoard({
       </BoardStage>
     </GameScreen>
   );
+}
+
+/**
+ * An engine line's arrow width beside the best (lichess-org/mobile
+ * `scaleArrowAgainstBestMove`): it thins by 2.5× the winning chances it gives
+ * up (chances on lichess's −1…1 scale), never below 0.15, and goes straight to
+ * 0.15 once it gives up more than 0.3.
+ */
+function lineScale(best: Score, line: Score): number {
+  const diff = Math.abs(winPercent(best) - winPercent(line)) / 50;
+  return diff > 0.3 ? 0.15 : Math.max(0.15, 1 - 2.5 * diff);
 }

@@ -8,9 +8,16 @@
  */
 import { CARDS, GUILDS } from "../cards";
 import { EDIFICES } from "../edifice";
+import {
+  applyPendingAction,
+  applyReveal,
+  applySelection,
+  createInitialState,
+} from "../game-engine";
 import { getLegalActions } from "../rules";
-import type { CardId, GameState, SevenWondersAction } from "../types";
+import type { CardId, GameState, RevealedPlay, SevenWondersAction } from "../types";
 import { cardIdName, RESOURCE_TYPES, WONDER_IDS } from "../types";
+import type { SeatStrategies } from "./agent";
 
 const ALL = [...CARDS, ...GUILDS];
 function cardTypeId(id: CardId): number {
@@ -24,10 +31,41 @@ const resMask = (rs: readonly string[]) =>
   rs.reduce((m, r) => m | (1 << RESOURCE_TYPES.indexOf(r as (typeof RESOURCE_TYPES)[number])), 0);
 const EDSTATUS: Record<string, number> = { project: 0, built: 1, failed: 2 };
 
-/** Serialize the position for `seat` into the integer stream `sw7 move` reads on stdin. */
-export function serializePosition(gs: GameState, seat: number): string {
+/**
+ * Serialize the position for `seat` into the integer stream `sw7 move` reads on
+ * stdin, followed by the game so far (`serializeHistory`), which seats play as
+ * Architect, and the table at the start of every turn so far (`ageSnapshots`).
+ * The whole truth goes over — hidden hands, decks, face-down cards — and the C++
+ * redeals everything `seat` hasn't seen before it searches
+ * (cpp/seven-wonders/src/infoset.cpp). An Architect's past picks are evidence
+ * about the hands it held there, because Architect is deterministic.
+ */
+export function serializePosition(
+  gs: GameState,
+  seat: number,
+  strategies?: SeatStrategies,
+): string {
+  const architect = gs.players.map((_, i) => (strategies?.[i] === "heuristic" ? 1 : 0));
+  const snaps = strategies ? (ageSnapshots(gs) ?? []) : [];
+  return [
+    positionInts(gs, seat).join(" "),
+    serializeHistory(gs),
+    architect.join(" "),
+    snaps.length,
+    ...snaps.map((snap) => positionInts(snap, seat).join(" ")),
+  ].join(" ");
+}
+
+function positionInts(gs: GameState, seat: number): number[] {
   const out: number[] = [];
-  out.push(seat, gs.age, gs.turn, gs.phase === "pending" ? 1 : 0, gs.edifices ? 1 : 0);
+  out.push(
+    seat,
+    gs.playerCount,
+    gs.age,
+    gs.turn,
+    gs.phase === "pending" ? 1 : 0,
+    gs.edifices ? 1 : 0,
+  );
   for (let p = 0; p < gs.playerCount; p++) {
     const pl = gs.players[p];
     out.push(WONDER_IDS.indexOf(pl.wonderId), pl.side === "A" ? 0 : 1, pl.stagesBuilt, pl.coins);
@@ -61,7 +99,107 @@ export function serializePosition(gs: GameState, seat: number): string {
   const d3 = gs.age < 3 ? gs.ageDecks[3] : [];
   out.push(d2.length, ...d2.map(cardTypeId));
   out.push(d3.length, ...d3.map(cardTypeId));
-  return out.join(" ");
+  return out;
+}
+
+/**
+ * The table at the start of every turn so far, rebuilt by replaying
+ * the game from its seed through the action log (the deal is a pure function of
+ * the seed and setup). Null unless the replay lands exactly on `gs`.
+ */
+export function ageSnapshots(gs: GameState): GameState[] | null {
+  for (const sideMode of ["random", "A", "B"] as const) {
+    try {
+      let st = createInitialState({
+        playerCount: gs.playerCount,
+        seed: gs.seed,
+        sideMode,
+        edifice: gs.edifices !== undefined,
+      });
+      st = { ...st, players: st.players.map((p, i) => ({ ...p, side: gs.players[i].side })) };
+      const snaps: GameState[] = [];
+      for (const e of gs.actionLog) {
+        if (e.type === "reveal") {
+          if (st.phase !== "selecting" || st.age !== e.age || st.turn !== e.turn) throw new Error();
+          snaps.push(st);
+          for (const p of [...e.plays].sort((a, b) => a.playerIndex - b.playerIndex)) {
+            st = applySelection(st, p.playerIndex, selectionOf(p));
+          }
+          if (st.phase === "revealing") st = applyReveal(st);
+        } else if (e.type === "pending") {
+          const inner = e.play;
+          const action: SevenWondersAction =
+            inner === null
+              ? { type: "skip-pending" }
+              : e.kind === "halikarnassos"
+                ? { type: "pick-discard", cardId: inner.cardId }
+                : { type: "play-seventh", action: selectionOf(inner) };
+          st = applyPendingAction(st, e.playerIndex, action);
+        }
+      }
+      const same =
+        JSON.stringify([st.players, st.hands, st.discard, st.age, st.turn]) ===
+        JSON.stringify([gs.players, gs.hands, gs.discard, gs.age, gs.turn]);
+      if (same) return snaps;
+    } catch {
+      // not this setup; try the next
+    }
+  }
+  return null;
+}
+
+type CardPlay = Extract<SevenWondersAction, { type: "play-seventh" }>["action"];
+
+function selectionOf(p: RevealedPlay): CardPlay {
+  if (p.action === "discard") return { type: "discard", cardId: p.cardId };
+  const payment = p.payment ?? { kind: "resources" as const, left: 0, right: 0 };
+  if (p.action === "play-card") return { type: "play-card", cardId: p.cardId, payment };
+  if (payment.kind !== "resources") throw new Error("wonder stages pay with resources");
+  return {
+    type: "build-wonder",
+    cardId: p.cardId,
+    payment,
+    ...(p.participate && { participate: true }),
+  };
+}
+
+const PLAY_KIND: Record<RevealedPlay["action"], number> = {
+  "play-card": 0,
+  "build-wonder": 1,
+  discard: 2,
+};
+
+/**
+ * Every reveal (each seat's play: 0 face up, 1 buried, 2 sold, with its card)
+ * and every pending play (Babylon's seventh card, a Halikarnassos pick; 3 = none),
+ * from the action log.
+ */
+export function serializeHistory(gs: GameState): string {
+  const turns: number[] = [];
+  const pendings: number[] = [];
+  let nTurns = 0;
+  let nPend = 0;
+  for (const e of gs.actionLog) {
+    if (e.type === "reveal") {
+      const bySeat = new Map(e.plays.map((p) => [p.playerIndex, p]));
+      turns.push(e.age, e.turn);
+      for (let i = 0; i < gs.playerCount; i++) {
+        const p = bySeat.get(i);
+        turns.push(p ? PLAY_KIND[p.action] : 3, p ? cardTypeId(p.cardId) : 0);
+      }
+      nTurns++;
+    } else if (e.type === "pending") {
+      pendings.push(
+        e.age,
+        e.playerIndex,
+        e.kind === "halikarnassos" ? 1 : 0,
+        e.play ? PLAY_KIND[e.play.action] : 3,
+        e.play ? cardTypeId(e.play.cardId) : 0,
+      );
+      nPend++;
+    }
+  }
+  return [nTurns, ...turns, nPend, ...pendings].join(" ");
 }
 
 type Canon = [number, number, number, number, number];

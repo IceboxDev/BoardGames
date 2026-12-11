@@ -22,7 +22,9 @@ describe("cpp-bridge", () => {
     const ints = s.split(/\s+/);
     expect(ints.length).toBeGreaterThan(50);
     for (const t of ints) expect(Number.isInteger(Number(t))).toBe(true);
-    // leading fields: seat=0, age=1, turn=1, phase=0 (selecting)
-    expect(ints.slice(0, 4)).toEqual(["0", "1", "1", "0"]);
+    // leading fields: seat=0, players=5, age=1, turn=1, phase=0 (selecting)
+    expect(ints.slice(0, 5)).toEqual(["0", "5", "1", "1", "0"]);
+    // no history yet: zero reveals, zero pending plays
+    expect(ints.slice(-2)).toEqual(["0", "0"]);
   });
 });

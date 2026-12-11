@@ -42,6 +42,32 @@ describe("wrapped protocol", () => {
     expect(parsed.slides[0]).toMatchObject({ kind: "stat", decimals: 0 });
   });
 
+  it("parses a summary with and without its box back", () => {
+    const summary = story.slides[1];
+    expect(WrappedSlideSchema.parse(summary)).not.toHaveProperty("box");
+    const box = { players: [2, 11], hours: 132, weight: 2.4, since: "2026-05-02" };
+    expect(WrappedSlideSchema.parse({ ...summary, box })).toMatchObject({ box });
+    const bad = WrappedSlideSchema.safeParse({ ...summary, box: { ...box, weight: 7 } });
+    expect(bad.error?.issues[0].path).toEqual(["box", "weight"]);
+  });
+
+  it("knows a place row's kind", () => {
+    const ranking = {
+      kind: "ranking",
+      id: "nights-places",
+      chapter: "nights",
+      eyebrow: "",
+      headline: "",
+      items: [{ label: "Moenania", value: 9, valueLabel: "9 nights", place: "venue" }],
+    };
+    expect(WrappedSlideSchema.parse(ranking)).toMatchObject({ items: [{ place: "venue" }] });
+    const bad = WrappedSlideSchema.safeParse({
+      ...ranking,
+      items: [{ ...ranking.items[0], place: "pub" }],
+    });
+    expect(bad.error?.issues[0].path).toEqual(["items", 0, "place"]);
+  });
+
   it("rejects an unknown slide kind", () => {
     const r = WrappedSlideSchema.safeParse({ ...story.slides[0], kind: "confetti" });
     expect(r.success).toBe(false);

@@ -67,7 +67,7 @@ export function BuildProgressRule({ build }: { build: TreeBuild | null }) {
           <span className="absolute inset-x-0 -top-px h-0.5 w-1/3 animate-pulse rounded-full bg-accent-400/70" />
         ) : (
           <span
-            className="absolute left-0 -top-px h-0.5 rounded-full bg-accent-400 transition-all"
+            className="absolute left-0 -top-px h-0.5 rounded-full bg-accent-400 transition-[width] duration-300 ease-out motion-reduce:transition-none"
             style={{ width: `${Math.max(3, value * 100)}%` }}
           />
         ))}

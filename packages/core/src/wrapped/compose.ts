@@ -1,7 +1,8 @@
 // Candidates → a story. Chapters run in a fixed order; inside each, the most
 // salient facts make the cut (up to the chapter's cap) and are then told in
-// the chapter's own narrative order. A chapter with two or more slides gets
-// an opener card. The member's archetype, awards, the group chapter and the
+// the chapter's own narrative order, one straight run with no chapter cards.
+// The member's archetype, awards, the group chapter (one divider card, "The
+// group's year", where the story turns from you to all of us) and the
 // closing card always come last.
 
 import type { WrappedChapter, WrappedSlide, WrappedStory } from "../protocol/http/wrapped.ts";
@@ -30,58 +31,49 @@ type ChapterSpec = {
   chapter: WrappedChapter;
   cap: number;
   facts: (ctx: FactContext) => Candidate[];
-  opener: { eyebrow: string; headline: string };
 };
 
 const CHAPTERS: readonly ChapterSpec[] = [
-  { chapter: "intro", cap: 2, facts: introFacts, opener: { eyebrow: "", headline: "" } },
+  { chapter: "intro", cap: 2, facts: introFacts },
   {
     chapter: "nights",
     cap: 4,
     facts: nightFacts,
-    opener: { eyebrow: "Chapter one", headline: "The nights you showed up" },
   },
   {
     chapter: "availability",
     cap: 3,
     facts: availabilityFacts,
-    opener: { eyebrow: "Chapter two", headline: "Your calendar, decoded" },
   },
   {
     chapter: "votes",
     cap: 4,
     facts: voteFacts,
-    opener: { eyebrow: "Chapter three", headline: "How you voted" },
   },
   {
     chapter: "played",
     cap: 4,
     facts: playedFacts,
-    opener: { eyebrow: "Chapter four", headline: "What hit the table" },
   },
   {
     chapter: "performance",
     cap: 4,
     facts: performanceFacts,
-    opener: { eyebrow: "Chapter five", headline: "Wins, losses and legends" },
   },
   {
     chapter: "online",
     cap: 3,
     facts: onlineFacts,
-    opener: { eyebrow: "Chapter six", headline: "Beyond the table" },
   },
   {
     chapter: "site",
     cap: 3,
     facts: siteFacts,
-    opener: { eyebrow: "Chapter seven", headline: "You and the website" },
   },
   {
     chapter: "shelf",
     cap: 3,
     facts: shelfFacts,
-    opener: { eyebrow: "Chapter eight", headline: "Your shelf" },
   },
 ];
 
@@ -89,27 +81,31 @@ const CHAPTERS: readonly ChapterSpec[] = [
 const MIN_SALIENCE = 15;
 /** How many personal facts a story tells at most (intro included). */
 export const FACT_BUDGET = 12;
-/** At most this many award winners on one awards-board slide (two columns of five). */
-const AWARDS_PER_PAGE = 10;
-/** A chapter gets an opener card once it tells this many facts. */
-export const OPENER_MIN = 4;
+/** At most this many award winners on one awards-board slide (one row each). */
+const AWARDS_PER_PAGE = 7;
 
 /**
- * How the copy names people: first names, unless two people the story could
- * name share one (then the first name and the surname's initial, "Simon G.").
+ * How the copy names people: first names. A member shares theirs only with
+ * other members (then the first name and the surname's initial, "Simon G.");
+ * a guest who shares one with anybody gets the initial, so a member never
+ * gives up their plain first name to a guest.
  */
 function personNamer(inputs: WrappedInputs): (userId: string) => string {
-  const counts = new Map<string, number>();
   const first = (name: string) => name.trim().split(/\s+/)[0] ?? name;
-  for (const p of Object.values(inputs.people)) {
+  const memberIds = new Set(inputs.members.map((m) => m.id));
+  const members = new Map<string, number>();
+  const everyone = new Map<string, number>();
+  for (const [id, p] of Object.entries(inputs.people)) {
     const f = first(p.name).toLowerCase();
-    counts.set(f, (counts.get(f) ?? 0) + 1);
+    everyone.set(f, (everyone.get(f) ?? 0) + 1);
+    if (memberIds.has(id)) members.set(f, (members.get(f) ?? 0) + 1);
   }
   return (userId) => {
     const name = inputs.people[userId]?.name;
     if (!name) return "someone";
     const f = first(name);
-    if ((counts.get(f.toLowerCase()) ?? 0) <= 1) return f;
+    const shared = (memberIds.has(userId) ? members : everyone).get(f.toLowerCase()) ?? 0;
+    if (shared <= 1) return f;
     const last = name.trim().split(/\s+/).slice(1).pop();
     return last ? `${f} ${last[0]}.` : f;
   };
@@ -204,8 +200,8 @@ function groupSlides(
       valueLabel: plural(g.topVoted.count, "vote"),
     });
   }
-  // The awards fill as few pages as fit, shared out evenly and in pairs (the
-  // board is two columns), so no page ends on a lone winner.
+  // The awards fill as few pages as fit, shared out evenly (pages differ by
+  // one row at most, the longer ones first).
   const pages = Math.ceil(awards.length / AWARDS_PER_PAGE);
   const sizes = awardPageSizes(awards.length, pages);
   let from = 0;
@@ -223,14 +219,12 @@ function groupSlides(
   return slides;
 }
 
-/** `n` winners over `pages` pages: as even as possible, every page but the last a whole number of pairs. */
+/** `n` winners over `pages` pages: as even as possible, the longer pages first. */
 export function awardPageSizes(n: number, pages: number): number[] {
   const sizes: number[] = [];
   let left = n;
   for (let p = pages; p > 0; p--) {
-    let size = Math.ceil(left / p);
-    if (p > 1 && size % 2 === 1) size += 1;
-    size = Math.min(size, left);
+    const size = Math.ceil(left / p);
     sizes.push(size);
     left -= size;
   }
@@ -289,26 +283,14 @@ export function curatedIds(
   return chosen;
 }
 
-/** The personal part of a story: the chosen cards in story order, chapter openers where due. */
+/** The personal part of a story: the chosen cards in story order. */
 export function personalSlides(
   candidates: readonly WrappedSlide[],
   chosen: ReadonlySet<string>,
 ): WrappedSlide[] {
   const slides: WrappedSlide[] = [];
-  let n = 0;
-  const words = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
   for (const spec of CHAPTERS) {
     const mine = candidates.filter((c) => c.chapter === spec.chapter && chosen.has(c.id));
-    if (spec.chapter !== "intro" && mine.length >= OPENER_MIN) {
-      slides.push({
-        kind: "chapter",
-        id: `${spec.chapter}-opener`,
-        chapter: spec.chapter,
-        eyebrow: `Chapter ${words[n] ?? n + 1}`,
-        headline: spec.opener.headline,
-      });
-      n += 1;
-    }
     slides.push(...mine.map((c) => structuredClone(c)));
   }
   return slides;
@@ -445,6 +427,12 @@ export function composeWrapped(inputs: WrappedInputs, options: ComposeOptions = 
       topGames,
       archetypeName: archetype.name,
       archetypeId: archetype.id,
+      box: {
+        players: me.tableSizeRange,
+        hours: Math.round(me.minutesAtTable / 60),
+        weight: me.weightAvg,
+        since: me.memberSinceDay,
+      },
     });
 
     const story: WrappedStory = {
@@ -475,9 +463,12 @@ export function composeWrapped(inputs: WrappedInputs, options: ComposeOptions = 
   return { metrics, awards, members };
 }
 
-/** Swap the verdict slide's text (the AI's or the admin's line). */
+/**
+ * Put the member's verdict (the AI's or the admin's line) on the verdict slide.
+ * Without one the slide goes: the letter is only worth opening when it was written for them.
+ */
 export function withVerdict(story: WrappedStory, text: string | null): WrappedStory {
-  if (!text) return story;
+  if (!text) return { ...story, slides: story.slides.filter((s) => s.kind !== "verdict") };
   return {
     ...story,
     slides: story.slides.map((s) => (s.kind === "verdict" ? { ...s, text } : s)),

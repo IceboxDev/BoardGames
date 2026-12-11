@@ -6,6 +6,9 @@
 #include "sw/setup.hpp"
 #include "tinytest.hpp"
 
+// These cases are written for a 5-seat table (createInitialState's default).
+static constexpr int N = 5;
+
 using namespace sw;
 using namespace tsw;
 
@@ -29,9 +32,9 @@ TEST_CASE("scoring: wildcards assigned optimally") {
 TEST_CASE("scoring: guild counts neighbours' cards") {
   GameState st = blankState();
   give(st, 0, "Workers Guild");        // points-per-brown on both neighbours
-  give(st, leftOf(0), "Lumber Yard");  // brown
-  give(st, leftOf(0), "Ore Vein");     // brown
-  give(st, rightOf(0), "Clay Pool");   // brown
+  give(st, leftOf(0, st.n), "Lumber Yard");  // brown
+  give(st, leftOf(0, st.n), "Ore Vein");     // brown
+  give(st, rightOf(0, st.n), "Clay Pool");   // brown
   GameResult r = scoreFinal(st);
   CHECK_EQ(r.breakdowns[0].guilds, 3);  // 1 * (2 left + 1 right)
 }

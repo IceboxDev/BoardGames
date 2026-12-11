@@ -43,8 +43,9 @@ export function NightCard({
   return (
     <section>
       {/* The night's bar stays pinned under the top nav while its matches
-          scroll past, so a long night never loses its date. */}
-      <header className="sticky top-below-nav z-raised flex min-h-12 items-center justify-between gap-3 bg-surface-950/90 px-1 backdrop-blur">
+          scroll past, so a long night never loses its date. Flush with the
+          nav: a gap there shows the rows scrolling between the two bars. */}
+      <header className="sticky top-nav z-raised flex min-h-12 items-center justify-between gap-3 bg-surface-950/90 px-1 backdrop-blur">
         <div className="flex min-w-0 items-baseline gap-2">
           <h3 className="shrink-0 text-sm font-bold text-fg-strong">{dayLabel}</h3>
           {subtitleBits.length > 0 && (

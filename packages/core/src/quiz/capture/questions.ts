@@ -9,7 +9,7 @@ export interface CapturedQuestion {
 export interface Dropped {
   n: unknown;
   text: string;
-  why: "shape" | "german";
+  why: "shape" | "german" | "not-a-question" | "duplicate";
 }
 
 /** German question words at the start = the table, not the host. (No umlaut check: Munich
@@ -17,8 +17,21 @@ export interface Dropped {
 export const looksGerman = (t: string): boolean =>
   /^(wer|wie|wo|wann|warum|welche[rsnm]?|ist|sind|und|was|wieso)\b/i.test(String(t).trim());
 
+/** A quiz question reads as one: at least 4 words, and it ends with "?", asks with a wh-word
+ *  ("Monrovia is the capital of which African country"), or opens with a quiz instruction ("Name either
+ *  one of…"). 2026-11-30: the audio check returned "Green vomit sun" as question 6, the round counted it
+ *  as confirmed and closed on it. */
+const QUIZ_VERBS =
+  /^(name|give|list|identify|complete|finish|spell|translate|unscramble|rearrange|unjumble|find|work out|decode|convert|add|multiply|true or false|guess|calculate|estimate|put)\b/i;
+const WH = /\b(who|whom|whose|what|which|where|when|why|how)\b/i;
+export function looksLikeQuestion(t: string): boolean {
+  const text = String(t).trim();
+  if (text.split(/\s+/).length < 4) return false;
+  return text.endsWith("?") || WH.test(text) || QUIZ_VERBS.test(text);
+}
+
 /** The contract the phone relies on: 1 ≤ n ≤ rounds size, 8–300 characters, not German,
- *  one question per number (the complete one, then the longer one). */
+ *  a real question (`looksLikeQuestion`), one per number (the complete one, then the longer one). */
 export function checkQuestions(
   data: unknown,
   n: number,
@@ -44,6 +57,10 @@ export function checkQuestions(
     }
     if (looksGerman(text)) {
       dropped.push({ n: qn, text: text.slice(0, 60), why: "german" });
+      continue;
+    }
+    if (!looksLikeQuestion(text)) {
+      dropped.push({ n: qn, text: text.slice(0, 60), why: "not-a-question" });
       continue;
     }
     const complete = raw.complete as boolean;

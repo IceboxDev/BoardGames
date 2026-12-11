@@ -1,4 +1,8 @@
-import { type CityId, missionConfig } from "@boardgames/core/games/codenames-duet/campaign/map";
+import {
+  CITY_COUNT,
+  type CityId,
+  missionConfig,
+} from "@boardgames/core/games/codenames-duet/campaign/map";
 import { campaignProgress } from "@boardgames/core/games/codenames-duet/campaign/progress";
 import { type DuetConfig, duetManifest } from "@boardgames/core/games/codenames-duet/manifest";
 import { configOrDefaults } from "@boardgames/core/machines/manifest";
@@ -13,7 +17,7 @@ import {
   Select,
   SelectableCard,
 } from "../../components/ui";
-import { OptionsControls } from "../codenames/table";
+import { HostPicks, OptionsControls } from "../codenames/table";
 import type { LobbyConfigProps } from "../types";
 import { useCampaign, useCampaigns } from "./campaign/api";
 import { cityName, missionDifficulty, missionNumbers, missionRule } from "./campaign/mission-copy";
@@ -36,15 +40,7 @@ export default function DuetLobbyConfig({ value, onChange, isHost }: LobbyConfig
   const [mode, setMode] = useState<Mode>("campaign");
   const set = (next: Partial<DuetConfig>) => onChange({ ...config, ...next });
 
-  if (!isHost) {
-    return (
-      <div className="flex w-full flex-col items-center gap-3">
-        <p className="text-center text-sm text-fg-secondary">
-          The host picks the campaign mission, or a free game.
-        </p>
-      </div>
-    );
-  }
+  if (!isHost) return <HostPicks what="the campaign mission, or a free game, and the timers" />;
 
   const free = () => {
     const { campaign: _c, mistakes: _m, ...rest } = config;
@@ -166,7 +162,7 @@ function CampaignPicker({
             >
               {shared.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.name} — {c.members.map((m) => m.name).join(" & ")} · {c.cleared}/26
+                  {c.name} — {c.members.map((m) => m.name).join(" & ")} · {c.cleared}/{CITY_COUNT}
                 </option>
               ))}
             </Select>

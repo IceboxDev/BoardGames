@@ -110,6 +110,7 @@ export function PvAISetupScreen({
             label: "Players",
             summary: `${playerCount} · you + ${aiCount(playerCount)}`,
             span: gameOptions.length === 0 ? ("full" as const) : ("s" as const),
+            about: "How many seats the table has: you, and the rest played by the AI.",
             control: (
               <Stepper
                 label="Player count"

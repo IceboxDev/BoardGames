@@ -13,6 +13,7 @@ import {
   type KeyboardEvent,
   type PointerEvent,
   useCallback,
+  useEffect,
   useId,
   useMemo,
   useRef,
@@ -22,19 +23,25 @@ import { BoardLayer, BoardSurface } from "../../../../components/board";
 import { boardSpring } from "../../../../components/board/motion";
 import { type MoveMap, moveMap, movesBetween, premoveMap, uciFrom, uciTo } from "../../logic/moves";
 import { BOARD_COLORS, BOARD_SIZE, SQUARE } from "./palette";
+import { type IdUpdate, trackIds } from "./piece-ids";
 import { PIECE_URL, pieceName } from "./pieces";
 
 export interface BoardArrow {
   readonly from: string;
   readonly to: string;
   /**
-   * `best` / `alt` / `user` (game analysis, drawn arrows); `pick` / `engine` /
-   * `popular` — the opening trainer's three kinds of move, the same colours as
-   * its explorer dots.
+   * lichess's brushes. Engine lines: `best` (the engine's first line, pale
+   * blue) and `alt` (its other lines, pale grey, thinner the worse they are).
+   * `hint` is the move to learn or the answer revealed (green, as lichess's
+   * practice). The opening trainer's three kinds of move: `pick` your move
+   * (yellow), `engine` the engine's (blue), `popular` the database's (green).
+   * `user` is an arrow drawn on the board (green, as on lichess).
    */
-  readonly tone: "best" | "user" | "alt" | "pick" | "engine" | "popular";
-  /** The one that matters most (the trainer: the engine's best) — drawn bolder and solid. */
+  readonly tone: "best" | "alt" | "hint" | "user" | "pick" | "engine" | "popular";
+  /** The one that matters most (the trainer: the engine's best) — the others drawn thinner. */
   readonly emphasis?: boolean;
+  /** Width, 0–1 (lichess scales an engine line by how much worse it is than the best). */
+  readonly scale?: number;
 }
 
 export interface ChessBoardProps {
@@ -107,38 +114,6 @@ function safePosition(fen: string, bughouse: boolean): Position | null {
   }
 }
 
-let nextPieceId = 1;
-
-/**
- * Stable ids for the pieces, so a moved piece SLIDES rather than one vanishing
- * and another appearing. A piece keeps its id while its square keeps its
- * letter; the last move hands the mover's id from `from` to `to` (and the
- * castling rook's along with it).
- */
-function trackIds(
-  prev: { board: readonly (PieceChar | null)[]; ids: (number | null)[] } | null,
-  board: readonly (PieceChar | null)[],
-  lastMove: string | null,
-): (number | null)[] {
-  const ids: (number | null)[] = board.map((p, sq) =>
-    p && prev && prev.board[sq] === p ? (prev.ids[sq] ?? null) : null,
-  );
-  if (prev && lastMove && !lastMove.includes("@")) {
-    const from = parseSquare(lastMove.slice(0, 2));
-    const to = parseSquare(lastMove.slice(2, 4));
-    if (from !== null && to !== null && prev.ids[from] != null && board[to]) {
-      ids[to] = prev.ids[from] ?? null;
-      const piece = prev.board[from];
-      if (piece && piece.toLowerCase() === "k" && Math.abs(to - from) === 2) {
-        const rookFrom = to > from ? from + 3 : from - 4;
-        const rookTo = to > from ? from + 1 : from - 1;
-        if (prev.ids[rookFrom] != null) ids[rookTo] = prev.ids[rookFrom] ?? null;
-      }
-    }
-  }
-  return ids.map((id, sq) => (board[sq] ? (id ?? nextPieceId++) : null));
-}
-
 interface Drag {
   readonly from: string;
   readonly piece: PieceChar;
@@ -153,7 +128,23 @@ interface Promotion {
   readonly from: string;
   readonly to: number;
   readonly options: readonly string[];
+  /** Dragged there: the piece waits on the square while you pick. */
+  readonly viaDrag: boolean;
 }
+
+/** A dragged move waiting for its position: the piece stays where it was dropped. */
+interface Landing {
+  readonly from: string;
+  readonly to: string;
+  /** The position it was dropped in. */
+  readonly fen: string;
+}
+
+/** How long a dropped piece waits for its position before going home (a refused move). */
+const LANDING_WAIT_MS = 1500;
+const INSTANT = { duration: 0 } as const;
+/** A taken piece: it waits while the mover travels, then fades. */
+const CAPTURE_FADE = { opacity: { delay: 0.18, duration: 0.12, ease: "easeOut" } } as const;
 
 const PROMOTION_ORDER = ["q", "n", "r", "b"];
 const SQUARES: readonly number[] = Array.from({ length: 64 }, (_, sq) => sq);
@@ -189,19 +180,21 @@ export default function ChessBoard({
   const position = useMemo(() => safePosition(fen, bughouse), [fen, bughouse]);
   const board = position?.board ?? [];
 
-  const idsRef = useRef<{
-    fen: string;
-    board: readonly (PieceChar | null)[];
-    ids: (number | null)[];
-  } | null>(null);
+  const idsRef = useRef<IdUpdate | null>(null);
   if (position && idsRef.current?.fen !== fen) {
-    idsRef.current = {
-      fen,
-      board: position.board,
-      ids: trackIds(idsRef.current, position.board, lastMove),
-    };
+    idsRef.current = trackIds(idsRef.current, fen, position.board, lastMove);
   }
   const ids = idsRef.current?.ids ?? [];
+  // The piece the last move took, drawn until the mover lands (this position only).
+  const captured = idsRef.current?.fen === fen ? idsRef.current.captured : null;
+
+  // Turning the board places the pieces; they never fly across it.
+  const turnedRef = useRef(orientation);
+  const turned = turnedRef.current !== orientation;
+  useEffect(() => {
+    turnedRef.current = orientation;
+  }, [orientation]);
+  const placeInstantly = reduceMotion === true || turned;
 
   const playing = moves.length > 0;
   const active: MoveMap = useMemo(() => {
@@ -213,6 +206,18 @@ export default function ChessBoard({
   const [selected, setSelected] = useState<string | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [promotion, setPromotion] = useState<Promotion | null>(null);
+  const [landing, setLanding] = useState<Landing | null>(null);
+
+  // The dropped piece's position came (or never will): let it go.
+  useEffect(() => {
+    if (!landing) return;
+    if (landing.fen !== fen) {
+      setLanding(null);
+      return;
+    }
+    const t = setTimeout(() => setLanding(null), LANDING_WAIT_MS);
+    return () => clearTimeout(t);
+  }, [landing, fen]);
   const [cursor, setCursor] = useState<number>(orientation === "w" ? 12 : 52);
   const [focused, setFocused] = useState(false);
   // The cursor is for keyboard play: hidden after a click, shown on a key press.
@@ -238,13 +243,16 @@ export default function ChessBoard({
   }, [onDropKeyChange]);
 
   const commit = useCallback(
-    (uci: string) => {
+    (uci: string, viaDrag = false) => {
       clearSelection();
       setPromotion(null);
-      if (playing) onMove?.(uci);
-      else onPremove?.(uci);
+      if (playing) {
+        // A dropped piece stays where it was dropped; premoves wait at home.
+        if (viaDrag) setLanding({ from: uci.slice(0, 2), to: uci.slice(2, 4), fen });
+        onMove?.(uci);
+      } else onPremove?.(uci);
     },
-    [clearSelection, playing, onMove, onPremove],
+    [clearSelection, playing, onMove, onPremove, fen],
   );
 
   const selectable = useCallback(
@@ -257,18 +265,18 @@ export default function ChessBoard({
 
   /** Try to move the current selection to `sq`. Returns whether it was handled. */
   const tryMove = useCallback(
-    (origin: string, sq: number): boolean => {
+    (origin: string, sq: number, viaDrag = false): boolean => {
       const candidates = movesBetween(active, origin, squareName(sq));
       if (candidates.length === 0) return false;
       if (candidates.length === 1) {
-        commit(candidates[0] ?? "");
+        commit(candidates[0] ?? "", viaDrag);
         return true;
       }
       // Several moves to one square are the promotion choices.
       const options = [...candidates].sort(
         (a, b) => PROMOTION_ORDER.indexOf(a.slice(4)) - PROMOTION_ORDER.indexOf(b.slice(4)),
       );
-      setPromotion({ from: origin, to: sq, options });
+      setPromotion({ from: origin, to: sq, options, viaDrag });
       return true;
     },
     [active, commit],
@@ -354,11 +362,19 @@ export default function ChessBoard({
             ? list.filter((a) => !(a.from === start && a.to === sq))
             : [...list, { from: start, to: sq }];
         });
+      } else if (start !== null && sq === start) {
+        // A right-click on one square rings it, as on lichess; again takes the ring off.
+        setUserArrows((list) =>
+          list.some((a) => a.from === sq && a.to === sq)
+            ? list.filter((a) => !(a.from === sq && a.to === sq))
+            : [...list, { from: sq, to: sq }],
+        );
       }
       return;
     }
     if (drag?.moved) {
-      if (sq !== null && squareName(sq) !== drag.from && !tryMove(drag.from, sq)) clearSelection();
+      if (sq !== null && squareName(sq) !== drag.from && !tryMove(drag.from, sq, true))
+        clearSelection();
     } else if (drag?.reselect) {
       clearSelection();
     }
@@ -420,15 +436,27 @@ export default function ChessBoard({
         })
       : [];
   const selectedSq = selected ? parseSquare(selected) : null;
+  // A dragged move: the piece waits on its drop square, then its position
+  // arrives with the piece already there.
+  const waitingFrom = landing && landing.fen === fen ? parseSquare(landing.from) : null;
+  const landTo = landing ? parseSquare(landing.to) : null;
+  const justLanded =
+    landing !== null &&
+    landing.fen !== fen &&
+    lastMove?.startsWith(landing.from + landing.to) === true;
+  // A dropped capture has shown its result already: no taken piece to fade.
+  const ghost = captured && !justLanded && waitingFrom === null ? captured : null;
+
+  const anyStrong = arrows.some((a) => a.emphasis === true);
   const allArrows = [
     ...arrows.flatMap((a) => {
       const f = parseSquare(a.from);
       const t = parseSquare(a.to);
-      return f === null || t === null
-        ? []
-        : [{ from: f, to: t, tone: a.tone, emphasis: a.emphasis }];
+      // Beside a marked arrow the others are drawn thinner.
+      const scale = a.scale ?? (anyStrong && !a.emphasis ? 0.7 : 1);
+      return f === null || t === null ? [] : [{ from: f, to: t, tone: a.tone, scale }];
     }),
-    ...userArrows.map((a) => ({ ...a, tone: "user" as const })),
+    ...userArrows.map((a) => ({ ...a, tone: "user" as const, scale: 1 })),
   ];
 
   return (
@@ -558,39 +586,38 @@ export default function ChessBoard({
         </defs>
       </BoardLayer>
 
-      <BoardLayer name="arrows">
-        {allArrows.map((a) => {
-          const strong = "emphasis" in a && a.emphasis === true;
-          // Several arrows with one marked: the marked one bold and solid, the rest lighter.
-          const anyStrong = allArrows.some((x) => "emphasis" in x && x.emphasis === true);
-          return (
-            <path
-              key={`${a.from}-${a.to}-${a.tone}`}
-              d={arrowPath(
-                center(a.from, orientation),
-                center(a.to, orientation),
-                strong ? 1.3 : 1,
-              )}
-              fill={ARROW_COLOR[a.tone]}
-              opacity={a.tone === "alt" ? 0.6 : strong ? 0.95 : anyStrong ? 0.6 : 0.85}
-              pointerEvents="none"
-            />
-          );
-        })}
-      </BoardLayer>
-
       <BoardLayer name="pieces">
+        {/* The piece just taken stays under the mover, then fades as it lands. */}
+        {ghost &&
+          (() => {
+            const { x, y } = corner(ghost.sq, orientation);
+            return (
+              <motion.g
+                key={ghost.id}
+                initial={false}
+                animate={{ x, y, opacity: 0 }}
+                transition={placeInstantly ? INSTANT : CAPTURE_FADE}
+                pointerEvents="none"
+              >
+                <image href={PIECE_URL[ghost.piece]} width={SQUARE} height={SQUARE} aria-hidden />
+              </motion.g>
+            );
+          })()}
         {board.map((piece, sq) => {
           if (!piece) return null;
+          // Waiting for a dropped capture's position: the taken piece is already gone.
+          if (waitingFrom !== null && sq === landTo) return null;
           const id = ids[sq];
-          const { x, y } = corner(sq, orientation);
+          const held = sq === waitingFrom;
+          const { x, y } = corner(held && landTo !== null ? landTo : sq, orientation);
           const dragging = drag?.moved && drag.from === squareName(sq);
+          const instant = placeInstantly || held || (justLanded && sq === landTo);
           return (
             <motion.g
               key={id ?? `sq-${sq}`}
               initial={false}
               animate={{ x, y, opacity: dragging ? 0.35 : 1 }}
-              transition={reduceMotion ? { duration: 0 } : boardSpring}
+              transition={instant ? INSTANT : boardSpring}
             >
               <image
                 href={PIECE_URL[piece]}
@@ -620,6 +647,40 @@ export default function ChessBoard({
             />
           ) : (
             <circle key={uci} cx={c.x} cy={c.y} r={SQUARE * 0.15} fill={BOARD_COLORS.legalDot} />
+          );
+        })}
+      </BoardLayer>
+
+      {/* Over the pieces and see-through, as on lichess. */}
+      <BoardLayer name="arrows">
+        {allArrows.map((a) => {
+          const look = ARROW_LOOK[a.tone];
+          const key = `${a.from}-${a.to}-${a.tone}`;
+          if (a.from === a.to) {
+            const c = center(a.from, orientation);
+            const width = (SQUARE / 16) * a.scale;
+            return (
+              <circle
+                key={key}
+                cx={c.x}
+                cy={c.y}
+                r={SQUARE / 2 - width / 2}
+                fill="none"
+                stroke={look.color}
+                strokeWidth={width}
+                opacity={look.opacity}
+                pointerEvents="none"
+              />
+            );
+          }
+          return (
+            <path
+              key={key}
+              d={arrowPath(center(a.from, orientation), center(a.to, orientation), a.scale)}
+              fill={look.color}
+              opacity={look.opacity}
+              pointerEvents="none"
+            />
           );
         })}
       </BoardLayer>
@@ -670,7 +731,7 @@ export default function ChessBoard({
           orientation={orientation}
           color={position?.turn === "b" ? "b" : "w"}
           premoveColor={playing ? null : premoveColor}
-          onPick={commit}
+          onPick={(uci) => commit(uci, promotion.viaDrag)}
           onCancel={() => {
             setPromotion(null);
             clearSelection();
@@ -792,31 +853,34 @@ function PromotionPicker({
   );
 }
 
-const ARROW_COLOR: Record<BoardArrow["tone"], string> = {
-  best: BOARD_COLORS.arrowBest,
-  alt: BOARD_COLORS.arrowAlt,
-  user: BOARD_COLORS.arrowUser,
-  pick: BOARD_COLORS.arrowPick,
-  engine: BOARD_COLORS.arrowEngine,
-  popular: BOARD_COLORS.arrowPopular,
+// lichess's brushes (lichess-org/mobile `ShapeColor`, analysis_board.dart):
+// drawn shapes at alpha 0xAA, the engine's lines at 0x66.
+const ARROW_LOOK: Record<BoardArrow["tone"], { color: string; opacity: number }> = {
+  best: { color: BOARD_COLORS.arrowBlue, opacity: 0.4 },
+  alt: { color: BOARD_COLORS.arrowGrey, opacity: 0.4 },
+  hint: { color: BOARD_COLORS.arrowGreen, opacity: 0.67 },
+  user: { color: BOARD_COLORS.arrowGreen, opacity: 0.67 },
+  pick: { color: BOARD_COLORS.arrowYellow, opacity: 0.67 },
+  engine: { color: BOARD_COLORS.arrowBlue, opacity: 0.67 },
+  popular: { color: BOARD_COLORS.arrowGreen, opacity: 0.67 },
 };
 
 // An arrow as one closed outline (shaft and head together), so a translucent
-// fill never overlaps itself. Arrows are drawn UNDER the pieces: the shaft
-// starts at the moving piece's centre and runs out from beneath it. In square
-// units the shaft is 0.16 wide and the head — 0.62 wide, 0.5 long — big enough
-// to read at a glance, its tip just inside the target square.
-const SHAFT_HALF = SQUARE * 0.08;
-const HEAD_HALF = SQUARE * 0.31;
-const HEAD_LEN = SQUARE * 0.5;
-const START_GAP = 0;
-const TIP_GAP = SQUARE * 0.06;
+// fill never overlaps itself. lichess's geometry (flutter-chessground
+// `_ArrowPainter`), in square units at full scale: the shaft is 1/4 wide and
+// starts 1/3 out from the moving piece's centre, so the piece stays readable;
+// the head is 0.48 along each side at 36° to the shaft, its tip on the target
+// square's centre.
+const SHAFT_HALF = SQUARE / 8;
+const START_GAP = SQUARE / 3;
+const HEAD_SIDE = SQUARE * 0.48;
+const HEAD_ANGLE = Math.PI / 5;
 
 function arrowPath(
   from: { x: number; y: number },
   to: { x: number; y: number },
-  /** Width scale (the emphasised arrow is wider; its length is the same). */
-  weight = 1,
+  /** Width scale, 0–1 (the head scales with it; the length doesn't). */
+  scale = 1,
 ): string {
   const dx = to.x - from.x;
   const dy = to.y - from.y;
@@ -827,19 +891,19 @@ function arrowPath(
   // Perpendicular.
   const px = -uy;
   const py = ux;
-  const shaft = SHAFT_HALF * weight;
-  const head = HEAD_HALF * weight;
+  const shaft = SHAFT_HALF * scale;
+  const headHalf = HEAD_SIDE * scale * Math.sin(HEAD_ANGLE);
+  const headLen = HEAD_SIDE * scale * Math.cos(HEAD_ANGLE);
   const at = (along: number, side: number) =>
     `${(from.x + ux * along + px * side).toFixed(1)},${(from.y + uy * along + py * side).toFixed(1)}`;
-  const tip = len - TIP_GAP;
-  const start = Math.min(START_GAP, tip - HEAD_LEN);
-  const neck = tip - HEAD_LEN;
+  const neck = len - headLen;
+  const start = Math.min(START_GAP, neck);
   return [
     `M${at(start, shaft)}`,
     `L${at(neck, shaft)}`,
-    `L${at(neck, head)}`,
-    `L${at(tip, 0)}`,
-    `L${at(neck, -head)}`,
+    `L${at(neck, headHalf)}`,
+    `L${at(len, 0)}`,
+    `L${at(neck, -headHalf)}`,
     `L${at(neck, -shaft)}`,
     `L${at(start, -shaft)}`,
     "Z",

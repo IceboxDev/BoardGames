@@ -11,5 +11,14 @@ export default function QuizCapturePage() {
   const [params] = useSearchParams();
   const mode = params.get("mode") === "music" ? "music" : "quiz";
   const n = Math.min(30, Math.max(1, Number(params.get("n")) || (mode === "music" ? 12 : 6)));
-  return <CaptureScreen key={`${mode}-${n}`} mode={mode} slots={n} />;
+  // The picture round comes after this round (3 at our pub); ?pictureAfter= changes it.
+  const pictureAfter = Math.min(29, Math.max(1, Number(params.get("pictureAfter")) || 3));
+  return (
+    <CaptureScreen
+      key={`${mode}-${n}-${pictureAfter}`}
+      mode={mode}
+      slots={n}
+      pictureAfter={pictureAfter}
+    />
+  );
 }

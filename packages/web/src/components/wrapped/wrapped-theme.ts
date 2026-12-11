@@ -1,8 +1,13 @@
-// Each Wrapped chapter has its own pair of colours — a wash behind the slide
-// — spelled in theme tokens so a member's theme recolours the story too.
+// Each Wrapped chapter (a "round") has its own pair of colours. On the table
+// (scenes/stage.tsx, wrapped.css) the first tints the lamp's second glow;
+// everything else on the table wears its fixed materials.
 
 import type { WrappedChapter, WrappedSlide } from "@boardgames/core/protocol";
 import type { CSSProperties } from "react";
+import { wrappedArt } from "./wrapped-art.ts";
+
+/** The painted card stock every printed piece (`.wr-stock`) is made of. */
+const STOCK = wrappedArt("tex-card-stock");
 
 const PAIRS: Record<WrappedChapter, readonly [string, string]> = {
   intro: ["--color-accent-400", "--color-neon-pink"],
@@ -19,42 +24,48 @@ const PAIRS: Record<WrappedChapter, readonly [string, string]> = {
   outro: ["--color-accent-400", "--color-neon-purple"],
 };
 
-/** CSS variables a slide's surfaces read: `--wr-a` / `--wr-b` (the pair). */
+/** The chapter's pair as `--wr-a` / `--wr-b`, plus the table's card stock. */
 export function chapterVars(chapter: WrappedChapter): CSSProperties {
   const [a, b] = PAIRS[chapter];
-  return { "--wr-a": `var(${a})`, "--wr-b": `var(${b})` } as CSSProperties;
+  return {
+    "--wr-a": `var(${a})`,
+    "--wr-b": `var(${b})`,
+    ...(STOCK ? { "--wr-stock-tex": `url("${STOCK}")` } : {}),
+  } as CSSProperties;
 }
-
-/** The wash behind a slide: two soft glows over the darkest surface. */
-export const WASH: CSSProperties = {
-  backgroundImage: [
-    "radial-gradient(120% 80% at 15% 5%, color-mix(in srgb, var(--wr-a) 55%, transparent), transparent 62%)",
-    "radial-gradient(110% 75% at 95% 100%, color-mix(in srgb, var(--wr-b) 50%, transparent), transparent 60%)",
-  ].join(", "),
-};
 
 /** How long a slide stays up before the story moves on, ms (null = waits). */
 export function slideDuration(slide: WrappedSlide): number | null {
-  switch (slide.kind) {
-    case "chapter":
-      return 3500;
-    case "stat":
-    case "game":
-    case "person":
-    case "award":
-      return 6500;
-    case "versus":
-    case "chart":
-      return 7500;
-    case "ranking":
-    case "archetype":
-    case "verdict":
-      return 8500;
-    case "awards-board":
-      return 12000;
-    case "summary":
-      return null;
-  }
+  const base = BASE_MS[slide.kind];
+  if (base === null) return null;
+  // Then time to read it: past a dozen words, about a quarter second a word.
+  const words = slideText(slide).split(/\s+/).filter(Boolean).length;
+  return base + Math.max(0, words - 12) * 250;
+}
+
+/** How long each kind holds before the words are counted in, in ms. */
+const BASE_MS: Record<WrappedSlide["kind"], number | null> = {
+  // Scenes play out first (a deal, a roll, a walk), then the words come.
+  chapter: 5500,
+  stat: 10000,
+  game: 10000,
+  person: 10000,
+  award: 11000,
+  versus: 11000,
+  chart: 11000,
+  verdict: 13000,
+  ranking: 13000,
+  archetype: 13000,
+  "awards-board": 16000,
+  summary: null,
+};
+
+/** The words a slide asks you to read: its headline and body, when it has them. */
+function slideText(slide: WrappedSlide): string {
+  const parts: string[] = [];
+  if ("headline" in slide && typeof slide.headline === "string") parts.push(slide.headline);
+  if ("body" in slide && typeof slide.body === "string") parts.push(slide.body);
+  return parts.join(" ");
 }
 
 /**
@@ -63,7 +74,12 @@ export function slideDuration(slide: WrappedSlide): number | null {
  * page title, so it doesn't use PageHeader's scale.
  */
 export const WRAPPED_TYPE = {
-  headline: "font-headline text-2xl leading-snug text-fg-strong text-balance sm:text-4xl",
-  headlineXl: "font-headline text-4xl leading-tight text-fg-strong text-balance sm:text-6xl",
+  headline:
+    "font-headline text-2xl leading-snug text-fg-strong text-balance short:text-xl sm:text-4xl",
+  /** A question put to the member: a size down, so it runs across two easy lines. */
+  headlineMd:
+    "font-headline text-xl leading-snug text-fg-strong text-pretty short:text-lg sm:text-3xl",
+  headlineXl:
+    "font-headline text-4xl leading-tight text-fg-strong text-balance short:text-3xl sm:text-6xl",
   archetype: "font-headline text-5xl italic leading-tight text-fg-strong text-balance sm:text-7xl",
 } as const;

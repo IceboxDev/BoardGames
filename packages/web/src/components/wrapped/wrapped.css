@@ -1,0 +1,1133 @@
+/*
+ * Board Games Wrapped — "The Year in the Box". The story is played on one
+ * lamplit game table: these are its materials (ART-PROMPTS.md palette) and
+ * the CSS fallbacks every painted piece draws until its art exists.
+ *
+ * The table is always dark felt, whatever the member's theme, so the ink
+ * tokens are pinned to their dark values inside the story; the chapter's
+ * colour pair (`--wr-a` / `--wr-b`, wrapped-theme.ts) only tints the lamp.
+ */
+
+.wr-root {
+  --wr-felt: #141c2b;
+  --wr-felt-deep: #0b1018;
+  --wr-walnut: #3b2618;
+  --wr-walnut-hi: #5a3b24;
+  --wr-stock: #efe6d2;
+  --wr-stock-lo: #d9ccb0;
+  --wr-ink: #2a2622;
+  --wr-ink-soft: #6b5f52;
+  --wr-board: #8a7f70;
+  --wr-board-core: #6b6052;
+  --wr-plum: #2a2230;
+  --wr-gold: #c89b5e;
+  --wr-gold-hi: #e6c48a;
+  --wr-gold-lo: #8c6a3a;
+  --wr-beech: #d9b98a;
+  --wr-red: #c0392b;
+  --wr-blue: #2f6fb5;
+  --wr-green: #3f8f4f;
+  --wr-yellow: #e0b23a;
+  --wr-purple: #7b4fa0;
+  --wr-ivory: #f1ece0;
+  --wr-ebony: #1c1915;
+  --wr-wax: #8e1f1c;
+  --wr-cover: #111a28;
+
+  /* The story's display face (fonts.ts): Fraunces, optically sized. */
+  --font-headline: "Fraunces Variable", ui-serif, Georgia, serif;
+
+  /* Ink on the felt: the dark ramp, always. */
+  --color-fg-strong: #fbf6ec;
+  --color-fg-primary: #ebe3d4;
+  --color-fg-secondary: #b9ad99;
+  --color-fg-muted: #8a806f;
+  --color-line-soft: color-mix(in srgb, #ebe3d4 5%, transparent);
+  --color-line: color-mix(in srgb, #ebe3d4 10%, transparent);
+  --color-line-strong: color-mix(in srgb, #ebe3d4 20%, transparent);
+  --color-fill-soft: color-mix(in srgb, #ebe3d4 4%, transparent);
+  --color-fill: color-mix(in srgb, #ebe3d4 6%, transparent);
+  --color-fill-strong: color-mix(in srgb, #ebe3d4 10%, transparent);
+  background-color: var(--wr-felt-deep);
+}
+
+/* ── The table ─────────────────────────────────────────────────────── */
+
+.wr-table {
+  background-color: var(--wr-felt);
+  background-image:
+    radial-gradient(
+      70% 55% at 30% 18%,
+      color-mix(in srgb, var(--wr-gold) 26%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      60% 50% at 85% 95%,
+      color-mix(in srgb, var(--wr-a, var(--wr-gold)) 22%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(140% 100% at 50% 40%, transparent 55%, var(--wr-felt-deep) 100%);
+}
+
+.wr-table-felt {
+  background-size: 384px 384px;
+  opacity: 0.55;
+  mix-blend-mode: soft-light;
+}
+
+/* Fine paper grain over the whole table (no image needed). */
+.wr-grain {
+  opacity: 0.08;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+
+.wr-rim {
+  background-color: var(--wr-walnut);
+  background-image: linear-gradient(to bottom, var(--wr-walnut-hi), var(--wr-walnut) 40%, #1a0f08);
+  background-size: auto 100%;
+}
+
+/* ── The room (stage.tsx) ─────────────────────────────────────────── */
+
+.wr-room {
+  background:
+    radial-gradient(120% 80% at 50% 110%, #101826 0%, transparent 60%),
+    linear-gradient(to bottom, #07090e, #0b1019 55%, #0a0e16);
+}
+
+/* The chapter's colour, low and wide. */
+.wr-room-tint {
+  background: radial-gradient(
+    70% 45% at 50% 100%,
+    color-mix(in srgb, var(--wr-a, var(--wr-gold)) 20%, transparent),
+    transparent 70%
+  );
+}
+
+/* One warm light from above, falling on the middle of the table. */
+.wr-light {
+  background:
+    radial-gradient(
+      55% 38% at 50% 0%,
+      color-mix(in srgb, var(--wr-gold) 22%, transparent),
+      transparent 75%
+    ),
+    radial-gradient(45% 30% at 50% 42%, rgb(255 236 200 / 0.05), transparent 70%);
+}
+
+/* The table: a board grid in perspective, fading into the dark. */
+.wr-floor-wrap {
+  perspective: 600px;
+  perspective-origin: 50% 0%;
+  mask-image: linear-gradient(to bottom, transparent, black 45%, black 70%, transparent);
+}
+
+.wr-floor {
+  left: -50%;
+  right: -50%;
+  top: 0;
+  height: 200%;
+  transform: rotateX(68deg);
+  transform-origin: 50% 0%;
+  background-image:
+    linear-gradient(to right, rgb(235 227 212 / 0.07) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(235 227 212 / 0.07) 1px, transparent 1px);
+  background-size: 56px 56px;
+}
+
+/* ── Printed card stock ────────────────────────────────────────────── */
+
+.wr-stock {
+  color: var(--wr-ink);
+  background-color: var(--wr-stock);
+  /* The painted stock when it exists (set on .wr-root by chapterVars), else a CSS linen. */
+  background-image: var(
+    --wr-stock-tex,
+    repeating-linear-gradient(0deg, rgb(0 0 0 / 0.025) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.02) 0 1px, transparent 1px 3px)
+  );
+  background-size: 256px 256px;
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.4),
+    0 1px 0 rgb(0 0 0 / 0.15),
+    0 14px 30px -10px rgb(0 0 0 / 0.7);
+}
+
+.wr-gilt-frame {
+  box-shadow:
+    inset 0 0 0 3px var(--wr-stock),
+    inset 0 0 0 4px var(--wr-gold);
+}
+
+.wr-card-back {
+  background-color: var(--wr-felt);
+  background-image:
+    radial-gradient(
+      circle at 50% 50%,
+      color-mix(in srgb, var(--wr-gold) 35%, transparent) 0 9%,
+      transparent 10%
+    ),
+    radial-gradient(
+      circle at 50% 50%,
+      transparent 0 17%,
+      color-mix(in srgb, var(--wr-gold) 45%, transparent) 18% 19%,
+      transparent 20%
+    ),
+    radial-gradient(
+      circle,
+      color-mix(in srgb, var(--wr-gold) 18%, transparent) 1px,
+      transparent 1.5px
+    );
+  background-size:
+    100% 100%,
+    100% 100%,
+    12px 12px;
+  box-shadow:
+    inset 0 0 0 4px var(--wr-felt),
+    inset 0 0 0 5px var(--wr-gold),
+    0 14px 30px -10px rgb(0 0 0 / 0.7);
+}
+
+/* Midnight Foil: the year's cards, printed on the deck's navy back. */
+.wr-foil-card {
+  background-color: var(--wr-felt);
+  background-position: center;
+  background-size: 100% 100%;
+  box-shadow:
+    0 0 0 1px #8a6a3a,
+    0 1px 0 var(--wr-gold),
+    0 2px 0 #6e5430,
+    0 14px 18px rgb(0 0 0 / 0.6);
+}
+/* A dark plate over the back's laurel, for the foil to be read on. */
+.wr-foil-plate {
+  inset: 16% 12%;
+  border-radius: 50% / 38%;
+  background: radial-gradient(var(--wr-cover) 55%, transparent 72%);
+}
+.wr-foil-ink {
+  background-image: linear-gradient(
+    100deg,
+    #8a6430 0%,
+    #f6dfa4 22%,
+    var(--wr-gold) 40%,
+    #fff3cf 52%,
+    #b0823f 66%,
+    #f0d391 84%,
+    #8a6430 100%
+  );
+  background-size: 300% 100%;
+  background-position: 0 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.wr-foil-rule {
+  width: 1.75rem;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--wr-gold), transparent);
+}
+.wr-foil-glint {
+  background: linear-gradient(
+    115deg,
+    transparent 35%,
+    rgb(255 236 190 / 0.22) 48%,
+    transparent 60%
+  );
+  background-size: 300% 100%;
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+/* The light passes over the foil once, as the card settles. */
+.wr-foil-sheen {
+  animation: wr-foil-sheen 2.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes wr-foil-sheen {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wr-foil-sheen {
+    animation: none;
+  }
+}
+
+/* ── Wood and cardboard ───────────────────────────────────────────── */
+
+.wr-wood {
+  background-image: repeating-linear-gradient(
+    100deg,
+    rgb(255 255 255 / 0.06) 0 2px,
+    transparent 2px 7px,
+    rgb(0 0 0 / 0.06) 7px 8px,
+    transparent 8px 13px
+  );
+}
+
+/* The award's display case: a lacquered plate under the lamp, a gilt
+   hairline inside its edge. */
+.wr-award-case {
+  background:
+    radial-gradient(
+      80% 55% at 50% 22%,
+      color-mix(in srgb, var(--wr-gold) 16%, transparent),
+      transparent 70%
+    ),
+    linear-gradient(180deg, #2c2433, #1a1520 70%, #15111a);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.08),
+    inset 0 0 0 1px rgb(0 0 0 / 0.5),
+    0 24px 48px -16px rgb(0 0 0 / 0.85),
+    0 2px 6px rgb(0 0 0 / 0.4);
+}
+
+.wr-award-case::before {
+  content: "";
+  position: absolute;
+  inset: 8px;
+  border-radius: calc(var(--radius-card-xl, 1rem) - 6px);
+  border: 1px solid color-mix(in srgb, var(--wr-gold) 32%, transparent);
+  pointer-events: none;
+}
+
+/* The die-cut socket: a recess exactly the token's size, lit from above. */
+.wr-award-socket {
+  background: radial-gradient(circle at 50% 40%, #120e16, #08060a 75%);
+  box-shadow:
+    inset 0 6px 12px rgb(0 0 0 / 0.85),
+    inset 0 -1px 0 rgb(255 255 255 / 0.06),
+    0 1px 0 rgb(255 255 255 / 0.07);
+}
+
+/* The lifted token's shadow on the case. */
+.wr-award-contact {
+  background: radial-gradient(closest-side, rgb(0 0 0 / 0.9), transparent);
+  filter: blur(4px);
+}
+
+.wr-gilt-hairline {
+  background: linear-gradient(90deg, transparent, var(--wr-gold), transparent);
+}
+
+/* The gold rim every round token wears when its art is missing. */
+.wr-token-rim {
+  background:
+    radial-gradient(
+      circle at 35% 30%,
+      color-mix(in srgb, var(--wr-a, var(--wr-gold)) 55%, var(--wr-felt)) 0 55%,
+      transparent 56%
+    ),
+    conic-gradient(
+      from 210deg,
+      var(--wr-gold-hi),
+      var(--wr-gold),
+      var(--wr-gold-lo),
+      var(--wr-gold),
+      var(--wr-gold-hi)
+    );
+  box-shadow:
+    inset 0 0 0 2px rgb(255 255 255 / 0.15),
+    0 3px 0 var(--wr-board-core),
+    0 10px 20px -6px rgb(0 0 0 / 0.8);
+}
+
+.wr-die {
+  color: var(--wr-ink);
+  background: linear-gradient(145deg, #fffaf0, var(--wr-ivory) 45%, #d8cfbd);
+  box-shadow:
+    inset 0 -3px 0 rgb(0 0 0 / 0.12),
+    inset 0 2px 0 rgb(255 255 255 / 0.8),
+    0 10px 18px -6px rgb(0 0 0 / 0.75);
+}
+
+.wr-sticker {
+  color: var(--wr-ink);
+  background: radial-gradient(
+    circle at 35% 30%,
+    var(--wr-gold-hi),
+    var(--wr-gold) 60%,
+    var(--wr-gold-lo)
+  );
+  clip-path: polygon(
+    50% 0%,
+    61% 6%,
+    74% 3%,
+    80% 15%,
+    93% 18%,
+    93% 31%,
+    100% 42%,
+    95% 54%,
+    100% 66%,
+    91% 75%,
+    89% 88%,
+    76% 90%,
+    67% 100%,
+    55% 95%,
+    43% 100%,
+    33% 92%,
+    20% 94%,
+    15% 82%,
+    4% 76%,
+    6% 63%,
+    0% 52%,
+    6% 41%,
+    3% 28%,
+    14% 20%,
+    18% 7%,
+    31% 7%,
+    40% 0%
+  );
+}
+
+.wr-box {
+  background-color: var(--wr-felt);
+  background-image:
+    radial-gradient(
+      90% 60% at 30% 10%,
+      color-mix(in srgb, var(--wr-gold) 18%, transparent),
+      transparent 70%
+    ),
+    repeating-linear-gradient(0deg, rgb(255 255 255 / 0.015) 0 1px, transparent 1px 3px);
+  box-shadow:
+    inset 0 0 0 6px var(--wr-felt),
+    inset 0 0 0 7px var(--wr-gold),
+    0 3px 0 #0d1320,
+    0 6px 0 #0a0f19,
+    0 30px 50px -16px rgb(0 0 0 / 0.85);
+}
+
+/* Shadow cast on the felt under a standing piece. */
+.wr-piece-shadow {
+  filter: drop-shadow(0 6px 5px rgb(0 0 0 / 0.55)) drop-shadow(0 14px 14px rgb(0 0 0 / 0.35));
+}
+
+.wr-cobweb {
+  background:
+    repeating-radial-gradient(circle at 0 0, transparent 0 14px, rgb(220 220 220 / 0.25) 14px 15px),
+    repeating-conic-gradient(
+      from 0deg at 0 0,
+      rgb(220 220 220 / 0.3) 0 0.6deg,
+      transparent 0.6deg 15deg
+    );
+  mask-image: radial-gradient(circle at 0 0, black 0 40%, transparent 70%);
+}
+
+/* ── Figures ──────────────────────────────────────────────────────── */
+
+/* A number printed straight on the felt: light, open, set tight. */
+.wr-figure {
+  font-family: var(--font-headline);
+  font-weight: 300;
+  font-optical-sizing: auto;
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 0.9;
+  color: var(--color-fg-strong);
+}
+
+/* ── The box, from above ──────────────────────────────────────────── */
+
+/* The open base: a dark tray with a card-stock wall. */
+.wr-tray {
+  background: var(--wr-felt-deep);
+  box-shadow:
+    inset 0 0 0 10px #1a2638,
+    inset 0 12px 30px rgb(0 0 0 / 0.9),
+    0 20px 40px -14px rgb(0 0 0 / 0.8);
+}
+
+/* The lid: printed board, a soft drop shadow onto the felt. */
+.wr-lid {
+  background: linear-gradient(160deg, #1c2b42, #111b2b 70%);
+  box-shadow:
+    0 24px 50px -10px rgb(0 0 0 / 0.8),
+    inset 0 0 0 1px rgb(255 255 255 / 0.06);
+}
+
+/* ── The scoring envelope ─────────────────────────────────────────── */
+
+.wr-envelope-back {
+  background: #cdb88f;
+  box-shadow: 0 24px 40px -12px rgb(0 0 0 / 0.8);
+}
+
+.wr-envelope-pocket {
+  background: linear-gradient(#f0e3c6, #e3d1ac);
+  clip-path: polygon(0 0, 50% 62%, 100% 0, 100% 100%, 0 100%);
+}
+
+.wr-envelope-flap {
+  background: linear-gradient(#e9d9b6, #d8c39b);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+
+/* The verdict letter: cream stationery on the painted card stock, a faint gilt border inside. */
+.wr-letter-paper {
+  background-color: #fcf7ec;
+}
+
+/* The painted stock's grain, kept light so the sheet reads as fine writing paper. */
+.wr-letter-paper::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: var(
+    --wr-stock-tex,
+    repeating-linear-gradient(0deg, rgb(0 0 0 / 0.03) 0 1px, transparent 1px 3px)
+  );
+  background-size: 256px 256px;
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+/* A faint gilt line inside the sheet's edge (drawn on the face, so it runs across the folds). */
+.wr-letter-border {
+  border: 1px solid rgb(200 155 94 / 0.4);
+  border-radius: 2px;
+}
+
+.wr-letter-back {
+  background-color: #f1e8d6;
+}
+
+.wr-letter-crease {
+  background: linear-gradient(rgb(90 70 40 / 0.16), rgb(90 70 40 / 0));
+}
+
+.wr-letter-shadow {
+  border-radius: 3px;
+  box-shadow:
+    0 30px 60px -18px rgb(0 0 0 / 0.85),
+    0 6px 16px -6px rgb(0 0 0 / 0.45);
+  transition: height 0.6s ease;
+}
+
+.wr-gilt-rule {
+  background: linear-gradient(90deg, transparent, var(--wr-gold));
+}
+
+.wr-gilt-rule:last-child {
+  background: linear-gradient(90deg, var(--wr-gold), transparent);
+}
+
+/* Only the lower half of the wax survives the opening: a ragged break across its middle. */
+.wr-seal-half {
+  object-fit: contain;
+  clip-path: polygon(
+    0 52%,
+    18% 46%,
+    34% 55%,
+    50% 44%,
+    66% 53%,
+    82% 45%,
+    100% 50%,
+    100% 100%,
+    0 100%
+  );
+  filter: drop-shadow(0 3px 4px rgb(0 0 0 / 0.35));
+}
+
+.wr-wax {
+  background: radial-gradient(circle at 35% 30%, #c0392b, var(--wr-wax) 70%);
+}
+
+/* ── The year's cover (summary) ───────────────────────────────────── */
+
+.wr-cover {
+  background: var(--wr-cover);
+  box-shadow:
+    0 30px 60px -20px rgb(0 0 0 / 0.9),
+    inset 0 0 0 1px color-mix(in srgb, var(--wr-gold) 25%, transparent);
+}
+
+/* One face of a die: ivory, softly rounded, lit from the top left. */
+.wr-die-face {
+  border-radius: 18%;
+  background: radial-gradient(120% 120% at 25% 15%, #fffaf0, #efe6d4 55%, #d9cdb5);
+  box-shadow:
+    inset 0 0 0 1px rgb(0 0 0 / 0.08),
+    inset 0 -6px 14px rgb(0 0 0 / 0.12);
+  backface-visibility: hidden;
+}
+
+/* The 3D box (BoxOpenScene). */
+.wr-box-inside {
+  background: radial-gradient(80% 80% at 50% 40%, #121a2a, #070a10);
+  box-shadow: inset 0 0 30px rgb(0 0 0 / 0.9);
+}
+
+/* The kraft insert inside the box. */
+.wr-insert {
+  background:
+    radial-gradient(90% 70% at 40% 30%, rgb(255 240 210 / 0.08), transparent 70%),
+    linear-gradient(160deg, #7c6649, #5f4c35);
+  box-shadow:
+    inset 0 0 18px rgb(0 0 0 / 0.55),
+    inset 0 0 0 1px rgb(0 0 0 / 0.3);
+}
+
+.wr-insert-well {
+  border-radius: 3px;
+  background: linear-gradient(160deg, #5a4831, #4a3a27);
+  box-shadow:
+    inset 0 3px 6px rgb(0 0 0 / 0.55),
+    inset 0 0 0 1px rgb(0 0 0 / 0.35),
+    0 1px 0 rgb(255 235 200 / 0.12);
+}
+
+.wr-deck-card {
+  border-radius: 4px;
+  box-shadow:
+    0 1px 0 rgb(0 0 0 / 0.4),
+    inset 0 0 0 1px rgb(255 255 255 / 0.12);
+}
+
+.wr-insert-wall {
+  background: linear-gradient(to bottom, #6a5539, #8b7354);
+}
+
+.wr-insert-cap {
+  background: #a88c66;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wr-gold) 40%, transparent);
+}
+
+.wr-rulebook {
+  background: linear-gradient(160deg, #22314c, #141d2e);
+  border-radius: 2px;
+  box-shadow:
+    inset 0 0 0 3px #18233a,
+    inset 0 0 0 4px color-mix(in srgb, var(--wr-gold) 60%, transparent),
+    0 6px 10px rgb(0 0 0 / 0.5);
+}
+
+.wr-box-wall {
+  background: linear-gradient(to bottom, #1d2a41, #131c2d);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.05);
+}
+
+.wr-lid-wall {
+  background: linear-gradient(to bottom, #24334d, #18233a);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wr-gold) 35%, transparent);
+}
+
+.wr-lid-top {
+  background: #18233a;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wr-gold) 45%, transparent);
+}
+
+/* ── Collectible cards (scenes/cards.tsx) ─────────────────────────────── */
+
+@property --mx {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 50%;
+}
+@property --my {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 50%;
+}
+
+@keyframes wr-foil-sweep {
+  0%,
+  100% {
+    --mx: 15%;
+    --my: 20%;
+  }
+  50% {
+    --mx: 85%;
+    --my: 80%;
+  }
+}
+
+.wr-fullart {
+  position: relative;
+  overflow: hidden;
+  border-radius: 4.5% / 3.2%;
+  background: #0c1018;
+  box-shadow:
+    0 26px 50px -18px rgb(0 0 0 / 0.9),
+    0 0 0 1px color-mix(in srgb, var(--wr-gold) 45%, transparent);
+  transition: transform 0.2s ease-out;
+  will-change: transform;
+}
+
+.wr-fullart-fade {
+  position: absolute;
+  inset: 40% 0 0;
+  background: linear-gradient(transparent, rgb(6 8 12 / 0.55) 35%, rgb(6 8 12 / 0.95) 80%);
+}
+
+.wr-fullart-frame {
+  position: absolute;
+  inset: 5px;
+  border-radius: 3.5% / 2.5%;
+  box-shadow: inset 0 0 0 1px rgb(255 236 200 / 0.5);
+  pointer-events: none;
+}
+
+/* A place's map tile lying on the table: its own outline casts the shadow. */
+.wr-place-tile {
+  filter: drop-shadow(0 14px 14px rgb(0 0 0 / 0.65)) drop-shadow(0 2px 2px rgb(0 0 0 / 0.5));
+}
+
+/* First place: the numeral struck in gold foil. */
+.wr-rank-foil {
+  background: linear-gradient(170deg, #fff4d6 10%, #e9c47e 40%, #b0843f 62%, #f3d79a 85%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.75));
+  font-variant-numeric: lining-nums;
+}
+
+.wr-holo-card:not([data-live]) {
+  animation: wr-foil-sweep 6s ease-in-out infinite;
+}
+
+.wr-holo {
+  position: absolute;
+  inset: 0;
+  mix-blend-mode: color-dodge;
+  opacity: 0.55;
+  background: repeating-linear-gradient(
+    115deg,
+    #ff5f6d 0%,
+    #ffc371 7%,
+    #9effa0 14%,
+    #5ec8ff 21%,
+    #c38bff 28%,
+    #ff5f6d 35%
+  );
+  background-size: 300% 300%;
+  background-position: var(--mx) var(--my);
+  filter: saturate(1.3) brightness(0.7);
+  pointer-events: none;
+}
+
+/* The contoured foil: the rainbow, bright, shown only along the painting's lines
+   (masked by holo-edges.ts). With it the flat .wr-holo wash drops to a hint. */
+.wr-holo-edge {
+  position: absolute;
+  inset: 0;
+  mix-blend-mode: color-dodge;
+  background: repeating-linear-gradient(
+    115deg,
+    #ff5f6d 0%,
+    #ffc371 7%,
+    #9effa0 14%,
+    #5ec8ff 21%,
+    #c38bff 28%,
+    #ff5f6d 35%
+  );
+  background-size: 300% 300%;
+  background-position: var(--mx) var(--my);
+  opacity: 0.8;
+  filter: saturate(1.4) brightness(1);
+  pointer-events: none;
+}
+.wr-holo-edge ~ .wr-holo,
+.wr-holo-card:has(.wr-holo-edge) .wr-holo {
+  opacity: 0.12;
+}
+
+.wr-holo-lines {
+  position: absolute;
+  inset: 0;
+  mix-blend-mode: overlay;
+  opacity: 0.5;
+  background: repeating-linear-gradient(55deg, transparent 0 2px, rgb(255 255 255 / 0.12) 2px 3px);
+  pointer-events: none;
+}
+
+.wr-glare {
+  position: absolute;
+  inset: 0;
+  mix-blend-mode: soft-light;
+  background: radial-gradient(
+    circle at var(--mx) var(--my),
+    rgb(255 255 255 / 0.35),
+    transparent 40%
+  );
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wr-holo-card:not([data-live]) {
+    animation: none;
+  }
+}
+
+/* The legendary personality card, to a real card's proportions: every
+   position is a % of the card, every size in cqw (1% of its width). */
+.wr-mtg {
+  position: relative;
+  container-type: inline-size;
+  aspect-ratio: 63 / 88;
+  border-radius: 4.6% / 3.3%;
+  background: #0a0a0a;
+  box-shadow:
+    0 30px 60px -20px rgb(0 0 0 / 0.95),
+    inset 0 0 0 1px rgb(255 255 255 / 0.06);
+}
+
+.wr-mtg-frame {
+  position: absolute;
+  inset: 2.9% 4% 7.4%;
+  border-radius: 2.2% / 1.6%;
+  background:
+    radial-gradient(130% 55% at 25% 8%, rgb(255 246 220 / 0.4), transparent 60%),
+    radial-gradient(90% 40% at 80% 95%, rgb(255 240 200 / 0.25), transparent 60%),
+    linear-gradient(165deg, #dcbd7e, #a77f3e 30%, #e2c68c 52%, #92692d 78%, #cfac6a);
+  box-shadow:
+    inset 0 0 0 0.4cqw rgb(60 40 15 / 0.55),
+    inset 0 0.6cqw 0 rgb(255 255 255 / 0.25);
+}
+
+.wr-mtg-bar {
+  position: absolute;
+  left: 5.4%;
+  right: 5.4%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2cqw;
+  padding: 0 2.6cqw 0 3cqw;
+  border-radius: 2.2cqw / 50%;
+  color: #15100a;
+  background: linear-gradient(#fbf3e0, #e8d6ab 55%, #d7c08f);
+  box-shadow:
+    0 0 0 0.5cqw #2b1e0d,
+    0 0 0 0.9cqw rgb(255 236 196 / 0.65),
+    inset 0 -0.5cqw 0 rgb(0 0 0 / 0.12),
+    0 0.8cqw 1.2cqw rgb(0 0 0 / 0.45);
+}
+.wr-mtg-title {
+  top: 4.7%;
+  height: 6%;
+}
+.wr-mtg-type {
+  top: 56.4%;
+  height: 5.4%;
+  z-index: 1;
+}
+.wr-mtg-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: var(--font-headline);
+  font-size: 5.1cqw;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.wr-mtg-typeline {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: var(--font-headline);
+  font-size: 4.3cqw;
+  font-weight: 700;
+}
+
+.wr-mtg-art {
+  position: absolute;
+  top: 11.6%;
+  height: 45.2%;
+  left: 7.4%;
+  right: 7.4%;
+  overflow: hidden;
+  background: #161b26;
+  box-shadow:
+    0 0 0 0.5cqw #1d150a,
+    0 0 0 0.9cqw rgb(255 236 196 / 0.4);
+}
+
+.wr-mtg-text {
+  position: absolute;
+  top: 62.6%;
+  bottom: 9%;
+  left: 6.9%;
+  right: 6.9%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  overflow: hidden;
+  padding: 3.2cqw 4.4cqw;
+  color: #15100a;
+  font-family: var(--font-headline);
+  font-size: 5cqw;
+  line-height: 1.24;
+  background:
+    radial-gradient(120% 80% at 30% 20%, #fbf4e4, transparent 70%),
+    linear-gradient(#f3e8cf, #e6d6b2);
+  box-shadow:
+    0 0 0 0.5cqw #2b1e0d,
+    0 0 0 0.9cqw rgb(255 236 196 / 0.45),
+    inset 0 0 3cqw rgb(120 90 40 / 0.18);
+}
+.wr-mtg-text-dense {
+  font-size: 4cqw;
+}
+.wr-mtg-text p + p {
+  margin-top: 0.4em;
+}
+.wr-mtg-text .wr-mtg-flavor {
+  margin-top: 0.55em;
+  border-top: 0.3cqw solid rgb(80 50 20 / 0.28);
+  padding-top: 0.45em;
+  font-style: italic;
+  color: #2c2116;
+}
+
+/* The mythic's foil stamp at the foot of the text box. */
+.wr-mtg-stamp {
+  position: absolute;
+  left: 50%;
+  bottom: 7.3%;
+  width: 7cqw;
+  height: 4.2cqw;
+  margin-left: -3.5cqw;
+  border-radius: 50%;
+  background: linear-gradient(120deg, #8a6532, #f6e3b0 45%, #b88a44 70%, #f1d79c);
+  box-shadow:
+    0 0 0 0.4cqw #1d150a,
+    inset 0 0.3cqw 0.4cqw rgb(255 255 255 / 0.6);
+}
+
+/* Power/toughness, overlapping the text box's corner. */
+.wr-mtg-pt {
+  position: absolute;
+  right: 4.6%;
+  bottom: 5.4%;
+  display: flex;
+  min-width: 18%;
+  height: 5.6%;
+  align-items: center;
+  justify-content: center;
+  padding: 0 2.4cqw;
+  border-radius: 2cqw / 40%;
+  color: #15100a;
+  font-family: var(--font-headline);
+  font-size: 5.4cqw;
+  font-weight: 800;
+  background: linear-gradient(#fbf3e0, #e8d6ab 55%, #d7c08f);
+  box-shadow:
+    0 0 0 0.5cqw #2b1e0d,
+    0 0 0 0.9cqw rgb(255 236 196 / 0.65),
+    0 0.8cqw 1.2cqw rgb(0 0 0 / 0.45);
+}
+
+/* The collector line, printed in the black border's foot. */
+.wr-mtg-foot {
+  position: absolute;
+  left: 5.6%;
+  right: 5.6%;
+  bottom: 1.6%;
+  display: flex;
+  justify-content: space-between;
+  gap: 2cqw;
+  color: #f3efe8;
+  font-size: 2.35cqw;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.wr-pip {
+  display: inline-flex;
+  height: 4.6cqw;
+  width: 4.6cqw;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  font-family: var(--font-headline);
+  font-size: 3.2cqw;
+  font-weight: 800;
+  color: #1d1610;
+  box-shadow:
+    -0.35cqw 0.45cqw 0 #111,
+    inset 0 1px 1px rgb(255 255 255 / 0.6);
+}
+.wr-pip-c {
+  background: radial-gradient(circle at 35% 30%, #e8e2da, #a49b90);
+}
+.wr-pip-w {
+  background: radial-gradient(circle at 35% 30%, #fffbe8, #e8dcb0);
+}
+.wr-pip-u {
+  background: radial-gradient(circle at 35% 30%, #c8e6fa, #4f9fd6);
+}
+.wr-pip-b {
+  background: radial-gradient(circle at 35% 30%, #a9a1a0, #3b3332);
+}
+.wr-pip-r {
+  background: radial-gradient(circle at 35% 30%, #fbc3a6, #e0603a);
+}
+.wr-pip-g {
+  background: radial-gradient(circle at 35% 30%, #bfe3c4, #3e9a58);
+}
+
+/* The set symbol in mythic orange-gold. */
+.wr-set-symbol {
+  height: 4.4cqw;
+  width: 4.4cqw;
+  flex-shrink: 0;
+  clip-path: polygon(50% 0, 100% 38%, 80% 100%, 20% 100%, 0 38%);
+  background: linear-gradient(160deg, #ffd27a, #e0651c 60%, #9c3a0c);
+}
+
+/* A mythic etched-foil glint drifting over the painting. */
+.wr-mtg-etch {
+  position: absolute;
+  inset: 0;
+  mix-blend-mode: color-dodge;
+  opacity: 0.3;
+  background: linear-gradient(
+    110deg,
+    transparent 35%,
+    rgb(255 215 140 / 0.9) 46%,
+    rgb(255 255 255 / 0.95) 50%,
+    rgb(255 215 140 / 0.9) 54%,
+    transparent 65%
+  );
+  background-size: 260% 100%;
+  animation: wr-etch 5s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes wr-etch {
+  0% {
+    background-position: 110% 0;
+  }
+  60%,
+  100% {
+    background-position: -10% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wr-mtg-etch {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+.wr-mtg-pt-chip {
+  border-radius: 5px / 40%;
+  padding: 1px 7px;
+  color: #15100a;
+  font-family: var(--font-headline);
+  font-weight: 800;
+  background: linear-gradient(#fbf3e0, #d7c08f);
+  box-shadow: 0 0 0 1px #2b1e0d;
+}
+
+/* The standing game box (scenes/collections.tsx BoxSpotlightScene). */
+.wr-sb-front {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 3px;
+  background: #111;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14);
+}
+.wr-sb-side {
+  position: absolute;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.35);
+}
+.wr-sb-side span {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  overflow: hidden;
+  max-height: 90%;
+  text-align: center;
+  font-family: var(--font-headline);
+  line-height: 1.05;
+  font-weight: 700;
+  color: #fbf6ec;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.5);
+}
+/* A spine title on one line, or, when it is long, on two, smaller. */
+.wr-sb-side span.wr-sb-spine-1 {
+  white-space: nowrap;
+  font-size: 1.1rem;
+}
+.wr-sb-side span.wr-sb-spine-2 {
+  font-size: 0.8rem;
+  text-wrap: balance;
+}
+.wr-sb-top {
+  position: absolute;
+  left: 0;
+}
+.wr-sb-shadow {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 19rem;
+  height: 3rem;
+  margin: 6rem 0 0 -9.5rem;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(0 0 0 / 0.7), transparent);
+  filter: blur(4px);
+}
+.wr-dust {
+  background:
+    radial-gradient(rgb(220 210 190 / 0.14) 0.8px, transparent 1.2px) 0 0 / 5px 5px,
+    linear-gradient(rgb(200 190 170 / 0.18), rgb(200 190 170 / 0.05));
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+/* A gold award seal printed on the box. */
+.wr-seal {
+  display: flex;
+  height: 5.25rem;
+  width: 5.25rem;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+  border-radius: 999px;
+  /* "YOUR YEAR" runs round the top, so the figure centres in what's left below it. */
+  padding: 1.1rem 0.5rem 0.4rem;
+  text-align: center;
+  color: #2a1e0e;
+  background: radial-gradient(circle at 35% 30%, #fbe9bd, #d4a85e 55%, #9a7034);
+  box-shadow:
+    0 3px 8px rgb(0 0 0 / 0.55),
+    inset 0 0 0 3px rgb(120 80 30 / 0.5),
+    inset 0 0 0 5px rgb(255 240 200 / 0.6);
+}
+
+/* ── The saved image's frame: the card on the lamplit felt ────────── */
+
+.wr-share-frame {
+  background:
+    radial-gradient(120% 60% at 50% 0%, rgb(200 155 94 / 0.16), transparent 60%),
+    var(--wr-felt-deep);
+}
+
+/* A piece you tap to open (the box, the envelope) gives a little under the finger. */
+.wr-press {
+  transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.wr-press:active {
+  transform: scale(0.97);
+}
+@media (prefers-reduced-motion: reduce) {
+  .wr-press {
+    transition: opacity 160ms ease;
+  }
+  .wr-press:active {
+    transform: none;
+    opacity: 0.85;
+  }
+}

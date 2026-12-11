@@ -1,4 +1,5 @@
 import {
+  CITY_COUNT,
   CITY_IDS,
   type CityId,
   missionConfig,
@@ -110,7 +111,7 @@ export function CampaignMap({
       <svg
         viewBox={VIEW_BOX}
         role="img"
-        aria-label={`Mission map: ${progress.cleared.size} of 26 cities cleared`}
+        aria-label={`Mission map: ${progress.cleared.size} of ${CITY_COUNT} cities cleared`}
         className="block h-auto w-full select-none"
       >
         <path d={LAND_PATH} className="fill-fill-strong stroke-line-soft [stroke-width:0.6]" />

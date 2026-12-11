@@ -77,7 +77,7 @@ export default function SevenWonders({ source }: GameComponentProps) {
               },
             })),
             {
-              label: "View the final board",
+              label: "Final board",
               variant: "secondary" as const,
               onClick: () => setShowResults(false),
             },

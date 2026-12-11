@@ -99,10 +99,12 @@ function ModeButton({
   card,
   index,
   onClick,
+  stamp,
 }: {
   card: ModeCard;
   index: number;
   onClick?: () => void;
+  stamp?: string;
 }) {
   return (
     <BriefingCard
@@ -119,6 +121,7 @@ function ModeButton({
       accentColor={TONE_COLOR[card.tone]}
       onClick={onClick}
       unavailable={!onClick}
+      stamp={stamp}
     />
   );
 }
@@ -137,6 +140,8 @@ interface ModeSelectProps {
   /** Opens the extra mode; absent = not wired yet (disabled, stamped "Coming soon"). */
   onExtra?: () => void;
   onSolo: () => void;
+  /** A solo game left for the menu is still on: Singleplayer continues it. */
+  soloInProgress?: boolean;
   onMultiplayer: () => void;
   /** No online rooms yet: the same Multiplayer card, inert, stamped "Coming soon". */
   multiplayerComingSoon?: boolean;
@@ -154,6 +159,7 @@ export function ModeSelect({
   extraMode,
   onExtra,
   onSolo,
+  soloInProgress = false,
   onMultiplayer,
   multiplayerComingSoon = false,
   onRules,
@@ -163,11 +169,20 @@ export function ModeSelect({
   // Always [other mode, Singleplayer, Multiplayer]: a game whose solo group
   // is Trainer / Companion / Solver shows that first and Singleplayer (its
   // extra mode) in the middle.
-  const solo = { card: MODE_CARDS[soloMode], onClick: onSolo };
-  const extra = { card: MODE_CARDS[extraMode], onClick: onExtra };
+  const soloCard = MODE_CARDS[soloMode];
+  const solo = {
+    card: soloInProgress ? { ...soloCard, description: "Continue your game" } : soloCard,
+    onClick: onSolo,
+    stamp: soloInProgress ? "In progress" : undefined,
+  };
+  const extra = { card: MODE_CARDS[extraMode], onClick: onExtra, stamp: undefined };
   const modes = [
     ...(soloMode === "singleplayer" ? [extra, solo] : [solo, extra]),
-    { card: MULTIPLAYER, onClick: multiplayerComingSoon ? undefined : onMultiplayer },
+    {
+      card: MULTIPLAYER,
+      onClick: multiplayerComingSoon ? undefined : onMultiplayer,
+      stamp: undefined,
+    },
   ];
 
   return (
@@ -181,7 +196,13 @@ export function ModeSelect({
       <SetupSection label="How do you want to play">
         <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-3">
           {modes.map((m, i) => (
-            <ModeButton key={m.card.label} card={m.card} index={i} onClick={m.onClick} />
+            <ModeButton
+              key={m.card.label}
+              card={m.card}
+              index={i}
+              onClick={m.onClick}
+              stamp={m.stamp}
+            />
           ))}
         </div>
       </SetupSection>

@@ -136,7 +136,7 @@ void applySelection(GameState& st, int player, const Move& m) {
   st.selections[player] = m;
   st.hasSelection[player] = true;
   bool all = true;
-  for (int i = 0; i < N; i++)
+  for (int i = 0; i < st.n; i++)
     if (!st.hasSelection[i]) all = false;
   if (all) st.phase = Phase::Revealing;
 }
@@ -147,13 +147,13 @@ void applyReveal(GameState& st) {
   EdSlot* curEd = st.edificeCount > 0 ? &st.edifices[st.age - 1] : nullptr;
 
   // 1) Coin movements — all against pre-reveal balances.
-  int deltas[N] = {0};
-  for (int i = 0; i < N; i++) {
+  int deltas[MAX_N] = {0};
+  for (int i = 0; i < st.n; i++) {
     const Move& sel = st.selections[i];
     if (sel.kind == MoveKind::Discard || sel.pay != PayKind::Resources) continue;
     deltas[i] -= sel.payLeft + sel.payRight;
-    deltas[leftOf(i)] += sel.payLeft;
-    deltas[rightOf(i)] += sel.payRight;
+    deltas[leftOf(i, st.n)] += sel.payLeft;
+    deltas[rightOf(i, st.n)] += sel.payRight;
     const PlayerState& p = st.players[i];
     if (sel.kind == MoveKind::PlayCard) {
       deltas[i] -= cardType(st.hands[i][sel.card]).bankCoins;
@@ -163,11 +163,11 @@ void applyReveal(GameState& st) {
       if (sel.participate && curEd) deltas[i] -= EDIFICES[curEd->edificeId].cost;
     }
   }
-  for (int i = 0; i < N; i++) st.players[i].coins += deltas[i];
+  for (int i = 0; i < st.n; i++) st.players[i].coins += deltas[i];
 
   // 2) Placement (capture the played card type before removing it from hand).
-  uint8_t selCard[N];
-  for (int i = 0; i < N; i++) {
+  uint8_t selCard[MAX_N];
+  for (int i = 0; i < st.n; i++) {
     const Move& sel = st.selections[i];
     selCard[i] = st.hands[i][sel.card];
     removeHandAt(st, i, sel.card);
@@ -182,9 +182,9 @@ void applyReveal(GameState& st) {
   }
 
   // 3) Instant coin effects on the post-placement board; collect Halikarnassos.
-  PendingItem halik[N];
+  PendingItem halik[MAX_N];
   int nhalik = 0;
-  for (int i = 0; i < N; i++) {
+  for (int i = 0; i < st.n; i++) {
     const Move& sel = st.selections[i];
     if (sel.kind == MoveKind::PlayCard) {
       const Card& c = cardType(selCard[i]);
@@ -203,7 +203,7 @@ void applyReveal(GameState& st) {
   // 3b) Edifice participation: joiners take a pawn; last pawn constructs it.
   if (curEd && curEd->status == EdStatus::Project) {
     int joined = 0;
-    for (int i = 0; i < N; i++) {
+    for (int i = 0; i < st.n; i++) {
       const Move& sel = st.selections[i];
       if (sel.kind == MoveKind::BuildWonder && sel.participate && !isParticipant(*curEd, i)) {
         curEd->participants[curEd->numParticipants++] = uint8_t(i);
@@ -217,10 +217,10 @@ void applyReveal(GameState& st) {
   }
 
   // 4) Turn 6 leftover: Babylon-B resolves the 7th card (pending); else discard.
-  PendingItem pq[2 * N];
+  PendingItem pq[2 * MAX_N];
   int pqn = 0;
   if (st.turn == TURNS_PER_AGE) {
-    for (int i = 0; i < N; i++) {
+    for (int i = 0; i < st.n; i++) {
       if (st.handCount[i] == 0) continue;
       uint8_t leftover = st.hands[i][0];
       if (hasBuiltStageEffect(st.players[i], EffectKind::PlaySeventhCard)) {
@@ -233,7 +233,7 @@ void applyReveal(GameState& st) {
   }
   for (int k = 0; k < nhalik; k++) pq[pqn++] = halik[k];  // babylon-sevenths, then halik
 
-  for (int i = 0; i < N; i++) st.hasSelection[i] = false;
+  for (int i = 0; i < st.n; i++) st.hasSelection[i] = false;
   st.pendingCount = uint8_t(pqn);
   for (int k = 0; k < pqn; k++) st.pendingQueue[k] = pq[k];
   st.phase = Phase::Pending;
@@ -272,8 +272,8 @@ void applyPendingAction(GameState& st, int player, const Move& m) {
     } else {
       if (m.pay == PayKind::Resources) {
         p.coins -= m.payLeft + m.payRight;
-        st.players[leftOf(player)].coins += m.payLeft;
-        st.players[rightOf(player)].coins += m.payRight;
+        st.players[leftOf(player, st.n)].coins += m.payLeft;
+        st.players[rightOf(player, st.n)].coins += m.payRight;
       }
       if (m.kind == MoveKind::PlayCard) {
         if (m.pay == PayKind::Resources) p.coins -= cardType(card).bankCoins;
@@ -301,14 +301,14 @@ void applyPendingAction(GameState& st, int player, const Move& m) {
 static void finishTurn(GameState& st) {
   if (st.turn < TURNS_PER_AGE) {
     bool left = passLeft(st.age);
-    uint8_t newHands[N][MAX_HAND];
-    uint8_t newCount[N];
-    for (int i = 0; i < N; i++) {
-      int target = left ? leftOf(i) : rightOf(i);
+    uint8_t newHands[MAX_N][MAX_HAND];
+    uint8_t newCount[MAX_N];
+    for (int i = 0; i < st.n; i++) {
+      int target = left ? leftOf(i, st.n) : rightOf(i, st.n);
       newCount[target] = st.handCount[i];
       for (int k = 0; k < st.handCount[i]; k++) newHands[target][k] = st.hands[i][k];
     }
-    for (int i = 0; i < N; i++) {
+    for (int i = 0; i < st.n; i++) {
       st.handCount[i] = newCount[i];
       for (int k = 0; k < newCount[i]; k++) st.hands[i][k] = newHands[i][k];
     }
@@ -327,18 +327,18 @@ static void resolveEdificeEndOfAge(GameState& st) {
   if (ed.status != EdStatus::Project) return;
   ed.status = EdStatus::Failed;
   const Edifice& def = EDIFICES[ed.edificeId];
-  for (int i = 0; i < N; i++) {
+  for (int i = 0; i < st.n; i++) {
     if (isParticipant(ed, i)) continue;
     applyEdificePenalty(st.players[i], def.penalty, st.age);
   }
 }
 
 static void resolveMilitary(GameState& st) {
-  int shields[N];
-  for (int i = 0; i < N; i++) shields[i] = countShields(st.players[i]);
+  int shields[MAX_N];
+  for (int i = 0; i < st.n; i++) shields[i] = countShields(st.players[i]);
   int victory = MILITARY_VICTORY_POINTS[st.age];
-  for (int i = 0; i < N; i++) {
-    int j = leftOf(i);
+  for (int i = 0; i < st.n; i++) {
+    int j = leftOf(i, st.n);
     if (shields[i] > shields[j]) {
       st.players[i].militaryTokens[st.players[i].numTokens++] = int8_t(victory);
       st.players[j].militaryTokens[st.players[j].numTokens++] = int8_t(MILITARY_DEFEAT_POINTS);
@@ -357,7 +357,7 @@ static void advanceAge(GameState& st) {
   }
   st.age++;
   const uint8_t* deck = st.age == 2 ? st.deck2 : st.deck3;
-  for (int p = 0; p < N; p++) {
+  for (int p = 0; p < st.n; p++) {
     st.handCount[p] = 7;
     for (int k = 0; k < 7; k++) st.hands[p][k] = deck[p * 7 + k];
   }

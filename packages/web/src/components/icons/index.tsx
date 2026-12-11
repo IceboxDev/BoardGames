@@ -915,3 +915,52 @@ export function AnalysisIcon({ className = "h-5 w-5" }: IconProps) {
     </svg>
   );
 }
+
+/** Circular arrow — Play again / start over. */
+export function RestartIcon({ className = "h-4 w-4" }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      strokeWidth={2.2}
+      aria-hidden="true"
+      {...STROKE_BASE}
+    >
+      <path d="M20 12a8 8 0 1 1-2.34-5.66" />
+      <path d="M20 4v5h-5" />
+    </svg>
+  );
+}
+
+/** Smart glasses (Quiz Capture: the glasses' microphone). */
+export function GlassesIcon({ className = "h-4 w-4" }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      strokeWidth={2}
+      aria-hidden="true"
+      {...STROKE_BASE}
+    >
+      <circle cx="6.5" cy="14" r="3.5" />
+      <circle cx="17.5" cy="14" r="3.5" />
+      <path d="M10 14c1.2-1 2.8-1 4 0M3 14l1.5-6h2M21 14l-1.5-6h-2" />
+    </svg>
+  );
+}
+
+/** A phone (Quiz Capture: the phone's microphone). */
+export function PhoneIcon({ className = "h-4 w-4" }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      strokeWidth={2}
+      aria-hidden="true"
+      {...STROKE_BASE}
+    >
+      <rect x="7" y="2.5" width="10" height="19" rx="2.5" />
+      <path d="M11 18.5h2" />
+    </svg>
+  );
+}

@@ -4,7 +4,15 @@ import { markAway } from "@boardgames/core/games/codenames/presence";
 import { applyClue, applyGuess, askClue, createGame } from "@boardgames/core/games/codenames/rules";
 import type { CodenamesState, KeyEntry } from "@boardgames/core/games/codenames/types";
 import { describe, expect, it } from "vitest";
-import { alertLabel, awayNotices, lastTurn, recentTouches, scoreOf, teamClues } from "./table";
+import {
+  alertLabel,
+  awayNotices,
+  lastTurn,
+  recentTouches,
+  scoreItems,
+  scoreOf,
+  teamClues,
+} from "./table";
 
 function game(ai: (string | null)[] = [null, null, null, null]): CodenamesState {
   return createGame({ seed: 7, ai, language: "en", clueTimerSec: 0, guessTimerSec: 0 });
@@ -73,6 +81,20 @@ describe("score and alerts", () => {
       [s.startingTeam, 9, 9, true],
       [1 - s.startingTeam, 8, 8, false],
     ]);
+  });
+
+  it("rings the side playing, dims the other, and counts what is left to find", () => {
+    const s = game();
+    const items = scoreItems(scoreOf(buildPlayerView(s, s.phase, 2)));
+    expect(items.map((i) => [i.value, i.emphasis])).toEqual([
+      [9, "turn"],
+      [8, "waiting"],
+    ]);
+    expect(items[0]?.title).toMatch(/9 of 9 agents still to find/);
+    const over = scoreItems(
+      scoreOf(buildPlayerView(s, s.phase, 2)).map((t) => ({ ...t, active: false })),
+    );
+    expect(over.map((i) => i.emphasis)).toEqual(["plain", "plain"]);
   });
 
   it("names what the game waits on this seat for", () => {

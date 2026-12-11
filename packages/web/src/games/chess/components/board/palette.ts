@@ -15,16 +15,12 @@ export const BOARD_COLORS = {
   legalDot: "rgb(20 85 30 / 0.45)",
   check: "rgb(220 38 38 / 0.85)",
   cursor: "rgb(250 204 21)",
-  // Solid colours: an arrow is ONE filled shape drawn at ARROW_OPACITY, so the
-  // head and shaft never double up into darker seams.
-  arrowBest: "rgb(21 128 61)",
-  arrowUser: "rgb(234 88 12)",
-  arrowAlt: "rgb(37 99 235)",
-  // The opening trainer's move kinds (= Tailwind amber-400 / sky-400 /
-  // emerald-400, the explorer's dots): your pick, the engine's best, popular.
-  arrowPick: "rgb(251 191 36)",
-  arrowEngine: "rgb(56 189 248)",
-  arrowPopular: "rgb(52 211 153)",
+  // lichess's shape brushes (lichess-org/mobile `ShapeColor`): an arrow is ONE
+  // filled shape drawn translucent, so head and shaft never double up.
+  arrowGreen: "#15781b",
+  arrowBlue: "#003088",
+  arrowYellow: "#e68f00",
+  arrowGrey: "#4a4a4a",
   // A move's grade on its square (= Tailwind emerald-400 / amber-300 /
   // orange-400 / rose-400, the move list's marks).
   gradeBest: "rgb(52 211 153)",

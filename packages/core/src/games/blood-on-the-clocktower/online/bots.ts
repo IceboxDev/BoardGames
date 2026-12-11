@@ -975,19 +975,33 @@ function nightfallAt(game: BotcOnline): number | null {
   return null;
 }
 
-/** Every person playing in the town has said they're ready (never true with nobody to ask). */
-function everyoneReady(game: BotcOnline, bots: readonly RoomSeat[]): boolean {
-  const people = (game.companion?.players ?? []).flatMap((p) =>
+/** The people playing in the town (room seats, not bots, still at the table). */
+function peopleIn(game: BotcOnline, bots: readonly RoomSeat[]): RoomSeat[] {
+  return (game.companion?.players ?? []).flatMap((p) =>
     p.roomSeat === undefined || p.left || bots.includes(p.roomSeat) ? [] : [p.roomSeat],
   );
+}
+
+/** Every person playing in the town has said they're ready (never true with nobody to ask). */
+function everyoneReady(game: BotcOnline, bots: readonly RoomSeat[]): boolean {
+  const people = peopleIn(game, bots);
   const ready = game.day.ready ?? [];
   return people.length > 0 && people.every((s) => ready.includes(s));
 }
 
-const startTimer = (timer: DayTimerKind, seconds: number): BotMove => ({
+/**
+ * The table runs without countdowns (`timers` off, Singleplayer) and has a
+ * person to wait for. A town of bots alone still keeps time.
+ */
+function untimedTable(game: BotcOnline, bots: readonly RoomSeat[]): boolean {
+  return !game.config.timers && peopleIn(game, bots).length > 0;
+}
+
+const startTimer = (timer: DayTimerKind, seconds: number, untimed = false): BotMove => ({
   kind: "timer",
   timer,
   seconds,
+  ...(untimed ? { untimed: true } : {}),
 });
 
 /** The day, on timers: discussion → nominations (each with its defence and vote) → dusk. */
@@ -1006,44 +1020,57 @@ function dayPlan(
   const day = game.day;
   const timer = day.timer ?? null;
   const ready = everyoneReady(game, bots);
-  /** When a timer's part of the day is over: it ran out, or everyone is ready. */
+  // Untimed: a timer only paces the bots; the day moves on when the people
+  // say they're ready, never because time ran out.
+  const untimed = untimedTable(game, bots);
+  const time = (kind: DayTimerKind, seconds: number) => startTimer(kind, seconds, untimed);
+  /** When a timer's part of the day is over: it ran out, or everyone is ready (`null`: not yet). */
   const after = (t: { endsAt: number }, early = ST_MS) =>
-    ready ? last + early : Math.max(last + ST_MS, t.endsAt);
+    ready ? last + early : untimed ? null : Math.max(last + ST_MS, t.endsAt);
+  const beatAfter = (actions: BotMove[], t: { endsAt: number }, early?: number) => {
+    const at = after(t, early);
+    return at === null ? null : beat(actions, at);
+  };
 
   const vote = day.vote;
   if (vote?.status === "open") {
-    if (timer?.kind !== "defence") return beat([startTimer("defence", DEFENCE_S)], last + 600);
-    return beat([{ kind: "start-vote" }], after(timer));
+    if (timer?.kind !== "defence") return beat([time("defence", DEFENCE_S)], last + 600);
+    const waitFor = untimed ? peopleIn(game, bots) : [];
+    return beatAfter([{ kind: "start-vote", ...(waitFor.length ? { waitFor } : {}) }], timer);
   }
   if (vote?.status === "paused") return beat([{ kind: "resume-vote" }]);
   if (vote?.status === "running") return null;
   if (vote?.status === "done" && !vote.result) {
-    return beat([{ kind: "confirm-vote" }, startTimer("nominations", MORE_NOMINATIONS_S)]);
+    return beat([{ kind: "confirm-vote" }, time("nominations", MORE_NOMINATIONS_S)]);
   }
 
-  if (timer?.kind === "dusk") return beat([{ kind: "end-day" }], after(timer));
+  // Dusk is a beat to read the day's end, not a wait: untimed, it passes on its own (no countdown shown).
+  if (timer?.kind === "dusk") {
+    return beat([{ kind: "end-day" }], ready ? last + ST_MS : Math.max(last + ST_MS, timer.endsAt));
+  }
   if (!day.nominationsOpen) {
     if (timer?.kind === "discussion") {
-      return beat(
-        [{ kind: "nominations", open: true }, startTimer("nominations", NOMINATIONS_S)],
-        after(timer),
+      return beatAfter(
+        [{ kind: "nominations", open: true }, time("nominations", NOMINATIONS_S)],
+        timer,
       );
     }
-    return beat([startTimer("discussion", DISCUSSION_S)], last + MORNING_MS);
+    return beat([time("discussion", DISCUSSION_S)], last + MORNING_MS);
   }
-  if (timer?.kind !== "nominations") return beat([startTimer("nominations", NOMINATIONS_S)]);
+  if (timer?.kind !== "nominations") return beat([time("nominations", NOMINATIONS_S)]);
   // Nominations are over: close them, execute whoever is on the block, then dusk.
   const executeFirst = state.day.aboutToDie && state.day.executed === undefined;
-  return beat(
+  return beatAfter(
     [
       { kind: "nominations", open: false },
       ...(executeFirst
         ? [{ kind: "execute" } as const]
         : [{ kind: "announce", text: "Nobody is executed today." } as const]),
-      startTimer("dusk", DUSK_S),
+      time("dusk", DUSK_S),
     ],
     // Ready to end the day: a last call, so the bots still nominate first.
-    after(timer, LAST_CALL_MS),
+    timer,
+    LAST_CALL_MS,
   );
 }
 

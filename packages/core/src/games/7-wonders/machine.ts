@@ -154,7 +154,7 @@ async function computeAiSelections(
   return Promise.all(
     strategies.map((strategy, i) =>
       strategy !== null && gs.selections[i] === null && gs.hands[i].length > 0
-        ? chooseAiAction(gs, i, strategy, agent)
+        ? chooseAiAction(gs, i, strategy, agent, undefined, strategies)
         : Promise.resolve(null),
     ),
   );
@@ -169,6 +169,7 @@ interface PendingActionInput {
   gameState: GameState;
   playerIndex: number;
   strategy: SevenWondersStrategyId;
+  strategies: (SevenWondersStrategyId | null)[];
 }
 
 /**
@@ -185,7 +186,14 @@ function aiActors(agent: SevenWondersAgent | null) {
     computePendingAction: fromPromise(async ({ input }: { input: PendingActionInput }) => {
       await new Promise((resolve) => setTimeout(resolve, 0));
       return {
-        action: await chooseAiAction(input.gameState, input.playerIndex, input.strategy, agent),
+        action: await chooseAiAction(
+          input.gameState,
+          input.playerIndex,
+          input.strategy,
+          agent,
+          undefined,
+          input.strategies,
+        ),
       };
     }),
   };
@@ -436,6 +444,7 @@ export const sevenWondersMachine = setup({
                     gameState: context.gameState,
                     playerIndex,
                     strategy: context.strategies[playerIndex] ?? "random",
+                    strategies: context.strategies,
                   };
                 },
                 onDone: {

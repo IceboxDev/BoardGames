@@ -31,12 +31,13 @@ export function EvalBar({
       aria-valuemax={100}
       aria-valuenow={Math.round(white)}
     >
+      {/* White's share as a scale of the whole bar: a transform, never a re-layout. */}
       <div
-        className="absolute inset-x-0 transition-[height] duration-300"
+        className="absolute inset-0 transition-transform duration-300 ease-out motion-reduce:transition-none"
         style={{
-          height: `${white}%`,
+          transform: `scaleY(${white / 100})`,
+          transformOrigin: whiteAtBottom ? "bottom" : "top",
           background: WHITE_FILL,
-          [whiteAtBottom ? "bottom" : "top"]: 0,
         }}
       />
       <span

@@ -120,6 +120,13 @@ scaling the loop on a GPU (bigger net, more iterations) via `train/loop.py --tra
   `SW7_ENABLE=1` (+ `SW7_BIN`, `SW7_WEIGHTS`, `SW7_ITERS`, `SW7_DETS`), and any failure falls
   back to the random stub. **Validated end to end**: a full TS game driven by `sw7 move`
   played legally throughout and won 9/10 vs random (`pnpm tsx scripts/test-cpp-bridge.ts`).
+  **Since 2026-12-07** `sw7 move` plays the benchmarked configuration by default
+  (`profile=live`: 3000-pass tree search, 1000 worlds, value net `nets/value-net4.bin` at
+  hybrid leaves, exact endgame in the last 3 turns — the baseline of every `bench/gate.py`
+  gate). `profile=live-r2` adds the R2 policy net (`nets/policy-r2p4.bin`, PUCT) at 6–7
+  seats; `profile=flat` is the old flat search. Nets come from `nets=`, `$SW7_NETS`, or
+  `../nets` beside the binary; a missing net makes the seat play Architect. Expect
+  ~1–4 s per decision at 5–7 seats on a fast core (`SW7_TIMEOUT_MS`, default 8000).
 
 ### v1 AI — playing against it
 

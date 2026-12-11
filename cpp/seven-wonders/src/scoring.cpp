@@ -1,14 +1,39 @@
 #include "sw/scoring.hpp"
 
 #include <algorithm>
+#include <vector>
 
 #include "sw/board.hpp"
 #include "sw/edifice.hpp"
+#include "sw/prof.hpp"
 #include "sw/wonders.hpp"
 
 namespace sw {
 
+static int scoreScienceSlow(const int counts[3], int wildcards);
+
+// Tabled for the counts a game reaches (each symbol <= 11, wildcards <= 7);
+// beyond that, the brute force.
 int scoreScience(const int counts[3], int wildcards) {
+  constexpr int C = 12, Wd = 8;
+  static const std::vector<int16_t> table = [] {
+    std::vector<int16_t> t(C * C * C * Wd);
+    for (int a = 0; a < C; a++)
+      for (int b = 0; b < C; b++)
+        for (int c = 0; c < C; c++)
+          for (int w = 0; w < Wd; w++) {
+            int k[3] = {a, b, c};
+            t[((a * C + b) * C + c) * Wd + w] = int16_t(scoreScienceSlow(k, w));
+          }
+    return t;
+  }();
+  if (counts[0] < C && counts[1] < C && counts[2] < C && wildcards < Wd && counts[0] >= 0 &&
+      counts[1] >= 0 && counts[2] >= 0 && wildcards >= 0)
+    return table[((counts[0] * C + counts[1]) * C + counts[2]) * Wd + wildcards];
+  return scoreScienceSlow(counts, wildcards);
+}
+
+static int scoreScienceSlow(const int counts[3], int wildcards) {
   if (wildcards == 0) {
     int sum = 0, mn = counts[0];
     for (int i = 0; i < 3; i++) {
@@ -21,12 +46,12 @@ int scoreScience(const int counts[3], int wildcards) {
   for (int s = 0; s < 3; s++) {
     int c[3] = {counts[0], counts[1], counts[2]};
     c[s]++;
-    best = std::max(best, scoreScience(c, wildcards - 1));
+    best = std::max(best, scoreScienceSlow(c, wildcards - 1));
   }
   return best;
 }
 
-static void scienceProfile(const PlayerState& p, int counts[3], int& wild) {
+void scienceProfile(const PlayerState& p, int counts[3], int& wild) {
   counts[0] = counts[1] = counts[2] = 0;
   wild = 0;
   auto scan = [&](const Effect& e) {
@@ -129,9 +154,9 @@ static int scoreEdifice(const GameState& st, int pi) {
   return pts;
 }
 
-GameResult scoreFinal(const GameState& st) {
-  GameResult res;
-  for (int i = 0; i < N; i++) {
+ScoreBreakdown scoreSeat(const GameState& st, int i) {
+  SW_PROF(Score);
+  {
     const PlayerState& p = st.players[i];
 
     int military = 0;
@@ -162,12 +187,19 @@ GameResult scoreFinal(const GameState& st) {
     int edifice = scoreEdifice(st, i);
 
     int total = military + coins + wonder + civ + com + guilds + science + edifice;
-    res.breakdowns[i] = {military, coins, wonder, civ, com, guilds, science, edifice, total};
-    res.totals[i] = total;
+    return {military, coins, wonder, civ, com, guilds, science, edifice, total};
+  }
+}
+
+GameResult scoreFinal(const GameState& st) {
+  GameResult res;
+  for (int i = 0; i < st.n; i++) {
+    res.breakdowns[i] = scoreSeat(st, i);
+    res.totals[i] = res.breakdowns[i].total;
   }
 
   int winner = 0;
-  for (int i = 1; i < N; i++) {
+  for (int i = 1; i < st.n; i++) {
     bool better = res.totals[i] > res.totals[winner] ||
                   (res.totals[i] == res.totals[winner] &&
                    st.players[i].coins > st.players[winner].coins);

@@ -10,9 +10,21 @@
 #include <cstdlib>
 #include <cstring>
 #include <iostream>
+#include <algorithm>
+#include <atomic>
+#include <mutex>
+#include <string>
+#include <thread>
 #include <vector>
 
+#include <unistd.h>
+
 #include "sw/edifice.hpp"
+#include "sw/architect.hpp"
+#include "sw/infoset.hpp"
+#include "sw/wire.hpp"
+#include "sw/strategist.hpp"
+#include "sw/value.hpp"
 #include "sw/engine.hpp"
 #include "sw/heuristic.hpp"
 #include "sw/mcts.hpp"
@@ -23,6 +35,9 @@
 #include "sw/wonders.hpp"
 
 using namespace sw;
+
+// The legacy experiment commands (eval, selfplay, evalpop…) play 5-seat games.
+static constexpr int N = 5;
 
 static const char* cardName(int typeId) { return nameOf(cardType(typeId).nameId); }
 
@@ -481,156 +496,572 @@ static int cmdSelfPlayPop(int games, int iters, const char* out, const char* wei
 // ── Deployment bridge: read a position (integers) from stdin, return the chosen
 // move as a canonical tuple. Mirrors the TS serializer in ai/cpp-bridge.ts. ──
 
-// The move's engine-neutral canonical tuple [code, cardType, left, right, part].
-static void canonOf(const Move& m, const GameState& st, int seat, int out[5]) {
-  int off = m.seventh ? 10 : 0;
-  int card = m.kind == MoveKind::PickDiscard  ? st.discard[m.card]
-             : m.kind == MoveKind::SkipPending ? 0
-                                                : st.hands[seat][m.card];
-  out[0] = out[1] = out[2] = out[3] = out[4] = 0;
-  switch (m.kind) {
-    case MoveKind::Discard: out[0] = 0 + off, out[1] = card; break;
-    case MoveKind::PlayCard:
-      out[1] = card;
-      if (m.pay == PayKind::Resources) out[0] = 1 + off, out[2] = m.payLeft, out[3] = m.payRight;
-      else if (m.pay == PayKind::Chain) out[0] = 2 + off;
-      else out[0] = 3 + off;
-      break;
-    case MoveKind::BuildWonder:
-      out[0] = 4 + off, out[1] = card, out[2] = m.payLeft, out[3] = m.payRight, out[4] = m.participate;
-      break;
-    case MoveKind::PickDiscard: out[0] = 5, out[1] = card; break;
-    case MoveKind::SkipPending: out[0] = 6; break;
-  }
+// sw7 move [profile=live|live-r2|flat] [nets=DIR] [key=value ...]
+// Position + history on stdin -> the Strategist's canonical move on stdout.
+//
+// The profile is the configuration the benchmark (`sw7 arena`, bench/gate.py)
+// measured, so what the server plays is what was gated:
+//   live     (default) tree search, 3000 passes over 1000 sampled worlds, value
+//            net4 at the leaves after the current Age (hybrid), exact endgame in
+//            the last 3 turns; 12 root / 8 tree candidates, fast rollouts.
+//   live-r2  live, plus at 6-7 seats PUCT with the R2 policy net as prior and
+//            as candidate ranker (gates polR2 / polR2c / bothR2c, 2026-12-07).
+//   flat     the old default: the flat one-move search, 32 worlds, no nets.
+// Nets are read from DIR (nets=, else $SW7_NETS, else ../nets beside the binary).
+// Any key=value after the profile overrides it. A profile net that can't be
+// loaded prints the "no move" sentinel, so the seat plays Architect instead of
+// a silently weaker search.
+namespace {
+std::string netsDir(const std::string& given) {
+  if (!given.empty()) return given;
+  if (const char* e = std::getenv("SW7_NETS")) return e;
+  char buf[4096];
+  ssize_t len = readlink("/proc/self/exe", buf, sizeof buf - 1);
+  if (len <= 0) return "nets";
+  std::string exe(buf, size_t(len));
+  size_t slash = exe.rfind('/');
+  return (slash == std::string::npos ? std::string(".") : exe.substr(0, slash)) + "/../nets";
 }
+}  // namespace
 
-// Parse the integer position; counts/ids are clamped so a malformed payload
-// yields a harmless state (matchCanon then misses -> server falls back to
-// random) rather than a buffer overflow. Returns false on stream failure.
-static bool readPosition(std::istream& in, GameState& st, int& seat) {
-  auto count = [&](int cap) {
-    int n;
-    in >> n;
-    return n < 0 ? 0 : (n > cap ? cap : n);
-  };
-  auto cardId = [&] {
-    int id;
-    in >> id;
-    return uint8_t(id < 0 || id >= NUM_CARD_TYPES ? 0 : id);
-  };
-  int age, turn, phase, edifice;
-  in >> seat >> age >> turn >> phase >> edifice;
-  if (seat < 0 || seat >= N) seat = 0;
-  st.age = uint8_t(age < 1 || age > 3 ? 1 : age);
-  st.turn = uint8_t(turn < 1 || turn > 7 ? 1 : turn);
-  st.phase = phase == 1 ? Phase::Pending : Phase::Selecting;
-  for (int p = 0; p < N; p++) {
-    PlayerState& pl = st.players[p];
-    int w, side, stages, coins;
-    in >> w >> side >> stages >> coins;
-    pl.wonderId = uint8_t(w < 0 || w >= NUM_WONDERS ? 0 : w);
-    pl.side = uint8_t(side ? 1 : 0);
-    const int maxStages = wonderSide(pl.wonderId, pl.side).numStages;
-    pl.stagesBuilt = uint8_t(stages < 0 || stages > maxStages ? 0 : stages);
-    pl.coins = int16_t(coins);
-    int n = count(MAX_TABLEAU);
-    pl.numTableau = uint8_t(n);
-    for (int i = 0; i < n; i++) {
-      pl.tableau[i] = cardId();
-      setName(pl, cardType(pl.tableau[i]).nameId);
-    }
-    n = count(MAX_TOKENS);
-    pl.numTokens = uint8_t(n);
-    for (int i = 0; i < n; i++) {
-      int t;
-      in >> t;
-      pl.militaryTokens[i] = int8_t(t);
-    }
-    int bs;
-    in >> bs;
-    pl.bonusShields = uint8_t(bs < 0 ? 0 : bs);
-    n = count(MAX_ED_TOKENS);
-    pl.numVictory = uint8_t(n);
-    for (int i = 0; i < n; i++) {
-      int v;
-      in >> v;
-      pl.victoryTokens[i] = int8_t(v);
-    }
-    n = count(MAX_ED_TOKENS);
-    pl.numDebt = uint8_t(n);
-    for (int i = 0; i < n; i++) {
-      int v;
-      in >> v;
-      pl.debtTokens[i] = int8_t(v);
-    }
-    n = count(MAX_BONUS_PROD);
-    pl.numBonusProd = uint8_t(n);
-    for (int i = 0; i < n; i++) {
-      int mmask;
-      in >> mmask;
-      pl.bonusProd[i] = uint8_t(mmask & 0x7F);
-    }
-    n = count(MAX_HAND);
-    st.handCount[p] = uint8_t(n);
-    for (int i = 0; i < n; i++) st.hands[p][i] = cardId();
+static int cmdMove(int argc, char** argv) {
+  static ValueNet netStore;
+  static PolicyNet policyStore;
+  std::string profile = "live", nets;
+  std::vector<std::pair<std::string, std::string>> overrides;
+  for (int i = 2; i < argc; i++) {
+    const char* a = argv[i];
+    const char* eq = std::strchr(a, '=');
+    if (!eq) continue;
+    std::string key(a, eq - a), val(eq + 1);
+    if (key == "profile") profile = val;
+    else if (key == "nets") nets = val;
+    else overrides.push_back({key, val});
   }
-  int dc = count(MAX_DISCARD);
-  st.discardCount = uint16_t(dc);
-  for (int i = 0; i < dc; i++) st.discard[i] = cardId();
-  int ec = count(3);
-  st.edificeCount = uint8_t(ec);
-  for (int e = 0; e < ec; e++) {
-    EdSlot& s = st.edifices[e];
-    int a, idx, pt, pl2, status, np;
-    in >> a >> idx >> pt >> pl2 >> status;
-    np = count(N);
-    s.age = uint8_t(a < 1 || a > 3 ? 1 : a);
-    s.edificeId = uint8_t(idx < 0 || idx >= NUM_EDIFICES ? 0 : idx);
-    s.pawnsTotal = uint8_t(pt);
-    s.pawnsLeft = uint8_t(pl2);
-    s.status = EdStatus(status < 0 || status > 2 ? 0 : status);
-    s.numParticipants = uint8_t(np);
-    for (int i = 0; i < np; i++) {
-      int part;
-      in >> part;
-      s.participants[i] = uint8_t(part < 0 || part >= N ? 0 : part);
-    }
-  }
-  int pc = count(2 * N);
-  st.pendingCount = uint8_t(pc);
-  for (int i = 0; i < pc; i++) {
-    int kind, player;
-    in >> kind >> player;
-    st.pendingQueue[i] = {kind == 1 ? PendingKind::Halikarnassos : PendingKind::BabylonSeventh,
-                          uint8_t(player < 0 || player >= N ? 0 : player)};
-  }
-  int d2 = count(MAX_DECK);
-  st.deck2Count = uint8_t(d2);
-  for (int i = 0; i < d2; i++) st.deck2[i] = cardId();
-  int d3 = count(MAX_DECK);
-  st.deck3Count = uint8_t(d3);
-  for (int i = 0; i < d3; i++) st.deck3[i] = cardId();
-  (void)edifice;
-  return !in.fail();
-}
-
-static int cmdMove(const char* weights, int iters, int dets) {
   GameState st;
   int seat = 0;
-  if (!readPosition(std::cin, st, seat)) {
-    std::printf("6 0 0 0 0\n");  // sentinel -> unmatched -> server falls back to random
+  History hist;
+  if (!readPosition(std::cin, st, seat) || !readHistory(std::cin, st, hist)) {
+    std::printf("6 0 0 0 0\n");  // sentinel -> unmatched -> the server plays Architect instead
     return 0;
   }
-  Net net;
-  const Net* netP = (weights && net.load(weights)) ? &net : nullptr;
-  MctsConfig cfg;
-  cfg.iterations = iters;
-  cfg.seed = 0xC0FFEEu + uint32_t(st.age) * 131u + st.turn * 17u + seat;
-  Move m = st.phase == Phase::Pending ? mctsChooseMove(st, seat, cfg, netP)
-                                      : ismctsChooseMove(st, seat, cfg, netP, dets);
+  readModels(std::cin, st, hist);
+
+  StrategistConfig cfg;
+  const std::string dir = netsDir(nets);
+  auto fail = [&](const std::string& why) {
+    std::fprintf(stderr, "sw7 move: %s\n", why.c_str());
+    std::printf("6 0 0 0 0\n");
+    return 0;
+  };
+  if (profile == "live" || profile == "live-r2") {
+    cfg.iterations = 3000;
+    cfg.worlds = 1000;
+    cfg.candidates = 12;
+    cfg.treeCandidates = 8;
+    cfg.fastLater = true;
+    cfg.netHybrid = true;
+    cfg.endgameTurns = 3;
+    if (!netStore.load((dir + "/value-net4.bin").c_str())) return fail("cannot load " + dir + "/value-net4.bin");
+    cfg.net = &netStore;
+    if (profile == "live-r2" && st.n >= 6) {
+      if (!policyStore.load((dir + "/policy-r2p4.bin").c_str()))
+        return fail("cannot load " + dir + "/policy-r2p4.bin");
+      cfg.policy = &policyStore;
+      cfg.puct = true;
+      cfg.netCands = true;
+    }
+  } else if (profile != "flat") {
+    return fail("unknown profile '" + profile + "' (live, live-r2, flat)");
+  }
+  for (const auto& [key, val] : overrides) {
+    double v = atof(val.c_str());
+    if (key == "iters") cfg.iterations = int(v);
+    else if (key == "worlds") cfg.worlds = int(v);
+    else if (key == "roots") cfg.roots = std::max(1, int(v));
+    else if (key == "cands") cfg.candidates = int(v);
+    else if (key == "tcands") cfg.treeCandidates = int(v);
+    else if (key == "explore") cfg.explore = v;
+    else if (key == "mw") cfg.marginWeight = v;
+    else if (key == "seed") cfg.seed = uint32_t(v);
+    else if (key == "net") {
+      if (!netStore.load(val.c_str())) return fail("cannot load value net " + val);
+      cfg.net = &netStore;
+    } else if (key == "hybrid") cfg.netHybrid = v != 0;
+    else if (key == "endgame") cfg.endgameTurns = int(v);
+    else if (key == "oppmodel") cfg.oppModel = int(v);
+    else if (key == "imcmc") cfg.inferMcmc = std::max(0, int(v));
+    else if (key == "itries") cfg.inferTries = std::max(1, int(v));
+    else if (key == "irepairs") cfg.inferRepairs = std::max(0, int(v));
+    else if (key == "netcands") cfg.netCands = v != 0;
+    else if (key == "puct") cfg.puct = v != 0;
+    else if (key == "policy") {
+      if (!policyStore.load(val.c_str())) return fail("cannot load policy net " + val);
+      cfg.policy = &policyStore;
+    } else if (key == "fast") cfg.fastLater = v != 0, cfg.fastLevel = std::max(1, int(v));
+    else if (key == "self") {
+      cfg.self = namedPlan(val);
+      if (!cfg.self) return fail("unknown plan '" + val + "'");
+    } else if (key == "plans") {
+      cfg.plans.clear();
+      size_t a = 0;
+      while (a <= val.size()) {
+        size_t b = val.find(',', a);
+        if (b == std::string::npos) b = val.size();
+        if (b > a) {
+          const ArchitectWeights* w = namedPlan(val.substr(a, b - a));
+          if (!w) return fail("unknown plan '" + val.substr(a, b - a) + "'");
+          cfg.plans.push_back(w);
+        }
+        a = b + 1;
+      }
+    } else if (key == "piters") cfg.planIters = std::max(0, int(v));
+    else if (key == "pmargin") cfg.planMargin = v;
+    else if (key == "prollout") cfg.planRollout = v != 0;
+    else return fail("unknown setting '" + key + "'");
+  }
+  cfg.seed ^= uint32_t(st.age) * 131u + uint32_t(st.turn) * 17u + uint32_t(seat);
+  Move m = strategistMove(st, seat, cfg, hist);
   int c[5];
   canonOf(m, st, seat, c);
   std::printf("%d %d %d %d %d\n", c[0], c[1], c[2], c[3], c[4]);
+  return 0;
+}
+
+// All-Architect games at one table size: decisions/sec and mean scores.
+static int cmdArchBench(int n, int games) {
+  auto t0 = std::chrono::steady_clock::now();
+  long decisions = 0;
+  double total = 0;
+  for (int g = 0; g < games; g++) {
+    GameState st = createInitialState(uint32_t(g) * 2654435761u + 7u, SideMode::Random, g % 2 == 1, n);
+    while (!isGameOver(st)) {
+      if (st.phase == Phase::Selecting) {
+        for (int i = 0; i < st.n; i++) {
+          applySelection(st, i, architectMove(st, i));
+          decisions++;
+        }
+        applyReveal(st);
+      } else {
+        int ap = activePlayer(st);
+        applyPendingAction(st, ap, architectMove(st, ap));
+        decisions++;
+      }
+    }
+    GameResult r = scoreFinal(st);
+    for (int i = 0; i < n; i++) total += r.totals[i];
+  }
+  double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+  std::printf("n=%d: %d games, %.1f us/decision, %.1f ms/game, mean score %.1f\n", n, games,
+              1e6 * secs / decisions, 1e3 * secs / games, total / (games * n));
+  return 0;
+}
+
+// Strategist at one seat (rotating) against n-1 Architects, games fanned over
+// threads. Prints one line per game and the win rate.
+static int cmdDuel(int n, int games, int worlds, int cands, int threads, uint32_t seed0, double mw,
+                   int iters, double explore, int treeCands) {
+  // SW7_NET=weights.bin: score tree leaves with the value net.
+  static ValueNet netStore;
+  const ValueNet* valueNet = nullptr;
+  if (const char* np = std::getenv("SW7_NET")) {
+    if (!netStore.load(np)) {
+      std::printf("cannot load value net %s\n", np);
+      return 1;
+    }
+    valueNet = &netStore;
+  }
+  // SW7_SELFX="x0,x1,…" (log-multipliers) tries a weight set for Strategist's own seat;
+  // SW7_SELFX=0 forces plain Architect weights.
+  ArchitectWeights selfW = ARCHITECT_WEIGHTS;
+  bool selfOverride = false;
+  if (const char* sx = std::getenv("SW7_SELFX")) {
+    selfOverride = true;
+    double x[ARCHITECT_TUNABLES] = {};
+    int i = 0;
+    for (const char* p = sx; *p && i < ARCHITECT_TUNABLES; i++) {
+      x[i] = atof(p);
+      const char* c = std::strchr(p, ',');
+      if (!c) break;
+      p = c + 1;
+    }
+    selfW = architectWeightsFromLog(x);
+  }
+  // SW7_GAMES="6,36" replays just those game numbers (games = how many to play).
+  std::vector<int> only;
+  if (const char* og = std::getenv("SW7_GAMES"))
+    for (const char* p = og; *p;) {
+      only.push_back(atoi(p));
+      const char* c = std::strchr(p, ',');
+      if (!c) break;
+      p = c + 1;
+    }
+  std::atomic<int> next{0};
+  std::mutex mu;
+  int wins = 0, done = 0;
+  double marginSum = 0;
+  auto t0 = std::chrono::steady_clock::now();
+  auto worker = [&] {
+    while (true) {
+      int gi = next++;
+      if (gi >= games) return;
+      int g = only.empty() ? gi : only[gi % only.size()];
+      uint32_t seed = seed0 + uint32_t(g) * 2654435761u;
+      bool edifice = g % 2 == 1;
+      int me = g % n;
+      GameState st = createInitialState(seed, SideMode::Random, edifice, n);
+      StrategistConfig cfg;
+      cfg.worlds = worlds;
+      cfg.candidates = cands;
+      cfg.marginWeight = mw;
+      cfg.iterations = iters;
+      cfg.explore = explore;
+      cfg.treeCandidates = treeCands;
+      cfg.peek = std::getenv("SW7_PEEK") ? atoi(std::getenv("SW7_PEEK")) : 0;
+      cfg.self = selfOverride ? &selfW : strategistSelfWeights(n);
+      cfg.fastLater = std::getenv("SW7_FAST") != nullptr;
+      cfg.fastLevel = std::getenv("SW7_FAST") ? std::max(1, atoi(std::getenv("SW7_FAST"))) : 1;
+      cfg.net = valueNet;
+      cfg.netHybrid = std::getenv("SW7_HYBRID") != nullptr;
+      cfg.branchObs = std::getenv("SW7_OBS") != nullptr;
+      cfg.seed = seed ^ 0xA5A5A5A5u;
+      History hist;
+      // The others are Architects; SW7_NOINFER=1 keeps their picks from being read.
+      for (int i = 0; i < n; i++) hist.architect[i] = i != me && !std::getenv("SW7_NOINFER");
+      while (!isGameOver(st)) {
+        if (st.phase == Phase::Selecting) {
+          Move picks[MAX_N];
+          for (int i = 0; i < n; i++)
+            picks[i] = i == me ? strategistMove(st, i, cfg, hist) : architectMove(st, i);
+          for (int i = 0; i < n; i++) applySelection(st, i, picks[i]);
+          recordReveal(hist, st);
+          applyReveal(st);
+        } else {
+          int ap = activePlayer(st);
+          Move m = ap == me ? strategistMove(st, ap, cfg, hist) : architectMove(st, ap);
+          recordPending(hist, st, ap, m);
+          applyPendingAction(st, ap, m);
+        }
+      }
+      GameResult r = scoreFinal(st);
+      int best = -1000;
+      for (int i = 0; i < n; i++)
+        if (i != me) best = std::max(best, r.totals[i]);
+      std::lock_guard<std::mutex> lk(mu);
+      done++;
+      bool won = r.winner == me;
+      wins += won;
+      marginSum += r.totals[me] - best;
+      std::printf("game %d seed %u ed %d seat %d: %s %d vs best %d  [%d/%d]\n", g, seed, int(edifice), me,
+                  won ? "WIN " : "LOSS", r.totals[me], best, wins, done);
+      std::fflush(stdout);
+    }
+  };
+  std::vector<std::thread> pool;
+  for (int t = 0; t < threads; t++) pool.emplace_back(worker);
+  for (auto& t : pool) t.join();
+  double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+  std::printf("n=%d worlds=%d cands=%d iters=%d: %d/%d wins (%.1f%%), mean margin %+.1f, %.0f s\n", n,
+              worlds, cands, iters, wins, games, 100.0 * wins / games, marginSum / games, secs);
+  return 0;
+}
+
+// ── Tuning a weight set for one seat against default Architects (sep-CMA-ES) ──
+// One game: seat `me` plays `mine`, everyone else default Architect.
+static void tunedGame(uint32_t seed, int n, bool edifice, int me, const ArchitectWeights& mine,
+                      bool& won, int& margin) {
+  GameState st = createInitialState(seed, SideMode::Random, edifice, n);
+  while (!isGameOver(st)) {
+    if (st.phase == Phase::Selecting) {
+      Move picks[MAX_N];
+      for (int i = 0; i < n; i++) picks[i] = architectMove(st, i, i == me ? mine : ARCHITECT_WEIGHTS);
+      for (int i = 0; i < n; i++) {
+        st.selections[i] = picks[i];
+        st.hasSelection[i] = true;
+      }
+      st.phase = Phase::Revealing;
+      applyReveal(st);
+    } else {
+      int ap = activePlayer(st);
+      applyPendingAction(st, ap, architectMove(st, ap, ap == me ? mine : ARCHITECT_WEIGHTS));
+    }
+  }
+  GameResult r = scoreFinal(st);
+  int best = -1000;
+  for (int i = 0; i < n; i++)
+    if (i != me) best = std::max(best, r.totals[i]);
+  won = r.winner == me;
+  margin = r.totals[me] - best;
+}
+
+// Fitness of each candidate over the same `games` seeds (paired), in parallel.
+static void tuneEval(const std::vector<std::vector<double>>& xs, const std::vector<int>& ns, int games,
+                     uint32_t seed0, int threads, std::vector<double>& fit, std::vector<double>& wr) {
+  int C = int(xs.size());
+  std::vector<ArchitectWeights> ws(C);
+  for (int c = 0; c < C; c++) ws[c] = architectWeightsFromLog(xs[c].data());
+  std::vector<std::atomic<int>> wins(C), marg(C);
+  for (int c = 0; c < C; c++) wins[c] = 0, marg[c] = 0;
+  std::atomic<long> next{0};
+  long total = long(C) * games;
+  auto worker = [&] {
+    while (true) {
+      long t = next++;
+      if (t >= total) return;
+      int c = int(t / games), g = int(t % games);
+      int n = ns[g % ns.size()];
+      bool won;
+      int m;
+      tunedGame(seed0 + uint32_t(g) * 2654435761u, n, (g / ns.size()) % 2 == 1, (g / 2) % n, ws[c], won, m);
+      wins[c] += won;
+      marg[c] += m;
+    }
+  };
+  std::vector<std::thread> pool;
+  for (int t = 0; t < threads; t++) pool.emplace_back(worker);
+  for (auto& t : pool) t.join();
+  fit.assign(C, 0);
+  wr.assign(C, 0);
+  for (int c = 0; c < C; c++) {
+    wr[c] = double(wins[c]) / games;
+    fit[c] = wr[c] + 0.01 * double(marg[c]) / games;
+  }
+}
+
+static int cmdTune(const char* sizes, int gens, int lambda, int games, int threads, uint32_t seed) {
+  std::vector<int> ns;
+  for (const char* p = sizes; *p; p++)
+    if (*p >= '3' && *p <= '7') ns.push_back(*p - '0');
+  const int N = ARCHITECT_TUNABLES;
+  int mu = lambda / 2;
+  std::vector<double> wts(mu);
+  double sw = 0, sw2 = 0;
+  for (int i = 0; i < mu; i++) wts[i] = std::log(mu + 0.5) - std::log(i + 1.0), sw += wts[i];
+  for (double& w : wts) w /= sw, sw2 += w * w;
+  double mueff = 1 / sw2;
+  double cs = (mueff + 2) / (N + mueff + 5);
+  double ds = 1 + 2 * std::max(0.0, std::sqrt((mueff - 1) / (N + 1)) - 1) + cs;
+  double cc = (4 + mueff / N) / (N + 4 + 2 * mueff / N);
+  double c1 = 2 / ((N + 1.3) * (N + 1.3) + mueff) * (N + 2) / 3.0;
+  double cmu = std::min(1 - c1, 2 * (mueff - 2 + 1 / mueff) / ((N + 2) * (N + 2) + mueff) * (N + 2) / 3.0);
+  double chiN = std::sqrt(double(N)) * (1 - 1.0 / (4 * N) + 1.0 / (21.0 * N * N));
+  std::vector<double> m(N, 0.0), C(N, 1.0), pc(N, 0.0), ps(N, 0.0);
+  double sigma = 0.3;
+  Rng rng(seed * 7919u + 13u);
+  auto gauss = [&] {
+    double u1 = std::max(1e-12, rng.next()), u2 = rng.next();
+    return std::sqrt(-2 * std::log(u1)) * std::cos(6.283185307179586 * u2);
+  };
+  for (int gen = 0; gen < gens; gen++) {
+    std::vector<std::vector<double>> z(lambda, std::vector<double>(N)), y = z, x = z;
+    for (int k = 0; k < lambda; k++)
+      for (int i = 0; i < N; i++) {
+        z[k][i] = gauss();
+        y[k][i] = std::sqrt(C[i]) * z[k][i];
+        x[k][i] = m[i] + sigma * y[k][i];
+      }
+    std::vector<std::vector<double>> evalX = x;
+    evalX.push_back(m);
+    evalX.push_back(std::vector<double>(N, 0.0));
+    std::vector<double> fit, wr;
+    tuneEval(evalX, ns, games, seed * 1000003u + uint32_t(gen) * 7777u, threads, fit, wr);
+    std::vector<int> idx(lambda);
+    for (int k = 0; k < lambda; k++) idx[k] = k;
+    std::sort(idx.begin(), idx.end(), [&](int a, int b) { return fit[a] > fit[b]; });
+    std::vector<double> yw(N, 0.0), zw(N, 0.0);
+    for (int j = 0; j < mu; j++)
+      for (int i = 0; i < N; i++) {
+        yw[i] += wts[j] * y[idx[j]][i];
+        zw[i] += wts[j] * z[idx[j]][i];
+      }
+    double psn = 0;
+    for (int i = 0; i < N; i++) {
+      m[i] += sigma * yw[i];
+      ps[i] = (1 - cs) * ps[i] + std::sqrt(cs * (2 - cs) * mueff) * zw[i];
+      psn += ps[i] * ps[i];
+    }
+    psn = std::sqrt(psn);
+    bool hsig = psn / std::sqrt(1 - std::pow(1 - cs, 2.0 * (gen + 1))) / chiN < 1.4 + 2.0 / (N + 1);
+    for (int i = 0; i < N; i++) {
+      pc[i] = (1 - cc) * pc[i] + (hsig ? std::sqrt(cc * (2 - cc) * mueff) * yw[i] : 0);
+      double rank = 0;
+      for (int j = 0; j < mu; j++) rank += wts[j] * y[idx[j]][i] * y[idx[j]][i];
+      C[i] = (1 - c1 - cmu) * C[i] + c1 * (pc[i] * pc[i] + (hsig ? 0 : cc * (2 - cc) * C[i])) + cmu * rank;
+    }
+    sigma *= std::exp((cs / ds) * (psn / chiN - 1));
+    std::printf("gen %3d  best %.3f  mean-x %.3f (win %.3f)  default %.3f (win %.3f)  sigma %.3f\n", gen,
+                fit[idx[0]], fit[lambda], wr[lambda], fit[lambda + 1], wr[lambda + 1], sigma);
+    std::printf("  x:");
+    for (int i = 0; i < N; i++) std::printf(" %s=%.3f", ARCHITECT_TUNABLE_NAMES[i], m[i]);
+    std::printf("\n");
+    std::fflush(stdout);
+  }
+  return 0;
+}
+
+// Training data for the value net: noisy all-Architect games (each pick is,
+// with probability 0.15, one of Architect's top three card uses instead),
+// sampling ~1/3 of the selection points; every seat's view of a sampled point is
+// one record: VAL_FEATS floats, then won (0/1), then margin over the best other.
+// Format 2: header {magic "DVW2", features, columns after the features}; each
+// record = features, won share, margin, game number (for a split by game).
+// With `net`: each seat of a game plays the net's strong-play policy (60%) or
+// Architect (40%), 15% top-3 noise either way — self-play data for the next net.
+// With `plan` (valdata ... plan=<name>): one seat per game, drawn at random,
+// follows that plan's weights (architect.hpp namedPlan) in the game and in every
+// label play-out, and only its own view is recorded — the leaf values a plan
+// tree needs ("I follow the plan, the others are Architects"). `sizes` limits
+// the table sizes (e.g. 67).
+static int cmdValData(int games, const char* out, uint32_t seed0, int threads, int soft, const ValueNet* net,
+                      const ArchitectWeights* plan = nullptr, const std::string& sizes = "") {
+  FILE* f = std::fopen(out, "wb");
+  if (!f) return 1;
+  int32_t header[3] = {0x32575644 /* "DVW2" */, VAL_FEATS, 3};
+  std::fwrite(header, 4, 3, f);
+  std::atomic<int> next{0};
+  std::mutex mu;
+  long records = 0;
+  auto worker = [&] {
+    std::vector<float> buf;
+    while (true) {
+      int g = next++;
+      if (g >= games) return;
+      Rng rng(seed0 * 7919u + uint32_t(g) * 2654435761u + 1u);
+      int n = MIN_N + rng.below(MAX_N - MIN_N + 1);
+      if (!sizes.empty()) n = sizes[rng.below(int(sizes.size()))] - '0';
+      GameState st = createInitialState(rng.s ^ 0x9E3779B9u, SideMode::Random, rng.next() < 0.5, n);
+      const int planner = plan ? rng.below(n) : -1;
+      std::vector<GameState> points;
+      MoveBuffer legal;
+      static thread_local double values[MAX_MOVES];
+      bool usesNet[MAX_N] = {};
+      for (int i = 0; i < n; i++) usesNet[i] = net && rng.next() < 0.6;
+      auto pick = [&](const GameState& s, int seat) {
+        int best = usesNet[seat]       ? opponentNetRank(s, seat, *net, legal, values)
+                   : seat == planner ? architectRank(s, seat, legal, values, *plan)
+                                     : architectRank(s, seat, legal, values);
+        if (legal.count <= 1 || rng.next() >= 0.15) return legal.moves[best < 0 ? 0 : best];
+        int order[MAX_MOVES];
+        for (int i = 0; i < legal.count; i++) order[i] = i;
+        std::sort(order, order + legal.count, [&](int a, int b) { return values[a] > values[b]; });
+        return legal.moves[order[rng.below(std::min(3, legal.count))]];
+      };
+      while (!isGameOver(st)) {
+        if (st.phase == Phase::Selecting) {
+          if (rng.next() < 0.35) points.push_back(st);
+          Move p[MAX_N];
+          for (int i = 0; i < n; i++) p[i] = pick(st, i);
+          for (int i = 0; i < n; i++) {
+            st.selections[i] = p[i];
+            st.hasSelection[i] = true;
+          }
+          st.phase = Phase::Revealing;
+          applyReveal(st);
+        } else {
+          int ap = activePlayer(st);
+          applyPendingAction(st, ap, pick(st, ap));
+        }
+      }
+      GameResult r = scoreFinal(st);
+      buf.clear();
+      // Labels: the game's own end plus `soft` more noisy play-outs from the
+      // point, averaged (win share and margin per seat).
+      for (const GameState& pt : points) {
+        double win[MAX_N] = {}, mar[MAX_N] = {};
+        auto add = [&](const GameResult& res) {
+          for (int s = 0; s < n; s++) {
+            int best = -1000;
+            for (int o = 0; o < n; o++)
+              if (o != s) best = std::max(best, res.totals[o]);
+            win[s] += res.winner == s;
+            mar[s] += res.totals[s] - best;
+          }
+        };
+        add(r);
+        for (int k = 0; k < soft; k++) {
+          GameState g = pt;
+          while (!isGameOver(g)) {
+            if (g.phase == Phase::Selecting) {
+              Move p[MAX_N];
+              for (int i = 0; i < n; i++) p[i] = pick(g, i);
+              for (int i = 0; i < n; i++) {
+                g.selections[i] = p[i];
+                g.hasSelection[i] = true;
+              }
+              g.phase = Phase::Revealing;
+              applyReveal(g);
+            } else {
+              int ap = activePlayer(g);
+              applyPendingAction(g, ap, pick(g, ap));
+            }
+          }
+          add(scoreFinal(g));
+        }
+        for (int s = 0; s < n; s++) {
+          if (plan && s != planner) continue;
+          size_t at = buf.size();
+          buf.resize(at + VAL_FEATS + 3);
+          valueFeatures(pt, s, &buf[at]);
+          buf[at + VAL_FEATS] = float(win[s] / (soft + 1));
+          buf[at + VAL_FEATS + 1] = float(mar[s] / (soft + 1));
+          buf[at + VAL_FEATS + 2] = float(g);  // game number in this file (exact below 2^24)
+        }
+      }
+      std::lock_guard<std::mutex> lk(mu);
+      std::fwrite(buf.data(), 4, buf.size(), f);
+      records += long(buf.size() / (VAL_FEATS + 3));
+    }
+  };
+  std::vector<std::thread> pool;
+  for (int t = 0; t < threads; t++) pool.emplace_back(worker);
+  for (auto& t : pool) t.join();
+  std::fclose(f);
+  std::printf("%ld records from %d games (labels: game + %d play-outs, seed %u%s%s%s%s) -> %s\n", records, games,
+              soft, seed0, plan ? ", plan seat only" : "", sizes.empty() ? "" : ", sizes ", sizes.c_str(),
+              net ? ", net seats" : "", out);
+  return 0;
+}
+
+namespace sw {
+int arenaMain(int argc, char** argv);     // cli/arena.cpp
+int selfplayMain(int argc, char** argv);  // cli/selfplay.cpp
+int inferbenchMain(int argc, char** argv);  // cli/inferbench.cpp
+}
+
+// A saved value net scored on a fixed valdata file: loss against its (averaged)
+// labels and a calibration table — the same numbers the trainer prints, from
+// the C++ forward pass the search uses.
+static int cmdValTest(const char* netPath, const char* dataPath) {
+  ValueNet net;
+  if (!net.load(netPath)) {
+    std::printf("cannot load %s\n", netPath);
+    return 1;
+  }
+  FILE* f = std::fopen(dataPath, "rb");
+  if (!f) return 1;
+  int32_t head[3];
+  if (std::fread(head, 4, 3, f) != 3 || head[0] != 0x32575644 || head[1] != VAL_FEATS) {
+    std::printf("%s: not a format-2 valdata file with %d features\n", dataPath, VAL_FEATS);
+    return 1;
+  }
+  int cols = VAL_FEATS + head[2];
+  std::vector<float> row(cols);
+  double loss = 0;
+  long n = 0, bucketN[10] = {};
+  double bucketY[10] = {};
+  while (std::fread(row.data(), 4, cols, f) == size_t(cols)) {
+    double p = std::min(1 - 1e-7, std::max(1e-7, net.eval(row.data())));
+    double y = row[VAL_FEATS];
+    loss -= y * std::log(p) + (1 - y) * std::log(1 - p);
+    int b = std::min(9, int(p * 10));
+    bucketN[b]++;
+    bucketY[b] += y;
+    n++;
+  }
+  std::fclose(f);
+  std::printf("%s on %s: loss %.4f over %ld records\n", netPath, dataPath, loss / std::max(1L, n), n);
+  for (int b = 0; b < 10; b++)
+    if (bucketN[b]) std::printf("  predicted %.1f-%.1f: actual %.3f (%ld)\n", b / 10.0, (b + 1) / 10.0, bucketY[b] / bucketN[b], bucketN[b]);
   return 0;
 }
 
@@ -638,6 +1069,60 @@ int main(int argc, char** argv) {
   const char* cmd = argc > 1 ? argv[1] : "help";
   auto u32 = [&](int i, uint32_t def) { return uint32_t(i < argc ? strtoul(argv[i], nullptr, 10) : def); };
 
+  if (std::strcmp(cmd, "duel") == 0)
+    return cmdDuel(int(u32(2, 5)), int(u32(3, 20)), int(u32(4, 32)), int(u32(5, 10)), int(u32(6, 4)),
+                   u32(7, 1), argc > 8 ? atof(argv[8]) : 0.002, int(u32(9, 0)),
+                   argc > 10 ? atof(argv[10]) : 0.7, int(u32(11, 6)));
+  if (std::strcmp(cmd, "tune") == 0)
+    return cmdTune(argc > 2 ? argv[2] : "5", int(u32(3, 60)), int(u32(4, 16)), int(u32(5, 400)),
+                   int(u32(6, 12)), u32(7, 1));
+  if (std::strcmp(cmd, "arena") == 0) return sw::arenaMain(argc, argv);
+  if (std::strcmp(cmd, "selfplay") == 0) return sw::selfplayMain(argc, argv);
+  if (std::strcmp(cmd, "inferbench") == 0) return sw::inferbenchMain(argc, argv);
+  if (std::strcmp(cmd, "valtest") == 0 && argc > 3) return cmdValTest(argv[2], argv[3]);
+  if (std::strcmp(cmd, "valdata") == 0 && argc > 3) {
+    // valdata <games> <out> [seed] [threads] [soft] [net|-] [plan=<name>] [sizes=67]
+    static ValueNet selfNet;
+    const ValueNet* np = nullptr;
+    const ArchitectWeights* plan = nullptr;
+    std::string sizes;
+    std::vector<char*> pos;
+    for (int i = 0; i < argc; i++) {
+      const char* eq = i >= 4 ? std::strchr(argv[i], '=') : nullptr;
+      if (!eq) {
+        pos.push_back(argv[i]);
+        continue;
+      }
+      std::string k(argv[i], eq - argv[i]), v(eq + 1);
+      if (k == "plan") {
+        plan = namedPlan(v);
+        if (!plan) {
+          std::printf("unknown plan %s\n", v.c_str());
+          return 1;
+        }
+      } else if (k == "sizes") {
+        for (char c : v)
+          if (c < '0' + MIN_N || c > '0' + MAX_N) {
+            std::printf("sizes: digits %d..%d\n", MIN_N, MAX_N);
+            return 1;
+          }
+        sizes = v;
+      } else {
+        std::printf("valdata: unknown setting %s\n", k.c_str());
+        return 1;
+      }
+    }
+    auto at = [&](size_t i, uint32_t d) { return i < pos.size() ? uint32_t(std::strtoul(pos[i], nullptr, 10)) : d; };
+    if (pos.size() > 7 && std::strcmp(pos[7], "-") != 0) {
+      if (!selfNet.load(pos[7])) {
+        std::printf("cannot load %s\n", pos[7]);
+        return 1;
+      }
+      np = &selfNet;
+    }
+    return cmdValData(int(at(2, 1000)), pos[3], at(4, 1), int(at(5, 12)), int(at(6, 0)), np, plan, sizes);
+  }
+  if (std::strcmp(cmd, "archbench") == 0) return cmdArchBench(int(u32(2, 5)), int(u32(3, 20)));
   if (std::strcmp(cmd, "deal") == 0) return cmdDeal(u32(2, 1), argc > 3 && argv[3][0] == '1');
   if (std::strcmp(cmd, "moves") == 0) return cmdMoves(u32(2, 1), int(u32(3, 0)));
   if (std::strcmp(cmd, "playout") == 0) return cmdPlayout(u32(2, 1), argc > 3 && argv[3][0] == '1');
@@ -682,11 +1167,7 @@ int main(int argc, char** argv) {
     return cmdSelfPlayPop(int(u32(2, 50)), int(u32(3, 200)), argv[4], argc > 5 ? argv[5] : nullptr,
                           u32(6, 1));
   }
-  if (std::strcmp(cmd, "move") == 0) {
-    // sw7 move [weights|-] [iters] [dets]   (position on stdin -> canonical move on stdout)
-    const char* w = (argc > 2 && std::strcmp(argv[2], "-") != 0) ? argv[2] : nullptr;
-    return cmdMove(w, int(u32(3, 400)), int(u32(4, 6)));
-  }
+  if (std::strcmp(cmd, "move") == 0) return cmdMove(argc, argv);
   if (std::strcmp(cmd, "evalpop") == 0) {
     if (argc < 3) {
       std::printf("usage: sw7 evalpop <weights.bin|-|heN> [games] [iters] [dets]\n");
@@ -715,6 +1196,8 @@ int main(int argc, char** argv) {
   std::printf("  sw7 selfplay <g> <it> <out.bin> [w.bin] [seed]   generate training data\n");
   std::printf("  sw7 evalii <w.bin|-> [g] [it] [dets]   imperfect-info (determinized) eval\n");
   std::printf("  sw7 evalpop <w.bin|-|heN> [g] [it] [dets]   vs heuristic population\n");
-  std::printf("  sw7 move [w.bin|-] [iters] [dets]      position (stdin ints) -> move (deploy)\n");
+  std::printf("  sw7 move [iters=N worlds=N cands=N ...]  position + history (stdin) -> Strategist move\n");
+  std::printf("  sw7 arena n=N games=N set=A out=x.jsonl [...]  the benchmark (see cli/arena.cpp)\n");
+  std::printf("  sw7 inferbench n=N games=N worlds=K v=tries:repairs:mcmc ...  hand-sampler quality (cli/inferbench.cpp)\n");
   return 0;
 }

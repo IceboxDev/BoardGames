@@ -17,7 +17,7 @@ import { cn } from "../../../lib/cn";
 import { downscaleImageFile } from "../../../lib/downscale-image";
 import { errorMessageOf } from "../../../lib/error-message";
 import { TEAM_BG, TEAM_TEXT, teamName } from "../logic/labels";
-import { ScorePill, TableHeader, WordGrid } from "../table";
+import { ScoreRow, TableHeader, WordGrid } from "../table";
 import { useScanGrid } from "./api";
 import { type Board, cardAt, companionGridCards, teamCounts, unsureCount } from "./companion-state";
 import { useCompanionBoard } from "./useCompanionBoard";
@@ -284,21 +284,21 @@ function CompanionBoard({
       <TableHeader
         status={
           <div className="flex min-w-0 items-center gap-1.5">
-            {teamCounts(board).map((t) => (
-              <ScorePill
-                key={t.team}
-                dotClass={TEAM_BG[t.team]}
-                label={teamName(t.team)}
-                labelClass={TEAM_TEXT[t.team]}
-                value={t.left ?? t.covered}
-                active={board.starter === t.team}
-                title={
+            <ScoreRow
+              label="Agents on the table:"
+              items={teamCounts(board).map((t) => ({
+                key: t.team,
+                dotClass: TEAM_BG[t.team],
+                name: teamName(t.team),
+                nameClass: TEAM_TEXT[t.team],
+                value: t.left ?? t.covered,
+                // Who went first is the starter chip's to say, beside it.
+                title:
                   t.left === null
                     ? `${teamName(t.team)}: ${t.covered} covered`
-                    : `${teamName(t.team)}: ${t.left} still to find`
-                }
-              />
-            ))}
+                    : `${teamName(t.team)}: ${t.left} still to find`,
+              }))}
+            />
           </div>
         }
         center={center}

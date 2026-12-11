@@ -8,6 +8,6 @@ namespace sw {
 enum class SideMode : uint8_t { A = 0, B = 1, Random = 2 };
 
 GameState createInitialState(uint32_t seed, SideMode sideMode = SideMode::Random,
-                             bool edifice = false);
+                             bool edifice = false, int n = 5);
 
 }  // namespace sw

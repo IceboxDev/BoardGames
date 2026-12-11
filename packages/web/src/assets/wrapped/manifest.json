@@ -1,63 +1,421 @@
 {
-  "summary-backdrop": {
+  "table-felt": {
+    "kind": "tile",
+    "maxPx": 768,
+    "trim": false
+  },
+  "table-rim": {
+    "kind": "tile",
+    "maxPx": 1600,
+    "trim": false
+  },
+  "tex-card-stock": {
+    "kind": "tile",
+    "maxPx": 768,
+    "trim": false
+  },
+  "tex-punchboard": {
+    "kind": "tile",
+    "maxPx": 768,
+    "trim": false
+  },
+  "paper-scorepad": {
+    "kind": "scene",
+    "maxPx": 1024,
+    "trim": false
+  },
+  "round-table": {
+    "kind": "figure",
+    "maxPx": 1200
+  },
+  "shelf-plank": {
+    "kind": "ornament",
+    "maxPx": 1600
+  },
+  "box-lid": {
+    "kind": "figure",
+    "maxPx": 1200
+  },
+  "box-base": {
+    "kind": "figure",
+    "maxPx": 1200
+  },
+  "box-cover": {
     "kind": "scene",
     "maxPx": 1600,
     "trim": false
   },
-  "archetype-giant-slayer": {
-    "kind": "emblem",
+  "icon-players": {
+    "kind": "icon",
+    "maxPx": 160
+  },
+  "icon-time": {
+    "kind": "icon",
+    "maxPx": 160
+  },
+  "icon-weight": {
+    "kind": "icon",
+    "maxPx": 160
+  },
+  "icon-since": {
+    "kind": "icon",
+    "maxPx": 160
+  },
+  "meeple-natural": {
+    "kind": "figure",
+    "maxPx": 320
+  },
+  "meeple-red": {
+    "kind": "figure",
+    "maxPx": 320
+  },
+  "meeple-blue": {
+    "kind": "figure",
+    "maxPx": 320
+  },
+  "meeple-green": {
+    "kind": "figure",
+    "maxPx": 320
+  },
+  "meeple-yellow": {
+    "kind": "figure",
+    "maxPx": 320
+  },
+  "meeple-purple": {
+    "kind": "figure",
+    "maxPx": 320
+  },
+  "pawn-ivory": {
+    "kind": "figure",
+    "maxPx": 320
+  },
+  "pawn-ebony": {
+    "kind": "figure",
+    "maxPx": 320
+  },
+  "first-player-token": {
+    "kind": "figure",
+    "maxPx": 320
+  },
+  "round-marker": {
+    "kind": "figure",
+    "maxPx": 320
+  },
+  "cube-natural": {
+    "kind": "figure",
+    "maxPx": 320
+  },
+  "cube-red": {
+    "kind": "figure",
+    "maxPx": 320
+  },
+  "cube-blue": {
+    "kind": "figure",
+    "maxPx": 320
+  },
+  "cube-green": {
+    "kind": "figure",
+    "maxPx": 320
+  },
+  "cube-yellow": {
+    "kind": "figure",
+    "maxPx": 320
+  },
+  "cube-purple": {
+    "kind": "figure",
+    "maxPx": 320
+  },
+  "die-face": {
+    "kind": "figure",
+    "maxPx": 320
+  },
+  "die-tumble-1": {
+    "kind": "figure",
+    "maxPx": 320
+  },
+  "die-tumble-2": {
+    "kind": "figure",
+    "maxPx": 320
+  },
+  "die-tumble-3": {
+    "kind": "figure",
+    "maxPx": 320
+  },
+  "cloth-bag": {
+    "kind": "figure",
+    "maxPx": 800
+  },
+  "hourglass-full": {
+    "kind": "figure",
+    "maxPx": 800
+  },
+  "hourglass-empty": {
+    "kind": "figure",
+    "maxPx": 800
+  },
+  "streak-tile": {
+    "kind": "figure",
+    "maxPx": 320
+  },
+  "price-sticker": {
+    "kind": "figure",
+    "maxPx": 320
+  },
+  "wax-seal": {
+    "kind": "figure",
+    "maxPx": 320
+  },
+  "envelope-sealed": {
+    "kind": "figure",
+    "maxPx": 800
+  },
+  "envelope-open": {
+    "kind": "figure",
+    "maxPx": 800
+  },
+  "cobweb": {
+    "kind": "figure",
+    "maxPx": 800
+  },
+  "card-back": {
+    "kind": "scene",
+    "maxPx": 700,
+    "trim": false
+  },
+  "card-front": {
+    "kind": "scene",
+    "maxPx": 700,
+    "trim": false
+  },
+  "track-band": {
+    "kind": "tile",
+    "maxPx": 1600,
+    "trim": false
+  },
+  "track-space": {
+    "kind": "figure",
+    "maxPx": 320
+  },
+  "duel-track": {
+    "kind": "ornament",
+    "maxPx": 1600
+  },
+  "place-venue": {
+    "kind": "figure",
     "maxPx": 512
   },
-  "archetype-strategist": {
-    "kind": "emblem",
+  "place-venue-moenania": {
+    "kind": "figure",
     "maxPx": 512
   },
-  "archetype-teacher": {
-    "kind": "emblem",
+  "place-venue-vandalia": {
+    "kind": "figure",
     "maxPx": 512
   },
-  "archetype-explorer": {
-    "kind": "emblem",
+  "place-home": {
+    "kind": "figure",
     "maxPx": 512
   },
-  "archetype-host": {
-    "kind": "emblem",
+  "place-street": {
+    "kind": "figure",
     "maxPx": 512
   },
-  "archetype-iron-regular": {
-    "kind": "emblem",
-    "maxPx": 512
+  "chapter-frame": {
+    "kind": "crest",
+    "maxPx": 384
   },
-  "archetype-loyalist": {
-    "kind": "emblem",
-    "maxPx": 512
+  "chapter-intro": {
+    "kind": "crest",
+    "maxPx": 384
   },
-  "archetype-scholar": {
-    "kind": "emblem",
-    "maxPx": 512
+  "chapter-nights": {
+    "kind": "crest",
+    "maxPx": 384
   },
-  "archetype-night-owl": {
-    "kind": "emblem",
-    "maxPx": 512
+  "chapter-availability": {
+    "kind": "crest",
+    "maxPx": 384
   },
-  "archetype-social-butterfly": {
-    "kind": "emblem",
-    "maxPx": 512
+  "chapter-votes": {
+    "kind": "crest",
+    "maxPx": 384
   },
-  "archetype-co-op-hero": {
-    "kind": "emblem",
-    "maxPx": 512
+  "chapter-played": {
+    "kind": "crest",
+    "maxPx": 384
   },
-  "archetype-planner": {
-    "kind": "emblem",
-    "maxPx": 512
+  "chapter-performance": {
+    "kind": "crest",
+    "maxPx": 384
   },
-  "archetype-online-warrior": {
-    "kind": "emblem",
-    "maxPx": 512
+  "chapter-online": {
+    "kind": "crest",
+    "maxPx": 384
   },
-  "archetype-wildcard": {
-    "kind": "emblem",
-    "maxPx": 512
+  "chapter-site": {
+    "kind": "crest",
+    "maxPx": 384
+  },
+  "chapter-shelf": {
+    "kind": "crest",
+    "maxPx": 384
+  },
+  "chapter-you": {
+    "kind": "crest",
+    "maxPx": 384
+  },
+  "chapter-group": {
+    "kind": "crest",
+    "maxPx": 384
+  },
+  "chapter-outro": {
+    "kind": "crest",
+    "maxPx": 384
+  },
+  "award-iron-regular": {
+    "kind": "crest",
+    "maxPx": 384
+  },
+  "award-champion": {
+    "kind": "crest",
+    "maxPx": 384
+  },
+  "award-host": {
+    "kind": "crest",
+    "maxPx": 384
+  },
+  "award-speed-voter": {
+    "kind": "crest",
+    "maxPx": 384
+  },
+  "award-giant-slayer": {
+    "kind": "crest",
+    "maxPx": 384
+  },
+  "award-explorer": {
+    "kind": "crest",
+    "maxPx": 384
+  },
+  "award-teacher": {
+    "kind": "crest",
+    "maxPx": 384
+  },
+  "award-sharpshooter": {
+    "kind": "crest",
+    "maxPx": 384
+  },
+  "award-kingmaker": {
+    "kind": "crest",
+    "maxPx": 384
+  },
+  "award-oracle": {
+    "kind": "crest",
+    "maxPx": 384
+  },
+  "award-always-free": {
+    "kind": "crest",
+    "maxPx": 384
+  },
+  "award-marathoner": {
+    "kind": "crest",
+    "maxPx": 384
+  },
+  "award-on-fire": {
+    "kind": "crest",
+    "maxPx": 384
+  },
+  "award-social-butterfly": {
+    "kind": "crest",
+    "maxPx": 384
+  },
+  "award-scholar": {
+    "kind": "crest",
+    "maxPx": 384
+  },
+  "award-online-ace": {
+    "kind": "crest",
+    "maxPx": 384
+  },
+  "award-curator": {
+    "kind": "crest",
+    "maxPx": 384
+  },
+  "award-early-bird": {
+    "kind": "crest",
+    "maxPx": 384
+  },
+  "award-night-owl": {
+    "kind": "crest",
+    "maxPx": 384
+  },
+  "character-giant-slayer": {
+    "kind": "portrait",
+    "maxPx": 900,
+    "trim": false
+  },
+  "character-strategist": {
+    "kind": "portrait",
+    "maxPx": 900,
+    "trim": false
+  },
+  "character-teacher": {
+    "kind": "portrait",
+    "maxPx": 900,
+    "trim": false
+  },
+  "character-explorer": {
+    "kind": "portrait",
+    "maxPx": 900,
+    "trim": false
+  },
+  "character-host": {
+    "kind": "portrait",
+    "maxPx": 900,
+    "trim": false
+  },
+  "character-iron-regular": {
+    "kind": "portrait",
+    "maxPx": 900,
+    "trim": false
+  },
+  "character-loyalist": {
+    "kind": "portrait",
+    "maxPx": 900,
+    "trim": false
+  },
+  "character-scholar": {
+    "kind": "portrait",
+    "maxPx": 900,
+    "trim": false
+  },
+  "character-night-owl": {
+    "kind": "portrait",
+    "maxPx": 900,
+    "trim": false
+  },
+  "character-social-butterfly": {
+    "kind": "portrait",
+    "maxPx": 900,
+    "trim": false
+  },
+  "character-co-op-hero": {
+    "kind": "portrait",
+    "maxPx": 900,
+    "trim": false
+  },
+  "character-planner": {
+    "kind": "portrait",
+    "maxPx": 900,
+    "trim": false
+  },
+  "character-online-warrior": {
+    "kind": "portrait",
+    "maxPx": 900,
+    "trim": false
+  },
+  "character-wildcard": {
+    "kind": "portrait",
+    "maxPx": 900,
+    "trim": false
   }
 }

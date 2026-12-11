@@ -4,8 +4,9 @@ import type { TimeControl } from "@boardgames/core/games/chess/schemas";
 import { TRAINER_FOLDERS } from "@boardgames/core/games/chess/trainer/folders";
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { optionChoice } from "../../../components/setup";
 import { PvAISetupScreen } from "../../../components/setup/PvAISetupScreen";
-import { Button, Checkbox, SegmentedControl } from "../../../components/ui";
+import { Button } from "../../../components/ui";
 import { lineText, playLine } from "../analysis/line";
 import { lineFromSearch } from "../logic/play-line";
 import { readSetup, saveSetup } from "../logic/preferences";
@@ -54,6 +55,8 @@ export default function SetupScreen({ onStart }: { onStart: (setup: ChessSetup) 
                 label: "Opening",
                 summary: `${line.moves.length} moves`,
                 span: "full" as const,
+                about:
+                  "The game starts from the position after these moves, and the clocks start there.",
                 control: (
                   <OpeningLine
                     moves={line.moves}
@@ -69,18 +72,15 @@ export default function SetupScreen({ onStart }: { onStart: (setup: ChessSetup) 
           label: "Play as",
           summary: color === "w" ? "White" : color === "b" ? "Black" : "Random",
           span: "s",
-          control: (
-            <SegmentedControl<ColorChoice>
-              aria-label="Your colour"
-              value={color}
-              onChange={setColor}
-              size="sm"
-              options={[
-                { value: "w", label: "♔ White" },
-                { value: "random", label: "Random" },
-                { value: "b", label: "♚ Black" },
-              ]}
-            />
+          about: "Which side you play. White moves first; Random tosses a coin at the start.",
+          choice: optionChoice<ColorChoice>(
+            color,
+            [
+              { value: "w", label: "♔ White" },
+              { value: "random", label: "Random" },
+              { value: "b", label: "♚ Black" },
+            ],
+            setColor,
           ),
         },
         {
@@ -88,19 +88,24 @@ export default function SetupScreen({ onStart }: { onStart: (setup: ChessSetup) 
           label: "Time control",
           summary: timeControlSummary(timeControl),
           span: "l",
+          about:
+            "The clock each side plays on, with any time added per move. Untimed has no clock.",
           control: <TimeControlPicker value={timeControl} onChange={setTimeControl} />,
         },
         {
           id: "takebacks",
           label: "Takebacks",
-          summary: takebacks ? "Allowed" : "Off",
+          summary: takebacks ? "On" : "Off",
           span: "s",
-          control: (
-            <Checkbox
-              checked={takebacks}
-              onChange={(e) => setTakebacks(e.target.checked)}
-              label="Allow takebacks"
-            />
+          about:
+            "Whether you may take back your last move. Against the engine it is undone at once.",
+          choice: optionChoice(
+            takebacks ? "on" : "off",
+            [
+              { value: "on", label: "On" },
+              { value: "off", label: "Off" },
+            ],
+            (v) => setTakebacks(v === "on"),
           ),
         },
       ]}

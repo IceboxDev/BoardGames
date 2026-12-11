@@ -4,8 +4,8 @@ import {
   LANGUAGES,
   type Language,
 } from "@boardgames/core/games/codenames/words/index";
-import type { SetupOption } from "../../../components/setup";
-import { MicroLabel, SegmentedControl, Select } from "../../../components/ui";
+import { OptionControl, optionChoice, type SetupOption } from "../../../components/setup";
+import { MicroLabel } from "../../../components/ui";
 
 // The table options both setup screens and both lobbies share: word set and
 // the two optional timers. `tableOptionFields` is the one definition; the
@@ -18,6 +18,13 @@ export interface TableOptions {
   guessTimerSec: number;
 }
 
+const TIMER_HINT: Record<number, string> = {
+  60: "Brisk — for players who know each other well.",
+  90: "A steady pace that keeps everyone moving.",
+  120: "Room to think without stalling the table.",
+  180: "Relaxed — time for big, careful clues.",
+};
+
 function timerLabel(sec: number): string {
   return sec === 0
     ? "No limit"
@@ -29,24 +36,24 @@ export function tableOptionFields(
   onChange: (next: TableOptions) => void,
   disabled = false,
 ): SetupOption[] {
-  const timer = (field: "clueTimerSec" | "guessTimerSec", label: string): SetupOption => ({
+  const timer = (
+    field: "clueTimerSec" | "guessTimerSec",
+    label: string,
+    about: string,
+  ): SetupOption => ({
     id: field,
     label,
     summary: timerLabel(value[field]),
-    control: (
-      <Select
-        size="sm"
-        value={String(value[field])}
-        disabled={disabled}
-        aria-label={label}
-        onChange={(e) => onChange({ ...value, [field]: Number(e.target.value) })}
-      >
-        {TIMER_OPTIONS.map((sec) => (
-          <option key={sec} value={sec}>
-            {timerLabel(sec)}
-          </option>
-        ))}
-      </Select>
+    about,
+    choice: optionChoice(
+      value[field] as number,
+      TIMER_OPTIONS.map((sec) => ({
+        value: sec as number,
+        label: timerLabel(sec),
+        hint: sec === 0 ? "Take as long as you need." : TIMER_HINT[sec],
+      })),
+      (sec) => onChange({ ...value, [field]: sec }),
+      disabled,
     ),
   });
   return [
@@ -54,18 +61,24 @@ export function tableOptionFields(
       id: "language",
       label: "Words",
       summary: LANGUAGE_LABELS[value.language],
-      control: (
-        <SegmentedControl
-          options={LANGUAGES.map((l) => ({ value: l, label: LANGUAGE_LABELS[l] }))}
-          value={value.language}
-          onChange={(language) => !disabled && onChange({ ...value, language })}
-          selectionMode="toggle"
-          size="sm"
-        />
+      about: "The word list the 25 cards are dealt from. Clues must be in the same language.",
+      choice: optionChoice(
+        value.language,
+        LANGUAGES.map((l) => ({ value: l, label: LANGUAGE_LABELS[l] })),
+        (language) => onChange({ ...value, language }),
+        disabled,
       ),
     },
-    timer("clueTimerSec", "Clue timer"),
-    timer("guessTimerSec", "Guess timer"),
+    timer(
+      "clueTimerSec",
+      "Clue timer",
+      "How long a spymaster has to give a clue. When it runs out, the turn passes.",
+    ),
+    timer(
+      "guessTimerSec",
+      "Guess timer",
+      "How long the operatives have for their guesses. When it runs out, the turn ends.",
+    ),
   ];
 }
 
@@ -84,14 +97,14 @@ export function OptionsControls({
       {words && (
         <div className="flex flex-col items-center gap-1">
           <MicroLabel>{words.label}</MicroLabel>
-          {words.control}
+          <OptionControl option={words} />
         </div>
       )}
       <div className="flex flex-wrap justify-center gap-3">
         {timers.map((field) => (
           <div key={field.id} className="flex flex-col items-center gap-1">
             <MicroLabel>{field.label}</MicroLabel>
-            {field.control}
+            <OptionControl option={field} />
           </div>
         ))}
       </div>

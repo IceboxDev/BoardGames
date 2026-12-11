@@ -8,6 +8,7 @@ import {
   MenuIcon,
   PauseIcon,
   PlayIcon,
+  RestartIcon,
   UsersIcon,
 } from "../icons";
 import type { MoveNav } from "./move-nav";
@@ -20,7 +21,11 @@ import { useHoldRepeat } from "./useHoldRepeat";
 // one per mode, fixed in `PHONE_BAR_SLOTS`:
 //
 //   live    ☰ Menu · side panel (players / score) · History · ‹ · ›
-//   review  ☰ Menu · Analysis · ▶ Play · ‹ · ›
+//   review  ☰ Menu · Analysis · ↻ Play again (▶ Autoplay) · ‹ · ›
+//
+// After a game the review's middle button is what you'd do next — play again
+// (or rematch); a replay with nothing to play again plays the moves through,
+// and says so ("Autoplay", never a bare "Play" that reads as a new game).
 //
 // A slot with nothing behind it stays in place, disabled: the bar never
 // reflows, so a thumb learns where "back a move" is once for every game.
@@ -45,9 +50,11 @@ export interface PhoneBarProps {
   panel: { label: string; onOpen: () => void } | null;
   /** The menu has something that needs a look (a game-over action). */
   menuDot?: boolean;
+  /** Review: play again / rematch — takes the middle slot over autoplay. */
+  again?: { label: string; onSelect: () => void } | null;
 }
 
-export function PhoneBar({ mode, nav, onMenu, left, panel, menuDot }: PhoneBarProps) {
+export function PhoneBar({ mode, nav, onMenu, left, panel, menuDot, again }: PhoneBarProps) {
   const stepOff = nav.disabled === true || nav.count === 0;
   // A hold stops the moment its button runs out of steps.
   const back = useHoldRepeat(
@@ -98,11 +105,22 @@ export function PhoneBar({ mode, nav, onMenu, left, panel, menuDot }: PhoneBarPr
           />
         );
       case "play":
+        if (again)
+          return (
+            <BarButton
+              key={id}
+              id={id}
+              label={again.label}
+              icon={<RestartIcon className="h-5 w-5" />}
+              onClick={again.onSelect}
+              tone="accent"
+            />
+          );
         return (
           <BarButton
             key={id}
             id={id}
-            label={nav.playing ? "Pause" : "Play"}
+            label={nav.playing ? "Pause" : "Autoplay"}
             icon={
               nav.playing ? <PauseIcon className="h-5 w-5" /> : <PlayIcon className="h-5 w-5" />
             }
@@ -148,7 +166,8 @@ export function PhoneBar({ mode, nav, onMenu, left, panel, menuDot }: PhoneBarPr
   );
 }
 
-function BarButton({
+/** One cell of a phone bar: icon over label. Also the game-over screen's bar. */
+export function BarButton({
   id,
   label,
   icon,
@@ -156,14 +175,17 @@ function BarButton({
   disabled,
   dot,
   hold,
+  tone = "plain",
 }: {
-  id: SlotId;
+  id: string;
   label: string;
   icon: ReactNode;
   onClick?: () => void;
   disabled?: boolean;
   dot?: boolean;
   hold?: ReturnType<typeof useHoldRepeat>;
+  /** "accent": the screen's main action (Play Again). */
+  tone?: "plain" | "accent";
 }) {
   const off = disabled || (!onClick && !hold);
   return (
@@ -176,7 +198,8 @@ function BarButton({
       {...(hold && !off ? hold : { onClick })}
       className={cn(
         "relative flex min-w-0 touch-manipulation select-none flex-col items-center justify-center gap-0.5",
-        "text-fg-secondary transition-colors active:bg-fill disabled:text-fg-disabled",
+        tone === "accent" ? "text-accent-300" : "text-fg-secondary",
+        "transition-colors active:bg-fill disabled:text-fg-disabled",
         "focus:outline-none focus-visible:bg-fill",
       )}
     >

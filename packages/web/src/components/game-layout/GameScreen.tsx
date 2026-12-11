@@ -383,6 +383,7 @@ export default function GameScreen({
               nav={barNav}
               onMenu={() => setMenuOpen(true)}
               menuDot={chrome.endActions.length > 0}
+              again={mode === "review" ? (menuItems.find((i) => i.again) ?? null) : null}
               left={
                 mode === "live" && sheets && leftSidebar != null
                   ? { label: leftLabel, onOpen: () => setOpenRail("left") }

@@ -1,6 +1,6 @@
 import type { DurakConfig } from "@boardgames/core/games/durak/types";
+import { optionChoice } from "../../../components/setup/option-logic";
 import type { SetupOption } from "../../../components/setup/SetupOptions";
-import { SegmentedControl } from "../../../components/ui";
 
 const OPENS_SUMMARY: Record<DurakConfig["throwInOpens"], string> = {
   "first-beaten": "First beat",
@@ -21,38 +21,32 @@ interface Props {
 }
 
 /** The table's options as fields — the solo setup lays them out across its panel, the lobby in groups. */
-export function durakOptionFields({ value, onChange, disabled }: Props): SetupOption[] {
+export function durakOptionFields({ value, onChange, disabled = false }: Props): SetupOption[] {
   const set = (patch: Partial<DurakConfig>) => onChange({ ...value, ...patch });
-  const seg = <T extends string>(
-    label: string,
-    options: readonly { value: T; label: string }[],
-    current: T,
-    pick: (value: T) => void,
-  ) => (
-    <SegmentedControl<T>
-      options={options}
-      value={current}
-      onChange={pick}
-      disabled={disabled}
-      size="sm"
-      fullWidth
-      aria-label={label}
-    />
-  );
   return [
     {
       id: "variant",
       label: "Rules",
       summary: value.variant === "perevodnoy" ? "Perevodnoy" : "Podkidnoy",
       span: "s",
-      control: seg(
-        "Rules",
-        [
-          { value: "podkidnoy", label: "Podkidnoy" },
-          { value: "perevodnoy", label: "Perevodnoy" },
-        ],
+      about:
+        "Which Durak is played: plain throw-in, or the version where a defender can pass the attack on.",
+      choice: optionChoice(
         value.variant,
+        [
+          {
+            value: "podkidnoy",
+            label: "Podkidnoy",
+            hint: "Throw-in Durak: attackers add cards of any rank already on the table.",
+          },
+          {
+            value: "perevodnoy",
+            label: "Perevodnoy",
+            hint: "Before beating anything, the defender may lay a card of the attack's rank and pass the whole attack on.",
+          },
+        ],
         (variant) => set({ variant }),
+        disabled,
       ),
       note:
         value.variant === "perevodnoy"
@@ -64,14 +58,19 @@ export function durakOptionFields({ value, onChange, disabled }: Props): SetupOp
       label: "Who throws in",
       summary: value.throwIn === "neighbours" ? "Neighbours" : "Everyone",
       span: "s",
-      control: seg(
-        "Who throws in",
-        [
-          { value: "all", label: "Everyone" },
-          { value: "neighbours", label: "Neighbours" },
-        ],
+      about: "Which players besides the lead attacker may add cards to an attack.",
+      choice: optionChoice(
         value.throwIn,
+        [
+          { value: "all", label: "Everyone", hint: "Every player but the defender." },
+          {
+            value: "neighbours",
+            label: "Neighbours",
+            hint: "Only the players either side of the defender.",
+          },
+        ],
         (throwIn) => set({ throwIn }),
+        disabled,
       ),
       note:
         value.throwIn === "neighbours"
@@ -83,14 +82,19 @@ export function durakOptionFields({ value, onChange, disabled }: Props): SetupOp
       label: "First bout",
       summary: value.firstBoutFive ? "5 cards" : "6 cards",
       span: "s",
-      control: seg(
-        "First bout",
-        [
-          { value: "five", label: "5 cards" },
-          { value: "six", label: "6 cards" },
-        ],
+      about: "How many cards the game's very first attack may hold.",
+      choice: optionChoice(
         value.firstBoutFive ? "five" : "six",
+        [
+          { value: "five", label: "5 cards", hint: "The first bout holds at most five cards." },
+          {
+            value: "six",
+            label: "6 cards",
+            hint: "The first bout follows the usual attack limit.",
+          },
+        ],
         (v) => set({ firstBoutFive: v === "five" }),
+        disabled,
       ),
     },
     {
@@ -98,14 +102,19 @@ export function durakOptionFields({ value, onChange, disabled }: Props): SetupOp
       label: "Attack limit",
       summary: value.attackLimit === "hand" ? "Defender's hand" : "6 cards",
       span: "s",
-      control: seg(
-        "Attack limit",
-        [
-          { value: "six", label: "6 cards" },
-          { value: "hand", label: "Their hand" },
-        ],
+      about: "How many cards one attack may hold before the defender has beaten or taken them.",
+      choice: optionChoice(
         value.attackLimit,
+        [
+          {
+            value: "six",
+            label: "6 cards",
+            hint: "Six at most, and never more than the defender holds.",
+          },
+          { value: "hand", label: "Their hand", hint: "As many cards as the defender holds." },
+        ],
         (attackLimit) => set({ attackLimit }),
+        disabled,
       ),
       note:
         value.attackLimit === "hand"
@@ -117,15 +126,16 @@ export function durakOptionFields({ value, onChange, disabled }: Props): SetupOp
       label: "Throw in from",
       summary: OPENS_SUMMARY[value.throwInOpens],
       span: "s",
-      control: seg(
-        "Throw in from",
-        [
-          { value: "first-beaten", label: "1st beat" },
-          { value: "any-time", label: "Anytime" },
-          { value: "all-beaten", label: "All beat" },
-        ],
+      about: "When the other attackers may start adding cards to the attack.",
+      choice: optionChoice(
         value.throwInOpens,
+        [
+          { value: "first-beaten", label: "1st beat", hint: OPENS_NOTE["first-beaten"] },
+          { value: "any-time", label: "Anytime", hint: OPENS_NOTE["any-time"] },
+          { value: "all-beaten", label: "All beat", hint: OPENS_NOTE["all-beaten"] },
+        ],
         (throwInOpens) => set({ throwInOpens }),
+        disabled,
       ),
       note: OPENS_NOTE[value.throwInOpens],
     },
@@ -134,14 +144,23 @@ export function durakOptionFields({ value, onChange, disabled }: Props): SetupOp
       label: "Who goes first",
       summary: value.throwOrder === "fastest" ? "Quickest" : "In turn",
       span: "s",
-      control: seg(
-        "Who goes first",
-        [
-          { value: "priority", label: "In turn" },
-          { value: "fastest", label: "Quickest" },
-        ],
+      about: "Who gets their card in when several players want to throw in at once.",
+      choice: optionChoice(
         value.throwOrder,
+        [
+          {
+            value: "priority",
+            label: "In turn",
+            hint: "The lead attacker first, then round from the defender's left.",
+          },
+          {
+            value: "fastest",
+            label: "Quickest",
+            hint: "Whoever lays a card first gets it in — the AIs react like people do.",
+          },
+        ],
         (throwOrder) => set({ throwOrder }),
+        disabled,
       ),
       note:
         value.throwOrder === "fastest"
@@ -153,14 +172,23 @@ export function durakOptionFields({ value, onChange, disabled }: Props): SetupOp
       label: "After a take",
       summary: value.afterTake === "closed" ? "Too late" : "Add more",
       span: "s",
-      control: seg(
-        "After a take",
-        [
-          { value: "pile-on", label: "Add more" },
-          { value: "closed", label: "Too late" },
-        ],
+      about: "Whether attackers may still add cards once the defender decides to take.",
+      choice: optionChoice(
         value.afterTake,
+        [
+          {
+            value: "pile-on",
+            label: "Add more",
+            hint: "The attackers may still add cards the defender must take.",
+          },
+          {
+            value: "closed",
+            label: "Too late",
+            hint: "Once the defender takes, nothing more goes in.",
+          },
+        ],
         (afterTake) => set({ afterTake }),
+        disabled,
       ),
       note:
         value.afterTake === "closed"

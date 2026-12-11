@@ -11,10 +11,11 @@ import {
   awayNoticesOf,
   type LastTurnSummary,
   latestTouchOrder,
+  type ScoreItem,
   type StripClue,
   type TouchMark,
 } from "../table";
-import { TEAM_TONE, teamName } from "./labels";
+import { TEAM_BG, TEAM_TEXT, TEAM_TONE, teamName } from "./labels";
 
 // What the live table derives from a view, for the board's chrome: the clue
 // strip (with what each clue still owes, for its spymaster), the score, the
@@ -64,6 +65,20 @@ export function scoreOf(view: CodenamesPlayerView): TeamScore[] {
     left: view.agentsLeft[team],
     total: agentsFor(team, view.startingTeam),
     active: live && view.currentTeam === team,
+  }));
+}
+
+/** The score row's pills: each team's agents still to find, ringed on its turn. */
+export function scoreItems(score: readonly TeamScore[]): ScoreItem[] {
+  const live = score.some((s) => s.active);
+  return score.map((s) => ({
+    key: s.team,
+    dotClass: TEAM_BG[s.team],
+    name: teamName(s.team),
+    nameClass: TEAM_TEXT[s.team],
+    value: s.left,
+    emphasis: s.active ? "turn" : live ? "waiting" : "plain",
+    title: `${teamName(s.team)}: ${s.left} of ${s.total} agents still to find`,
   }));
 }
 
@@ -132,6 +147,12 @@ export function lastTurnSummary(last: LastTurn): LastTurnSummary {
     touches: last.touches.map((t) => ({ word: t.word, mark: markOf(t.result, t.own) })),
     idle: NO_TOUCH[last.end] ?? "touched nothing",
   };
+}
+
+/** The last finished turn in the kit's one-line shape — what the header shows under "… is thinking". */
+export function lastTurnLine(view: CodenamesPlayerView): LastTurnSummary | null {
+  const last = lastTurn(view);
+  return last ? lastTurnSummary(last) : null;
 }
 
 export type { AwayNotice };

@@ -3,7 +3,7 @@ import type {
   CodenamesPlayerView,
   Team,
 } from "@boardgames/core/games/codenames/types";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 import { ActionLog } from "../../../components/action-log";
 import { GameScreen, usePendingAction } from "../../../components/game-layout";
 import { GaugeIcon } from "../../../components/icons";
@@ -16,9 +16,8 @@ import { useOneTapTouch } from "../logic/preferences";
 import {
   alertLabel,
   awayNotices,
-  type LastTurn,
-  lastTurn,
-  lastTurnSummary,
+  lastTurnLine,
+  scoreItems,
   scoreOf,
   teamClues,
 } from "../logic/table";
@@ -28,21 +27,24 @@ import {
   ClueDisplay,
   ClueStrip,
   type ClueStripMode,
+  ClueWait,
+  clueAction,
   EndTurnButton,
   KeyToggle,
-  LastTurnLine,
   PresenceNotices,
+  ScoreRow,
   StandInBadge,
   TableHeader,
-  ThinkingLine,
   TurnStatus,
   TurnTimer,
+  turnKeyOf,
   useClueTargets,
   useTableKeys,
+  Watching,
   WordGrid,
+  wordsAt,
 } from "../table";
 import { AppealPending, AppealRuling, AppealWatch } from "./AppealPanel";
-import { ScorePills } from "./ScorePills";
 import { TeamsPanel } from "./TeamsPanel";
 
 // The Codenames table: the turn header (fixed height, so the board never
@@ -85,25 +87,6 @@ function doing(view: CodenamesPlayerView): { text: string; mine: boolean } {
   return { text: ourTurn ? "Your team is guessing" : "Operatives are guessing", mine: false };
 }
 
-/** Someone else's move: the line saying so, and what happened on the last turn under it. */
-function Watching({
-  last,
-  echoesStatus = false,
-  children,
-}: {
-  last: LastTurn | null;
-  /** The line only repeats the header's status ("… is thinking"): a phone, which stacks the two, shows the last turn instead. */
-  echoesStatus?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <div className="flex min-w-0 max-w-full flex-col items-center gap-1">
-      <div className={echoesStatus && last ? "max-sm:hidden" : "contents"}>{children}</div>
-      {last && <LastTurnLine last={lastTurnSummary(last)} />}
-    </div>
-  );
-}
-
 export default function GameBoard({ view, names, images, onAction, error }: GameBoardProps) {
   // A spymaster can hide the key to see the board the way their team does.
   const [showKey, setShowKey] = useState(true);
@@ -114,8 +97,8 @@ export default function GameBoard({ view, names, images, onAction, error }: Game
   const pointing = hasFellowOperative(view);
   const oneTap = oneTapPreferred || !pointing;
   // Everything picked or chosen is kept per live turn: a new turn (or phase)
-  // starts clean. Finished turns only ever grow, so this is stable mid-turn.
-  const turnKey = `${view.turns.filter((t) => t.end !== null).length}:${view.phase}`;
+  // starts clean.
+  const turnKey = turnKeyOf(view.turns, view.phase);
 
   // The cards a spymaster taps while writing a clue: what it means.
   const { chosen, toggle: toggleTarget } = useClueTargets(turnKey);
@@ -141,7 +124,7 @@ export default function GameBoard({ view, names, images, onAction, error }: Game
   const owed = new Set(owedClue?.owed ?? []);
 
   useTurnAlert(alertLabel(view));
-  const last = lastTurn(view);
+  const last = lastTurnLine(view);
   const appeal = view.appeal;
   const otherSpymaster = (1 - view.currentTeam) as Team;
 
@@ -220,37 +203,21 @@ export default function GameBoard({ view, names, images, onAction, error }: Game
       <ClueComposer
         faceDownWords={faceDownWords}
         language={view.language}
-        chosenWords={chosen.map((i) => (view.cards[i]?.word ?? "").toUpperCase())}
-        onSubmit={(word, count) =>
-          onAction({
-            kind: "give-clue",
-            clue: { word, count },
-            ...(chosen.length > 0 ? { targets: chosen } : {}),
-          })
-        }
+        chosenWords={wordsAt(view.cards, chosen)}
+        onSubmit={(word, count) => onAction(clueAction("give-clue", word, count, chosen))}
         ask={{
           judge: seatLabel(otherSpymaster, names),
           refused,
-          onAsk: (word, count) =>
-            onAction({
-              kind: "ask-clue",
-              clue: { word, count },
-              ...(chosen.length > 0 ? { targets: chosen } : {}),
-            }),
+          onAsk: (word, count) => onAction(clueAction("ask-clue", word, count, chosen)),
         }}
       />
     ) : (
-      <Watching last={last} echoesStatus>
-        {view.seat === view.currentTeam && view.seats[view.seat]?.standIn ? (
-          // Back at the table while the stand-in finishes the clue it started.
-          <ThinkingLine who="Your AI stand-in" what="is finishing this clue for you…" />
-        ) : (
-          <ThinkingLine
-            who={seatLabel(view.currentTeam, names)}
-            what={view.aiThinking !== null ? "is weighing a clue…" : "is thinking of a clue…"}
-          />
-        )}
-      </Watching>
+      <ClueWait
+        who={seatLabel(view.currentTeam, names)}
+        weighing={view.aiThinking !== null}
+        standInIsMe={view.seat === view.currentTeam && (view.seats[view.seat]?.standIn ?? false)}
+        last={last}
+      />
     );
 
   const center =
@@ -288,7 +255,7 @@ export default function GameBoard({ view, names, images, onAction, error }: Game
       />
     ) : null;
 
-  const pickedWord = picked === null ? null : (view.cards[picked]?.word ?? "").toUpperCase();
+  const pickedWord = picked === null ? null : (wordsAt(view.cards, [picked])[0] ?? null);
   const away = awayNotices(view);
   const me = view.seats[view.seat];
 
@@ -368,8 +335,8 @@ export default function GameBoard({ view, names, images, onAction, error }: Game
         selected={stripMode === "watch" ? null : stripTurn}
         onSelect={setStripTurn}
         enabled={stripMode === "pin" ? view.canNote : view.phase !== "over"}
-        score={<ScorePills score={scoreOf(view)} />}
-        owedWords={(owedClue?.owed ?? []).map((c) => (view.cards[c]?.word ?? "").toUpperCase())}
+        score={<ScoreRow label="Agents left to find:" items={scoreItems(scoreOf(view))} />}
+        owedWords={wordsAt(view.cards, owedClue?.owed)}
       />
 
       <BoardStage

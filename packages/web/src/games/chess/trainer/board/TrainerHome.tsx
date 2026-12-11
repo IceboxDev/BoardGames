@@ -174,7 +174,7 @@ export function TrainerHome({
           />
         ))}
 
-        <BackFromFarm folders={folders} waitingIn={waitingIn} farmQueue={farmQueue} />
+        <BackFromFarm folders={folders} color={color} waitingIn={waitingIn} farmQueue={farmQueue} />
       </div>
       {hero && ACTION[stateOf(hero.l)] && (
         <div className="@3xl:hidden sticky bottom-0 flex gap-2 bg-linear-to-t from-surface-950 via-surface-950/90 to-transparent px-2 pt-6 pb-3">
@@ -210,7 +210,7 @@ function Hero({
   const state = stateOf(f.l);
   const look = STATE[state];
   const action = ACTION[state];
-  const name = displayName(f.placed);
+  const name = displayName(f.placed, color);
   const lastMove = f.placed.folder.moves.at(-1) ?? null;
   return (
     <section
@@ -284,8 +284,10 @@ function BackFromFarm({
   folders,
   waitingIn,
   farmQueue,
+  color,
 }: {
   folders: readonly HomeFolder[];
+  color: "w" | "b";
   waitingIn: Props["waitingIn"];
   farmQueue: EvalQueueResponse | null;
 }) {
@@ -318,7 +320,7 @@ function BackFromFarm({
   return (
     <p className="m-0 text-fg-secondary text-sm">
       Next back from the farm:{" "}
-      <b className="font-semibold text-fg-strong">{displayName(first.f.placed)}</b>, in{" "}
+      <b className="font-semibold text-fg-strong">{displayName(first.f.placed, color)}</b>, in{" "}
       {aboutTime(first.t)}
       {then.length > 0 && (
         <>
@@ -326,7 +328,7 @@ function BackFromFarm({
           {then.map((x, i) => (
             <span key={x.f.placed.folder.id}>
               {i > 0 && (i === then.length - 1 ? " and " : ", ")}
-              <b className="font-semibold text-fg-strong">{displayName(x.f.placed)}</b> (
+              <b className="font-semibold text-fg-strong">{displayName(x.f.placed, color)}</b> (
               {aboutTime(x.t)})
             </span>
           ))}
@@ -455,7 +457,7 @@ function FolderCard({
   onPick: (f: HomeFolder) => void;
 }) {
   const state = stateOf(f.l);
-  const name = displayName(f.placed);
+  const name = displayName(f.placed, color);
   return (
     // biome-ignore lint/correctness/noRestrictedElements: a board thumbnail with its caption is one pickable surface, not a control shape the UI kit has.
     <button

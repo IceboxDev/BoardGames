@@ -5,7 +5,7 @@ import type { CoverTone } from "./WordGrid";
 // What every word-card table (Codenames, Duet) derives from its view for the
 // shared chrome, in shapes that know nothing of teams or key sides: each game
 // maps its own view into these (`codenames/logic/table.ts`,
-// `codenames-duet/logic.ts`). Pure, so they are tested on their own.
+// `codenames-duet/logic/table.ts`). Pure, so they are tested on their own.
 
 /** One of the viewer's clues, as the clue strip shows it. */
 export interface StripClue {
@@ -105,4 +105,32 @@ export function roomNotice({
     return { text: "Waiting for the host — they can start a rematch at this table", tone: "info" };
   }
   return null;
+}
+
+/**
+ * What a live turn's local state (the clue-giver's chosen cards) is kept
+ * under: the finished turns and the phase. Finished turns only ever grow, so
+ * the key is stable all through a turn — a turn record that is still open
+ * (Duet appends the live turn with its clue) doesn't move it.
+ */
+export function turnKeyOf(turns: readonly { end: unknown }[], phase: string): string {
+  return `${turns.filter((t) => t.end !== null).length}:${phase}`;
+}
+
+/** The words at these cards, as the board prints them (uppercase). */
+export function wordsAt(
+  cards: readonly { word: string }[],
+  indices: Iterable<number> | null | undefined,
+): string[] {
+  return [...(indices ?? [])].map((i) => (cards[i]?.word ?? "").toUpperCase());
+}
+
+/** A clue action as both games send it: the clue, and the cards it means when some were chosen. */
+export function clueAction<K extends string>(
+  kind: K,
+  word: string,
+  count: ClueCount,
+  chosen: readonly number[],
+): { kind: K; clue: { word: string; count: ClueCount }; targets?: number[] } {
+  return { kind, clue: { word, count }, ...(chosen.length > 0 ? { targets: [...chosen] } : {}) };
 }

@@ -107,9 +107,7 @@ export function DrillBoard({
   const arrows = useMemo((): BoardArrow[] => {
     if (!card) return [];
     const show = session.phase === "teach" ? entered : session.phase !== "ask";
-    return show
-      ? [{ from: card.uci.slice(0, 2), to: card.uci.slice(2, 4), tone: "best", emphasis: true }]
-      : [];
+    return show ? [{ from: card.uci.slice(0, 2), to: card.uci.slice(2, 4), tone: "hint" }] : [];
   }, [card, session.phase, entered]);
 
   if (loading) {

@@ -1,9 +1,15 @@
+import { QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Attendee } from "../../lib/calendar-games";
 
 const balance = vi.hoisted(() => vi.fn());
 vi.mock("../../lib/skills", () => ({ balanceTeams: balance }));
+const players = vi.hoisted(() => vi.fn());
+vi.mock("../../lib/profile", () => ({ fetchPlayers: players }));
+
+const { testQueryClient } = await import("../../test/query-client");
 
 const { TeamsPanel } = await import("./TeamsPanel");
 
@@ -166,5 +172,85 @@ describe("TeamsPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: /^unbalanced/i }));
     expect(screen.getByText("Add yourself — you're the underdog")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /stack the odds/i })).toBeDisabled();
+  });
+
+  describe("adding people who aren't on the night's list", () => {
+    const withQuery = (ui: ReactNode) =>
+      render(<QueryClientProvider client={testQueryClient()}>{ui}</QueryClientProvider>);
+    const member = (id: string, name: string) => ({
+      id,
+      name,
+      image: null,
+      tagline: null,
+      accentHex: null,
+      gamesOwned: 0,
+      nextNightDateKey: null,
+    });
+    const search = () => screen.getByRole("searchbox", { name: "Add a player" });
+
+    it("adds a member who never answered and someone who isn't on the site", async () => {
+      players.mockResolvedValue({
+        players: [member("ana", "Ana"), member("zoe", "Zoe Quinn")],
+      });
+      withQuery(<TeamsPanel date="2026-09-26" attendees={ROSTER} onBack={() => {}} />);
+      random();
+      fireEvent.click(screen.getByRole("button", { name: /add player/i }));
+      // Ana is already on the list: only Zoe is offered.
+      fireEvent.click(await screen.findByRole("button", { name: /Zoe Quinn$/ }));
+      expect(screen.getAllByRole("button", { name: /Ana$/ })).toHaveLength(1);
+      fireEvent.change(search(), { target: { value: "  Uncle   Bob " } });
+      fireEvent.keyDown(search(), { key: "Enter" });
+
+      expect(chip("Zoe")).toHaveAttribute("aria-pressed", "true");
+      expect(chip("Uncle")).toHaveAttribute("aria-pressed", "true");
+      expect(screen.getByText("teams · 3 + 3")).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole("button", { name: /shuffle teams/i }));
+      const dealt = cards().flatMap((c) =>
+        ["Zoe", "Uncle"].filter((n) => within(c).queryAllByText(n).length > 0),
+      );
+      expect(dealt.sort()).toEqual(["Uncle", "Zoe"]);
+    });
+
+    it("sends a guest to the balancer and keeps them after a reload", async () => {
+      players.mockResolvedValue({ players: [] });
+      balance.mockImplementation(async (body: { userIds: string[] }) => ({
+        slug: "codenames",
+        teams: [
+          { userIds: body.userIds.slice(0, 3), chance: 0.5 },
+          { userIds: body.userIds.slice(3), chance: 0.5 },
+        ],
+        basis: Object.fromEntries(body.userIds.map((id) => [id, "game"])),
+      }));
+      const { unmount } = withQuery(
+        <TeamsPanel
+          date="2026-09-26"
+          attendees={ROSTER}
+          lineup={["codenames"]}
+          onBack={() => {}}
+        />,
+      );
+      fireEvent.click(screen.getByRole("button", { name: /add player/i }));
+      fireEvent.change(search(), { target: { value: "Bob" } });
+      fireEvent.click(screen.getByRole("button", { name: /add “bob”/i }));
+      fireEvent.click(screen.getByRole("button", { name: /balance teams/i }));
+      await waitFor(() => expect(cards()).toHaveLength(2));
+      const sent = balance.mock.calls[0][0].userIds as string[];
+      expect(sent).toHaveLength(5);
+      expect(sent.filter((id) => id.startsWith("guest:"))).toHaveLength(1);
+
+      unmount();
+      withQuery(
+        <TeamsPanel
+          date="2026-09-26"
+          attendees={ROSTER}
+          lineup={["codenames"]}
+          onBack={() => {}}
+        />,
+      );
+      expect(chip("Bob")).toHaveAttribute("aria-pressed", "true");
+      fireEvent.click(screen.getByRole("button", { name: "Remove Bob" }));
+      expect(screen.queryByRole("button", { name: /^Bob/ })).toBeNull();
+    });
   });
 });

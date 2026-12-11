@@ -4,6 +4,7 @@ import { ROLE_DEFS } from "@boardgames/core/games/pandemic/roles";
 import type { SetupConfig } from "@boardgames/core/games/pandemic/types";
 import { useCallback, useState } from "react";
 import {
+  optionChoice,
   SetupBriefing,
   SetupChoiceCards,
   SetupFooter,
@@ -11,7 +12,6 @@ import {
   SetupSection,
 } from "../../../components/setup";
 import { Button } from "../../../components/ui/Button";
-import { SegmentedControl } from "../../../components/ui/SegmentedControl";
 import RoleCard from "./RoleCard";
 
 // Pandemic's briefing: co-op, so the main choice is the difficulty (how many
@@ -83,16 +83,9 @@ export default function SetupScreen({ onStart }: SetupScreenProps) {
               summary: `${numPlayers} roles`,
               span: "s",
               note: "Each player is a role; you play them all.",
-              control: (
-                <SegmentedControl
-                  shape="rounded"
-                  selectionMode="toggle"
-                  aria-label="Number of players"
-                  options={PLAYER_OPTIONS}
-                  value={numPlayers}
-                  onChange={handlePlayerChange}
-                />
-              ),
+              about:
+                "How many roles are on the team. With fewer roles, each starts with more cards.",
+              choice: optionChoice(numPlayers, PLAYER_OPTIONS, handlePlayerChange),
             },
             {
               id: "roles",
@@ -101,6 +94,8 @@ export default function SetupScreen({ onStart }: SetupScreenProps) {
                 .map((id) => ROLE_DEFS.find((r) => r.id === id)?.name ?? id)
                 .join(", "),
               span: "l",
+              about:
+                "A sample of roles a team this size could have. Shuffle for another look; the game deals its own roles when it starts.",
               control: (
                 <div className="flex w-full items-center gap-3">
                   <div className="flex min-w-0 flex-1 gap-3 overflow-x-auto">

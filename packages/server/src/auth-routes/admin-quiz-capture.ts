@@ -9,12 +9,17 @@
 //   GET  /quiz-capture/rounds?night=        saved rounds
 //   POST /quiz-capture/rounds               save a round (confirmed slots are kept)
 //   POST /quiz-capture/note                 a line from the phone's log into the server log
+//   POST /quiz-capture/music/upload/start   begin a chunked upload of a music round's recording (memory only)
+//   POST /quiz-capture/music/upload/chunk   one ≤ 3 MB chunk (idempotent)
 //   POST /quiz-capture/music/segment        cut a music round's recording into takes
 //   POST /quiz-capture/music/reveal         start the reveal job (202)
 //   GET  /quiz-capture/music/job?id=        poll it
 //   POST /quiz-capture/music/job/cancel     stop it
 //   POST /quiz-capture/music/accept         "Save answers"
 //   POST /quiz-capture/music/confirm        a tapped correction (never overwritten)
+//   POST /quiz-capture/pictures             analyse a photo of an answered picture-round sheet (job, 202)
+//   GET  /quiz-capture/pictures/job?id=     poll it
+//   GET  /quiz-capture/pictures?night=      the night's analysed picture rounds
 //   GET  /quiz-capture/usage                calls and tokens since the server started
 import {
   CaptureNoteRequestSchema,
@@ -27,10 +32,19 @@ import {
   MusicConfirmRequestSchema,
   MusicJobQuerySchema,
   MusicJobSchema,
+  MusicListenRequestSchema,
+  MusicListenResponseSchema,
   MusicRevealRequestSchema,
   MusicSegmentRequestSchema,
   MusicSegmentResponseSchema,
+  MusicUploadChunkRequestSchema,
+  MusicUploadChunkResponseSchema,
+  MusicUploadStartRequestSchema,
+  MusicUploadStartResponseSchema,
   OkResponseSchema,
+  PictureJobSchema,
+  PictureRoundRequestSchema,
+  PictureRoundsResponseSchema,
   QuizAudioPassRequestSchema,
   QuizCaptureTokenSchema,
   QuizDetectRequestSchema,
@@ -51,13 +65,29 @@ import {
   segmentRecording,
   startReveal,
 } from "../lib/quiz-capture/music.ts";
-import { audioPass, detectQuestions, polishQuestions } from "../lib/quiz-capture/quiz.ts";
+import {
+  getPictureJob,
+  listPictureRounds,
+  pictureJobView,
+  startPictureJob,
+} from "../lib/quiz-capture/pictures.ts";
+import {
+  audioPass,
+  detectQuestions,
+  musicListen,
+  polishQuestions,
+} from "../lib/quiz-capture/quiz.ts";
 import { acceptRun, confirmSlot, listRounds, saveRound } from "../lib/quiz-capture/store.ts";
+import { UploadError, uploads } from "../lib/quiz-capture/uploads.ts";
 
 export const adminQuizCaptureRoutes = adminApp();
 const night = () => `quiz-${new Date().toISOString().slice(0, 10)}`;
 
 function failed(c: Context, e: unknown) {
+  if (e instanceof UploadError) {
+    console.log(`[quiz-capture] ${c.req.path}: ${e.code} ${e.message}`);
+    return errorResponse(c, e.status, e.message, e.code);
+  }
   if (e instanceof GeminiError) {
     const status =
       e.kind === "config"
@@ -101,6 +131,9 @@ adminQuizCaptureRoutes.post(
     const b = c.req.valid("json");
     try {
       const out = await detectQuestions(b, { run: night() });
+      console.log(
+        `[quiz-capture] ${b.mode === "music" ? "D2" : "D1"} round ${b.round} → ${out.questions.map((q) => `${q.n}${q.complete ? "" : "…"}`).join(",") || "none"}${out.dropped.length ? ` (dropped ${out.dropped.map((d) => d.why).join(",")})` : ""} in ${out.ms} ms${out.category ? ` · category "${out.category}"` : ""}`,
+      );
       return c.json(QuizQuestionsResponseSchema.parse({ ...out, round: b.round }));
     } catch (e) {
       return failed(c, e);
@@ -115,6 +148,9 @@ adminQuizCaptureRoutes.post(
     const b = c.req.valid("json");
     try {
       const out = await audioPass(b, { run: night() });
+      console.log(
+        `[quiz-capture] A1 round ${b.round}, ${b.tracks.length} track(s) → ${out.questions.map((q) => `${q.n}${q.complete ? "" : "…"}`).join(",") || "none"}${out.dropped.length ? ` (dropped ${out.dropped.map((d) => d.why).join(",")})` : ""} in ${out.ms} ms${out.category ? ` · category "${out.category}"` : ""}`,
+      );
       return c.json(QuizQuestionsResponseSchema.parse({ ...out, round: b.round }));
     } catch (e) {
       return failed(c, e);
@@ -161,6 +197,40 @@ adminQuizCaptureRoutes.post("/quiz-capture/note", zJsonBody(CaptureNoteRequestSc
 });
 
 adminQuizCaptureRoutes.post(
+  "/quiz-capture/music/upload/start",
+  zJsonBody(MusicUploadStartRequestSchema),
+  (c) => {
+    const b = c.req.valid("json");
+    try {
+      const upload = uploads.start(c.get("user").id, b);
+      console.log(
+        `[quiz-capture] upload ${upload}: ${(b.bytes / 1048576).toFixed(1)} MB in ${b.chunks} chunks`,
+      );
+      return c.json(MusicUploadStartResponseSchema.parse({ upload }));
+    } catch (e) {
+      return failed(c, e);
+    }
+  },
+);
+
+adminQuizCaptureRoutes.post(
+  "/quiz-capture/music/upload/chunk",
+  zJsonBody(MusicUploadChunkRequestSchema),
+  (c) => {
+    const b = c.req.valid("json");
+    try {
+      return c.json(
+        MusicUploadChunkResponseSchema.parse(
+          uploads.chunk(c.get("user").id, b.upload, b.index, Buffer.from(b.data, "base64")),
+        ),
+      );
+    } catch (e) {
+      return failed(c, e);
+    }
+  },
+);
+
+adminQuizCaptureRoutes.post(
   "/quiz-capture/music/segment",
   zJsonBody(MusicSegmentRequestSchema),
   async (c) => {
@@ -170,7 +240,7 @@ adminQuizCaptureRoutes.post(
         night: b.night,
         round: b.round,
         n: b.n,
-        wav: Buffer.from(b.wav, "base64"),
+        wav: uploads.buffer(c.get("user").id, b.upload),
       });
       return c.json(MusicSegmentResponseSchema.parse(out));
     } catch (e) {
@@ -184,12 +254,16 @@ adminQuizCaptureRoutes.post(
   zJsonBody(MusicRevealRequestSchema),
   (c) => {
     const b = c.req.valid("json");
-    const job = startReveal(getDb(), c.get("user").id, {
-      seg: b.seg,
-      wav: Buffer.from(b.wav, "base64"),
-      samples: b.samples,
-    });
-    return c.json(MusicJobSchema.parse(jobView(job)), 202);
+    try {
+      const job = startReveal(getDb(), c.get("user").id, {
+        seg: b.seg,
+        wav: uploads.buffer(c.get("user").id, b.upload),
+        samples: b.samples,
+      });
+      return c.json(MusicJobSchema.parse(jobView(job)), 202);
+    } catch (e) {
+      return failed(c, e);
+    }
   },
 );
 
@@ -276,3 +350,53 @@ adminQuizCaptureRoutes.get("/quiz-capture/usage", (c) => {
     CaptureUsageSchema.parse({ since: recs[0]?.at ?? null, byCall, searchOk: client.searchOk() }),
   );
 });
+
+adminQuizCaptureRoutes.post("/quiz-capture/pictures", zJsonBody(PictureRoundRequestSchema), (c) => {
+  const b = c.req.valid("json");
+  const image = Buffer.from(b.image, "base64");
+  console.log(
+    `[quiz-capture] picture sheet after round ${b.afterRound}: ${(image.length / 1048576).toFixed(1)} MB`,
+  );
+  const job = startPictureJob(getDb(), c.get("user").id, {
+    night: b.night,
+    afterRound: b.afterRound,
+    image,
+  });
+  return c.json(PictureJobSchema.parse(pictureJobView(job)), 202);
+});
+
+adminQuizCaptureRoutes.get("/quiz-capture/pictures/job", zQuery(MusicJobQuerySchema), (c) => {
+  const j = getPictureJob(c.get("user").id, c.req.valid("query").id);
+  if (!j) return errorResponse(c, 404, "No such job (a restart clears running jobs)", "NOT_FOUND");
+  return c.json(PictureJobSchema.parse(pictureJobView(j)));
+});
+
+adminQuizCaptureRoutes.get(
+  "/quiz-capture/pictures",
+  zQuery(CaptureRoundsQuerySchema),
+  async (c) => {
+    const night = c.req.valid("query").night ?? new Date().toISOString().slice(0, 10);
+    return c.json(
+      PictureRoundsResponseSchema.parse({
+        pictures: await listPictureRounds(getDb(), c.get("user").id, night),
+      }),
+    );
+  },
+);
+
+adminQuizCaptureRoutes.post(
+  "/quiz-capture/music/listen",
+  zJsonBody(MusicListenRequestSchema),
+  async (c) => {
+    const b = c.req.valid("json");
+    try {
+      const out = await musicListen(b, { run: night() });
+      console.log(
+        `[quiz-capture] M1 round ${b.round}, ${Math.round(b.seconds)} s → ${out.starts.map((x) => `${x.at}s${x.number ? `#${x.number}` : ""}`).join(", ") || "no new song"} in ${out.ms} ms`,
+      );
+      return c.json(MusicListenResponseSchema.parse(out));
+    } catch (e) {
+      return failed(c, e);
+    }
+  },
+);

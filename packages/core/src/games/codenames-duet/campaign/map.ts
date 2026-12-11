@@ -37,6 +37,9 @@ export const CITY_IDS = [
   "rio-de-janeiro",
 ] as const;
 
+/** How many cities a campaign has to clear. */
+export const CITY_COUNT = CITY_IDS.length;
+
 export type CityId = (typeof CITY_IDS)[number];
 export const CityIdSchema = z.enum(CITY_IDS);
 

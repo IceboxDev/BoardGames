@@ -2,6 +2,7 @@ import { CHARACTERS } from "@boardgames/core/games/blood-on-the-clocktower/chara
 import type { InfoPayload } from "@boardgames/core/games/blood-on-the-clocktower/info";
 import { cn } from "../../../../lib/cn";
 import { CharacterIcon, CharacterTag } from "../../companion/ui";
+import { AlignmentSeal } from "./Art";
 
 // What the Storyteller showed a player, drawn the way it would be shown at a
 // table: fingers become a big number, a nod a YES, tokens are tokens.
@@ -134,13 +135,8 @@ export function InfoCard({
           <span className="text-lg">
             <CharacterTag character={payload.character} />
             {payload.alignment && (
-              <span
-                className={cn(
-                  "ml-2 text-sm font-semibold",
-                  payload.alignment === "evil" ? "text-rose-300" : "text-sky-300",
-                )}
-              >
-                ({payload.alignment})
+              <span className="ml-2">
+                <AlignmentSeal alignment={payload.alignment} />
               </span>
             )}
           </span>
@@ -183,4 +179,11 @@ export function InfoCard({
         </div>
       );
   }
+}
+
+/** News for the evil team (who your team is, or that you are evil): the dark note card. */
+export function isEvilNews(payload: InfoPayload): boolean {
+  return (
+    payload.kind === "evil-team" || (payload.kind === "you-are" && payload.alignment === "evil")
+  );
 }

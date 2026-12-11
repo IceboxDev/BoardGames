@@ -432,6 +432,102 @@ async function check(
   }
 }
 
+/** What the round asks for each clip, from the host's words in the recording (2026-12-07: the task was the
+ *  FILM each song is from, and the pipeline only knew how to name songs). */
+const ASKS = [
+  "song",
+  "artist",
+  "song-and-artist",
+  "film",
+  "tv-show",
+  "musical",
+  "year",
+  "other",
+] as const;
+async function roundTask(
+  ctx: Ctx,
+  pcm: Int16Array,
+  rate: number,
+): Promise<{ task: string | null; asks: string }> {
+  try {
+    const low = wavBuffer(downsample(pcm, rate, 8000), 8000).toString("base64");
+    const r = await ctx.client.call<{ task: string; asks: string }>({
+      model: MUSIC_MODELS.cut,
+      run: ctx.run,
+      label: "M-TASK",
+      timeoutMs: 120000,
+      attempts: 2,
+      signal: ctx.signal,
+      schema: {
+        type: "object",
+        properties: { task: { type: "string" }, asks: { type: "string", enum: [...ASKS] } },
+        required: ["task", "asks"],
+      },
+      validate: (d) => {
+        const o = (d ?? {}) as { task?: unknown; asks?: unknown };
+        const asks = ASKS.includes(o.asks as (typeof ASKS)[number])
+          ? String(o.asks)
+          : "song-and-artist";
+        return {
+          task: String(o.task ?? "")
+            .trim()
+            .slice(0, 200),
+          asks,
+        };
+      },
+      parts: [
+        {
+          text:
+            "The recording of a pub quiz MUSIC round: the host explains the round, then plays song clips.\n" +
+            'task = what the host asks the teams to name for each clip, in the host\'s words ("name the film each song is from"); an empty string if the host never says. ' +
+            "asks = what kind of answer that is: song, artist, song-and-artist, film, tv-show, musical, year or other.",
+        },
+        { inlineData: { mimeType: "audio/wav", data: low } },
+      ],
+    });
+    return { task: r.data.task || null, asks: r.data.task ? r.data.asks : "song-and-artist" };
+  } catch (e) {
+    if (e instanceof GeminiError && e.kind === "aborted") throw e;
+    return { task: null, asks: "song-and-artist" };
+  }
+}
+/** The round's actual question for one identified song (the film it featured in…), with search. */
+async function answerTask(
+  ctx: Ctx,
+  task: string,
+  song: { title: string; artist: string; heard: string },
+): Promise<string | null> {
+  try {
+    const r = await ctx.client.call<{ answer: string }>({
+      model: MUSIC_MODELS.lookup,
+      run: ctx.run,
+      label: "M-ANSWER",
+      timeoutMs: 90000,
+      attempts: 2,
+      signal: ctx.signal,
+      search: true,
+      schema: { type: "object", properties: { answer: { type: "string" } }, required: ["answer"] },
+      validate: (d) => ({
+        answer: String((d as { answer?: unknown } | null)?.answer ?? "")
+          .trim()
+          .slice(0, 120),
+      }),
+      parts: [
+        {
+          text:
+            `A pub quiz music round asks: "${task}".\nThis clip is "${song.title}" by ${song.artist || "an unknown artist"} (lyrics heard: "${song.heard.slice(0, 300)}").\n` +
+            "Answer the round's question for this clip, as short as a player would write it (e.g. just the film's title). Search to verify — songs often appear in several films: pick the one the clip is best known from. Empty string if you cannot tell.\n" +
+            'End your answer with ONE JSON object in a ```json block: {"answer": "..."}',
+        },
+      ],
+    });
+    return r.data.answer || null;
+  } catch (e) {
+    if (e instanceof GeminiError && e.kind === "aborted") throw e;
+    return null;
+  }
+}
+
 export interface RevealRecord {
   id: string;
   seg: string;
@@ -452,6 +548,8 @@ export interface RevealRecord {
     idError: string | null;
   }[];
   answers: MusicAnswer[];
+  task: string | null;
+  asks: string;
   confidenceMeaning: string;
 }
 
@@ -490,6 +588,7 @@ export async function reveal(
     id: null,
     idError: null,
   }));
+  const taskPromise = roundTask(ctx, pcm, rate);
   const clipWav = new Map(
     takes.map((t) => [t.file, wavBuffer(clipOf(pcm, rate, t), rate).toString("base64")]),
   );
@@ -619,6 +718,26 @@ export async function reveal(
       };
     }),
   );
+  const { task, asks } = await taskPromise;
+  if (task && !["song", "artist", "song-and-artist"].includes(asks)) {
+    opts.onProgress({ stage: "answering the round's question", done: 0, total: answers.length });
+    let answered = 0;
+    await Promise.all(
+      answers.map(async (a) => {
+        if (a.title !== "?")
+          a.answer = await answerTask(ctx, task, {
+            title: a.title,
+            artist: a.artist,
+            heard: a.heard ?? "",
+          });
+        opts.onProgress({
+          stage: "answering the round's question",
+          done: ++answered,
+          total: answers.length,
+        });
+      }),
+    );
+  }
   for (let k = answers.length + 1; k <= n; k++)
     answers.push({
       n: k,
@@ -648,6 +767,8 @@ export async function reveal(
       idError: t.idError,
     })),
     answers,
+    task,
+    asks,
     confidenceMeaning:
       "share of this run's vote weight behind the answer (agreement between sources), not a calibrated probability",
   };
@@ -666,6 +787,7 @@ interface Job {
   run: string | null;
   error: string | null;
   answers?: MusicAnswer[];
+  task?: string | null;
   notes?: string[];
   searchOk?: boolean;
   ac: AbortController;
@@ -704,6 +826,7 @@ export function startReveal(
       job.status = "done";
       job.run = rec.id;
       job.answers = rec.answers;
+      job.task = rec.task;
       job.notes = rec.structure.notes;
       job.searchOk = rec.searchOk.atEnd;
     })
@@ -722,7 +845,9 @@ export const jobView = (j: Job): MusicJob => ({
   startedAt: j.startedAt,
   run: j.run,
   error: j.error,
-  ...(j.status === "done" ? { answers: j.answers, notes: j.notes, searchOk: j.searchOk } : {}),
+  ...(j.status === "done"
+    ? { answers: j.answers, notes: j.notes, searchOk: j.searchOk, task: j.task ?? null }
+    : {}),
 });
 export function getJob(userId: string, id: string): Job | null {
   const j = jobs.get(id);

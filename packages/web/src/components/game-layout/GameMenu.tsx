@@ -35,6 +35,8 @@ export interface GameMenuItem {
   readonly hint?: string;
   /** A toggle's state (sound on, eval shown): drawn as a pressed row. */
   readonly pressed?: boolean;
+  /** Play again / rematch: after a game, the review bar's middle button too. */
+  readonly again?: boolean;
 }
 
 const GROUP_ORDER: readonly GameMenuGroup[] = ["end", "game", "view", "export"];
@@ -53,6 +55,7 @@ export function endActionItems(actions: readonly GameOverAction[]): GameMenuItem
     group: "end",
     onSelect: a.onClick,
     tone: a.variant === "primary" ? "primary" : undefined,
+    again: a.kind === "play-again" || a.kind === "rematch",
   }));
 }
 

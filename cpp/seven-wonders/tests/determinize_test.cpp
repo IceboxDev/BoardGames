@@ -9,6 +9,9 @@
 #include "sw/setup.hpp"
 #include "tinytest.hpp"
 
+// These cases are written for a 5-seat table (createInitialState's default).
+static constexpr int N = 5;
+
 using namespace sw;
 
 // Advance a random game to (age, turn) at a fresh selecting node.

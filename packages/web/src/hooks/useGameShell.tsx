@@ -1,6 +1,7 @@
 import { createContext, type ReactNode, useContext, useMemo, useState } from "react";
 import { Navigate, Outlet, useLocation, useParams } from "react-router-dom";
 import { createGameChromeStore, type GameChromeStore } from "../components/game-layout/game-chrome";
+import { LeaveGameGuard } from "../components/game-shell/LeaveGameGuard";
 import { games } from "../games/registry";
 import type { PlayableGame } from "../games/types";
 import { type GameSession, useGameSession } from "../lib/ws-client";
@@ -8,7 +9,6 @@ import useDocumentTitle from "./useDocumentTitle";
 import { type LookBack, useLookBack } from "./useLookBack";
 import { type MultiplayerRoomState, useMultiplayerRoom } from "./useMultiplayerRoom";
 import { type RemoteGameState, useRemoteGame } from "./useRemoteGame";
-import { useRoomLeaveGuard } from "./useRoomLeaveGuard";
 
 // ── Source ────────────────────────────────────────────────────────────────
 //
@@ -137,11 +137,17 @@ function GameShellLayoutInner({ def, children }: { def: PlayableGame; children?:
 
   // Single session per /play/:slug mount. Both `useRemoteGame` (solo
   // projection) and `useMultiplayerRoom` (room projection) read from it.
-  // On the solo routes the socket asks for this member's parked solo game of
-  // this slug, so a reload or a dropped connection lands back in the game.
+  // On the game's menu and solo routes the socket asks for this member's
+  // parked solo game of this slug, so a reload, a dropped connection or a
+  // "Leave for now" lands back in the game — and the menu can say one is on.
   const { pathname } = useLocation();
-  const soloBase = `/play/${def.slug}/solo`;
-  const onSoloRoute = pathname === soloBase || pathname.startsWith(`${soloBase}/`);
+  const root = `/play/${def.slug}`;
+  const soloBase = `${root}/solo`;
+  const onSoloRoute =
+    pathname === root ||
+    pathname === `${root}/` ||
+    pathname === soloBase ||
+    pathname.startsWith(`${soloBase}/`);
   const session = useGameSession<unknown, unknown, unknown>({
     resumeSlug: onSoloRoute ? def.slug : null,
   });
@@ -157,21 +163,10 @@ function GameShellLayoutInner({ def, children }: { def: PlayableGame; children?:
 
   return (
     <GameShellContext.Provider value={value}>
-      <RoomLeaveGuardMount />
+      <LeaveGameGuard />
       {children ?? <Outlet />}
     </GameShellContext.Provider>
   );
-}
-
-/**
- * Minimal mount-point for {@link useRoomLeaveGuard}. The guard hook
- * reads from `useGameShell()`, which requires it to live BENEATH the
- * `<GameShellContext.Provider>`. Kept as a zero-render component so
- * the cost is just two extra fiber nodes per shell mount.
- */
-function RoomLeaveGuardMount() {
-  useRoomLeaveGuard();
-  return null;
 }
 
 /**

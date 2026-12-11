@@ -99,26 +99,44 @@ export function useDraftInteraction({
     (view.playerEdifice?.[myIndex]?.participation ?? []).includes(edifice.age);
   const joinOffered = edifice?.status === "project" && !alreadyJoined;
 
-  const commit = useCallback(
-    (intent: "play" | "wonder", payments: Payment[]) => {
-      if (!selected || payments.length === 0) return;
-      const join = intent === "wonder" && participate && (current?.canParticipate ?? false);
+  const commitCard = useCallback(
+    (cardId: CardId, intent: "play" | "wonder", payments: Payment[]) => {
+      if (payments.length === 0) return;
+      const join =
+        intent === "wonder" && participate && (options.get(cardId)?.canParticipate ?? false);
       // A way that costs nothing needs no question.
       const free = payments.find((p) => paymentTotal(p) === 0);
       if (payments.length === 1 || free) {
         const payment = free ?? payments[0];
-        if (intent === "play") send({ type: "play-card", cardId: selected, payment });
+        if (intent === "play") send({ type: "play-card", cardId, payment });
         else if (payment.kind === "resources") {
-          send({ type: "build-wonder", cardId: selected, payment, participate: join });
+          send({ type: "build-wonder", cardId, payment, participate: join });
         }
         return;
       }
-      setPaymentPick({ cardId: selected, intent, options: payments, participate: join });
+      setPaymentPick({ cardId, intent, options: payments, participate: join });
     },
-    [selected, participate, current, send],
+    [participate, options, send],
+  );
+  const commit = useCallback(
+    (intent: "play" | "wonder", payments: Payment[]) => {
+      if (selected) commitCard(selected, intent, payments);
+    },
+    [selected, commitCard],
   );
 
   const build = useCallback(() => commit("play", current?.play ?? []), [commit, current]);
+  /** Drag-and-play: build this card now, if it can be built. False when it can't. */
+  const buildCard = useCallback(
+    (cardId: CardId) => {
+      const play = selectable ? (options.get(cardId)?.play ?? []) : [];
+      if (play.length === 0) return false;
+      setSelected(cardId);
+      commitCard(cardId, "play", play);
+      return true;
+    },
+    [selectable, options, commitCard],
+  );
   const wonder = useCallback(() => commit("wonder", current?.wonder ?? []), [commit, current]);
   const discard = useCallback(() => {
     if (selected && current?.canDiscard) send({ type: "discard", cardId: selected });
@@ -170,6 +188,7 @@ export function useDraftInteraction({
     joinOffered,
     edifice,
     build,
+    buildCard,
     wonder,
     discard,
     cancel: () => setSelected(null),

@@ -3,6 +3,7 @@
 #include "sw/board.hpp"
 #include "sw/edifice.hpp"
 #include "sw/payment.hpp"
+#include "sw/prof.hpp"
 #include "sw/wonders.hpp"
 
 namespace sw {
@@ -113,6 +114,7 @@ static void buildActionsForCard(const GameState& st, int player, int handIdx, bo
 }
 
 void legalActions(const GameState& st, int player, MoveBuffer& out) {
+  SW_PROF(Legal);
   out.clear();
 
   if (st.phase == Phase::Selecting) {

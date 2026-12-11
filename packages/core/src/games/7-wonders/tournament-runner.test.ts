@@ -11,9 +11,11 @@ describe("7 Wonders tournament simulator", () => {
     expect(outcome.kind === "ranked" && outcome.placements).toHaveLength(5);
   });
 
-  it("refuses a search seat at a table the C++ engine can't play", () => {
-    expect(() =>
-      sevenWondersSimulator.simulate({ strategies: ["search", "random", "random"], seed: 1 }),
-    ).toThrow(/5-player/);
+  it("plays Architect at a 3-player table with no search binary", async () => {
+    const outcome = await sevenWondersSimulator.simulate({
+      strategies: ["heuristic", "random", "heuristic"],
+      seed: 3,
+    });
+    expect(outcome.kind === "ranked" && outcome.placements).toHaveLength(3);
   });
 });

@@ -1,9 +1,6 @@
 import { sevenWondersManifest } from "@boardgames/core/games/7-wonders/manifest";
 import { useState } from "react";
-import { PvAISetupScreen } from "../../../components/setup";
-import { Chip } from "../../../components/ui";
-import { artUrl } from "../logic/art";
-import SevenIcon from "./SevenIcon";
+import { optionChoice, PvAISetupScreen } from "../../../components/setup";
 
 interface SetupScreenProps {
   onStart: (setup: { playerCount: number; strategy: string; edifice: boolean }) => void;
@@ -23,31 +20,19 @@ export default function SetupScreen({ onStart }: SetupScreenProps) {
           label: "Expansion",
           summary: edifice ? "Edifice" : "Base game",
           span: "l",
+          about: "Whether to add the Edifice expansion to the base game.",
           note: "Co-fund communal projects while building your Wonder for shared rewards — or a penalty if they fail.",
-          control: (
-            <span className="flex items-center gap-3">
-              {artUrl("emblem-seven-wonders") && (
-                <img
-                  src={artUrl("emblem-seven-wonders")}
-                  alt=""
-                  aria-hidden
-                  draggable={false}
-                  className="h-9 w-9 select-none"
-                />
-              )}
-              <Chip
-                pressed={edifice}
-                tone="amber"
-                variant="outlined"
-                size="md"
-                onClick={() => setEdifice((v) => !v)}
-              >
-                <span className="flex items-center gap-1.5">
-                  <SevenIcon name="edifice" className="h-5 w-5" />
-                  Edifice expansion{edifice ? " · on" : ""}
-                </span>
-              </Chip>
-            </span>
+          choice: optionChoice(
+            edifice ? "edifice" : "base",
+            [
+              { value: "base", label: "Base game", hint: "Three ages of cards, no expansion." },
+              {
+                value: "edifice",
+                label: "Edifice",
+                hint: "Communal projects every city can fund for a shared reward — or a shared penalty.",
+              },
+            ],
+            (v) => setEdifice(v === "edifice"),
           ),
         },
       ]}

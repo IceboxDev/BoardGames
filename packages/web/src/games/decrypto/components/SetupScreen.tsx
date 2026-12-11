@@ -1,8 +1,7 @@
 import { DECRYPTO_AI_MODELS } from "@boardgames/core/games/decrypto/ai/models";
 import { decryptoManifest } from "@boardgames/core/games/decrypto/manifest";
 import { useState } from "react";
-import { PvAISetupScreen } from "../../../components/setup";
-import { Checkbox, SegmentedControl } from "../../../components/ui";
+import { optionChoice, PvAISetupScreen } from "../../../components/setup";
 import { DECRYPTO_LANGUAGES, languageLabel } from "../logic/language";
 import { type DecryptoSetupPrefs, readSetup, type SoloMode, saveSetup } from "../logic/preferences";
 
@@ -55,17 +54,23 @@ export default function SetupScreen({ onStart }: { onStart: (setup: DecryptoSetu
             mode === "standard"
               ? "You and an AI teammate hold four keywords against a full AI team. You encrypt on odd rounds; your teammate encrypts on even ones. First game? Pick Scout and keep the timer off."
               : "The official 3-player variant: a two-AI team transmits codes and you intercept from their public clue history alone. Two tokens in five rounds wins.",
-          control: (
-            <SegmentedControl
-              options={[
-                { value: "standard", label: "2v2 — you + an AI teammate" },
-                { value: "interceptor", label: "Interceptor — you vs an AI team" },
-              ]}
-              value={mode}
-              onChange={setMode}
-              selectionMode="toggle"
-              size="sm"
-            />
+          about:
+            "Who you play with and against: a 2v2 match with an AI teammate, or you alone intercepting an AI team.",
+          choice: optionChoice(
+            mode,
+            [
+              {
+                value: "standard",
+                label: "2v2 — you + an AI teammate",
+                hint: "Hold four keywords with an AI teammate against a full AI team.",
+              },
+              {
+                value: "interceptor",
+                label: "Interceptor — you vs an AI team",
+                hint: "The official 3-player variant: you only intercept a two-AI team's codes.",
+              },
+            ],
+            setMode,
           ),
         },
         {
@@ -80,17 +85,19 @@ export default function SetupScreen({ onStart }: { onStart: (setup: DecryptoSetu
           span: "m",
           disabled: mode === "interceptor",
           note: "Decodes your clues and can give you its read when you guess.",
-          control: (
-            <SegmentedControl
-              options={[
-                { value: SAME, label: "Same" },
-                ...DECRYPTO_AI_MODELS.map((m) => ({ value: m.id, label: m.label })),
-              ]}
-              value={mode === "interceptor" ? SAME : teammate}
-              onChange={setTeammate}
-              selectionMode="toggle"
-              size="sm"
-            />
+          about: "How strong the AI on your team is, which can differ from the rival team's level.",
+          choice: optionChoice(
+            mode === "interceptor" ? SAME : teammate,
+            [
+              { value: SAME, label: "Same", hint: "Plays at the rival team's level." },
+              ...DECRYPTO_AI_MODELS.map((m) => ({
+                value: m.id as string,
+                label: m.label,
+                hint: m.description,
+              })),
+            ],
+            setTeammate,
+            mode === "interceptor",
           ),
         },
         {
@@ -98,12 +105,15 @@ export default function SetupScreen({ onStart }: { onStart: (setup: DecryptoSetu
           label: "Clue timer",
           summary: timerEnabled ? "30 s" : "Off",
           span: "s",
-          control: (
-            <Checkbox
-              label="30-second clue timer"
-              checked={timerEnabled}
-              onChange={(e) => setTimerEnabled(e.target.checked)}
-            />
+          about:
+            "In 2v2, once one team's clues are in, a person still writing has 30 seconds to finish, or their team's transmission is skipped that round.",
+          choice: optionChoice(
+            timerEnabled ? "on" : "off",
+            [
+              { value: "on", label: "30 s" },
+              { value: "off", label: "Off" },
+            ],
+            (v) => setTimerEnabled(v === "on"),
           ),
         },
         {
@@ -111,14 +121,11 @@ export default function SetupScreen({ onStart }: { onStart: (setup: DecryptoSetu
           label: "Language",
           summary: languageLabel(language),
           span: "s",
-          control: (
-            <SegmentedControl
-              options={DECRYPTO_LANGUAGES}
-              value={language}
-              onChange={setLanguage}
-              selectionMode="toggle"
-              size="sm"
-            />
+          about: "The keyword deck's language. The AI writes its clues in it too.",
+          choice: optionChoice(
+            language,
+            DECRYPTO_LANGUAGES.map((l) => ({ value: l.value, label: l.label })),
+            setLanguage,
           ),
         },
       ]}

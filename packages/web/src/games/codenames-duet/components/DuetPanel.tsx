@@ -1,14 +1,11 @@
-import { TOTAL_AGENTS } from "@boardgames/core/games/codenames-duet/manifest";
 import type { DuetPlayerView } from "@boardgames/core/games/codenames-duet/types";
-import { Badge, MicroLabel, PipMeter } from "../../../components/ui";
-import { TONE_TEXT } from "../../../components/ui/tones";
-import { cn } from "../../../lib/cn";
-import { RailCard, RailStat, SeatRow, SeatStatus, TeamChat } from "../../codenames/table";
+import { Badge, MicroLabel } from "../../../components/ui";
+import { SeatRow, SeatStatus, TeamChat } from "../../codenames/table";
 import { cityName, missionNumbers } from "../campaign/mission-copy";
-import { sideLabel } from "../logic";
-import { TimerTokens } from "./TimerTokens";
+import { sideLabel, timerRunningOut } from "../logic";
+import { AgentsCard, TimerCard } from "./DuetStatus";
 
-// The left rail: the mission's progress (agents found of 15), the timer as
+// The left rail: the mission's progress (agents still to find of 15), the timer as
 // a row of tokens, the pair (pictures, AI tier, who is thinking, who dropped
 // out — the same rows as Codenames' teams), and — when the partner is a
 // person — the pair's chat.
@@ -41,19 +38,7 @@ export function DuetPanel({
           <span className="tabular-nums">{missionNumbers(view.campaign.city)}</span>
         </Badge>
       )}
-      <RailCard active={view.phase !== "over"} accentBg="bg-cn-green">
-        <RailStat
-          label={<MicroLabel>Agents found</MicroLabel>}
-          value={view.agentsFound}
-          unit={`/ ${TOTAL_AGENTS}`}
-        />
-        <PipMeter
-          className="mt-2"
-          total={TOTAL_AGENTS}
-          filled={view.agentsFound}
-          fillClass="bg-cn-green"
-          title={`${view.agentsFound} of ${TOTAL_AGENTS} found`}
-        />
+      <AgentsCard found={view.agentsFound} active={view.phase !== "over"}>
         <ul className="mt-2.5 flex flex-col gap-1">
           {view.seats.map((s) => (
             <SeatRow
@@ -75,36 +60,16 @@ export function DuetPanel({
             />
           ))}
         </ul>
-      </RailCard>
+      </AgentsCard>
 
-      <RailCard warn={suddenDeath}>
-        <RailStat
-          label={<MicroLabel>{suddenDeath ? "Sudden death" : "Turns left"}</MicroLabel>}
-          value={view.tokens}
-          unit={`/ ${view.tokensTotal}`}
-          size="sm"
-        />
-        <div className="mt-2">
-          <TimerTokens
-            tokens={view.tokens}
-            tokensTotal={view.tokensTotal}
-            mistakesLeft={view.mistakesLeft}
-            mistakesTotal={view.mistakesTotal}
-          />
-        </div>
-        {view.mistakesTotal !== null && !suddenDeath && (
-          <p className="mt-2 text-3xs text-fg-secondary">
-            {view.mistakesLeft === 0
-              ? "No free mistakes left: a bystander now costs two turns."
-              : `${view.mistakesLeft} free ${view.mistakesLeft === 1 ? "mistake" : "mistakes"} left (tan).`}
-          </p>
-        )}
-        {suddenDeath && (
-          <p className={cn("mt-2 text-3xs", TONE_TEXT.amber)}>
-            No clues now: take turns picking. Any bystander or assassin loses.
-          </p>
-        )}
-      </RailCard>
+      <TimerCard
+        tokens={view.tokens}
+        tokensTotal={view.tokensTotal}
+        mistakesLeft={view.mistakesLeft}
+        mistakesTotal={view.mistakesTotal}
+        suddenDeath={suddenDeath}
+        warn={timerRunningOut(view)}
+      />
 
       {chat && (
         <div className="flex min-h-0 flex-1 flex-col gap-1.5">

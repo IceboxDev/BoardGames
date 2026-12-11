@@ -1,8 +1,14 @@
 import { theHungerManifest } from "@boardgames/core/games/the-hunger/manifest";
 import type { Mode } from "@boardgames/core/games/the-hunger/types";
 import { useState } from "react";
-import { ControlGroup, PvAISetupScreen, type SetupOption } from "../../../components/setup";
-import { Checkbox, SegmentedControl } from "../../../components/ui";
+import {
+  ControlGroup,
+  OptionControl,
+  optionChoice,
+  PvAISetupScreen,
+  type SetupOption,
+} from "../../../components/setup";
+import { Checkbox } from "../../../components/ui";
 
 export interface SoloSetup {
   playerCount: number;
@@ -52,24 +58,23 @@ export function modeFields({ mode, onMode, safe, onSafe }: ModeProps): SetupOpti
         mode === "elder"
           ? "Board side B — end in the Castle or Cemetery."
           : "Board side A — the Mountains are safe too.",
-      control: (
-        <SegmentedControl
-          aria-label="Game mode"
-          options={[
-            {
-              value: "elder",
-              label: "Elder",
-              title: "Board side B — end in the Castle or Cemetery",
-            },
-            {
-              value: "rookie",
-              label: "Rookie",
-              title: "Board side A — the Mountains are safe too",
-            },
-          ]}
-          value={mode}
-          onChange={onMode}
-        />
+      about:
+        "Where a vampire must be at sunrise to survive, and which side of the board is played.",
+      choice: optionChoice(
+        mode,
+        [
+          {
+            value: "elder",
+            label: "Elder",
+            hint: "Board side B — end in the Castle or Cemetery.",
+          },
+          {
+            value: "rookie",
+            label: "Rookie",
+            hint: "Board side A — the Mountains are safe too.",
+          },
+        ],
+        onMode,
       ),
     },
     {
@@ -79,6 +84,8 @@ export function modeFields({ mode, onMode, safe, onSafe }: ModeProps): SetupOpti
       span: "m",
       disabled: mode !== "elder",
       note: mode === "elder" ? null : "Rookie's Mountains are always safe.",
+      about:
+        "A house rule for learning Elder: every vampire ending in the Mountains survives sunrise instead of burning.",
       control: (
         <Checkbox
           checked={mode === "elder" && safe}
@@ -97,8 +104,8 @@ export function ModeControls(props: ModeProps) {
   return (
     <ControlGroup label="Mode">
       <div className="flex flex-col gap-2">
-        {mode?.control}
-        {props.mode === "elder" && safe?.control}
+        {mode && <OptionControl option={mode} />}
+        {props.mode === "elder" && safe && <OptionControl option={safe} />}
       </div>
     </ControlGroup>
   );

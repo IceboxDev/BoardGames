@@ -285,9 +285,10 @@ export async function readStory(
   });
   if (!rows[0]) return null;
   const r = parseRow(StoryRow, rows[0], "wrapped_stories");
+  const story = withVerdict(r.story_json, r.ai_verdict);
   return {
-    story: withVerdict(r.story_json, r.ai_verdict),
-    lastSlide: Math.min(r.last_slide, r.story_json.slides.length - 1),
+    story,
+    lastSlide: Math.min(r.last_slide, story.slides.length - 1),
     finished: r.finished_at !== null,
     status: r.status,
   };

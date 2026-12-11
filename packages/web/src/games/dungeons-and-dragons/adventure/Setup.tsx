@@ -12,21 +12,14 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import {
+  optionChoice,
   SetupBriefing,
   SetupChoiceCards,
   SetupFooter,
   SetupOptions,
   SetupSection,
 } from "../../../components/setup";
-import {
-  Button,
-  EmptyState,
-  ErrorAlert,
-  Input,
-  LoadingState,
-  SegmentedControl,
-  Select,
-} from "../../../components/ui";
+import { Button, EmptyState, ErrorAlert, Input, LoadingState } from "../../../components/ui";
 import { apiFetch } from "../../../lib/api-fetch";
 import { useAdventures, useCreateRun, useRuns } from "./api";
 
@@ -252,6 +245,7 @@ export function AdventureSetup({
                     label: "Name",
                     span: "m" as const,
                     summary: quick.name || "—",
+                    about: "What the DM and the companions call your hero.",
                     control: (
                       <Input
                         value={quick.name}
@@ -266,17 +260,11 @@ export function AdventureSetup({
                     label: "Class",
                     span: "s" as const,
                     summary: cap(quick.classId),
-                    control: (
-                      <Select
-                        value={quick.classId}
-                        onChange={(e) => setQuick({ ...quick, classId: e.target.value })}
-                      >
-                        {QUICK_CLASSES.map((c) => (
-                          <option key={c} value={c}>
-                            {cap(c)}
-                          </option>
-                        ))}
-                      </Select>
+                    about: "Your hero's class: how they fight and which abilities they have.",
+                    choice: optionChoice(
+                      quick.classId,
+                      QUICK_CLASSES.map((c) => ({ value: c, label: cap(c) })),
+                      (classId) => setQuick({ ...quick, classId }),
                     ),
                   },
                   {
@@ -284,17 +272,11 @@ export function AdventureSetup({
                     label: "Species",
                     span: "s" as const,
                     summary: cap(quick.speciesId),
-                    control: (
-                      <Select
-                        value={quick.speciesId}
-                        onChange={(e) => setQuick({ ...quick, speciesId: e.target.value })}
-                      >
-                        {SPECIES.map((s) => (
-                          <option key={s} value={s}>
-                            {cap(s)}
-                          </option>
-                        ))}
-                      </Select>
+                    about: "Your hero's species, which brings its own traits.",
+                    choice: optionChoice(
+                      quick.speciesId,
+                      SPECIES.map((sp) => ({ value: sp, label: cap(sp) })),
+                      (speciesId) => setQuick({ ...quick, speciesId }),
                     ),
                   },
                   {
@@ -302,17 +284,12 @@ export function AdventureSetup({
                     label: "Background",
                     span: "s" as const,
                     summary: cap(quick.backgroundId),
-                    control: (
-                      <Select
-                        value={quick.backgroundId}
-                        onChange={(e) => setQuick({ ...quick, backgroundId: e.target.value })}
-                      >
-                        {BACKGROUNDS.map((s) => (
-                          <option key={s} value={s}>
-                            {cap(s)}
-                          </option>
-                        ))}
-                      </Select>
+                    about:
+                      "What your hero did before the adventure, which sets some of their skills.",
+                    choice: optionChoice(
+                      quick.backgroundId,
+                      BACKGROUNDS.map((b) => ({ value: b, label: cap(b) })),
+                      (backgroundId) => setQuick({ ...quick, backgroundId }),
                     ),
                   },
                 ]
@@ -325,6 +302,8 @@ export function AdventureSetup({
                 chosen.length === 0
                   ? "Alone"
                   : `${chosen.length} companion${chosen.length > 1 ? "s" : ""}`,
+              about:
+                "Up to three heroes who travel with yours; in battle they take their own turns.",
               control: (
                 <div className="flex flex-wrap gap-1.5">
                   {companionPool.map((c) => {
@@ -358,18 +337,23 @@ export function AdventureSetup({
                   : difficulty === "deadly"
                     ? "Tougher foes; death is final."
                     : "The rules as written.",
-              control: (
-                <SegmentedControl
-                  size="sm"
-                  shape="rounded"
-                  value={difficulty}
-                  onChange={setDifficulty}
-                  options={[
-                    { value: "story", label: "Story" },
-                    { value: "standard", label: "Standard" },
-                    { value: "deadly", label: "Deadly" },
-                  ]}
-                />
+              about: "How hard the fights are and whether a fallen hero can die for good.",
+              choice: optionChoice(
+                difficulty,
+                [
+                  {
+                    value: "story",
+                    label: "Story",
+                    hint: "Nobody dies; the fallen get back up after the fight.",
+                  },
+                  { value: "standard", label: "Standard", hint: "The rules as written." },
+                  {
+                    value: "deadly",
+                    label: "Deadly",
+                    hint: "Foes have half as many hit points again; death is final.",
+                  },
+                ],
+                setDifficulty,
               ),
             },
             {
@@ -377,18 +361,19 @@ export function AdventureSetup({
               label: "Narration",
               span: "m" as const,
               summary: cap(narration),
-              control: (
-                <SegmentedControl
-                  size="sm"
-                  shape="rounded"
-                  value={narration}
-                  onChange={setNarration}
-                  options={[
-                    { value: "brief", label: "Brief" },
-                    { value: "standard", label: "Standard" },
-                    { value: "rich", label: "Rich" },
-                  ]}
-                />
+              about: "How much the DM writes each turn.",
+              choice: optionChoice(
+                narration,
+                [
+                  { value: "brief", label: "Brief", hint: "A short paragraph, about 40–90 words." },
+                  { value: "standard", label: "Standard", hint: "About 70–170 words." },
+                  {
+                    value: "rich",
+                    label: "Rich",
+                    hint: "Long, detailed scenes, about 130–260 words.",
+                  },
+                ],
+                setNarration,
               ),
             },
             {
@@ -396,17 +381,14 @@ export function AdventureSetup({
               label: "The DM speaks",
               span: "s" as const,
               summary: language === "de" ? "Deutsch" : "English",
-              control: (
-                <SegmentedControl
-                  size="sm"
-                  shape="rounded"
-                  value={language}
-                  onChange={setLanguage}
-                  options={[
-                    { value: "en", label: "English" },
-                    { value: "de", label: "Deutsch" },
-                  ]}
-                />
+              about: "The language the DM narrates and speaks in.",
+              choice: optionChoice(
+                language,
+                [
+                  { value: "en", label: "English" },
+                  { value: "de", label: "Deutsch" },
+                ],
+                setLanguage,
               ),
             },
           ]}

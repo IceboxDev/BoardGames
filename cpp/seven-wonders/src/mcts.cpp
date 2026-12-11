@@ -16,18 +16,18 @@ namespace sw {
 namespace {
 
 // Per-seat rank reward in [0,1]: fraction of opponents you finish above (ties = 0.5).
-void rewardOf(const GameState& st, double out[N]) {
+void rewardOf(const GameState& st, double out[MAX_N]) {
   GameResult r = scoreFinal(st);
-  for (int i = 0; i < N; i++) {
+  for (int i = 0; i < st.n; i++) {
     double beats = 0;
-    for (int j = 0; j < N; j++) {
+    for (int j = 0; j < st.n; j++) {
       if (j == i) continue;
       if (r.totals[i] > r.totals[j])
         beats += 1.0;
       else if (r.totals[i] == r.totals[j])
         beats += 0.5;
     }
-    out[i] = beats / (N - 1);
+    out[i] = beats / (st.n - 1);
   }
 }
 
@@ -42,7 +42,7 @@ Move playoutMove(const GameState& st, int seat, bool heuristic, Rng& rng) {
 
 void playoutStep(GameState& st, Rng& rng, bool heuristic) {
   if (st.phase == Phase::Selecting) {
-    for (int i = 0; i < N; i++)
+    for (int i = 0; i < st.n; i++)
       if (!st.hasSelection[i]) applySelection(st, i, playoutMove(st, i, heuristic, rng));
     if (st.phase == Phase::Revealing) applyReveal(st);
   } else if (st.phase == Phase::Revealing) {
@@ -53,7 +53,7 @@ void playoutStep(GameState& st, Rng& rng, bool heuristic) {
   }
 }
 
-void rollout(GameState st, Rng& rng, bool heuristic, double out[N]) {
+void rollout(GameState st, Rng& rng, bool heuristic, double out[MAX_N]) {
   while (!isGameOver(st)) playoutStep(st, rng, heuristic);
   rewardOf(st, out);
 }
@@ -62,13 +62,13 @@ struct Node {
   GameState st;
   bool terminal = false;
   bool expanded = false;
-  double termReward[N] = {};
+  double termReward[MAX_N] = {};
   int numActive = 0;
-  int active[N] = {};
-  std::vector<Move> mv[N];
-  std::vector<int> nv[N];
-  std::vector<double> wv[N];
-  std::vector<float> pr[N];  // PUCT priors per move (net mode)
+  int active[MAX_N] = {};
+  std::vector<Move> mv[MAX_N];
+  std::vector<int> nv[MAX_N];
+  std::vector<double> wv[MAX_N];
+  std::vector<float> pr[MAX_N];  // PUCT priors per move (net mode)
   int nodeVisits = 0;
   std::unordered_map<uint64_t, int> children;
 };
@@ -100,7 +100,7 @@ struct Tree {
     if (n.terminal) return;
     bool selecting = n.st.phase == Phase::Selecting;
     if (selecting) {
-      for (int i = 0; i < N; i++)
+      for (int i = 0; i < n.st.n; i++)
         if (!n.st.hasSelection[i]) n.active[n.numActive++] = i;
     } else {
       n.active[n.numActive++] = activePlayer(n.st);
@@ -181,15 +181,15 @@ struct Tree {
 
   // Value of a freshly-created leaf: true reward if terminal, else net value
   // (perspective 0 => value[k] is seat k's estimate) or a random rollout.
-  void leafValue(int leaf, double out[N]) {
+  void leafValue(int leaf, double out[MAX_N]) {
     Node& n = pool[leaf];
     if (n.terminal) {
-      for (int i = 0; i < N; i++) out[i] = n.termReward[i];
+      for (int i = 0; i < MAX_N; i++) out[i] = n.termReward[i];
     } else if (net) {
       encodeFeatures(n.st, 0, feat.data());
       float val[VALUE_DIM];
       net->eval(feat.data(), pol.data(), val);
-      for (int i = 0; i < N; i++) out[i] = val[i];
+      for (int i = 0; i < NET_N; i++) out[i] = val[i];
     } else {
       rollout(n.st, rng, heurRoll, out);
     }
@@ -198,15 +198,15 @@ struct Tree {
   void iterate(int root) {
     struct Step {
       int node;
-      int pick[N];
+      int pick[MAX_N];
     };
     std::vector<Step> path;
     int cur = root;
-    double reward[N];
+    double reward[MAX_N];
 
     while (true) {
       if (pool[cur].terminal) {
-        for (int i = 0; i < N; i++) reward[i] = pool[cur].termReward[i];
+        for (int i = 0; i < MAX_N; i++) reward[i] = pool[cur].termReward[i];
         break;
       }
       if (!pool[cur].expanded) expand(cur);
@@ -214,7 +214,7 @@ struct Tree {
       Node& n = pool[cur];
       Step s;
       s.node = cur;
-      for (int i = 0; i < N; i++) s.pick[i] = 0;
+      for (int i = 0; i < MAX_N; i++) s.pick[i] = 0;
       uint64_t key = 0;
       for (int a = 0; a < n.numActive; a++) {
         int seat = n.active[a];

@@ -43,7 +43,7 @@ TEST_CASE("rules: already-selected player has no moves") {
 TEST_CASE("rules: duplicate name cannot be played (discard/wonder only)") {
   GameState st = blankState();  // Giza A stage 1 costs 2 wood
   give(st, 0, "Lumber Yard");   // 1 wood
-  give(st, leftOf(0), "Lumber Yard");  // neighbour supplies the 2nd wood
+  give(st, leftOf(0, st.n), "Lumber Yard");  // neighbour supplies the 2nd wood
   setHand(st, 0, {"Lumber Yard"});     // a third copy, in hand
   MoveBuffer b;
   legalActions(st, 0, b);

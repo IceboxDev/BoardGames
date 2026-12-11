@@ -75,6 +75,7 @@ import { probeDb } from "./db.ts";
 import { goReviewRoutes } from "./games/go-review-routes.ts";
 import { getRegisteredSlugs } from "./games/registry.ts";
 import { aiStatus, probeAi } from "./lib/ai/index.ts";
+import { chessTrainerBodyLimit } from "./lib/chess-trainer/body-limit.ts";
 import { requireTrustedOrigin } from "./lib/csrf.ts";
 import { errorResponse } from "./lib/error-response.ts";
 import { allowedOrigins } from "./lib/origins.ts";
@@ -263,12 +264,12 @@ app.route("/api/admin", adminQuizDeskRoutes);
 app.route("/api/admin", adminAiCallRoutes);
 app.route("/api/admin", adminSiteRoutes);
 app.route("/api/admin", adminWrappedRoutes);
-// Quiz Capture: an audio check carries up to 2 × 3 min of WAV, a music round's recording ≈ 64 MB of
-// base64 — the prefix gets its own body bound.
+// Quiz Capture: an audio check carries up to 2 × 3 min of 8 kHz WAV (≈ 8 MB of base64); a music round's
+// recording arrives in ≤ 3 MB chunks — the prefix gets its own body bound.
 app.use(
   "/api/admin/quiz-capture/*",
   bodyLimit({
-    maxSize: 100 * 1024 * 1024,
+    maxSize: 16 * 1024 * 1024,
     onError: (c) => errorResponse(c, 413, "Body too large", "PAYLOAD_TOO_LARGE"),
   }),
 );
@@ -449,16 +450,13 @@ app.use(
 app.route("/api/trainers/geography", geographyRoutes);
 
 const EXPLORER_PATH = "/api/trainers/chess/explorer";
-// Chess opening trainer: imported lichess games arrive in batches and opening
-// trees are saved whole (several MB for a big one), hence the larger body cap.
+// Chess opening trainer: imported lichess games arrive in batches, opening trees
+// are saved whole (`chessTrainerBodyLimit` has the caps).
 app.use(
   "/api/trainers/chess/*",
   requireAuth,
   requireOnline,
-  bodyLimit({
-    maxSize: 8 * 1024 * 1024,
-    onError: (c) => errorResponse(c, 413, "Body too large", "PAYLOAD_TOO_LARGE"),
-  }),
+  chessTrainerBodyLimit,
   rateLimit({
     name: "chess-trainer-write",
     windowMs: 60_000,

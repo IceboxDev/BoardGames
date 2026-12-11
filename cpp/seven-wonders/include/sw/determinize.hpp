@@ -12,16 +12,16 @@
 namespace sw {
 
 // Rotation distance from `me` to seat `j` for the age's pass direction.
-inline int passDist(int age, int me, int j) {
-  return passLeft(age) ? (j - me + N) % N : (me - j + N) % N;
+inline int passDist(int age, int me, int j, int n) {
+  return passLeft(age) ? (j - me + n) % n : (me - j + n) % n;
 }
 
 // Number of opponent hands `me` genuinely cannot pin down (0 => perfect info).
 // A single un-held hand is pinned by elimination, so it counts as known.
 inline int numUnknownHands(const GameState& s, int me) {
   int nu = 0;
-  for (int j = 0; j < N; j++)
-    if (j != me && passDist(s.age, me, j) >= s.turn) nu++;
+  for (int j = 0; j < s.n; j++)
+    if (j != me && passDist(s.age, me, j, s.n) >= s.turn) nu++;
   return nu > 1 ? nu : 0;
 }
 

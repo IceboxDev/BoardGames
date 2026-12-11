@@ -200,6 +200,8 @@ export function clockReachesAt(view: BotcView, seat: number): number | null {
   if (!vote) return null;
   const at = vote.order.indexOf(seat);
   if (at === -1 || at < vote.locked) return null;
+  // Untimed: the hand waits for this seat — there is no "when".
+  if (vote.waitFor?.includes(seat)) return null;
   const step = view.config.voteClockMs;
   if (vote.status === "running" && vote.nextTickAt !== null) {
     return vote.nextTickAt + (at - vote.locked) * step;
@@ -208,6 +210,17 @@ export function clockReachesAt(view: BotcView, seat: number): number | null {
     return view.day.timer.endsAt + (at + 1) * step;
   }
   return null;
+}
+
+/** Untimed table: the clock hand has stopped at `seat` until they say their vote. */
+export function clockWaitsFor(view: BotcView, seat: number): boolean {
+  const vote = view.day.vote;
+  return (
+    vote?.status === "running" &&
+    vote.nextTickAt === null &&
+    vote.order[vote.locked] === seat &&
+    Boolean(vote.waitFor?.includes(seat))
+  );
 }
 
 /** "1:05", "0:09". */

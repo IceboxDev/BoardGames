@@ -355,17 +355,30 @@ export function handProblem(game: BotcOnline, vote: Vote, roomSeat: RoomSeat): s
   return null;
 }
 
-/** Move the clock hand on for every voter whose time is up. */
+/** On an untimed table, how long the clock hand stays on a voter after they said their vote. */
+const VOTE_SAID_MS = 700;
+
+/**
+ * Move the clock hand on for every voter whose time is up. On an untimed
+ * table it stops at a person who hasn't said their vote (`nextTickAt: null`
+ * while running) until they do.
+ */
 export function tickVote(game: BotcOnline, now: number): BotcOnline {
   const vote = game.day.vote;
   if (!vote || vote.status !== "running" || vote.nextTickAt === null) return game;
+  const waits = (seat: RoomSeat | undefined) =>
+    seat !== undefined && Boolean(vote.waitFor?.includes(seat)) && !vote.decided?.includes(seat);
   let locked = vote.locked;
   let nextTickAt: number | null = vote.nextTickAt;
   while (nextTickAt !== null && now >= nextTickAt && locked < vote.order.length) {
+    if (waits(vote.order[locked])) {
+      nextTickAt = null;
+      break;
+    }
     locked += 1;
     nextTickAt = locked >= vote.order.length ? null : nextTickAt + game.config.voteClockMs;
   }
-  if (locked === vote.locked) return game;
+  if (locked === vote.locked && nextTickAt === vote.nextTickAt) return game;
   const done = locked >= vote.order.length;
   return {
     ...game,
@@ -566,11 +579,24 @@ function applyPlayer(
         if (at < vote.locked || vote.status === "done") return no("The clock has passed you");
       }
       const at = vote.order.indexOf(seat);
+      const hands = vote.hands.map((h, i) => (i === at ? a.up : h));
+      if (!a.final || !vote.waitFor)
+        return ok({ ...game, day: { ...game.day, vote: { ...vote, hands } } });
+      // Said: if the clock hand is waiting here, it moves on (after a beat, so
+      // the town sees the hand counted).
+      const decided = vote.decided?.includes(seat) ? vote.decided : [...(vote.decided ?? []), seat];
+      const waiting =
+        vote.status === "running" && vote.nextTickAt === null && vote.order[vote.locked] === seat;
       return ok({
         ...game,
         day: {
           ...game.day,
-          vote: { ...vote, hands: vote.hands.map((h, i) => (i === at ? a.up : h)) },
+          vote: {
+            ...vote,
+            hands,
+            decided,
+            ...(waiting ? { nextTickAt: now + VOTE_SAID_MS } : {}),
+          },
         },
       });
     }
@@ -826,11 +852,17 @@ function applyStoryteller(game: BotcOnline, a: StorytellerAction, now: number): 
     case "start-vote": {
       const vote = game.day.vote;
       if (!vote || vote.status !== "open") return no("There's no vote waiting to start");
+      const waitFor = (a.waitFor ?? []).filter((s) => vote.order.includes(s));
       return ok({
         ...game,
         day: {
           ...game.day,
-          vote: { ...vote, status: "running", nextTickAt: now + game.config.voteClockMs },
+          vote: {
+            ...vote,
+            status: "running",
+            nextTickAt: now + game.config.voteClockMs,
+            ...(waitFor.length > 0 ? { waitFor, decided: [] } : {}),
+          },
         },
       });
     }
@@ -966,6 +998,7 @@ function applyStoryteller(game: BotcOnline, a: StorytellerAction, now: number): 
               label: a.label || TIMER_LABEL[a.timer],
               startedAt: now,
               endsAt: now + a.seconds * 1000,
+              ...(a.untimed ? { untimed: true } : {}),
             };
       return ok({ ...game, day: { ...game.day, timer, ready: [] } });
     }

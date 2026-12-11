@@ -31,6 +31,11 @@ export interface BotcOnlineApi {
    * menus or chat box.
    */
   readonly review?: boolean;
+  /**
+   * A picture per room seat: an AI resident's portrait, a person's profile
+   * picture, the Storyteller's book for seat 0. Missing = by name (a replay).
+   */
+  readonly pictures?: readonly (string | null)[];
 }
 
 export const BotcOnlineContext = createContext<BotcOnlineApi | null>(null);

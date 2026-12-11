@@ -6,8 +6,10 @@
 
 namespace sw {
 
-// Fixed player count for this engine (single knob; widen later if needed).
-inline constexpr int N = 5;
+// Largest table the engine plays (3..7 seats); arrays are sized for it and a
+// GameState carries its real seat count in `n`.
+inline constexpr int MAX_N = 7;
+inline constexpr int MIN_N = 3;
 
 // ── Resources ───────────────────────────────────────────────────────────────
 enum Resource : uint8_t { Wood = 0, Stone, Clay, Ore, Glass, Loom, Papyrus };
@@ -41,8 +43,8 @@ inline constexpr int MILITARY_DEFEAT_POINTS = -1;
 inline constexpr int MILITARY_VICTORY_POINTS[4] = {0, 1, 3, 5};  // by age (1..3)
 
 // Seat topology (matches types.ts leftOf/rightOf/passDirection).
-inline constexpr int leftOf(int i, int n = N) { return (i + 1) % n; }
-inline constexpr int rightOf(int i, int n = N) { return (i - 1 + n) % n; }
+inline constexpr int leftOf(int i, int n) { return (i + 1) % n; }
+inline constexpr int rightOf(int i, int n) { return (i - 1 + n) % n; }
 // Hands pass left in ages I & III, right in age II.
 inline constexpr int passLeft(int age) { return age != 2; }
 

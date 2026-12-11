@@ -8,7 +8,8 @@ import { qk } from "../../lib/query-keys.ts";
 import { fetchWrappedIndex } from "../../lib/wrapped.ts";
 import { Button } from "../ui/Button.tsx";
 import { Surface } from "../ui/Surface.tsx";
-import { chapterVars, WASH } from "./wrapped-theme.ts";
+import "./wrapped.css";
+import { chapterVars } from "./wrapped-theme.ts";
 
 export function WrappedBanner() {
   const navigate = useNavigate();
@@ -23,17 +24,17 @@ export function WrappedBanner() {
       as="section"
       variant="raised"
       padding="none"
-      className="relative overflow-hidden border-line-strong bg-surface-950 px-5 py-5 sm:px-7"
+      className="wr-root wr-table relative overflow-hidden border-line-strong px-5 py-5 sm:px-7"
       style={chapterVars("intro")}
     >
-      <div aria-hidden className="pointer-events-none absolute inset-0" style={WASH} />
+      <div aria-hidden className="wr-grain pointer-events-none absolute inset-0" />
       <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-4">
           <span className="font-headline text-5xl font-bold leading-none text-fg-strong">
             {latest.year}
           </span>
           <div>
-            <div className="text-xs font-semibold uppercase tracking-eyebrow text-[color:var(--wr-a)]">
+            <div className="text-xs font-semibold uppercase tracking-eyebrow text-[color:var(--wr-gold-hi)]">
               Board Games Wrapped
             </div>
             <div className="font-headline text-xl text-fg-strong">

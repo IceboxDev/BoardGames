@@ -1,10 +1,15 @@
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "../../lib/cn";
-import { ChevronRightIcon } from "../icons";
+import { CheckIcon, ChevronRightIcon } from "../icons";
 import { Button } from "../ui/Button";
 import { Drawer } from "../ui/Drawer";
 import { MicroLabel } from "../ui/Label";
+import { SegmentedControl } from "../ui/SegmentedControl";
+import { Select } from "../ui/Select";
 import { Surface } from "../ui/Surface";
+import { type OptionChoice, packSpans, type SetupOptionSpan } from "./option-logic";
+
+export type { OptionChoice, OptionChoiceItem, SetupOptionSpan } from "./option-logic";
 
 // ── The game's options, across the full width ──────────────────────────
 //
@@ -24,49 +29,90 @@ import { Surface } from "../ui/Surface";
 // shows as many rows as fit it; the rest gather in one last "More options"
 // row whose sheet holds their controls together. That is what lets every
 // setup screen fit one phone screen, however many options a game has.
+//
+// A pick among a few values is declared as a `choice` (`optionChoice(…)`)
+// rather than a hand-built control, so it looks the same in every game: a
+// segmented control (or a select, when long) in the panel; on a phone the
+// row itself when it is short ("Words  [English | Deutsch]"), otherwise a
+// sheet of big rows, each with its own hint, where one tap picks and closes.
+// Every sheet opens with the option's `about` line, so it never shows a lone
+// control with nothing to say what it does.
 
-export type SetupOptionSpan = "s" | "m" | "l" | "full";
-
-export interface SetupOption {
+interface SetupOptionBase {
   id: string;
   label: ReactNode;
   /** How much of the row it asks for. Default `s`. */
   span?: SetupOptionSpan;
-  control: ReactNode;
   /** The current value in a few words ("19×19", "Off") — the option's row on a phone. */
   summary: ReactNode;
+  /** One sentence on what the option does — the top of its phone sheet. */
+  about?: ReactNode;
   /** A short line under the control (a caption, or why it's disabled). */
   note?: ReactNode;
   /** Dims the tile; the control itself must be disabled by the caller. */
   disabled?: boolean;
 }
 
-const COLUMNS: Record<SetupOptionSpan, number> = { s: 3, m: 4, l: 6, full: 12 };
-
 /**
- * Each option's final column count: options fill 12-column rows in order,
- * and the last option of each row takes whatever the row has left.
+ * An option is a `choice` (drawn the standard way), a hand-built `control`
+ * (a board-size picker, a time-control grid), or both — the control for the
+ * panel, the choice for the phone.
  */
-export function packSpans(spans: readonly SetupOptionSpan[]): number[] {
-  const out: number[] = [];
-  let used = 0;
-  let rowStart = 0;
-  spans.forEach((span, i) => {
-    const want = COLUMNS[span];
-    if (used + want > 12) {
-      const last = out.length - 1;
-      out[last] = (out[last] ?? 0) + (12 - used);
-      used = 0;
-      rowStart = i;
-    }
-    out.push(want);
-    used += want;
-  });
-  if (out.length > rowStart) {
-    const last = out.length - 1;
-    out[last] = (out[last] ?? 0) + (12 - used);
+export type SetupOption = SetupOptionBase &
+  ({ control: ReactNode; choice?: OptionChoice } | { choice: OptionChoice; control?: ReactNode });
+
+const SHORT_LABELS = 18;
+
+/** A choice short enough to sit in its phone row: ≤ 3 values, short names, no hints to read. */
+function inlineChoice(choice: OptionChoice | undefined): choice is OptionChoice {
+  if (!choice || choice.items.length > 3) return false;
+  if (choice.items.some((i) => i.hint !== undefined)) return false;
+  return choice.items.reduce((n, i) => n + i.label.length, 0) <= SHORT_LABELS;
+}
+
+/** The option's control as the panel and the lobbies show it. */
+export function OptionControl({
+  option,
+  size = "sm",
+}: {
+  option: SetupOption;
+  size?: "sm" | "md";
+}) {
+  if (option.control !== undefined) return <>{option.control}</>;
+  const choice = option.choice;
+  if (!choice) return null;
+  const long = choice.items.length > 4 || choice.items.reduce((n, i) => n + i.label.length, 0) > 32;
+  if (long) {
+    return (
+      <Select
+        size="sm"
+        value={String(choice.value)}
+        disabled={choice.disabled}
+        aria-label={typeof option.label === "string" ? option.label : option.id}
+        onChange={(e) => {
+          const item = choice.items.find((i) => String(i.value) === e.target.value);
+          if (item) choice.onChange(item.value);
+        }}
+      >
+        {choice.items.map((i) => (
+          <option key={String(i.value)} value={String(i.value)} disabled={i.disabled}>
+            {i.label}
+          </option>
+        ))}
+      </Select>
+    );
   }
-  return out;
+  return (
+    <SegmentedControl
+      options={choice.items.map((i) => ({ value: i.value, label: i.label }))}
+      value={choice.value}
+      onChange={choice.onChange}
+      disabled={choice.disabled}
+      aria-label={typeof option.label === "string" ? option.label : option.id}
+      selectionMode="toggle"
+      size={size}
+    />
+  );
 }
 
 // Static class names so Tailwind sees every one.
@@ -107,7 +153,9 @@ export function SetupOptions({ options }: { options: readonly SetupOption[] }) {
             )}
           >
             <MicroLabel className="font-semibold text-fg-secondary">{option.label}</MicroLabel>
-            <div className="flex min-w-0 flex-wrap items-center gap-2">{option.control}</div>
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <OptionControl option={option} />
+            </div>
             {option.note && <p className="text-xs leading-snug text-fg-muted">{option.note}</p>}
           </div>
         ))}
@@ -165,15 +213,19 @@ export function SetupOptionRows({
 
   const list = (
     <Surface variant="panel" padding="none" className="divide-y divide-line-soft">
-      {shown.map((option) => (
-        <OptionRow
-          key={option.id}
-          label={option.label}
-          summary={option.summary}
-          disabled={option.disabled}
-          onClick={() => setOpenId(option.id)}
-        />
-      ))}
+      {shown.map((option) =>
+        inlineChoice(option.choice) && option.control === undefined ? (
+          <InlineChoiceRow key={option.id} option={option} choice={option.choice} />
+        ) : (
+          <OptionRow
+            key={option.id}
+            label={option.label}
+            summary={option.summary}
+            disabled={option.disabled}
+            onClick={() => setOpenId(option.id)}
+          />
+        ),
+      )}
       {overflow && (
         <OptionRow
           label="More options"
@@ -197,13 +249,7 @@ export function SetupOptionRows({
       ) : (
         <div className={className}>{list}</div>
       )}
-      {open && (
-        <Drawer side="bottom" title={open.label} onClose={() => setOpenId(null)}>
-          <div className="flex min-w-0 flex-wrap items-center gap-2">{open.control}</div>
-          {open.note && <p className="text-sm leading-snug text-fg-muted">{open.note}</p>}
-          <DoneButton onClick={() => setOpenId(null)} />
-        </Drawer>
-      )}
+      {open && <OptionSheet option={open} onClose={() => setOpenId(null)} />}
       {moreOpen && overflow && (
         <Drawer side="bottom" title="More options" onClose={() => setMoreOpen(false)}>
           <div className="flex flex-col gap-4">
@@ -213,8 +259,14 @@ export function SetupOptionRows({
                 className={cn("flex min-w-0 flex-col gap-1.5", option.disabled && "opacity-60")}
               >
                 <MicroLabel className="font-semibold text-fg-secondary">{option.label}</MicroLabel>
-                <div className="flex min-w-0 flex-wrap items-center gap-2">{option.control}</div>
-                {option.note && <p className="text-xs leading-snug text-fg-muted">{option.note}</p>}
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <OptionControl option={option} size="md" />
+                </div>
+                {(option.note ?? option.about) && (
+                  <p className="text-xs leading-snug text-fg-muted">
+                    {option.note ?? option.about}
+                  </p>
+                )}
               </div>
             ))}
           </div>
@@ -251,6 +303,102 @@ function OptionRow({
       </span>
       <ChevronRightIcon className="h-4 w-4 shrink-0 text-fg-muted" />
     </Button>
+  );
+}
+
+/** A short choice drawn in its own row: the label, then the values to tap. */
+function InlineChoiceRow({ option, choice }: { option: SetupOption; choice: OptionChoice }) {
+  return (
+    <div
+      className={cn("flex h-11 shrink-0 items-center gap-3 px-4", option.disabled && "opacity-60")}
+    >
+      <span className="shrink-0 text-sm text-fg-secondary">{option.label}</span>
+      <SegmentedControl
+        options={choice.items.map((i) => ({ value: i.value, label: i.label }))}
+        value={choice.value}
+        onChange={choice.onChange}
+        disabled={choice.disabled || option.disabled}
+        aria-label={typeof option.label === "string" ? option.label : option.id}
+        selectionMode="toggle"
+        size="sm"
+        className="ml-auto"
+      />
+    </div>
+  );
+}
+
+/**
+ * One option's phone sheet: what it does, then either its values as big rows
+ * (a tap picks and closes) or its control, centred, with a Done button.
+ */
+function OptionSheet({ option, onClose }: { option: SetupOption; onClose: () => void }) {
+  const choice = option.control === undefined ? option.choice : undefined;
+  return (
+    <Drawer side="bottom" title={option.label} onClose={onClose}>
+      {option.about && <p className="text-sm leading-snug text-fg-secondary">{option.about}</p>}
+      {choice ? (
+        <div
+          role="radiogroup"
+          aria-label={typeof option.label === "string" ? option.label : option.id}
+          className="flex flex-col gap-2"
+        >
+          {choice.items.map((item) => {
+            const selected = item.value === choice.value;
+            return (
+              <Button
+                key={String(item.value)}
+                variant="plain"
+                align="start"
+                block
+                role="radio"
+                aria-checked={selected}
+                disabled={choice.disabled || item.disabled}
+                onClick={() => {
+                  choice.onChange(item.value);
+                  onClose();
+                }}
+                className={cn(
+                  "min-h-14 gap-3 rounded-card-lg border px-4 py-3 text-left",
+                  selected
+                    ? "border-accent-400/60 bg-accent-500/15"
+                    : "border-line bg-fill-soft hover:bg-fill",
+                )}
+              >
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="text-base font-semibold text-fg-strong">{item.label}</span>
+                  {item.hint && (
+                    <span className="text-sm leading-snug text-fg-muted">{item.hint}</span>
+                  )}
+                </span>
+                <span
+                  className={cn(
+                    "flex h-6 w-6 shrink-0 items-center justify-center rounded-full border",
+                    selected
+                      ? "border-accent-400 bg-accent-400 text-on-accent"
+                      : "border-line-strong",
+                  )}
+                  aria-hidden
+                >
+                  {selected && <CheckIcon className="h-3.5 w-3.5" />}
+                </span>
+              </Button>
+            );
+          })}
+          {/* A note repeats the hints on desktop, where they don't show: skip it here. */}
+          {option.note && !choice.items.some((i) => i.hint !== undefined) && (
+            <p className="text-sm leading-snug text-fg-muted">{option.note}</p>
+          )}
+        </div>
+      ) : (
+        <>
+          <div className="flex min-w-0 flex-wrap items-center justify-center gap-2 py-2">
+            <OptionControl option={option} size="md" />
+          </div>
+          {option.note && <p className="text-sm leading-snug text-fg-muted">{option.note}</p>}
+          <DoneButton onClick={onClose} />
+        </>
+      )}
+    </Drawer>
   );
 }
 

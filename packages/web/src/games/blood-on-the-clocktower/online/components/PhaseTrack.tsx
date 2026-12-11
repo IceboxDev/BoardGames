@@ -1,10 +1,18 @@
 import type { BotcView } from "@boardgames/core/games/blood-on-the-clocktower/online/view";
 import { ProgressBar } from "../../../../components/ui";
 import { cn } from "../../../../lib/cn";
+import { artBg } from "../../art";
 import { type DayPartId, dayPartOf, formatCountdown, TRACK, trackStepOf } from "../day-parts";
 import { useServerNow } from "../server-clock";
+import { ArtImg } from "./Art";
 
 const STEP_ICON = { night: "🌙", discussion: "☀️", nominations: "☝️", dusk: "🌆" } as const;
+const STEP_ART = {
+  night: "phase-night",
+  discussion: "phase-day",
+  nominations: "phase-nominations",
+  dusk: "phase-dusk",
+} as const;
 
 /** The right-hand status: what's going on now, and how long it lasts. */
 function Status({ view, part, now }: { view: BotcView; part: DayPartId; now: number }) {
@@ -13,9 +21,16 @@ function Status({ view, part, now }: { view: BotcView; part: DayPartId; now: num
 
   if (part === "voting" && vote) {
     const at = vote.order[vote.locked];
+    const waiting = vote.status === "running" && vote.nextTickAt === null;
     return (
       <StatusRow
-        label={vote.status === "paused" ? "The clock is paused" : `Clock at ${name(at ?? 0)}`}
+        label={
+          vote.status === "paused"
+            ? "The clock is paused"
+            : waiting
+              ? `The clock waits for ${name(at ?? 0)}`
+              : `Clock at ${name(at ?? 0)}`
+        }
         value={`${vote.locked} / ${vote.order.length}`}
         progress={vote.locked / Math.max(1, vote.order.length)}
         tone="amber"
@@ -25,6 +40,11 @@ function Status({ view, part, now }: { view: BotcView; part: DayPartId; now: num
   if (part === "counting") return <StatusRow label="The Storyteller counts the hands" />;
 
   const timer = view.day.timer;
+  if (view.phase.kind === "day" && timer?.untimed) {
+    // No countdown: the day moves on when the town says it's ready.
+    const ready = view.day.ready?.length ?? 0;
+    return <StatusRow label={timer.label} note={ready > 0 ? `${ready} ready` : undefined} />;
+  }
   if (view.phase.kind === "day" && timer) {
     const left = timer.endsAt - now;
     const total = Math.max(1, timer.endsAt - timer.startedAt);
@@ -101,8 +121,12 @@ export function PhaseTrack({ view }: { view: BotcView }) {
       data-part={part}
       className={cn(
         "flex h-16 min-w-0 shrink-0 items-center gap-3 overflow-hidden rounded-card-xl border px-3 transition-colors duration-700",
-        night ? "border-purple-400/30 bg-purple-950/50" : "border-line-soft bg-surface-900/60",
+        night ? "border-purple-400/30 bg-purple-950/60" : "border-amber-200/15 bg-surface-900/70",
       )}
+      style={{
+        backgroundImage: `linear-gradient(${night ? "rgba(34,14,52,0.82)" : "rgba(14,10,12,0.8)"}, ${night ? "rgba(34,14,52,0.82)" : "rgba(14,10,12,0.8)"}), ${artBg("tex-leather")}`,
+        backgroundSize: "auto, 256px",
+      }}
     >
       <ol className="flex shrink-0 items-center gap-1" aria-label="Parts of the day">
         {TRACK.map((t, i) => {
@@ -113,7 +137,7 @@ export function PhaseTrack({ view }: { view: BotcView }) {
               <span
                 aria-current={on ? "step" : undefined}
                 className={cn(
-                  "flex items-center gap-1.5 rounded-full px-2 py-1 text-xs font-semibold transition-colors sm:px-3 sm:text-sm",
+                  "flex items-center gap-1.5 rounded-full py-0.5 pr-2 pl-0.5 text-xs font-semibold transition-colors sm:px-3 sm:text-sm",
                   on
                     ? t.step === "night"
                       ? "bg-purple-400/20 text-fg-strong ring-1 ring-purple-300/60"
@@ -123,9 +147,13 @@ export function PhaseTrack({ view }: { view: BotcView }) {
                       : "text-fg-muted",
                 )}
               >
-                <span aria-hidden>{STEP_ICON[t.step]}</span>
+                <ArtImg
+                  name={STEP_ART[t.step]}
+                  fallback={STEP_ICON[t.step]}
+                  className={cn("size-8 transition sm:size-9", !on && "opacity-60 saturate-50")}
+                />
                 {/* On a phone the lit icon is enough: the status beside it names the part. */}
-                <span className={cn(on ? "hidden sm:inline" : "hidden md:inline")}>{t.label}</span>
+                <span className={cn(on ? "hidden sm:inline" : "hidden 2xl:inline")}>{t.label}</span>
               </span>
             </li>
           );

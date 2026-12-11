@@ -52,8 +52,36 @@ const ItemSchema = z.object({
   valueLabel: z.string().max(40),
   slug: z.string().max(80).optional(),
   userId: z.string().max(100).optional(),
+  /** A place row's kind: a named club house, someone's home, or a street. */
+  place: z.enum(["venue", "home", "street"]).optional(),
 });
 export type WrappedItem = z.infer<typeof ItemSchema>;
+
+/** The member's year printed like the back of a game box. */
+export const WrappedBoxSchema = z.object({
+  /** Smallest and biggest table played at. */
+  players: z.tuple([z.number().int().min(1), z.number().int().min(1)]).nullable(),
+  /** Hours at the table (BGG playing time × plays). */
+  hours: z.number().int().min(0),
+  /** BGG weight averaged over plays, 1–5. */
+  weight: z.number().min(0).max(5).nullable(),
+  /** The day the member joined (YYYY-MM-DD). */
+  since: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+});
+export type WrappedBox = z.infer<typeof WrappedBoxSchema>;
+
+/** A streak shown in its season: the marks around the run, and where the run starts. */
+export const WrappedRunSchema = z.object({
+  marks: z
+    .array(z.enum(["on", "off", "tie"]))
+    .min(1)
+    .max(40),
+  from: z.number().int().min(0),
+  length: z.number().int().min(1),
+  /** "12 Jul – 26 Jul", when the days are known. */
+  span: z.string().max(40).optional(),
+});
+export type WrappedRun = z.infer<typeof WrappedRunSchema>;
 
 export const WrappedSlideSchema = z.discriminatedUnion("kind", [
   /** A chapter opener. */
@@ -70,12 +98,25 @@ export const WrappedSlideSchema = z.discriminatedUnion("kind", [
     rank: WrappedRankSchema.optional(),
     /** A game the number is about (its art is the slide's backdrop). */
     slug: z.string().max(80).optional(),
+    /** A streak's run in its season (optional: other numbers and older stories have none). */
+    run: WrappedRunSchema.optional(),
+    /** A run of days with no season around it (days on the site, days of
+     * study), drawn as one stretch on a strip of the year. */
+    stretch: z
+      .object({
+        from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+        to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+        span: z.string().max(40),
+      })
+      .optional(),
   }),
   /** A short ranked list (top games, places, hosts). */
   z.object({
     kind: z.literal("ranking"),
     ...Base,
     items: z.array(ItemSchema).min(1).max(6),
+    /** How many more there were than `items` lists (places past the sixth). */
+    more: z.number().int().min(1).optional(),
   }),
   /** A column or donut chart over labelled values. */
   z.object({
@@ -155,6 +196,8 @@ export const WrappedSlideSchema = z.discriminatedUnion("kind", [
     archetypeName: z.string().max(60),
     /** The archetype's id, for its emblem (optional: stories frozen before it have none). */
     archetypeId: z.string().min(1).max(40).optional(),
+    /** The box back: the year as a game box's data (optional: older stories have none). */
+    box: WrappedBoxSchema.optional(),
   }),
 ]);
 export type WrappedSlide = z.infer<typeof WrappedSlideSchema>;

@@ -14,11 +14,11 @@ enum class Phase : uint8_t { Selecting, Revealing, Pending, GameOver };
 enum class PendingKind : uint8_t { BabylonSeventh, Halikarnassos };
 enum class EdStatus : uint8_t { Project, Built, Failed };
 
-// Fixed caps (sized for a 5-player game with head-room; asserted in setup/apply).
+// Fixed caps (sized for a 7-player game with head-room; asserted in setup/apply).
 inline constexpr int MAX_HAND = 8;
 inline constexpr int MAX_TABLEAU = 32;
-inline constexpr int MAX_DISCARD = 128;
-inline constexpr int MAX_DECK = 40;
+inline constexpr int MAX_DISCARD = 160;
+inline constexpr int MAX_DECK = 56;
 inline constexpr int MAX_TOKENS = 8;
 inline constexpr int MAX_ED_TOKENS = 8;
 inline constexpr int MAX_BONUS_PROD = 4;
@@ -35,7 +35,7 @@ struct EdSlot {
   uint8_t pawnsLeft;
   EdStatus status;
   uint8_t numParticipants;
-  uint8_t participants[N];
+  uint8_t participants[MAX_N];
 };
 
 struct PlayerState {
@@ -63,23 +63,24 @@ struct PlayerState {
 
 struct GameState {
   uint32_t seed = 0;
+  uint8_t n = 5;  // seats at this table (MIN_N..MAX_N)
   uint8_t age = 1;
   uint8_t turn = 1;
   Phase phase = Phase::Selecting;
 
-  PlayerState players[N];
+  PlayerState players[MAX_N];
 
-  uint8_t handCount[N] = {};
-  uint8_t hands[N][MAX_HAND] = {};  // CardType ids
+  uint8_t handCount[MAX_N] = {};
+  uint8_t hands[MAX_N][MAX_HAND] = {};  // CardType ids
 
-  bool hasSelection[N] = {};
-  Move selections[N];
+  bool hasSelection[MAX_N] = {};
+  Move selections[MAX_N];
 
   uint16_t discardCount = 0;
   uint8_t discard[MAX_DISCARD] = {};  // CardType ids
 
   uint8_t pendingCount = 0;
-  PendingItem pendingQueue[2 * N];
+  PendingItem pendingQueue[2 * MAX_N];
 
   uint8_t deck2Count = 0, deck3Count = 0;
   uint8_t deck2[MAX_DECK] = {};

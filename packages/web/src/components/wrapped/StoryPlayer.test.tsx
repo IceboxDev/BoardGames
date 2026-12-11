@@ -12,7 +12,7 @@ const story: WrappedStory = {
   slides: [
     {
       kind: "stat",
-      id: "nights-attended",
+      id: "nights-reliable",
       chapter: "nights",
       eyebrow: "Game nights",
       headline: "You came to 12 of 20 nights.",
@@ -83,8 +83,67 @@ describe("StoryPlayer", () => {
     expect(screen.queryByText("You and Bob shared 9 nights.")).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Resume" }));
-    await act(() => vi.advanceTimersByTimeAsync(7_000));
+    await act(() => vi.advanceTimersByTimeAsync(11_000));
     vi.useRealTimers();
     expect(await screen.findByText("You and Bob shared 9 nights.")).toBeTruthy();
+  });
+
+  it("holds a guess slide until the member locks in a guess", async () => {
+    const [first, ...rest] = story.slides;
+    const guessing: WrappedStory = {
+      ...story,
+      slides: [{ ...(first as WrappedStory["slides"][0]), id: "nights-attended" }, ...rest],
+    };
+    vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame", "performance"] });
+    render(<StoryPlayer story={guessing} onClose={() => {}} />);
+    expect(
+      screen.getByText("What share of this year's game nights did you make it to?"),
+    ).toBeTruthy();
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(screen.queryByText("You and Bob shared 9 nights.")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Lock it in" }));
+    expect(screen.getByText("You came to 12 of 20 nights.")).toBeTruthy();
+    await act(() => vi.advanceTimersByTimeAsync(11_000));
+    vi.useRealTimers();
+    expect(await screen.findByText("You and Bob shared 9 nights.")).toBeTruthy();
+  });
+
+  it("opens the box on a tap instead of turning the page", async () => {
+    const boxed: WrappedStory = {
+      ...story,
+      slides: [
+        {
+          kind: "stat",
+          id: "intro-headline",
+          chapter: "intro",
+          eyebrow: "Your 2026",
+          headline: "7 nights. 19 games.",
+          value: 27,
+          decimals: 0,
+          unit: "hours played",
+        },
+        ...story.slides.slice(1),
+      ],
+    };
+    render(<StoryPlayer story={boxed} onClose={() => {}} />);
+    const box = await screen.findByRole("button", { name: "Open the box" });
+    fireEvent.pointerDown(box);
+    fireEvent.pointerUp(box);
+    fireEvent.click(box);
+    expect(await screen.findByRole("button", { name: "The open box" })).toBeTruthy();
+    expect(screen.queryByText("You and Bob shared 9 nights.")).toBeNull();
+  });
+
+  it("has a sound switch that remembers itself (silent without WebAudio)", async () => {
+    localStorage.removeItem("wrapped-sound-muted");
+    const { unmount } = render(<StoryPlayer story={story} onClose={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Mute" }));
+    expect(localStorage.getItem("wrapped-sound-muted")).toBe("1");
+    expect(screen.getByRole("button", { name: "Sound on" })).toBeTruthy();
+    unmount();
+    render(<StoryPlayer story={story} onClose={() => {}} />);
+    expect(await screen.findByRole("button", { name: "Sound on" })).toBeTruthy();
+    localStorage.removeItem("wrapped-sound-muted");
   });
 });

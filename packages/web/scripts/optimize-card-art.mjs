@@ -12,6 +12,7 @@
 //   pnpm --filter @boardgames/web card-art --game=relics   # campaign-night relics
 //   pnpm --filter @boardgames/web card-art --game=lost-cities   # Lost Cities' cards, trails, insignia
 //   pnpm --filter @boardgames/web card-art --game=decrypto   # Decrypto's Wireless Room desk
+//   pnpm --filter @boardgames/web card-art --game=blood-on-the-clocktower   # BotC's town square
 //   pnpm --filter @boardgames/web card-art --game=quiz-domains   # quiz trainer section icons
 //   pnpm --filter @boardgames/web card-art --game=quiz-sources   # quiz question source marks
 //
@@ -53,6 +54,17 @@ const GAMES = {
   // textures, insignia and the five debrief scenes. Small parts are drawn
   // at most ~60 px; a screen at most ~700 px wide, a debrief ~800 px.
   decrypto: { src: "decrypto", out: "decrypto", dir: "art", budgetKb: 4 * 1024 },
+  // Blood on the Clocktower (ART-PROMPTS.md): the town square's plaza and
+  // seat-token parts, vote and chat markers, phase medallions, announcement
+  // scenes, crests and seals, the Grimoire's reminder tokens and notes, and
+  // the twenty AI residents' portraits. A plaza is drawn at most ~800 px, a
+  // token ~110 px, a marker ~32 px, a scene ~900 px wide.
+  "blood-on-the-clocktower": {
+    src: "blood-on-the-clocktower",
+    out: "blood-on-the-clocktower",
+    dir: "art",
+    budgetKb: 6 * 1024,
+  },
   // Campaign-night relics (components/offline/CAMPAIGN-RELIC-PROMPTS.md): one
   // per headcount per campaign game plus the un-numbered relic, drawn at most
   // 112 px wide (the RSVP hero). Not a game's: they live under src/assets.
@@ -68,11 +80,12 @@ const GAMES = {
   // screen"): a transparent figure drawn at most 288 px tall, so 640 px
   // covers 2× DPR. Shown only while the site hibernates.
   goodbye: { src: "goodbye", outDir: "assets/goodbye", budgetKb: 256 },
-  // Board Games Wrapped (root PROMPTS.md, "Board Games Wrapped"): the
-  // closing poster's backdrop (drawn at most ~800 px wide, 1600 covers the
-  // 1080 px share card) and one emblem per player personality (≤ 160 px on
-  // screen, 512 px for the share card).
-  wrapped: { src: "wrapped", outDir: "assets/wrapped", budgetKb: 2 * 1024 },
+  // Board Games Wrapped (components/wrapped/ART-PROMPTS.md, "The Year in
+  // the Box"): the table, the member's box, meeples, cubes, dice, props,
+  // cards, tracks, place tiles, chapter and award tokens, personality cards.
+  // Pieces are drawn at most ~160 px (320 covers 2× DPR), the box cover
+  // 1600 px for the 1080 px share card. Loaded only by the story.
+  wrapped: { src: "wrapped", outDir: "assets/wrapped", budgetKb: 6 * 1024 },
 };
 
 const args = process.argv.slice(2);

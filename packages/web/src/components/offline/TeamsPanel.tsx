@@ -12,15 +12,17 @@ import {
   newSeed,
   saveTeams,
   splitCaption,
+  type TeamExtra,
   type TeamsMode,
   type TeamsState,
   teamCountBounds,
 } from "../../lib/teams";
-import { ChevronLeftIcon, GaugeIcon, ShuffleIcon, SparkleIcon } from "../icons";
+import { ChevronLeftIcon, GaugeIcon, PlusIcon, ShuffleIcon, SparkleIcon, XIcon } from "../icons";
 import { Avatar, Badge, Button, Chip, Eyebrow, SegmentedControl, Stepper, Surface } from "../ui";
 import { TONE_BUBBLE, TONE_RING, type Tone } from "../ui/tones";
 import { TeamGamePicker } from "./TeamGamePicker";
 import { TeamOdds } from "./TeamOdds";
+import { TeamPoolAdder } from "./TeamPoolAdder";
 
 // "Make teams" for the night: pick the game, who's playing and how many
 // teams, then deal. BALANCED asks the server for the fairest split for that
@@ -28,7 +30,9 @@ import { TeamOdds } from "./TeamOdds";
 // for plus their own record in it — and shows the win chances; UNBALANCED
 // asks for the opposite: whoever is holding the phone gets the weakest team
 // against the strongest; RANDOM just shuffles. Local to this phone: the
-// point is to hold it up to the table.
+// point is to hold it up to the table. The pool starts from the night's
+// list, and anyone else at the table can be added by hand — a member who
+// never answered, or someone who isn't on the site (rated as average).
 
 type Props = {
   date: string;
@@ -61,8 +65,46 @@ const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
 const listNames = (names: string[]) =>
   names.length <= 2 ? names.join(" and ") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 
+/** One chip in the pool: a night's attendee or someone added by hand. */
+type PoolPerson = {
+  userId: string;
+  name: string;
+  image: string | null;
+  accentHex: string | null;
+  isHost: boolean;
+  isGuest: boolean;
+  note: string | null;
+  defaultIn: boolean;
+  extra: boolean;
+};
+
+const fromAttendee = (a: Attendee): PoolPerson => ({
+  userId: a.userId,
+  name: a.name,
+  image: a.image ?? null,
+  accentHex: a.accentHex ?? null,
+  isHost: a.isHost,
+  isGuest: a.isGuest,
+  note: a.seat === "waitlisted" ? "waiting" : a.status === "tentative" ? "maybe" : null,
+  defaultIn: defaultInPool(a),
+  extra: false,
+});
+
+const fromExtra = (e: TeamExtra): PoolPerson => ({
+  userId: e.id,
+  name: e.name,
+  image: e.image,
+  accentHex: e.accentHex,
+  isHost: false,
+  isGuest: e.guest,
+  note: null,
+  defaultIn: true,
+  extra: true,
+});
+
 type DealInput = {
   overrides: TeamsState["overrides"];
+  extras: TeamExtra[];
   count: number;
   mode: TeamsMode;
   slug: string | null;
@@ -81,21 +123,30 @@ export function TeamsPanel({
   const [state, setState] = useState<TeamsState>(() => loadTeams(date));
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
   // Only the latest deal may land: a tap on the pool while a balance is in
   // flight must not be overwritten by the older answer.
   const dealNo = useRef(0);
 
-  const candidates = useMemo(() => attendees.filter(isTeamCandidate), [attendees]);
-  const byId = useMemo(() => new Map(candidates.map((a) => [a.userId, a])), [candidates]);
+  const listed = useMemo(() => attendees.filter(isTeamCandidate).map(fromAttendee), [attendees]);
+  const peopleFor = (extras: readonly TeamExtra[]) => {
+    const ids = new Set(listed.map((p) => p.userId));
+    // Someone added by hand who has since joined the night shows once, as an attendee.
+    return [...listed, ...extras.filter((e) => !ids.has(e.id)).map(fromExtra)];
+  };
+  const candidates = peopleFor(state.extras);
+  const byId = new Map(candidates.map((p) => [p.userId, p]));
 
-  const poolFor = (overrides: TeamsState["overrides"]) =>
-    candidates.filter((a) => overrides[a.userId] ?? defaultInPool(a)).map((a) => a.userId);
+  const poolFor = (overrides: TeamsState["overrides"], extras: readonly TeamExtra[]) =>
+    peopleFor(extras)
+      .filter((p) => overrides[p.userId] ?? p.defaultIn)
+      .map((p) => p.userId);
   const clampCount = (count: number, poolSize: number) => {
     const { min, max } = teamCountBounds(poolSize);
     return Math.min(max, Math.max(min, count));
   };
 
-  const pool = poolFor(state.overrides);
+  const pool = poolFor(state.overrides, state.extras);
   const inPool = new Set(pool);
   const bounds = teamCountBounds(pool.length);
   const teamCount = clampCount(state.teamCount, pool.length);
@@ -125,10 +176,10 @@ export function TeamsPanel({
     saveTeams(date, next);
   };
 
-  const deal = async ({ overrides, count, mode, slug: dealSlug }: DealInput) => {
-    const nextPool = poolFor(overrides);
+  const deal = async ({ overrides, extras, count, mode, slug: dealSlug }: DealInput) => {
+    const nextPool = poolFor(overrides, extras);
     const clamped = clampCount(count, nextPool.length);
-    const base = { ...state, overrides, teamCount: clamped, mode, slug: dealSlug };
+    const base = { ...state, overrides, extras, teamCount: clamped, mode, slug: dealSlug };
     const ticket = ++dealNo.current;
     setNotice(null);
     if (nextPool.length < 2) {
@@ -145,6 +196,8 @@ export function TeamsPanel({
       random();
       return;
     }
+    // The roster change shows at once; the new split lands when the ratings answer.
+    commit(base);
     setPending(true);
     try {
       const res = await balancer({
@@ -180,6 +233,7 @@ export function TeamsPanel({
   const update = (patch: Partial<DealInput>) => {
     const next: DealInput = {
       overrides: state.overrides,
+      extras: state.extras,
       count: state.teamCount,
       mode: state.mode,
       slug,
@@ -190,18 +244,32 @@ export function TeamsPanel({
       commit({
         ...state,
         overrides: next.overrides,
+        extras: next.extras,
         teamCount: next.count,
         mode: next.mode,
         slug: next.slug,
       });
   };
 
-  const togglePerson = (a: Attendee) => {
+  const togglePerson = (p: PoolPerson) => {
     const next = { ...state.overrides };
-    const wantIn = !inPool.has(a.userId);
-    if (wantIn === defaultInPool(a)) delete next[a.userId];
-    else next[a.userId] = wantIn;
+    const wantIn = !inPool.has(p.userId);
+    if (wantIn === p.defaultIn) delete next[p.userId];
+    else next[p.userId] = wantIn;
     update({ overrides: next });
+  };
+
+  const addExtra = (extra: TeamExtra) => {
+    if (byId.has(extra.id)) return;
+    const overrides = { ...state.overrides };
+    delete overrides[extra.id];
+    update({ extras: [...state.extras, extra], overrides });
+  };
+
+  const removeExtra = (id: string) => {
+    const overrides = { ...state.overrides };
+    delete overrides[id];
+    update({ extras: state.extras.filter((e) => e.id !== id), overrides });
   };
 
   // Who the balance had to guess for, named — the honest footnote to the odds.
@@ -401,10 +469,9 @@ export function TeamsPanel({
         <ul className="flex flex-wrap gap-2">
           {candidates.map((a) => {
             const on = inPool.has(a.userId);
-            const note =
-              a.seat === "waitlisted" ? "waiting" : a.status === "tentative" ? "maybe" : null;
+            const note = a.note ?? (a.extra && a.isGuest ? "guest" : null);
             return (
-              <li key={a.userId}>
+              <li key={a.userId} className="flex items-center">
                 <Chip
                   pressed={on}
                   tone="sky"
@@ -426,10 +493,43 @@ export function TeamsPanel({
                   <span className="max-w-28 truncate">{firstName(a.name)}</span>
                   {note && <span className="text-3xs text-fg-muted">{note}</span>}
                 </Chip>
+                {a.extra && (
+                  <Button
+                    variant="ghost"
+                    size="xs"
+                    onClick={() => removeExtra(a.userId)}
+                    aria-label={`Remove ${a.name}`}
+                    title={`Remove ${a.name}`}
+                    className="-ml-1 h-8 w-8 rounded-full p-0"
+                  >
+                    <XIcon className="h-3.5 w-3.5" />
+                  </Button>
+                )}
               </li>
             );
           })}
+          <li>
+            <Chip
+              pressed={adding}
+              tone="sky"
+              variant="outlined"
+              shape="pill"
+              size="md"
+              onClick={() => setAdding((v) => !v)}
+              className="min-h-10 gap-1.5 border-dashed py-1 pr-3 pl-2.5"
+              icon={<PlusIcon className="h-4 w-4" />}
+            >
+              Add player
+            </Chip>
+          </li>
         </ul>
+        {adding && (
+          <TeamPoolAdder
+            taken={new Set(candidates.map((p) => p.userId))}
+            onAdd={addExtra}
+            onClose={() => setAdding(false)}
+          />
+        )}
       </section>
 
       <Stepper
@@ -465,7 +565,13 @@ export function TeamsPanel({
           disabled={!canDeal}
           loading={pending}
           onClick={() =>
-            void deal({ overrides: state.overrides, count: teamCount, mode: state.mode, slug })
+            void deal({
+              overrides: state.overrides,
+              extras: state.extras,
+              count: teamCount,
+              mode: state.mode,
+              slug,
+            })
           }
           className="gap-2 sm:w-auto sm:min-w-56"
         >

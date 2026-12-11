@@ -77,25 +77,57 @@ const GENERIC = new Set([
   "Knight Line",
 ]);
 
-export function displayName(p: Placed): string {
-  const own = splitName(p.folder.name).label;
-  if (!GENERIC.has(own)) return own;
-  const up = [...p.parents]
-    .reverse()
-    .map((f) => splitName(f.name).label)
-    .find((name) => !GENERIC.has(name));
-  return up ? `${up} · ${own}` : own;
+/** Said in brackets, these add nothing: the line simply goes on. */
+const FILLER = new Set(["Main Line", "Normal"]);
+
+/** A name from the lichess opening list (no note, or a note quoting lichess), not one looked up or coined. */
+const official = (f: TrainerFolder): boolean =>
+  !f.note || f.note.startsWith("lichess") || f.note.startsWith("A transposition");
+
+const labelOf = (f: TrainerFolder): string => splitName(f.name).label;
+
+/** The folder's line from the start, and where in it the nearest official name stands (-1: none). */
+function anchor(p: Placed): { path: readonly TrainerFolder[]; at: number } {
+  const path = [...p.parents, p.folder];
+  let at = path.length - 1;
+  while (
+    at >= 0 &&
+    !(official(path[at] as TrainerFolder) && !GENERIC.has(labelOf(path[at] as TrainerFolder)))
+  )
+    at--;
+  return { path, at };
 }
 
-/** Where a folder sits, for telling same-named folders apart: its nearest named folder above. */
+/**
+ * A folder's name as Home shows it: the nearest official opening name on its
+ * line (going as far up as it takes), then the opponent's continuations since
+ * in brackets — "Averbakh (Castles)" rather than a bare "Castles", which a
+ * dozen folders share. A folder with an official name of its own is just that.
+ */
+export function displayName(p: Placed, color: "w" | "b"): string {
+  const { path, at } = anchor(p);
+  if (at < 0) return labelOf(p.folder);
+  // Black's moves carry the ellipsis ("7…O-O"): the opponent's when you're White.
+  const theirs = (f: TrainerFolder) => splitName(f.name).move.includes("…") === (color === "w");
+  const after = path
+    .slice(at + 1)
+    .filter(theirs)
+    .map(labelOf)
+    .filter((l) => !FILLER.has(l));
+  const base = labelOf(path[at] as TrainerFolder);
+  return after.length > 0 ? `${base} (${after.join(", ")})` : base;
+}
+
+/** Where a folder sits, for telling same-named folders apart: the next named folder above its name's. */
 export function placeOf(p: Placed): string | null {
-  const own = displayName(p);
-  if (own.includes(" · ")) return null;
-  const up = [...p.parents]
+  const { path, at } = anchor(p);
+  if (at < 1) return null;
+  const base = labelOf(path[at] as TrainerFolder);
+  const up = path
+    .slice(0, at)
     .reverse()
-    .map((f) => splitName(f.name).label)
-    .find((name) => !GENERIC.has(name) && !own.startsWith(name));
-  return up && p.parents.length > 1 ? up : null;
+    .find((f) => official(f) && !GENERIC.has(labelOf(f)) && !base.startsWith(labelOf(f)));
+  return up ? labelOf(up) : null;
 }
 
 /** The moves into the folder, as the folder names spell them: "1.e4 › 1…e5 › 2.Nf3". */

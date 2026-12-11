@@ -51,6 +51,32 @@ export function splitCaption(poolSize: number, teamCount: number): string {
 
 export type TeamsMode = "balanced" | "unbalanced" | "random";
 
+/**
+ * Someone added to the pool by hand: a member who isn't on the night's list
+ * (no RSVP), or a person who isn't on the site at all (`guest`, a local
+ * `guest:` id — the ratings count them as an average player).
+ */
+const TeamExtraSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  image: z.string().nullable().default(null),
+  accentHex: z.string().nullable().default(null),
+  guest: z.boolean(),
+});
+export type TeamExtra = z.infer<typeof TeamExtraSchema>;
+
+export const GUEST_ID_PREFIX = "guest:";
+
+/** A fresh id for someone who isn't on the site. */
+export function newGuestId(): string {
+  return `${GUEST_ID_PREFIX}${crypto.randomUUID()}`;
+}
+
+/** A name for the pool: trimmed, single-spaced, capped. Empty = not a name. */
+export function cleanGuestName(raw: string): string {
+  return raw.trim().replace(/\s+/g, " ").slice(0, 40);
+}
+
 const TeamsStateSchema = z.object({
   teamCount: z.number().int().min(1),
   /** userId → in (true) / out (false), only where it differs from `defaultInPool`. */
@@ -64,6 +90,8 @@ const TeamsStateSchema = z.object({
   chances: z.array(z.number()).nullable().default(null),
   /** Players whose strength in `slug` was a guess: "traits" (never played it) or "unknown". */
   guessed: z.record(z.string(), z.enum(["traits", "unknown"])).default({}),
+  /** People added by hand (in the pool unless toggled out via `overrides`). */
+  extras: z.array(TeamExtraSchema).default([]),
 });
 export type TeamsState = z.infer<typeof TeamsStateSchema>;
 
@@ -75,6 +103,7 @@ export const DEFAULT_TEAMS_STATE: TeamsState = {
   slug: null,
   chances: null,
   guessed: {},
+  extras: [],
 };
 
 const storageKey = (date: string) => `bg:teams:${date}`;

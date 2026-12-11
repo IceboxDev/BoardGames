@@ -33,6 +33,12 @@ export const BotcConfigSchema = z.object({
   publicChatAtNight: z.boolean().default(false),
   /** The language the bots talk in (the square, whispers, accusations). The screens stay English. */
   language: z.enum(["en", "de"]).default("en"),
+  /**
+   * Whether a bot Storyteller runs the day on countdowns. Off (Singleplayer):
+   * every part of the day waits until the people in the town say they're
+   * ready, and the vote's clock hand stops at each of them until they vote.
+   */
+  timers: z.boolean().default(true),
 });
 export type BotcConfig = z.infer<typeof BotcConfigSchema>;
 

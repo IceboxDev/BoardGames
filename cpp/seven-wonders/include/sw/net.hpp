@@ -17,11 +17,14 @@
 namespace sw {
 
 // ── Architecture (mirror these in the Python trainer) ────────────────────────
+// The learned net is a 5-seat experiment (never used live): its features and
+// value head are only defined for a 5-player table.
+inline constexpr int NET_N = 5;
 inline constexpr int PER_SEAT_FEATS = 19;
-inline constexpr int FEAT_DIM = PER_SEAT_FEATS * N /*95*/ + NUM_CARD_TYPES_CT /*80 hand*/ +
+inline constexpr int FEAT_DIM = PER_SEAT_FEATS * NET_N /*95*/ + NUM_CARD_TYPES_CT /*80 hand*/ +
                                 3 /*age*/ + 6 /*turn*/ + 5 /*misc*/;  // = 189
 inline constexpr int POLICY_DIM = NUM_CARD_TYPES_CT * 4;              // (cardType, code) = 320
-inline constexpr int VALUE_DIM = N;                                   // per-seat rank reward
+inline constexpr int VALUE_DIM = NET_N;                                   // per-seat rank reward
 inline constexpr int H1 = 128;
 inline constexpr int H2 = 128;
 inline constexpr uint32_t WEIGHTS_MAGIC = 0x53574e31;  // "SWN1"

@@ -46,6 +46,8 @@ export type MemberMetrics = {
   attendancePct: number;
   attendedNights: string[];
   nightStreak: number;
+  /** The longest run of nights attended, with the nights around it. */
+  nightRun: RunWindow | null;
   weekdayNights: number[];
   monthNights: number[];
   firstNight: string | null;
@@ -109,6 +111,10 @@ export type MemberMetrics = {
   coopPlays: number;
   competitivePlays: number;
   tableSizeMedian: number | null;
+  /** Smallest and biggest table played at (people in a recorded game). */
+  tableSizeRange: [number, number] | null;
+  /** BGG weight averaged over every play of a game that has one. */
+  weightAvg: number | null;
   campaigns: { slug: string; sessions: number; won: boolean | null }[];
   awayPlays: number;
   minutesAtTable: number;
@@ -120,6 +126,8 @@ export type MemberMetrics = {
   winRate: number | null;
   bestGame: { slug: string; wins: number; plays: number } | null;
   winStreak: number;
+  /** The longest win run, with the results around it. */
+  winRun: RunWindow | null;
   upset: { slug: string; chance: number; dateKey: string; table: number; team: boolean } | null;
   /** Times the member finished ahead of the group's top-rated player (same count as head to head). */
   giantSlayer: { userId: string; ahead: number } | null;
@@ -150,6 +158,8 @@ export type MemberMetrics = {
   trainerIntroduced: number;
   trainerDays: number;
   trainerStreak: number;
+  /** The trainer streak's first day. */
+  trainerStreakFrom: string | null;
   trainerAccuracy: number | null;
   trainerDecks: Count[];
   chessImported: number;
@@ -157,6 +167,8 @@ export type MemberMetrics = {
   // ── Site ──
   activeDays: number;
   siteStreak: number;
+  /** The site streak's first day. */
+  siteStreakFrom: string | null;
   longestAbsence: { days: number; from: string; to: string } | null;
   /** Site activity per local hour — all zero when the member's clock isn't the group's (see `hoursKnown`). */
   hours: number[];
@@ -543,10 +555,15 @@ export function computeMetrics(inputs: WrappedInputs): WrappedMetrics {
     const attendedSet = new Set(attended);
     let nightStreak = 0;
     let run = 0;
-    for (const n of [...myNights].sort((a, b) => (a.dateKey < b.dateKey ? -1 : 1))) {
+    const nightsInOrder = [...myNights].sort((a, b) => (a.dateKey < b.dateKey ? -1 : 1));
+    for (const n of nightsInOrder) {
       run = attendedSet.has(n.dateKey) ? run + 1 : 0;
       nightStreak = Math.max(nightStreak, run);
     }
+    const nightRun = longestRunWindow(
+      nightsInOrder.map((n) => (attendedSet.has(n.dateKey) ? "on" : "off")),
+      nightsInOrder.map((n) => n.dateKey),
+    );
     const weekdayNights = Array(7).fill(0);
     const monthNights = Array(12).fill(0);
     const placeCounts = new Map<string, { label: string; count: number }>();
@@ -708,6 +725,7 @@ export function computeMetrics(inputs: WrappedInputs): WrappedMetrics {
     const genreCounts = new Map<string, number>();
     const tableSizes: number[] = [];
     const results: StreakResult[] = [];
+    const resultDays: (string | null)[] = [];
     const perGame = new Map<string, { wins: number; plays: number }>();
     const beatMe = new Map<string, number>();
     const iBeat = new Map<string, number>();
@@ -722,6 +740,8 @@ export function computeMetrics(inputs: WrappedInputs): WrappedMetrics {
     let awayPlays = 0;
     let sittings = 0;
     let minutesAtTable = 0;
+    let weightSum = 0;
+    let weighted = 0;
     let upset: MemberMetrics["upset"] = null;
     let closestWin: MemberMetrics["closestWin"] = null;
     let biggestWin: MemberMetrics["biggestWin"] = null;
@@ -747,6 +767,11 @@ export function computeMetrics(inputs: WrappedInputs): WrappedMetrics {
       }
       if (unit.rows.every((r) => r.date_key === null)) awayPlays += 1;
       tableSizes.push(extractParticipantIds(outcome).length);
+      const weight = slug ? inputs.games[slug]?.weight : null;
+      if (weight) {
+        weightSum += weight;
+        weighted += 1;
+      }
       if (unit.sessions > 1 && slug) {
         campaigns.push({
           slug,
@@ -768,6 +793,7 @@ export function computeMetrics(inputs: WrappedInputs): WrappedMetrics {
       else if (result === "draw") draws += 1;
       if (result === "win" || result === "loss" || result === "draw") {
         results.push(result);
+        resultDays.push(unit.rep.date_key ?? null);
         if (slug) {
           const g = perGame.get(slug) ?? { wins: 0, plays: 0 };
           g.plays += 1;
@@ -963,6 +989,7 @@ export function computeMetrics(inputs: WrappedInputs): WrappedMetrics {
       attendancePct: myNights.length ? attended.length / myNights.length : 0,
       attendedNights: attended,
       nightStreak,
+      nightRun,
       weekdayNights,
       monthNights,
       firstNight: attended[0] ?? null,
@@ -1025,6 +1052,8 @@ export function computeMetrics(inputs: WrappedInputs): WrappedMetrics {
       coopPlays,
       competitivePlays,
       tableSizeMedian: median(tableSizes),
+      tableSizeRange: tableSizes.length ? [Math.min(...tableSizes), Math.max(...tableSizes)] : null,
+      weightAvg: weighted ? Math.round((weightSum / weighted) * 10) / 10 : null,
       campaigns,
       awayPlays,
       minutesAtTable,
@@ -1035,6 +1064,10 @@ export function computeMetrics(inputs: WrappedInputs): WrappedMetrics {
       winRate: decisive > 0 ? wins / decisive : null,
       bestGame,
       winStreak: streakInfo(results).bestWin,
+      winRun: longestRunWindow(
+        results.map((r) => (r === "win" ? "on" : r === "loss" ? "off" : "tie")),
+        resultDays,
+      ),
       upset,
       giantSlayer:
         giant && giant !== me && iBeat.get(giant)
@@ -1073,12 +1106,14 @@ export function computeMetrics(inputs: WrappedInputs): WrappedMetrics {
       trainerIntroduced,
       trainerDays: trainerDayList.length,
       trainerStreak: longestRun(trainerDayList).length,
+      trainerStreakFrom: longestRun(trainerDayList).from,
       trainerAccuracy: trainerReviews >= 20 ? trainerCorrect / trainerReviews : null,
       trainerDecks: topCounts(deckCounts),
       chessImported: inputs.chessImports.find((c) => c.userId === me)?.games ?? 0,
 
       activeDays: dayList.length,
       siteStreak: longestRun(dayList).length,
+      siteStreakFrom: longestRun(dayList).from,
       longestAbsence: dayList.length >= 3 ? longestGap(dayList, presenceFrom, asOf) : null,
       hours,
       hoursKnown,
@@ -1143,4 +1178,51 @@ export function computeMetrics(inputs: WrappedInputs): WrappedMetrics {
   };
 
   return { members, group };
+}
+
+// ── Runs ────────────────────────────────────────────────────────────────
+
+/** One step of a run: a win / a night attended, a loss / a night missed, a draw. */
+export type RunMark = "on" | "off" | "tie";
+
+/** The longest run of "on" marks, with a few marks either side of it. */
+export interface RunWindow {
+  marks: RunMark[];
+  /** Where the run starts in `marks`. */
+  from: number;
+  length: number;
+  /** The run's first and last day (YYYY-MM-DD), when known. */
+  first: string | null;
+  last: string | null;
+}
+
+const RUN_CONTEXT = 6;
+const RUN_MARKS = 40;
+
+/** The first longest run of "on" in `marks`, shown with up to six marks either side. */
+export function longestRunWindow(
+  marks: readonly RunMark[],
+  days: readonly (string | null)[],
+): RunWindow | null {
+  let best = 0;
+  let bestAt = -1;
+  let run = 0;
+  marks.forEach((m, i) => {
+    run = m === "on" ? run + 1 : 0;
+    if (run > best) {
+      best = run;
+      bestAt = i - run + 1;
+    }
+  });
+  if (best === 0) return null;
+  const around = Math.max(0, Math.min(RUN_CONTEXT, Math.floor((RUN_MARKS - best) / 2)));
+  const start = Math.max(0, bestAt - around);
+  const end = Math.min(marks.length, bestAt + best + around);
+  return {
+    marks: marks.slice(start, end).slice(0, RUN_MARKS),
+    from: bestAt - start,
+    length: best,
+    first: days[bestAt] ?? null,
+    last: days[bestAt + best - 1] ?? null,
+  };
 }

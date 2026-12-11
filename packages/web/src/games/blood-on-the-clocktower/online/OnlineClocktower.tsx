@@ -9,6 +9,7 @@ import { BoardFallback } from "../../../components/RouteFallback";
 import { ErrorAlert } from "../../../components/ui";
 import { type GameSource, useOptionalGameShell } from "../../../hooks/useGameShell";
 import { type SoloStart, useSessionFlow } from "../../../hooks/useSessionFlow";
+import { artUrl, residentUrl } from "../art";
 import { BotsSetup, type BotsSetupChoice } from "./BotsSetup";
 import { type BotcOnlineApi, BotcOnlineContext, type StAction, stamp } from "./context";
 import { PlayerScreen } from "./player/PlayerScreen";
@@ -43,6 +44,14 @@ export default function OnlineClocktower({ source = "mp" }: { source?: GameSourc
   const api = useMemo((): BotcOnlineApi | null => {
     if (!parsed?.success) return null;
     const view = parsed.data;
+    // Seat 0 is the Storyteller's book; a bot is its resident's portrait; a person their picture.
+    const pictures = view.names.map((name, seat) =>
+      seat === 0
+        ? (artUrl("token-storyteller") ?? null)
+        : flow.seats[seat]?.kind === "human"
+          ? (flow.seats[seat]?.image ?? null)
+          : (residentUrl(name) ?? null),
+    );
     return {
       view,
       act: (action: PlayerAction) => flow.sendAction(action),
@@ -52,8 +61,9 @@ export default function OnlineClocktower({ source = "mp" }: { source?: GameSourc
       error: flow.error,
       endActions: flow.endActions,
       review,
+      pictures,
     };
-  }, [parsed, flow.sendAction, flow.error, flow.endActions, review]);
+  }, [parsed, flow.sendAction, flow.error, flow.endActions, flow.seats, review]);
 
   if (flow.phase === "setup") return <BotsSetup onStart={flow.start} error={flow.error} />;
   if (parsed && !parsed.success) {

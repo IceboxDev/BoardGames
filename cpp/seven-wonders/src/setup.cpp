@@ -10,7 +10,7 @@ namespace sw {
 
 // Physical card instances for one age (base cards only), in table order — one id
 // per copy whose min-player threshold is met. Matches deck.ts ageCardIds.
-static int ageCardIds(int age, uint8_t* out) {
+static int ageCardIds(int age, int N, uint8_t* out) {
   int n = 0;
   for (int i = 0; i < NUM_CARD_TYPES; i++) {
     const Card& c = CARD_TYPES[i];
@@ -22,8 +22,8 @@ static int ageCardIds(int age, uint8_t* out) {
 }
 
 // Shuffled deck for an age; age III mixes in (N+2) shuffled guilds first.
-static int buildAgeDeck(int age, uint8_t* out, Rng& rng) {
-  int n = ageCardIds(age, out);
+static int buildAgeDeck(int age, int N, uint8_t* out, Rng& rng) {
+  int n = ageCardIds(age, N, out);
   if (age == 3) {
     uint8_t guilds[16];
     int g = 0;
@@ -36,10 +36,12 @@ static int buildAgeDeck(int age, uint8_t* out, Rng& rng) {
   return n;
 }
 
-GameState createInitialState(uint32_t seed, SideMode sideMode, bool edifice) {
+GameState createInitialState(uint32_t seed, SideMode sideMode, bool edifice, int N) {
+  assert(N >= MIN_N && N <= MAX_N);
   Rng rng(seed);
   GameState st;
   st.seed = seed;
+  st.n = uint8_t(N);
   st.age = 1;
   st.turn = 1;
   st.phase = Phase::Selecting;
@@ -58,15 +60,15 @@ GameState createInitialState(uint32_t seed, SideMode sideMode, bool edifice) {
 
   // 2) age-1 deck dealt now; ages 2 & 3 pre-shuffled and stored.
   uint8_t deck1[MAX_DECK];
-  int d1 = buildAgeDeck(1, deck1, rng);
+  int d1 = buildAgeDeck(1, N, deck1, rng);
   assert(d1 == 7 * N);
   (void)d1;
   for (int p = 0; p < N; p++) {
     st.handCount[p] = 7;
     for (int k = 0; k < 7; k++) st.hands[p][k] = deck1[p * 7 + k];
   }
-  st.deck2Count = uint8_t(buildAgeDeck(2, st.deck2, rng));
-  st.deck3Count = uint8_t(buildAgeDeck(3, st.deck3, rng));
+  st.deck2Count = uint8_t(buildAgeDeck(2, N, st.deck2, rng));
+  st.deck3Count = uint8_t(buildAgeDeck(3, N, st.deck3, rng));
 
   // 3) edifice: one project per age (shuffle the age's 5, take first).
   if (edifice) {

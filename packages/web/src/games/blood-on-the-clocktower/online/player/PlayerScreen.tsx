@@ -3,6 +3,8 @@ import { useState } from "react";
 import { GameActionBar, type GameMenuItem, GameScreen } from "../../../../components/game-layout";
 import { Button, ErrorAlert } from "../../../../components/ui";
 import { cn } from "../../../../lib/cn";
+import { boardBackdrop } from "../../art";
+import { Emblem } from "../components/Art";
 import { ChatRail } from "../components/ChatRail";
 import { FloorButton } from "../components/FloorButton";
 import { PhaseBanner } from "../components/PhaseBanner";
@@ -11,20 +13,21 @@ import { type SquareSeat, TownSquare } from "../components/TownSquare";
 import { usePlayer } from "../context";
 import {
   clockReachesAt,
+  clockWaitsFor,
   dayPartOf,
   executionNews,
   formatCountdown,
   morningNews,
   readyLabelOf,
 } from "../day-parts";
-import { clockChair, handOf, phaseTitle } from "../helpers";
+import { clockChair, handOf, phaseTitle, seatPicture } from "../helpers";
 import { useServerClockSync, useServerNow } from "../server-clock";
 import { ClaimDialog, InfoDialog, NominateDialog, WakeDialog } from "./dialogs";
 import { YouPanel } from "./YouPanel";
 
 /** The square as this player may see it: the town's knowledge, their own token, and (at the end) the truth. */
 function useTownSeats(): SquareSeat[] {
-  const { view } = usePlayer();
+  const { view, pictures } = usePlayer();
   const truth = view.reveal?.grimoire;
   const vote = view.day.vote;
   return view.town.map((t) => {
@@ -52,6 +55,7 @@ function useTownSeats(): SquareSeat[] {
               : null,
       hand: handOf(view, t.seat),
       typing: view.floor?.speaker === t.seat,
+      picture: seatPicture(pictures, view.names, t.seat),
     };
   });
 }
@@ -78,6 +82,8 @@ function VoteCenter({ view }: { view: PlayerView }) {
   else if (!mine) yours = "You aren't voting on this one.";
   else if (mine.locked || vote.status === "done")
     yours = mine.up ? "Your hand was up. It counts." : "Your hand stayed down.";
+  else if (clockWaitsFor(view, view.you)) yours = "The clock waits for you: vote, or pass.";
+  else if (vote.waitFor?.includes(view.you)) yours = "The clock stops at you — take your time.";
   else if (reaches !== null)
     yours = `${mine.up ? "Your hand is up" : "Raise your hand to vote"} — the clock reaches you in ${formatCountdown(reaches - now)}.`;
   else yours = mine.up ? "Your hand is up." : "Raise your hand to vote.";
@@ -95,7 +101,10 @@ function VoteCenter({ view }: { view: PlayerView }) {
       <span className="text-2xl font-black text-fg-strong">
         {name(view, vote.nominator)} → {name(view, vote.nominee)}
       </span>
-      <span className="text-4xl font-black tabular-nums text-amber-200">✋ {hands}</span>
+      <span className="flex items-center gap-2 text-4xl font-black tabular-nums text-amber-200">
+        <Emblem emoji="✋" className="h-12 w-auto" />
+        {hands}
+      </span>
       <span
         className={cn(
           "text-sm",
@@ -122,10 +131,14 @@ function Center() {
     case "night":
       return (
         <>
-          <span className="text-4xl">🌙</span>
+          <Emblem emoji="🌙" className="h-20 w-20 text-4xl" />
           <span className="text-3xl font-black text-fg-strong">{phaseTitle(view)}</span>
           <span className="text-sm text-fg-secondary">
-            {view.me.wake ? "You are awake." : "The town sleeps. Close your eyes."}
+            {view.me.wake
+              ? view.me.wake.prompt.kind === "info"
+                ? "You are awake. The Storyteller will show you something."
+                : "You are awake."
+              : "The town sleeps. Close your eyes."}
           </span>
         </>
       );
@@ -136,7 +149,9 @@ function Center() {
           <span className="text-3xl font-black text-fg-strong">Discussion</span>
           <span className="text-sm text-fg-secondary">{morningNews(view)}</span>
           <span className="text-sm text-fg-muted">
-            Talk in the town square. Nominations open when the timer runs out.
+            {view.day.timer?.untimed
+              ? "Talk in the town square. Nominations open when you're ready."
+              : "Talk in the town square. Nominations open when the timer runs out."}
           </span>
         </>
       );
@@ -155,7 +170,9 @@ function Center() {
           <span className="text-sm text-fg-muted">
             {nominated
               ? "You have nominated today."
-              : "Nominate a living player, or let the timer run out."}
+              : view.day.timer?.untimed
+                ? "Nominate a living player, or end the day when you're ready."
+                : "Nominate a living player, or let the timer run out."}
           </span>
         </>
       );
@@ -163,7 +180,7 @@ function Center() {
     case "dusk":
       return (
         <>
-          <span className="text-4xl">🌆</span>
+          <Emblem emoji="🌆" className="h-20 w-20 text-4xl" />
           <span className="text-3xl font-black text-fg-strong">Dusk</span>
           <span className="text-sm text-fg-secondary">
             {executionNews(view) ?? "Nobody is executed today."}
@@ -219,7 +236,12 @@ function usePlayerMoves() {
   const myHand = handOf(view, view.you);
   const part = dayPartOf(view);
   const ack = view.stage === "reveal" && Boolean(view.me.shown) && !view.me.shown?.acknowledged;
-  const hand = vote && myHand && !myHand.locked && vote.status !== "done" ? myHand : null;
+  const open = vote && myHand && !myHand.locked && vote.status !== "done" ? myHand : null;
+  // Untimed: no toggling against the clock — the hand stops here and you say it once.
+  const untimed = Boolean(vote?.waitFor?.includes(view.you));
+  const turn = clockWaitsFor(view, view.you);
+  const hand = untimed ? null : open;
+  const say = open && turn ? { canRaise: Boolean(me?.alive || me?.ghostVote) } : null;
   const canNominate =
     part === "nominations" && Boolean(me?.alive) && !view.day.nominators.includes(view.you);
   const readyLabel = readyLabelOf(part);
@@ -227,17 +249,24 @@ function usePlayerMoves() {
   return {
     ack,
     hand,
+    say,
     canNominate,
     readyLabel,
     ready,
-    any: ack || hand !== null || canNominate || Boolean(readyLabel) || Boolean(view.floor),
+    any:
+      ack ||
+      hand !== null ||
+      say !== null ||
+      canNominate ||
+      Boolean(readyLabel) ||
+      Boolean(view.floor),
   };
 }
 
 /** The answer-now buttons: the bar's middle; a phone's notice above the phone bar. */
 function PlayerMoves({ onNominate }: { onNominate: () => void }) {
   const { act } = usePlayer();
-  const { ack, hand, canNominate, readyLabel, ready } = usePlayerMoves();
+  const { ack, hand, say, canNominate, readyLabel, ready } = usePlayerMoves();
   return (
     <>
       <FloorButton />
@@ -260,6 +289,27 @@ function PlayerMoves({ onNominate }: { onNominate: () => void }) {
         >
           {hand.up ? "Lower my hand" : "✋ Raise my hand"}
         </Button>
+      )}
+      {say && (
+        <>
+          <Button
+            size="md"
+            variant="solid"
+            tone="amber"
+            disabled={!say.canRaise}
+            title={say.canRaise ? undefined : "You have used your ghost vote"}
+            onClick={() => act({ kind: "hand", up: true, final: true })}
+          >
+            ✋ Vote
+          </Button>
+          <Button
+            size="md"
+            variant="secondary"
+            onClick={() => act({ kind: "hand", up: false, final: true })}
+          >
+            Don't vote
+          </Button>
+        </>
       )}
       {canNominate && (
         <Button size="sm" variant="solid" tone="rose" onClick={onNominate}>
@@ -312,6 +362,7 @@ export function PlayerScreen() {
 
   return (
     <GameScreen
+      backdrop={boardBackdrop(view.phase.kind === "night")}
       leftSidebar={
         <div className="flex flex-col gap-3">
           {error && <ErrorAlert message={error} />}
@@ -347,7 +398,9 @@ export function PlayerScreen() {
       </div>
       {review ? null : unread ? (
         <InfoDialog key={unread.id} delivery={unread} />
-      ) : wake && hiddenWake !== wake.stepId ? (
+      ) : wake && wake.prompt.kind !== "info" && hiddenWake !== wake.stepId ? (
+        // Woken only to be shown something: no dialog of its own — the
+        // Storyteller's info opens headed "You are awake" when it comes.
         <WakeDialog key={wake.stepId} onHide={() => setHiddenWake(wake.stepId)} />
       ) : null}
       {dialog === "nominate" && <NominateDialog onClose={() => setDialog(null)} />}

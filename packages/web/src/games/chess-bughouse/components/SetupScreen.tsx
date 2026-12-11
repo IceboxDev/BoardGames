@@ -1,8 +1,8 @@
 import type { TimeControl } from "@boardgames/core/games/chess/schemas";
 import { bughouseManifest } from "@boardgames/core/games/chess-bughouse/manifest";
 import { useState } from "react";
+import { optionChoice } from "../../../components/setup";
 import { PvAISetupScreen } from "../../../components/setup/PvAISetupScreen";
-import { SegmentedControl } from "../../../components/ui";
 import { TimeControlPicker } from "../../chess/components/TimeControlPicker";
 import { timeControlSummary } from "../../chess/logic/time-control";
 
@@ -33,16 +33,15 @@ export default function SetupScreen({ onStart }: { onStart: (setup: BughouseSetu
           summary: seat === 0 ? "Board A · White" : "Board A · Black",
           span: "m",
           note: "Your partner is the bot on the other board, playing the other colour.",
-          control: (
-            <SegmentedControl<number>
-              aria-label="Your seat"
-              value={seat}
-              onChange={setSeat}
-              options={[
-                { value: 0, label: "Board A · White" },
-                { value: 1, label: "Board A · Black" },
-              ]}
-            />
+          about:
+            "Which colour you play on board A. Pieces you capture go to your partner's pocket.",
+          choice: optionChoice(
+            seat,
+            [
+              { value: 0, label: "Board A · White" },
+              { value: 1, label: "Board A · Black" },
+            ],
+            setSeat,
           ),
         },
         {
@@ -50,6 +49,7 @@ export default function SetupScreen({ onStart }: { onStart: (setup: BughouseSetu
           label: "Time control",
           summary: timeControlSummary(timeControl),
           span: "l",
+          about: "The clock every player on both boards plays on, with any time added per move.",
           control: <TimeControlPicker value={timeControl} onChange={setTimeControl} />,
         },
       ]}

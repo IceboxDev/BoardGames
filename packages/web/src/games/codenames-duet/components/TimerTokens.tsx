@@ -1,4 +1,5 @@
 import { cn } from "../../../lib/cn";
+import { CN_FILL } from "../../codenames/table";
 
 // The timer as a row of tokens, left to right: checkmark-side tokens, then the
 // bystander-side ones (the mission's free mistakes), then the spent ones. In
@@ -39,8 +40,8 @@ export function TimerTokens({
               kind === "spent"
                 ? "border-line bg-transparent"
                 : kind === "check" && mistakesTotal !== null
-                  ? "border-cn-green-deep bg-cn-green shadow"
-                  : "border-cn-tan-deep bg-cn-tan shadow",
+                  ? cn(CN_FILL.green, "shadow")
+                  : cn(CN_FILL.tan, "shadow"),
             )}
           />
         );

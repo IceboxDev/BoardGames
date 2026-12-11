@@ -79,6 +79,8 @@ import { adminMemberNotes } from "./0071-admin-member-notes.ts";
 import { wrapped } from "./0072-wrapped.ts";
 import { quizCapture } from "./0073-quiz-capture.ts";
 import { dndSolo } from "./0074-dnd-solo.ts";
+import { quizCaptureCategory } from "./0075-quiz-capture-category.ts";
+import { quizCapturePictures } from "./0076-quiz-capture-pictures.ts";
 import type { Migration } from "./types.ts";
 
 export const migrations: readonly Migration[] = [
@@ -156,6 +158,8 @@ export const migrations: readonly Migration[] = [
   wrapped,
   quizCapture,
   dndSolo,
+  quizCaptureCategory,
+  quizCapturePictures,
 ];
 
 /**

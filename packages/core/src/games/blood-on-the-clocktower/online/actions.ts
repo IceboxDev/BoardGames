@@ -46,7 +46,8 @@ export const PlayerActionSchema = z.discriminatedUnion("kind", [
   /** Nominate a player (or call for a Traveller's exile). */
   action("nominate", { nominee: RoomSeatSchema }),
   /** Raise or lower a hand in the running vote, before the clock reaches them. */
-  action("hand", { up: z.boolean() }),
+  /** `final`: the vote is said — on an untimed table the waiting clock hand moves on. */
+  action("hand", { up: z.boolean(), final: z.boolean().optional() }),
   /** "I'm ready to move on" — the Storyteller sees who is, and may move on early. */
   action("ready", { ready: z.boolean() }),
   /** A public claim the Storyteller rules on. */
@@ -99,7 +100,8 @@ export const StorytellerActionSchema = z.discriminatedUnion("kind", [
   st("dawn", {}),
   // Day.
   st("nominations", { open: z.boolean() }),
-  st("start-vote", {}),
+  /** `waitFor`: seats the clock hand stops at until they vote (an untimed table's people). */
+  st("start-vote", { waitFor: z.array(RoomSeatSchema).optional() }),
   st("pause-vote", {}),
   st("resume-vote", {}),
   st("cancel-vote", {}),
@@ -112,6 +114,7 @@ export const StorytellerActionSchema = z.discriminatedUnion("kind", [
     timer: DayTimerKindSchema,
     seconds: z.number().int().min(1).max(1800).nullable(),
     label: z.string().trim().max(60).optional(),
+    untimed: z.boolean().optional(),
   }),
   st("chat-settings", { publicOpen: z.boolean(), whispersOpen: z.boolean() }),
   st("resolve-request", {

@@ -6,6 +6,9 @@
 #include "sw/setup.hpp"
 #include "tinytest.hpp"
 
+// These cases are written for a 5-seat table (createInitialState's default).
+static constexpr int N = 5;
+
 using namespace sw;
 
 TEST_CASE("heuristic: every style returns a legal opening move") {

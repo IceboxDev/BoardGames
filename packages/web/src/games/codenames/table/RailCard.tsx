@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Surface } from "../../../components/ui";
+import { TONE_PANEL } from "../../../components/ui/tones";
 import { cn } from "../../../lib/cn";
 
 // The rail's panels (a team, the mission's agents, the timer): one chrome on
@@ -28,7 +29,7 @@ export function RailCard({
       className={cn(
         "relative overflow-hidden bg-fill-soft transition-colors",
         active && "border-line-strong bg-fill",
-        warn && "border-amber-400/40 bg-amber-500/10",
+        warn && TONE_PANEL.amber,
         className,
       )}
     >

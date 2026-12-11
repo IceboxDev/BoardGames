@@ -6,10 +6,23 @@
 // is zero or too thin to mean anything makes no candidate at all.
 
 import { SKILL_TRAITS } from "../protocol/http/skills.ts";
-import type { WrappedChapter, WrappedRank, WrappedSlide } from "../protocol/http/wrapped.ts";
+import type {
+  WrappedChapter,
+  WrappedRank,
+  WrappedRun,
+  WrappedSlide,
+} from "../protocol/http/wrapped.ts";
 import type { WrappedInputs } from "./inputs.ts";
-import type { MemberMetrics, WrappedMetrics } from "./metrics.ts";
-import { formatDay, hashString, MONTHS, MONTHS_SHORT, WEEKDAYS, WEEKDAYS_SHORT } from "./time.ts";
+import type { MemberMetrics, RunWindow, WrappedMetrics } from "./metrics.ts";
+import {
+  addDays,
+  formatDay,
+  hashString,
+  MONTHS,
+  MONTHS_SHORT,
+  WEEKDAYS,
+  WEEKDAYS_SHORT,
+} from "./time.ts";
 
 export type Candidate = {
   slide: WrappedSlide;
@@ -112,6 +125,27 @@ function rankLine(rank: WrappedRank | undefined, what: string): string | undefin
   return rank.place === 1
     ? `Nobody in the group had more ${what}.`
     : `${ordinal(rank.place)} in the group for ${what}, out of ${rank.of}.`;
+}
+
+/**
+ * What a stretch away cost them: the group nights that went ahead without
+ * them (never made to sound fine — the point is that they come back), or,
+ * when none fell in it, one of `quiet`.
+ */
+function missedLine(
+  ctx: FactContext,
+  gap: { from: string; to: string },
+  quiet: readonly [string, string],
+): string {
+  const came = new Set(ctx.me.attendedNights);
+  const missed = ctx.inputs.nights.filter((n) => {
+    const day = n.dateKey.slice(0, 10);
+    return !n.private && !came.has(n.dateKey) && day >= gap.from && day <= gap.to;
+  }).length;
+  if (missed === 0) return variant(ctx, `missed-${gap.from}`, [...quiet]);
+  return missed === 1
+    ? "A game night went ahead without you. It had a gap the shape of you."
+    : `${plural(missed, "game night")} went ahead without you. Every one of them had a gap the shape of you.`;
 }
 
 // ── Builders ───────────────────────────────────────────────────────────
@@ -256,6 +290,7 @@ export function nightFacts(ctx: FactContext): Candidate[] {
         unit: "in a row",
         decimals: 0,
         rank,
+        ...runOf(me.nightRun),
       },
     });
   }
@@ -307,10 +342,16 @@ export function nightFacts(ctx: FactContext): Candidate[] {
           me.places[0].key === `host:${me.userId}`
             ? "Most of all at yours."
             : `Most of all at ${placeLabel(ctx, me.places[0])}.`,
-        items: me.places.slice(0, 5).map((p) => ({
+        ...(me.places.length > 6 ? { more: me.places.length - 6 } : {}),
+        items: me.places.slice(0, 6).map((p) => ({
           label: placeLabel(ctx, p),
           value: p.count,
           valueLabel: plural(p.count, "night"),
+          place: p.key.startsWith("venue:")
+            ? ("venue" as const)
+            : p.key.startsWith("host:")
+              ? ("home" as const)
+              : ("street" as const),
         })),
       },
     });
@@ -593,7 +634,10 @@ export function availabilityFacts(ctx: FactContext): Candidate[] {
         id: "availability-break",
         eyebrow: "Time off",
         headline: `Your longest break: ${me.longestUnavailable.days} days, from ${formatDay(me.longestUnavailable.from)}.`,
-        body: "Everyone needs a holiday from the table.",
+        body: missedLine(ctx, me.longestUnavailable, [
+          "The table didn't stop for you. Don't make it wait that long again.",
+          "It was quieter than it should have been. Come back sooner next time.",
+        ]),
         value: me.longestUnavailable.days,
         unit: "days",
         decimals: 0,
@@ -809,18 +853,34 @@ export function playedFacts(ctx: FactContext): Candidate[] {
   const { me } = ctx;
   if (me.matches === 0) return [];
   const out: (Draft | null)[] = [];
-  const rank = flatteringRank(ctx, (m) => m.matches);
+  // The opening box already showed how many games: this slide asks for
+  // (and then tells) what the member can't know off-hand — how many
+  // DIFFERENT games those were. How many were new to them rides along here
+  // rather than on a card of its own right after (in a first year of data,
+  // "new" is nearly every title, the same number again), and only when
+  // earlier years make "new" mean something.
+  const rank = flatteringRank(ctx, (m) => m.distinctGames);
+  const fresh = me.newToMe.length;
+  const newLine =
+    ctx.metrics.group.historyBefore && fresh >= 2 && fresh < me.distinctGames
+      ? `${fresh} of them were new to you.`
+      : null;
   out.push({
     salience: 70 + rankBoost(rank),
     order: 0,
     slide: {
       kind: "stat",
       id: "played-matches",
-      eyebrow: "Games played",
-      headline: `You played ${plural(me.matches, "game")} of ${plural(me.distinctGames, "different title")}.`,
-      body: rankLine(rank, "games played"),
-      value: me.matches,
-      unit: me.matches === 1 ? "game" : "games",
+      eyebrow: "Different games",
+      headline:
+        me.distinctGames === 1
+          ? me.matches === 1
+            ? "One game, and it was a good one."
+            : `All ${plural(me.matches, "game")} were the same title.`
+          : `Your ${plural(me.matches, "game")} were ${plural(me.distinctGames, "different title")}.`,
+      body: newLine ?? rankLine(rank, "different games"),
+      value: me.distinctGames,
+      unit: me.distinctGames === 1 ? "different game" : "different games",
       decimals: 0,
       rank,
     },
@@ -853,31 +913,6 @@ export function playedFacts(ctx: FactContext): Candidate[] {
         headline: ctx.mentionGame(me.topGames[0].key),
         slug: me.topGames[0].key,
         valueLabel: plural(me.topGames[0].count, "play"),
-      },
-    });
-  }
-  if (me.newToMe.length >= 2) {
-    const r = flatteringRank(ctx, (m) => m.newToMe.length);
-    out.push({
-      salience: 45 + me.newToMe.length * 2 + rankBoost(r),
-      order: 2,
-      slide: {
-        kind: "stat",
-        id: "played-new",
-        eyebrow: "First time at the table",
-        headline: ctx.metrics.group.historyBefore
-          ? `You learned ${plural(me.newToMe.length, "new game")} this year.`
-          : `${plural(me.newToMe.length, "game")} you'd never played with us before.`,
-        body:
-          ctx.metrics.group.historyBefore &&
-          me.newToGroup.length > 0 &&
-          me.newToGroup.length < me.newToMe.length
-            ? `${me.newToGroup.length} of them were new to the whole group — and you were there.`
-            : (rankLine(r, "new games") ?? undefined),
-        value: me.newToMe.length,
-        unit: "new games",
-        decimals: 0,
-        rank: r,
       },
     });
   }
@@ -961,7 +996,9 @@ export function playedFacts(ctx: FactContext): Candidate[] {
       },
     });
   }
-  if (me.minutesAtTable >= 600) {
+  // The hours open the story (the box's third card) whenever there were nights;
+  // only a member without nights hears them here.
+  if (me.minutesAtTable >= 600 && me.nightsAttended === 0) {
     const r = flatteringRank(ctx, (m) => m.minutesAtTable);
     out.push({
       salience: 40 + rankBoost(r),
@@ -1082,6 +1119,7 @@ export function performanceFacts(ctx: FactContext): Candidate[] {
         unit: "straight wins",
         decimals: 0,
         rank,
+        ...runOf(me.winRun),
       },
     });
   }
@@ -1417,6 +1455,7 @@ export function onlineFacts(ctx: FactContext): Candidate[] {
         value: me.trainerStreak,
         unit: "day streak",
         decimals: 0,
+        ...stretchOf(me.trainerStreakFrom, me.trainerStreak),
       },
     });
   }
@@ -1494,11 +1533,17 @@ export function siteFacts(ctx: FactContext): Candidate[] {
       slide: {
         kind: "stat",
         id: "site-streak",
-        eyebrow: "Regular",
-        headline: `${me.siteStreak} days in a row, you checked in.`,
+        eyebrow: "On the site",
+        headline: `You opened the site ${me.siteStreak} days in a row.`,
+        body:
+          me.siteStreakFrom &&
+          addDays(me.siteStreakFrom, me.siteStreak - 1) >= ctx.inputs.period.asOf
+            ? "Your longest run of visits this year, and it's still going."
+            : "Your longest run of visits this year.",
         value: me.siteStreak,
         unit: "day streak",
         decimals: 0,
+        ...stretchOf(me.siteStreakFrom, me.siteStreak),
       },
     });
   }
@@ -1511,9 +1556,9 @@ export function siteFacts(ctx: FactContext): Candidate[] {
         id: "site-absence",
         eyebrow: "Gone quiet",
         headline: `Your longest disappearance: ${me.longestAbsence.days} days, from ${formatDay(me.longestAbsence.from)}.`,
-        body: variant(ctx, "absence", [
-          "We noticed. We missed you.",
-          "Life happens. The table waited.",
+        body: missedLine(ctx, me.longestAbsence, [
+          "We noticed. Every single day of it.",
+          "We kept checking. You never showed.",
         ]),
         value: me.longestAbsence.days,
         unit: "days away",
@@ -1650,9 +1695,34 @@ export function shelfFacts(ctx: FactContext): Candidate[] {
             ? `Nor did ${plural(me.dustCollectors.length - 1, "other game")} of yours. Bring one along?`
             : "Bring it along next time?",
         slug,
-        valueLabel: plural(me.dustCollectors.length, "unplayed"),
+        // The sticker is on this one box, so it speaks for this box alone.
+        valueLabel: "0 plays",
       },
     });
   }
   return chapterOf("shelf", out);
+}
+
+/** A run of `length` days from `from`, for the year strip. */
+function stretchOf(
+  from: string | null,
+  length: number,
+): { stretch?: Extract<WrappedSlide, { kind: "stat" }>["stretch"] } {
+  if (!from || length < 1) return {};
+  const to = addDays(from, length - 1);
+  return { stretch: { from, to, span: `${formatDay(from)} – ${formatDay(to)}` } };
+}
+
+/** A streak slide's `run`: the run in its season, with its days when known. */
+function runOf(run: RunWindow | null): { run?: WrappedRun } {
+  if (!run) return {};
+  const span =
+    run.first && run.last
+      ? run.first === run.last
+        ? formatDay(run.first)
+        : `${formatDay(run.first)} – ${formatDay(run.last)}`
+      : undefined;
+  return {
+    run: { marks: run.marks, from: run.from, length: run.length, ...(span ? { span } : {}) },
+  };
 }

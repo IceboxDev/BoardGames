@@ -18,8 +18,8 @@ struct ScoreBreakdown {
 };
 
 struct GameResult {
-  ScoreBreakdown breakdowns[N];
-  int totals[N];
+  ScoreBreakdown breakdowns[MAX_N];
+  int totals[MAX_N];
   int winner;
 };
 
@@ -27,5 +27,11 @@ struct GameResult {
 int scoreScience(const int counts[3], int wildcards);
 
 GameResult scoreFinal(const GameState& st);
+
+// One seat's breakdown (what scoreFinal computes for every seat).
+ScoreBreakdown scoreSeat(const GameState& st, int seat);
+
+// Science symbols (gear, compass, tablet) and wildcards on a board: tableau + built stages.
+void scienceProfile(const PlayerState& p, int counts[3], int& wild);
 
 }  // namespace sw

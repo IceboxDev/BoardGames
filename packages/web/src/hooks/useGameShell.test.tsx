@@ -47,7 +47,7 @@ import { GameShellLayout } from "./useGameShell";
 
 /**
  * Build a data router for the test. `<GameShellLayout>` mounts
- * `useRoomLeaveGuard` internally, which calls `useBlocker` — that
+ * `LeaveGameGuard` internally, which calls `useBlocker` — that
  * requires the data-router context. A classic `<MemoryRouter>` would
  * throw "useBlocker must be used within a data router."
  */

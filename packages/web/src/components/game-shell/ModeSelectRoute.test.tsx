@@ -6,6 +6,7 @@ import { type ExtraMode, isPlayable, type PlayableGame, type SoloMode } from "..
 import ModeSelectRoute from "./ModeSelectRoute";
 
 const useGameShellMock = vi.fn();
+const NO_GAME = { view: null, result: null, reset: () => {} };
 vi.mock("../../hooks/useGameShell", () => ({
   useGameShell: () => useGameShellMock(),
   useOptionalGameShell: () => useGameShellMock(),
@@ -38,7 +39,7 @@ const CARD: Record<ExtraMode, string> = {
 const playable = games.filter(isPlayable);
 
 function renderMenu(def: PlayableGame) {
-  useGameShellMock.mockReturnValue({ def });
+  useGameShellMock.mockReturnValue({ def, game: NO_GAME });
   const router = createMemoryRouter([{ path: "/play/:slug", element: <ModeSelectRoute /> }], {
     initialEntries: [`/play/${def.slug}`],
   });
@@ -129,17 +130,10 @@ describe("mode picker — one contract for every game", () => {
   });
 
   // Simulators exist for these, but no results file yet: the LLM games bill
-  // for every clue (run with TOURNAMENT_LLM=1 and a key), and 7 Wonders' C++
-  // search must be rebuilt for the machine that runs it. Clocktower's LLM bots
+  // for every clue (run with TOURNAMENT_LLM=1 and a key). Clocktower's LLM bots
   // play whole social games and are measured by the server's botc-bench
   // instead. Wire each one as its file lands — then this list shrinks.
-  const TOURNAMENT_PENDING = [
-    "7-wonders",
-    "blood-on-the-clocktower",
-    "codenames",
-    "codenames-duet",
-    "decrypto",
-  ];
+  const TOURNAMENT_PENDING = ["blood-on-the-clocktower", "codenames", "codenames-duet", "decrypto"];
 
   it("every game with AI strategies has a tournament", () => {
     const missing = playable

@@ -1,7 +1,8 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Button } from "../ui/Button";
-import { packSpans, SetupOptionRows, SetupOptions } from "./SetupOptions";
+import { optionChoice, packSpans } from "./option-logic";
+import { SetupOptionRows, SetupOptions } from "./SetupOptions";
 
 describe("packSpans", () => {
   it("fills every 12-column row: the last option of a row takes what is left", () => {
@@ -68,6 +69,60 @@ describe("SetupOptions", () => {
     fireEvent.click(screen.getByRole("button", { name: /Mode/ }));
     expect(screen.getByRole("button", { name: "Elder" })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Beginners/ }).hasAttribute("disabled")).toBe(true);
+  });
+
+  describe("a choice", () => {
+    const pick = vi.fn();
+    const words = {
+      id: "words",
+      label: "Words",
+      summary: "English",
+      choice: optionChoice(
+        "en",
+        [
+          { value: "en", label: "English" },
+          { value: "de", label: "Deutsch" },
+        ],
+        pick,
+      ),
+    };
+    const timer = {
+      id: "timer",
+      label: "Clue timer",
+      summary: "No limit",
+      about: "How long a spymaster has.",
+      choice: optionChoice(
+        0,
+        [
+          { value: 0, label: "No limit", hint: "Take your time." },
+          { value: 60, label: "1 min", hint: "Brisk." },
+        ],
+        pick,
+      ),
+    };
+
+    it("sits in its phone row when short, and picks there", () => {
+      pick.mockClear();
+      render(<SetupOptionRows options={[words]} />);
+      fireEvent.click(screen.getByRole("button", { name: "Deutsch" }));
+      expect(pick).toHaveBeenCalledWith("de");
+    });
+
+    it("opens a sheet of values with hints when long; a tap picks and closes it", () => {
+      pick.mockClear();
+      render(<SetupOptionRows options={[timer]} />);
+      fireEvent.click(screen.getByRole("button", { name: /Clue timer/ }));
+      expect(screen.getByText("How long a spymaster has.")).toBeTruthy();
+      expect(screen.getByText("Brisk.")).toBeTruthy();
+      fireEvent.click(screen.getByRole("radio", { name: /1 min/ }));
+      expect(pick).toHaveBeenCalledWith(60);
+      expect(screen.queryByText("Brisk.")).toBeNull();
+    });
+
+    it("draws a segmented control in the panel", () => {
+      render(<SetupOptions options={[words]} />);
+      expect(screen.getAllByRole("button", { name: "English" }).length).toBeGreaterThan(0);
+    });
   });
 
   it("renders nothing without options", () => {

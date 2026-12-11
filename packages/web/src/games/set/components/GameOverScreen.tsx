@@ -8,6 +8,7 @@ import type { GameRecord } from "@boardgames/core/games/set/types";
 import { useMemo } from "react";
 import { GameOverLayout } from "../../../components/game-over";
 import { StatCell } from "../../../components/game-over/GameOverStats";
+import { TrophyIcon } from "../../../components/icons";
 import { computePersonalBests } from "../logic/persistence";
 import RadarChart from "./charts/RadarChart";
 
@@ -123,7 +124,12 @@ export default function GameOverScreen({
       }`}
       actions={[
         { label: "Play Again", variant: "primary", onClick: onPlayAgain },
-        { label: "High Scores", variant: "secondary", onClick: onViewHighScores },
+        {
+          label: "High Scores",
+          variant: "secondary",
+          onClick: onViewHighScores,
+          icon: <TrophyIcon className="h-5 w-5" />,
+        },
       ]}
     >
       <div className="space-y-8">

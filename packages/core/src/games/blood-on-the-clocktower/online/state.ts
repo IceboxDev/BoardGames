@@ -131,6 +131,12 @@ export const VoteSchema = z.object({
   status: z.enum(["open", "running", "paused", "done"]),
   /** When the hand moves on (running only). */
   nextTickAt: z.number().nullable(),
+  /**
+   * An untimed table's people: the clock hand stops at each of these seats
+   * until it has said its vote (`decided`), however long that takes.
+   */
+  waitFor: z.array(RoomSeatSchema).optional(),
+  decided: z.array(RoomSeatSchema).optional(),
   /** Set once the Storyteller confirmed the count. */
   result: z
     .object({ votes: z.number().int(), required: z.number().int(), outcome: z.string().max(60) })
@@ -158,6 +164,11 @@ export const DayTimerSchema = z.object({
   label: z.string().max(60),
   startedAt: z.number(),
   endsAt: z.number(),
+  /**
+   * An untimed table: nothing moves on when it runs out (it only paces the
+   * bots); the screens show the part of the day, not a countdown.
+   */
+  untimed: z.boolean().optional(),
 });
 export type DayTimer = z.infer<typeof DayTimerSchema>;
 

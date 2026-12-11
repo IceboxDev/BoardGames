@@ -1,5 +1,9 @@
 import { CODENAMES_AI_MODELS } from "@boardgames/core/games/codenames/ai/models";
-import { type CityId, missionConfig } from "@boardgames/core/games/codenames-duet/campaign/map";
+import {
+  CITY_COUNT,
+  type CityId,
+  missionConfig,
+} from "@boardgames/core/games/codenames-duet/campaign/map";
 import {
   campaignProgress,
   opensOnWin,
@@ -203,7 +207,12 @@ function Desk({ campaign, mode }: { campaign: CampaignDetail; mode: DeskMode }) 
             </div>
           </div>
           <div className="grid w-full grid-cols-3 gap-2 sm:w-auto sm:min-w-96">
-            <StatTile label="Cities" value={`${progress.cleared.size}`} sub="of 26" size="md" />
+            <StatTile
+              label="Cities"
+              value={`${progress.cleared.size}`}
+              sub={`of ${CITY_COUNT}`}
+              size="md"
+            />
             <StatTile label="Games" value={`${progress.gamesPlayed}`} size="md" />
             <StatTile
               label="Won"

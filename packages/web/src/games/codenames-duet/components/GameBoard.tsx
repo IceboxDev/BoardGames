@@ -1,6 +1,5 @@
-import { TOTAL_AGENTS } from "@boardgames/core/games/codenames-duet/manifest";
 import type { DuetAction, DuetPlayerView } from "@boardgames/core/games/codenames-duet/types";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 import { ActionLog } from "../../../components/action-log";
 import { GameScreen, usePendingAction } from "../../../components/game-layout";
 import { useTurnAlert } from "../../../hooks/useTurnAlert";
@@ -9,27 +8,30 @@ import {
   ClueComposer,
   ClueDisplay,
   ClueStrip,
+  ClueWait,
+  clueAction,
   EndTurnButton,
   KeyToggle,
-  LastTurnLine,
-  type LastTurnSummary,
   PhaseBanner,
   PresenceNotices,
-  ScorePill,
+  ScoreRow,
   StandInBadge,
   TableHeader,
-  ThinkingLine,
   TurnStatus,
   TurnTimer,
+  turnKeyOf,
   useClueTargets,
   useTableKeys,
+  Watching,
   WordGrid,
+  wordsAt,
 } from "../../codenames/table";
 import {
   duetAlertLabel,
   duetAwayNotices,
   duetGridCards,
   duetLastTurn,
+  duetScoreItems,
   duetStripClues,
   mapDuetLog,
   sideLabel,
@@ -75,28 +77,9 @@ function doing(
     : { who: sideLabel(guesser, names), activity: "Guessing", mine: false };
 }
 
-/** Someone else's move: the line saying so, and what happened on the last turn under it. */
-function Watching({
-  last,
-  echoesStatus = false,
-  children,
-}: {
-  last: LastTurnSummary | null;
-  /** The line only repeats the header's status ("… is thinking"): a phone, which stacks the two, shows the last turn instead. */
-  echoesStatus?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <div className="flex min-w-0 max-w-full flex-col items-center gap-1">
-      <div className={echoesStatus && last ? "max-sm:hidden" : "contents"}>{children}</div>
-      {last && <LastTurnLine last={last} />}
-    </div>
-  );
-}
-
 export default function GameBoard({ view, names, images, onAction, error }: GameBoardProps) {
   const [showKey, setShowKey] = useState(true);
-  const turnKey = `${view.turns.length}:${view.phase}`;
+  const turnKey = turnKeyOf(view.turns, view.phase);
   const { chosen, toggle: toggleTarget } = useClueTargets(turnKey);
   const choosable = (i: number) =>
     view.mustGiveClue && view.cards[i]?.mine === "agent" && view.cards[i]?.found === false;
@@ -136,29 +119,16 @@ export default function GameBoard({ view, names, images, onAction, error }: Game
         <ClueComposer
           faceDownWords={faceDown}
           language={view.language}
-          chosenWords={chosen.map((i) => (view.cards[i]?.word ?? "").toUpperCase())}
-          onSubmit={(word, count) =>
-            onAction({
-              kind: "give-clue",
-              clue: { word, count },
-              ...(chosen.length > 0 ? { targets: chosen } : {}),
-            })
-          }
+          chosenWords={wordsAt(view.cards, chosen)}
+          onSubmit={(word, count) => onAction(clueAction("give-clue", word, count, chosen))}
         />
       ) : (
-        <Watching last={last} echoesStatus>
-          {view.giver === view.seat && me?.standIn ? (
-            // Back at the table while the stand-in finishes the clue it started.
-            <ThinkingLine who="Your AI stand-in" what="is finishing this clue for you…" />
-          ) : (
-            <ThinkingLine
-              who={sideLabel(view.giver, names)}
-              what={
-                view.aiThinking === view.giver ? "is weighing a clue…" : "is thinking of a clue…"
-              }
-            />
-          )}
-        </Watching>
+        <ClueWait
+          who={sideLabel(view.giver, names)}
+          weighing={view.aiThinking === view.giver}
+          standInIsMe={view.giver === view.seat && (me?.standIn ?? false)}
+          last={last}
+        />
       )
     ) : view.phase === "sudden-death" ? (
       <Watching last={last}>
@@ -221,26 +191,8 @@ export default function GameBoard({ view, names, images, onAction, error }: Game
         onSelect={setStripTurn}
         enabled={view.phase !== "over"}
         ownLabel="Your clues"
-        owedWords={(openClue?.owed ?? []).map((c) => (view.cards[c]?.word ?? "").toUpperCase())}
-        score={
-          <>
-            <ScorePill
-              dotClass="bg-cn-green"
-              label="Agents"
-              labelClass="text-cn-green"
-              value={`${view.agentsFound}/${TOTAL_AGENTS}`}
-              active={view.phase !== "over"}
-              title={`${view.agentsFound} of ${TOTAL_AGENTS} agents found`}
-            />
-            <ScorePill
-              dotClass="bg-cn-tan"
-              label="Turns"
-              labelClass="text-cn-tan"
-              value={view.tokens}
-              title={`${view.tokens} of ${view.tokensTotal} turns left`}
-            />
-          </>
-        }
+        owedWords={wordsAt(view.cards, openClue?.owed)}
+        score={<ScoreRow label="Agents left to find:" items={duetScoreItems(view)} />}
       />
 
       <BoardStage

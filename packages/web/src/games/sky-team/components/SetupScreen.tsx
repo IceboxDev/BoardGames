@@ -98,6 +98,8 @@ export default function SetupScreen({ onStart }: Props) {
                 id: "destination",
                 label: "Destination",
                 summary: selectedCard ? `${selectedCard.airportCode} · ${selectedCard.city}` : "—",
+                about:
+                  "The airport you fly to. Each destination has its own approach and challenges.",
                 control: (
                   <div className="h-[60dvh] w-full">
                     <ScenarioPicker selectedSlug={scenarioSlug} onSelect={setScenarioSlug} />

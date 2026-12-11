@@ -21,6 +21,10 @@ export interface CardFanProps<T> {
   /** Called when a card drag ends. Receives card + final pointer coords for drop-zone detection. */
   onCardDragEnd?: (card: T, point: { x: number; y: number }) => void;
 
+  /** Drag-and-play: called when a card is dragged up off the fan and let go
+   *  over the board. The card snaps back; the game decides what playing it means. */
+  onCardPlay?: (card: T) => void;
+
   /** Per-card predicate: controls visual glow/playability hint. */
   isPlayable?: (card: T) => boolean;
 

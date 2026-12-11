@@ -1,3 +1,4 @@
+import { CITY_COUNT } from "@boardgames/core/games/codenames-duet/campaign/map";
 import type { CampaignPartner } from "@boardgames/core/protocol";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -110,14 +111,14 @@ export default function CampaignList({ scope }: { scope: Scope }) {
                   trailing={
                     <span className="flex w-28 shrink-0 flex-col items-end gap-1 sm:w-36">
                       <span className="text-xs text-fg-secondary tabular-nums">
-                        <b className="text-fg-strong">{c.cleared}</b>/26 cities · {c.gamesPlayed}{" "}
-                        games
+                        <b className="text-fg-strong">{c.cleared}</b>/{CITY_COUNT} cities ·{" "}
+                        {c.gamesPlayed} games
                       </span>
                       <ProgressBar
-                        value={c.cleared / 26}
+                        value={c.cleared / CITY_COUNT}
                         size="sm"
                         tone="emerald"
-                        label={`${c.cleared} of 26 cities cleared`}
+                        label={`${c.cleared} of ${CITY_COUNT} cities cleared`}
                       />
                     </span>
                   }

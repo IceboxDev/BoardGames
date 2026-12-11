@@ -29,6 +29,12 @@ export function wavBlob(pcm: Int16Array, rate: number): Blob {
   });
 }
 
+/** One WAV from raw 16-bit PCM pieces (the music round's saved chunks), without copying them. */
+export function wavFromParts(parts: Blob[], rate: number): Blob {
+  const bytes = parts.reduce((n, p) => n + p.size, 0);
+  return new Blob([header(Math.floor(bytes / 2), rate), ...parts], { type: "audio/wav" });
+}
+
 /** Base64 of a blob, without building a giant string by hand (a music round is ~48 MB). */
 export function blobToBase64(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {

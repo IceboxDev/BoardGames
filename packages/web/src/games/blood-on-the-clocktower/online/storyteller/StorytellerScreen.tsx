@@ -1,4 +1,3 @@
-import { CHARACTERS } from "@boardgames/core/games/blood-on-the-clocktower/characters";
 import { useState } from "react";
 import { GameActionBar, type GameMenuItem, GameScreen } from "../../../../components/game-layout";
 import {
@@ -10,13 +9,14 @@ import {
   ModalFooter,
   SegmentedControl,
 } from "../../../../components/ui";
+import { boardBackdrop } from "../../art";
 import { ChatRail } from "../components/ChatRail";
 import { PhaseBanner } from "../components/PhaseBanner";
 import { PhaseTrack } from "../components/PhaseTrack";
-import { type SquareSeat, TownSquare } from "../components/TownSquare";
+import { type Reminder, type SquareSeat, TownSquare } from "../components/TownSquare";
 import { useStoryteller } from "../context";
 import { type DayPartId, dayPartOf } from "../day-parts";
-import { clockChair, handOf, phaseTitle } from "../helpers";
+import { clockChair, handOf, phaseTitle, seatPicture } from "../helpers";
 import { useServerClockSync } from "../server-clock";
 import { DayScript } from "./DayScript";
 import { NightScript } from "./NightScript";
@@ -25,7 +25,7 @@ import { SetupScript } from "./SetupScript";
 
 /** The Grimoire laid on the town square: every token's truth and reminders. */
 function useGrimoireSeats(): SquareSeat[] {
-  const { view } = useStoryteller();
+  const { view, pictures } = useStoryteller();
   const state = view.companion;
   if (!state) {
     return (view.setup?.order ?? []).map((seat) => ({
@@ -34,18 +34,27 @@ function useGrimoireSeats(): SquareSeat[] {
       alive: true,
       ghostVote: true,
       connected: view.connected[seat] ?? false,
+      picture: seatPicture(pictures, view.names, seat),
     }));
   }
   const awake = new Set(view.wake?.seats ?? []);
   return state.players.flatMap((p) => {
     if (p.roomSeat === undefined) return [];
     const notes: string[] = [];
-    if (p.believedCharacter) notes.push(`thinks ${CHARACTERS[p.believedCharacter].name}`);
-    if (p.poisoned) notes.push("poisoned");
-    if ((p.drunkNights ?? 0) > 0) notes.push("drunk");
-    if (p.protectedTonight) notes.push("safe tonight");
-    if (p.redHerring) notes.push("red herring");
-    if (p.registersDead) notes.push("secretly alive");
+    const reminders: Reminder[] = [];
+    if (p.believedCharacter)
+      reminders.push({
+        character: p.believedCharacter,
+        label: p.character === "lunatic" ? "Thinks Demon" : "Thinks",
+      });
+    if (p.poisoned) reminders.push({ character: "poisoner", label: "Poisoned" });
+    if ((p.drunkNights ?? 0) > 0) reminders.push({ character: "innkeeper", label: "Drunk" });
+    if (p.protectedTonight) reminders.push({ character: "monk", label: "Safe" });
+    if (p.redHerring) reminders.push({ character: "fortune-teller", label: "Red herring" });
+    if (state.players.some((o) => o.butlerMaster === p.seat))
+      reminders.push({ character: "butler", label: "Master" });
+    if (p.usedAbility) reminders.push({ character: p.character, label: "No ability" });
+    if (p.registersDead) reminders.push({ character: "zombuul", label: "Seems dead" });
     const shown = view.shown[p.roomSeat];
     if (view.stage === "reveal" && shown)
       notes.push(shown.acknowledged ? "✓ seen" : "not seen yet");
@@ -59,7 +68,9 @@ function useGrimoireSeats(): SquareSeat[] {
         left: p.left ?? false,
         connected: view.connected[p.roomSeat] ?? false,
         character: p.character,
-        notes: notes.slice(0, 2),
+        notes,
+        reminders: reminders.slice(0, 3),
+        picture: seatPicture(pictures, view.names, p.roomSeat),
         tone: awake.has(p.roomSeat)
           ? "awake"
           : vote?.nominee === p.roomSeat
@@ -300,6 +311,7 @@ export function StorytellerScreen() {
 
   return (
     <GameScreen
+      backdrop={boardBackdrop(view.phase.kind === "night")}
       leftSidebar={
         <div className="flex flex-col gap-3">
           {error && <ErrorAlert message={error} />}

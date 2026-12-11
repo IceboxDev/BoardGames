@@ -19,7 +19,7 @@ import {
 import { seatLabel, TEAM_TONE, teamName, toneOf } from "./labels";
 
 // The classic game's review model (the shapes and the shared screen are in
-// `../table/`; Duet builds the same shapes in `codenames-duet/logic.ts`).
+// `../table/`; Duet builds the same shapes in `codenames-duet/logic/review.ts`).
 
 export const END_TEXT: Record<TurnEnd, string> = {
   miss: "Turn over",

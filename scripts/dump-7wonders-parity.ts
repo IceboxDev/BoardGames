@@ -22,6 +22,8 @@ import { getActivePlayer, getLegalActions } from "../packages/core/src/games/7-w
 import { determineWinner, scoreFinal } from "../packages/core/src/games/7-wonders/scoring.ts";
 import { cardIdName, WONDER_IDS } from "../packages/core/src/games/7-wonders/types.ts";
 import type { CardId, SevenWondersAction } from "../packages/core/src/games/7-wonders/types.ts";
+import { serializePosition } from "../packages/core/src/games/7-wonders/ai/cpp-bridge.ts";
+import { heuristicAction } from "../packages/core/src/games/7-wonders/ai/heuristic/choose.ts";
 import { createRng } from "../packages/core/src/lib/rng.ts";
 
 const OUT = resolve(dirname(fileURLToPath(import.meta.url)), "../cpp/seven-wonders/tests/fixtures");
@@ -41,17 +43,18 @@ const edificeId = (name: string) => {
   return i;
 };
 
-const PLAYERS = 5;
-const seeds: Array<{ seed: number; sideMode: 0 | 1 | 2; edifice: boolean }> = [];
+// Every table size 3..7 in turn, half of the games with Edifice.
+const tableOf = (s: number) => 3 + (s % 5);
+const seeds: Array<{ seed: number; sideMode: 0 | 1 | 2; edifice: boolean; n: number }> = [];
 for (let s = 1; s <= 200; s++) {
-  seeds.push({ seed: s * 2654435761, sideMode: 2, edifice: s % 2 === 0 });
+  seeds.push({ seed: s * 2654435761, sideMode: 2, edifice: s % 2 === 0, n: tableOf(s) });
 }
 
 const out: number[] = [seeds.length];
-for (const { seed, sideMode, edifice } of seeds) {
+for (const { seed, sideMode, edifice, n } of seeds) {
   const modeStr = sideMode === 0 ? "A" : sideMode === 1 ? "B" : "random";
-  const st = createInitialState({ playerCount: PLAYERS, seed, sideMode: modeStr, edifice });
-  out.push(seed >>> 0, sideMode, edifice ? 1 : 0);
+  const st = createInitialState({ playerCount: n, seed, sideMode: modeStr, edifice });
+  out.push(seed >>> 0, sideMode, edifice ? 1 : 0, n);
   for (const p of st.players) out.push(WONDER_IDS.indexOf(p.wonderId), p.side === "A" ? 0 : 1);
   for (const hand of st.hands) for (const id of hand) out.push(cardTypeId(id));
   for (const id of st.ageDecks[2]) out.push(cardTypeId(id));
@@ -90,15 +93,21 @@ function canon(a: SevenWondersAction): [number, number, number, number, number] 
   return base(a, false);
 }
 
-const traceSeeds: Array<{ seed: number; sideMode: 0 | 1 | 2; edifice: boolean }> = [];
-for (let s = 1; s <= 150; s++) {
-  traceSeeds.push({ seed: (s * 1013904223 + 12345) >>> 0, sideMode: 2, edifice: s % 2 === 0 });
+const traceSeeds: Array<{ seed: number; sideMode: 0 | 1 | 2; edifice: boolean; n: number }> = [];
+const TRACE_GAMES = Number(process.env.PARITY_GAMES ?? 150);
+for (let s = 1; s <= TRACE_GAMES; s++) {
+  traceSeeds.push({
+    seed: (s * 1013904223 + 12345) >>> 0,
+    sideMode: 2,
+    edifice: s % 2 === 0,
+    n: tableOf(s),
+  });
 }
 
 const tr: number[] = [traceSeeds.length];
-for (const { seed, sideMode, edifice } of traceSeeds) {
+for (const { seed, sideMode, edifice, n } of traceSeeds) {
   const modeStr = sideMode === 0 ? "A" : sideMode === 1 ? "B" : "random";
-  let st = createInitialState({ playerCount: PLAYERS, seed, sideMode: modeStr, edifice });
+  let st = createInitialState({ playerCount: n, seed, sideMode: modeStr, edifice });
   const policy = createRng((seed ^ 0x5bd1e995) >>> 0);
   const decisions: number[] = [];
   let dcount = 0;
@@ -109,13 +118,17 @@ for (const { seed, sideMode, edifice } of traceSeeds) {
     decisions.push(player, legal.length);
     for (const a of legal) decisions.push(...canon(a));
     decisions.push(...canon(chosen));
+    // Which hand slot the card came from (two copies of one card share a canon).
+    const inner = chosen.type === "play-seventh" ? chosen.action : chosen;
+    const slot = "cardId" in inner && chosen.type !== "pick-discard" ? st.hands[player].indexOf(inner.cardId) : -1;
+    decisions.push(slot);
     dcount++;
     return chosen;
   };
 
   while (st.phase !== "game-over") {
     if (st.phase === "selecting") {
-      for (let i = 0; i < PLAYERS; i++)
+      for (let i = 0; i < n; i++)
         if (st.selections[i] === null) st = applySelection(st, i, decide(i));
       if (st.phase === "revealing") st = applyReveal(st);
     } else if (st.phase === "revealing") {
@@ -128,10 +141,58 @@ for (const { seed, sideMode, edifice } of traceSeeds) {
 
   const breakdowns = scoreFinal(st);
   const winner = determineWinner(st, breakdowns);
-  tr.push(seed >>> 0, sideMode, edifice ? 1 : 0, dcount, ...decisions);
+  tr.push(seed >>> 0, sideMode, edifice ? 1 : 0, n, dcount, ...decisions);
   for (const b of breakdowns) tr.push(b.total);
   tr.push(winner);
 }
 
 writeFileSync(resolve(OUT, "traces.txt"), tr.join("\n") + "\n");
 console.log(`Wrote ${traceSeeds.length} game traces -> ${resolve(OUT, "traces.txt")}`);
+
+// ── Phase 3: Architect (the heuristic AI) decision traces ──────────────────
+// Every seat plays Architect; each decision records the seat, the chosen
+// canonical move and its hand slot. The C++ port (src/architect.cpp) must make
+// the same choice at every decision (tests/architect_parity_test.cpp).
+const ARCH_GAMES = Number(process.env.ARCH_GAMES ?? 50);
+const ar: number[] = [ARCH_GAMES];
+for (let s = 1; s <= ARCH_GAMES; s++) {
+  const seed = (s * 2246822519 + 7) >>> 0;
+  const n = tableOf(s);
+  const edifice = s % 2 === 1;
+  let st = createInitialState({ playerCount: n, seed, sideMode: "random", edifice });
+  const decisions: number[] = [];
+  const wires: number[][] = [];
+  let dcount = 0;
+  const decide = (player: number) => {
+    // What `sw7 move` would read here (seat 0, turn 4 of each Age, and pending plays).
+    if (player === 0 && (st.phase === "pending" || st.turn === 4)) {
+      const models = st.players.map((_, i) => (i === 0 ? "search" : "heuristic") as const);
+      wires.push(serializePosition(st, 0, models).split(" ").map(Number));
+    }
+    const chosen = heuristicAction(st, player);
+    if (!chosen) throw new Error("architect found no move");
+    const inner = chosen.type === "play-seventh" ? chosen.action : chosen;
+    const slot =
+      "cardId" in inner && chosen.type !== "pick-discard" ? st.hands[player].indexOf(inner.cardId) : -1;
+    decisions.push(player, ...canon(chosen), slot);
+    dcount++;
+    return chosen;
+  };
+  while (st.phase !== "game-over") {
+    if (st.phase === "selecting") {
+      for (let i = 0; i < n; i++) if (st.selections[i] === null) st = applySelection(st, i, decide(i));
+      if (st.phase === "revealing") st = applyReveal(st);
+    } else if (st.phase === "revealing") {
+      st = applyReveal(st);
+    } else {
+      const ap = getActivePlayer(st);
+      st = applyPendingAction(st, ap, decide(ap));
+    }
+  }
+  ar.push(seed, 2, edifice ? 1 : 0, n, dcount, ...decisions);
+  for (const b of scoreFinal(st)) ar.push(b.total);
+  ar.push(wires.length);
+  for (const w of wires) ar.push(w.length, ...w);
+}
+writeFileSync(resolve(OUT, "architect.txt"), ar.join("\n") + "\n");
+console.log(`Wrote ${ARCH_GAMES} Architect games -> ${resolve(OUT, "architect.txt")}`);

@@ -1,6 +1,6 @@
 import { cardIdName } from "@boardgames/core/games/7-wonders/types";
 import { motion, useReducedMotion } from "framer-motion";
-import { useMemo } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { cn } from "../../../../lib/cn";
 import { AGE_NUMERAL, COLOR_HEX, COLOR_LABEL } from "../../card-utils";
 import {
@@ -17,19 +17,50 @@ import { EffectIcons } from "../CardBits";
 import CardPreview from "../CardPreview";
 import SevenIcon from "../SevenIcon";
 
-/** Node and gutter sizes (CSS px; the board is fitted to the screen as a whole). */
-const W = 168;
-const H = 56;
-const GAP_X = 44;
-const GAP_Y = 12;
-const PAD = 12;
-const GROUP_W = 3 * W + 2 * GAP_X + 2 * PAD;
+/** Node and gutter sizes in CSS px, fitted to the width the view has. */
+interface Geom {
+  /** A card's width; under `COMPACT_W` the card drops its art. */
+  W: number;
+  H: number;
+  GAP_X: number;
+  GAP_Y: number;
+  PAD: number;
+  /** One family's width: three Ages side by side. */
+  GROUP_W: number;
+  /** Families per row of the page: 2 on a wide screen, 1 on a phone. */
+  columns: 1 | 2;
+}
 
-const x = (age: number) => PAD + (age - 1) * (W + GAP_X);
-const y = (row: number) => PAD + row * (H + GAP_Y);
+const FULL_W = 168;
+const COMPACT_W = 120;
+const COLUMN_GAP = 16;
+
+function geometry(width: number): Geom {
+  const full = 3 * FULL_W + 2 * 44 + 2 * 12;
+  if (width >= 2 * full + COLUMN_GAP || width >= full) {
+    return {
+      W: FULL_W,
+      H: 56,
+      GAP_X: 44,
+      GAP_Y: 12,
+      PAD: 12,
+      GROUP_W: full,
+      columns: width >= 2 * full + COLUMN_GAP ? 2 : 1,
+    };
+  }
+  // A phone: one column of families, the three Ages shrunk to fit its width.
+  const GAP_X = 14;
+  const PAD = 6;
+  const W = Math.max(76, Math.floor((width - 2 * GAP_X - 2 * PAD) / 3));
+  return { W, H: 48, GAP_X, GAP_Y: 10, PAD, GROUP_W: 3 * W + 2 * GAP_X + 2 * PAD, columns: 1 };
+}
+
+const xOf = (g: Geom, age: number) => g.PAD + (age - 1) * (g.W + g.GAP_X);
+const yOf = (g: Geom, row: number) => g.PAD + row * (g.H + g.GAP_Y);
 /** A section's title row, in px. */
 const SECTION_HEAD = 28;
-const groupH = (g: ChainGroup) => 2 * PAD + g.rows * H + (g.rows - 1) * GAP_Y;
+const groupH = (geo: Geom, g: ChainGroup) =>
+  2 * geo.PAD + g.rows * geo.H + (g.rows - 1) * geo.GAP_Y;
 
 type State = "built" | "free" | "open" | "absent";
 
@@ -45,14 +76,27 @@ export default function ChainsView({ ix }: { ix: DraftInteraction }) {
   const { view, myIndex } = ix;
   const players = view.playerCount;
   const groups = useMemo(() => chainGroups(), []);
+  // Fitted to the scroll area's own width (minus its padding), measured before paint.
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const measure = () => setWidth(el.clientWidth - 24);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const geo = geometry(width);
   const columns = useMemo(
     () =>
       balance(
         chainSections(groups),
-        (sec) => SECTION_HEAD + sec.groups.reduce((h, g) => h + groupH(g) + 12, 0),
-        2,
+        (sec) => SECTION_HEAD + sec.groups.reduce((h, g) => h + groupH(geo, g) + 12, 0),
+        geo.columns,
       ),
-    [groups],
+    [groups, geo],
   );
 
   const mine = new Set((view.players[myIndex]?.tableau ?? []).map(cardIdName));
@@ -117,12 +161,12 @@ export default function ChainsView({ ix }: { ix: DraftInteraction }) {
         <div className="flex shrink-0 justify-center gap-4 border-b border-line-soft bg-surface-900/80 px-3 py-2">
           {columns.map((_, c) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: two fixed columns
-            <div key={c} className="flex" style={{ width: GROUP_W }}>
+            <div key={c} className="flex" style={{ width: geo.GROUP_W }}>
               {([1, 2, 3] as const).map((age) => (
                 <span
                   key={age}
                   className="text-center font-fantasy text-sm font-bold text-amber-100/85"
-                  style={{ width: W, marginLeft: age === 1 ? PAD : GAP_X }}
+                  style={{ width: geo.W, marginLeft: age === 1 ? geo.PAD : geo.GAP_X }}
                 >
                   Age {AGE_NUMERAL[age]}
                 </span>
@@ -131,7 +175,8 @@ export default function ChainsView({ ix }: { ix: DraftInteraction }) {
           ))}
         </div>
         <div
-          className="min-h-0 flex-1 overflow-auto p-3"
+          ref={scrollRef}
+          className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-3"
           // Cards fade out as they scroll up under the Ages, never cut hard.
           style={{
             maskImage: "linear-gradient(180deg, transparent, black 14px)",
@@ -141,7 +186,7 @@ export default function ChainsView({ ix }: { ix: DraftInteraction }) {
           <div className="mx-auto flex w-fit items-start gap-4">
             {columns.map((col, c) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: two fixed columns
-              <div key={c} className="flex flex-col gap-3" style={{ width: GROUP_W }}>
+              <div key={c} className="flex flex-col gap-3" style={{ width: geo.GROUP_W }}>
                 {col.map((sec) => (
                   <section key={sec.color} className="flex flex-col gap-2">
                     <h3
@@ -172,15 +217,16 @@ export default function ChainsView({ ix }: { ix: DraftInteraction }) {
                         transition={{ delay: reduced ? 0 : k * 0.04 }}
                         className="relative rounded-card-xl bg-surface-900/70 ring-1 ring-line-soft"
                         style={{
-                          width: GROUP_W,
-                          height: groupH(g),
+                          width: geo.GROUP_W,
+                          height: groupH(geo, g),
                           boxShadow: `inset 3px 0 0 ${COLOR_HEX[sec.color]}99`,
                         }}
                       >
-                        <Links group={g} built={mine} />
+                        <Links geo={geo} group={g} built={mine} />
                         {g.nodes.map((n) => (
                           <Node
                             key={n.name}
+                            geo={geo}
                             node={n}
                             state={state(n, g)}
                             inHand={hand.has(n.name)}
@@ -202,14 +248,25 @@ export default function ChainsView({ ix }: { ix: DraftInteraction }) {
 }
 
 /** The links of one family: a curve from each card to the card it frees. */
-function Links({ group, built }: { group: ChainGroup; built: ReadonlySet<string> }) {
+function Links({
+  geo,
+  group,
+  built,
+}: {
+  geo: Geom;
+  group: ChainGroup;
+  built: ReadonlySet<string>;
+}) {
+  const { W, H } = geo;
+  const x = (age: number) => xOf(geo, age);
+  const y = (row: number) => yOf(geo, row);
   const at = new Map(group.nodes.map((n) => [n.name, n]));
   return (
     <svg
       aria-hidden="true"
       className="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
-      width={GROUP_W}
-      height={groupH(group)}
+      width={geo.GROUP_W}
+      height={groupH(geo, group)}
     >
       {group.edges.map(({ from, to }) => {
         const a = at.get(from);
@@ -244,12 +301,14 @@ function Links({ group, built }: { group: ChainGroup; built: ReadonlySet<string>
 }
 
 function Node({
+  geo,
   node,
   state,
   inHand,
   copies,
   players,
 }: {
+  geo: Geom;
   node: ChainNode;
   state: State;
   inHand: boolean;
@@ -257,8 +316,12 @@ function Node({
   players: number;
 }) {
   const effects = node.def.effects;
+  const compact = geo.W < COMPACT_W;
   return (
-    <div className="absolute" style={{ left: x(node.age), top: y(node.row), width: W, height: H }}>
+    <div
+      className="absolute"
+      style={{ left: xOf(geo, node.age), top: yOf(geo, node.row), width: geo.W, height: geo.H }}
+    >
       <CardPreview cardId={`${node.name}@${node.age}#0`} className="h-full w-full">
         <div
           className={cn(
@@ -267,23 +330,28 @@ function Node({
             state === "free" && "bg-amber-400/15 ring-amber-300/80 shadow-glow-amber",
             state === "open" && "bg-surface-950/85 ring-line",
             state === "absent" && "bg-surface-950/60 opacity-40 ring-line-soft",
+            compact && "pl-2",
           )}
+          // Without its art, a compact card keeps its colour as an edge.
+          style={compact ? { boxShadow: `inset 3px 0 0 ${COLOR_HEX[node.color]}` } : undefined}
           title={
             state === "absent"
               ? `${node.name} isn't dealt with ${players} players`
               : `${node.name} — ${copies} cop${copies === 1 ? "y" : "ies"} at ${players} players`
           }
         >
-          <span
-            className="h-12 w-8 shrink-0 overflow-hidden rounded-ui-md ring-1 ring-black/50"
-            style={{ boxShadow: `0 0 0 1px ${COLOR_HEX[node.color]}66` }}
-          >
-            <CardArt
-              cardId={`${node.name}@${node.age}#0`}
-              variant="mini"
-              className="rounded-none ring-0"
-            />
-          </span>
+          {!compact && (
+            <span
+              className="h-12 w-8 shrink-0 overflow-hidden rounded-ui-md ring-1 ring-black/50"
+              style={{ boxShadow: `0 0 0 1px ${COLOR_HEX[node.color]}66` }}
+            >
+              <CardArt
+                cardId={`${node.name}@${node.age}#0`}
+                variant="mini"
+                className="rounded-none ring-0"
+              />
+            </span>
+          )}
           <span className="flex min-w-0 flex-1 flex-col gap-1">
             <span className="truncate text-2xs font-semibold leading-none text-fg-strong">
               {node.name}
@@ -295,9 +363,11 @@ function Node({
               ))}
             </span>
           </span>
-          <span className="self-start pt-0.5 text-4xs font-bold tabular-nums text-fg-muted">
-            ×{copies}
-          </span>
+          {!compact && (
+            <span className="self-start pt-0.5 text-4xs font-bold tabular-nums text-fg-muted">
+              ×{copies}
+            </span>
+          )}
           {state === "built" && (
             <span className="absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-emerald-400 text-4xs font-bold text-surface-950 shadow ring-2 ring-surface-900">
               ✓

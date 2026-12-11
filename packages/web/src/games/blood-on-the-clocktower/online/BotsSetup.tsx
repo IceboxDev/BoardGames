@@ -7,14 +7,17 @@ import { MAX_PLAYERS, MIN_PLAYERS } from "@boardgames/core/games/blood-on-the-cl
 import { configOrDefaults } from "@boardgames/core/machines/manifest";
 import { useState } from "react";
 import {
+  optionChoice,
   SetupBriefing,
   SetupChoiceCards,
   SetupFooter,
   SetupOptions,
   SetupSection,
 } from "../../../components/setup";
-import { ErrorAlert, SegmentedControl, Stepper } from "../../../components/ui";
+import { ErrorAlert, Stepper } from "../../../components/ui";
 import { botcOptionFields } from "../BotcLobbyConfig";
+import { ArtImg } from "./components/Art";
+import { RoleSplit } from "./components/RoleSplit";
 
 /** What the Singleplayer screen starts: your seat, the town's size, the options. */
 export interface BotsSetupChoice {
@@ -53,7 +56,9 @@ export function BotsSetup({
       // A random chair in the town, so you aren't always first in the circle.
       seat: role === "storyteller" ? 0 : 1 + Math.floor(Math.random() * players),
       players,
-      config,
+      // Singleplayer has nobody to wait for but you: no countdowns, the day
+      // moves on when you say you're ready.
+      config: { ...config, timers: false },
       tier,
     });
 
@@ -69,7 +74,17 @@ export function BotsSetup({
           label="AI level"
           choices={botcManifest.strategies.map((st) => ({
             id: st.id,
-            label: st.label,
+            label: (
+              <span className="inline-flex items-center gap-2">
+                {st.id.startsWith("botc-") && (
+                  <ArtImg
+                    name={`crest-${st.id.slice(5) as "novice" | "regular" | "veteran"}`}
+                    className="size-7 shrink-0"
+                  />
+                )}
+                {st.label}
+              </span>
+            ),
             description: st.description,
             tier: st.difficulty,
           }))}
@@ -85,38 +100,50 @@ export function BotsSetup({
               label: "Your seat",
               summary: role === "storyteller" ? "The Storyteller" : "A player",
               span: "m",
-              control: (
-                <SegmentedControl
-                  options={[
-                    { value: "player", label: "A player" },
-                    { value: "storyteller", label: "The Storyteller" },
-                  ]}
-                  value={role}
-                  onChange={setRole}
-                  shape="rounded"
-                  size="sm"
-                />
+              about:
+                "Whether you play in the town under an AI Storyteller, or run the game for an AI town.",
+              choice: optionChoice(
+                role,
+                [
+                  {
+                    value: "player",
+                    label: "A player",
+                    hint: "Get a secret character in a town of AI players and an AI Storyteller.",
+                  },
+                  {
+                    value: "storyteller",
+                    label: "The Storyteller",
+                    hint: "Hold the Grimoire and run the nights and days for an AI town.",
+                  },
+                ],
+                setRole,
               ),
             },
             {
               id: "players",
               label: "Players in the town",
               summary: `${players}`,
-              span: "s",
+              span: "m",
+              about:
+                "How many residents sit in the circle; the split shows how many of each character type are dealt.",
               control: (
-                <Stepper
-                  value={players}
-                  min={MIN_PLAYERS}
-                  max={MAX_PLAYERS}
-                  onChange={setPlayers}
-                  label="Players"
-                  size="sm"
-                  className="flex-row gap-3"
-                  caption={role === "player" ? "including you" : "plus you as the Storyteller"}
-                />
+                <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2">
+                  <Stepper
+                    value={players}
+                    min={MIN_PLAYERS}
+                    max={MAX_PLAYERS}
+                    onChange={setPlayers}
+                    label="Players"
+                    size="sm"
+                    className="flex-row gap-3"
+                    caption={role === "player" ? "including you" : "plus you as the Storyteller"}
+                  />
+                  <RoleSplit players={players} edition={config.edition} modifier={false} />
+                </div>
               ),
             },
-            ...botcOptionFields(config, set),
+            // No vote clock to set: Singleplayer's clock hand waits for you.
+            ...botcOptionFields(config, set).filter((o) => o.id !== "vote"),
           ]}
         />
       </SetupSection>

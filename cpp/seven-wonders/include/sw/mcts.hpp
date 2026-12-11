@@ -25,9 +25,9 @@ struct MctsConfig {
 // targets, and to pick each seat's move).
 struct RootStats {
   int numActive = 0;
-  int active[N] = {};
-  std::vector<Move> moves[N];
-  std::vector<int> visits[N];
+  int active[MAX_N] = {};
+  std::vector<Move> moves[MAX_N];
+  std::vector<int> visits[MAX_N];
 };
 
 RootStats mctsSearch(const GameState& st, const MctsConfig& cfg, const Net* net);

@@ -27,9 +27,13 @@ export default function GameOverScreen({ view, outcome, names, actions }: Props)
       actions={actions}
       wide
     >
-      <div className="flex flex-wrap justify-center gap-6">
+      {/* Side by side at every width, so both boards fit one phone screen. */}
+      <div className="flex justify-center gap-3 sm:gap-6">
         {view.boards.map((b, i) => (
-          <figure key={BOARD[i]} className="flex w-full max-w-xs flex-col items-center gap-2">
+          <figure
+            key={BOARD[i]}
+            className="flex min-w-0 max-w-xs flex-1 flex-col items-center gap-2"
+          >
             <div className="aspect-square w-full">
               <ChessBoard
                 bughouse

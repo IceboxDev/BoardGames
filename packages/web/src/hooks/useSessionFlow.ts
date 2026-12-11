@@ -137,16 +137,10 @@ export function useSessionFlow<TView, TAction, TResult, TSetup = never>(
   const myImage = useCurrentUser().user?.image ?? null;
   const active = source === "mp" ? mp : game;
 
-  const [ownStart, setLastStart] = useState<SoloStart | null>(null);
-  // A game resumed after a reload was started by an earlier page: the server
-  // hands back its seats and options, so it is named and replayed the same.
-  const resumedStart = game.resumedStart;
-  const lastStart = useMemo(
-    (): SoloStart | null =>
-      ownStart ??
-      (resumedStart ? { seats: resumedStart.seats, config: resumedStart.config } : null),
-    [ownStart, resumedStart],
-  );
+  // How the game on now was started — kept by the shell (`useRemoteGame`), so
+  // a game left for the menu and reopened, or resumed after a reload, is named
+  // and replayed the same.
+  const lastStart: SoloStart | null = game.currentStart;
   // The setup behind it: Play Again re-runs it, so a random choice is drawn again.
   const [lastSetup, setLastSetup] = useState<{ value: TSetup } | null>(null);
   // The error showing when a start was sent — a start is in flight until the
@@ -162,7 +156,6 @@ export function useSessionFlow<TView, TAction, TResult, TSetup = never>(
 
   const launch = useCallback(
     (soloStart: SoloStart) => {
-      setLastStart(soloStart);
       setStarting({ errorBefore: game.error });
       lastView.current = null;
       // Play Again: close the finished game first, so the board goes straight

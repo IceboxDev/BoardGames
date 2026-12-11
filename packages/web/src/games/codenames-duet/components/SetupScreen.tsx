@@ -2,7 +2,7 @@ import { duetManifest, STANDARD_TOKENS } from "@boardgames/core/games/codenames-
 import { useState } from "react";
 import { PvAISetupScreen } from "../../../components/setup";
 import { type TableOptions, tableOptionFields } from "../../codenames/table";
-import { TOKENS_LABEL, TokenSelectControl } from "./TokenSelect";
+import { tokenOptionField } from "./token-option";
 
 export interface DuetSetup extends TableOptions {
   timerTokens: number;
@@ -26,12 +26,7 @@ export default function SetupScreen({ onStart }: { onStart: (setup: DuetSetup) =
       onStart={(_players, modelId) => onStart({ ...options, timerTokens, modelId })}
       options={[
         ...tableOptionFields(options, setOptions),
-        {
-          id: "tokens",
-          label: TOKENS_LABEL,
-          summary: `${timerTokens} turns`,
-          control: <TokenSelectControl value={timerTokens} onChange={setTimerTokens} />,
-        },
+        tokenOptionField(timerTokens, setTimerTokens),
       ]}
     />
   );

@@ -5,6 +5,8 @@ import { Button, Input, SegmentedControl, Select } from "../../../../components/
 import { cn } from "../../../../lib/cn";
 import { useBotc } from "../context";
 import { type FeedItem, type Recipient, townFeed } from "../feed";
+import { seatPicture } from "../helpers";
+import { ArtImg, SeatFace } from "./Art";
 import { FloorButton } from "./FloorButton";
 
 // The right rail: the town — the square and the whispers in one stream (your
@@ -114,8 +116,23 @@ function Composer() {
   );
 }
 
-function Line({ item, view }: { item: FeedItem; view: BotcView }) {
+function Line({
+  item,
+  view,
+  pictures,
+}: {
+  item: FeedItem;
+  view: BotcView;
+  pictures: readonly (string | null)[] | undefined;
+}) {
   const name = (seat: number) => nameOf(view.names, seat);
+  const face = (seat: number) => (
+    <SeatFace
+      name={name(seat)}
+      picture={seatPicture(pictures, view.names, seat)}
+      className="mt-0.5 size-7 text-base"
+    />
+  );
   const speaker = (seat: number) =>
     cn(
       "font-semibold",
@@ -127,7 +144,8 @@ function Line({ item, view }: { item: FeedItem; view: BotcView }) {
     );
   if (item.kind === "whispered") {
     return (
-      <p className="text-xs text-fg-muted italic">
+      <p className="flex items-center gap-1 text-xs text-fg-muted italic">
+        <ArtImg name="icon-whisper" className="size-4 shrink-0 opacity-70" />
         {name(item.from)} whispered to {name(item.to)}
       </p>
     );
@@ -148,8 +166,9 @@ function Line({ item, view }: { item: FeedItem; view: BotcView }) {
             : "border-accent-500/40 bg-accent-500/10",
         )}
       >
-        <p className="text-xs text-fg-muted">
-          🔒 {item.side === "from-you" ? label : `${name(item.from)} ${label}`} ·{" "}
+        <p className="flex items-center gap-1 text-xs text-fg-muted">
+          <ArtImg name="icon-whisper" fallback="🔒" className="size-4 shrink-0" />
+          {item.side === "from-you" ? label : `${name(item.from)} ${label}`} ·{" "}
           <span className="text-fg-disabled">{time(item.at)}</span>
         </p>
         <p className="text-fg-primary">{item.text}</p>
@@ -157,16 +176,20 @@ function Line({ item, view }: { item: FeedItem; view: BotcView }) {
     );
   }
   return (
-    <p className="text-sm leading-snug">
-      <span className={speaker(item.from)}>{name(item.from)}</span>{" "}
-      <span className="text-fg-primary">{item.text}</span>{" "}
-      <span className="text-xs text-fg-disabled">{time(item.at)}</span>
-    </p>
+    <div className="flex gap-2">
+      {face(item.from)}
+      <p className="min-w-0 text-sm leading-snug">
+        <span className={speaker(item.from)}>{name(item.from)}</span>{" "}
+        <span className="text-xs text-fg-disabled">{time(item.at)}</span>
+        <br />
+        <span className="text-fg-primary">{item.text}</span>
+      </p>
+    </div>
   );
 }
 
 function Town() {
-  const { view } = useBotc();
+  const { view, pictures } = useBotc();
   const feed = useMemo(() => townFeed(view), [view]);
   const { ref, onScroll } = useFollow(feed.length);
   return (
@@ -178,7 +201,7 @@ function Town() {
       >
         {feed.length === 0 && <p className="text-sm text-fg-muted">The square is quiet.</p>}
         {feed.map((item) => (
-          <Line key={item.key} item={item} view={view} />
+          <Line key={item.key} item={item} view={view} pictures={pictures} />
         ))}
       </div>
       <Composer />

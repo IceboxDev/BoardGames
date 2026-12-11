@@ -5,8 +5,10 @@ import type {
 } from "@boardgames/core/games/chess-bughouse/schemas";
 import { useEffect, useMemo, useState } from "react";
 import { type GameMenuItem, GameScreen } from "../../../components/game-layout";
-import { Button, Eyebrow, Surface, useConfirm } from "../../../components/ui";
+import { Button, Eyebrow, Spinner, Surface, useConfirm } from "../../../components/ui";
+import { cn } from "../../../lib/cn";
 import ChessBoard from "../../chess/components/board/ChessBoard";
+import { ClockDisplay } from "../../chess/components/ClockDisplay";
 import { PlayerStrip } from "../../chess/components/PlayerStrip";
 import { useBox } from "../../chess/logic/board-view";
 import { pocketsOf } from "../../chess/logic/moves";
@@ -22,6 +24,11 @@ const BOARD_NAME = ["Board A", "Board B"] as const;
 /** Two strips + two pockets around each board. */
 const CHROME_H = 2 * (48 + 32) + 24;
 const SIDE_BY_SIDE_MIN_W = 720;
+/** Phone, big board: a strip above and below, its pocket on the same row. */
+const BIG_CHROME_H = 2 * 48 + 8;
+/** Phone, small board's side: two compact player lines + pockets and the board's name. */
+const SMALL_INFO_H = 2 * (26 + 2 + 24) + 16 + 8;
+const GAP = 8;
 
 interface Props {
   view: BughousePlayerView;
@@ -31,15 +38,18 @@ interface Props {
 }
 
 /**
- * Bughouse: your board and your partner's side by side (stacked on phones).
- * Your partner's board is turned so they sit at the bottom too — both of you
- * face the same way, as across a real table.
+ * Bughouse: your board and your partner's side by side. Your partner's board
+ * is turned so they sit at the bottom too — both of you face the same way, as
+ * across a real table. Too narrow for two (a phone): one board big and the
+ * other small above it, its players beside it; a tap on the small one swaps
+ * them. Both always fit the screen — nothing scrolls.
  */
 export default function BughouseBoard({ view, names, legal, send }: Props) {
   const [box, { width, height }] = useBox<HTMLDivElement>();
   const [dropKey, setDropKey] = useState<string | null>(null);
   const [premove, setPremove] = useState<string | null>(null);
   const { confirm, confirmDialog } = useConfirm();
+  const [focus, setFocus] = useState<0 | 1>(view.board);
 
   const myBoard = view.board;
   const partnerBoard: 0 | 1 = myBoard === 0 ? 1 : 0;
@@ -69,78 +79,163 @@ export default function BughouseBoard({ view, names, legal, send }: Props) {
   }, [plies, heard, mine.history]);
 
   const sideBySide = width >= SIDE_BY_SIDE_MIN_W;
-  const size = Math.max(
-    0,
-    Math.floor(
-      sideBySide
-        ? Math.min((width - 24) / 2, height - CHROME_H)
-        : Math.min(width, Math.max(height - CHROME_H, 0) || width),
-    ),
+  const size = Math.max(0, Math.floor(Math.min((width - 24) / 2, height - CHROME_H)));
+  // Phone: the small board takes what's left beside its players, the big one the rest.
+  const small = Math.floor(
+    Math.min(width * 0.4, 168, Math.max(SMALL_INFO_H, (height - BIG_CHROME_H - GAP) * 0.3)),
   );
+  const smallRow = Math.max(small, SMALL_INFO_H);
+  const big = Math.max(0, Math.floor(Math.min(width, height - BIG_CHROME_H - smallRow - GAP)));
+  const bottomOf = (board: 0 | 1): Color => (board === myBoard ? view.color : other(view.color));
+  const toMoveOn = (board: 0 | 1): Color =>
+    view.boards[board].fen.split(" ")[1] === "b" ? "b" : "w";
 
-  const column = (board: 0 | 1, bottom: Color, interactive: boolean) => {
+  const strip = (board: 0 | 1, c: Color, interactive: boolean, row = false) => {
     const b = view.boards[board];
-    const pockets = pocketsOf(b.fen);
-    const toMove: Color = b.fen.split(" ")[1] === "b" ? "b" : "w";
-    const strip = (c: Color) => {
-      const seat = seatAt(board, c);
-      return (
-        <div className="flex flex-col gap-0.5">
-          <PlayerStrip
-            name={names[seat] ?? "Player"}
-            color={c}
-            isAi={view.aiSeats.includes(seat)}
-            thinking={b.aiThinking && toMove === c}
-            taken={[]}
-            lead={0}
-            clock={b.clock}
-            disconnected={view.disconnected.includes(seat)}
-            toMove={!view.result && toMove === c}
+    const seat = seatAt(board, c);
+    const toMove = toMoveOn(board);
+    return (
+      <div className={row ? "flex min-w-0 items-center gap-2" : "flex min-w-0 flex-col gap-0.5"}>
+        <PlayerStrip
+          className={row ? "flex-1" : undefined}
+          name={names[seat] ?? "Player"}
+          color={c}
+          isAi={view.aiSeats.includes(seat)}
+          thinking={b.aiThinking && toMove === c}
+          taken={[]}
+          lead={0}
+          clock={b.clock}
+          disconnected={view.disconnected.includes(seat)}
+          toMove={!view.result && toMove === c}
+        />
+        <PocketTray
+          pockets={pocketsOf(b.fen)}
+          color={c}
+          picked={interactive && c === view.color ? dropKey : null}
+          onPick={interactive && c === view.color && myTurn ? setDropKey : undefined}
+          droppable={droppable}
+        />
+      </div>
+    );
+  };
+
+  // The small board's players: one line each (name, clock) over a small pocket.
+  const mini = (which: 0 | 1, c: Color) => {
+    const b = view.boards[which];
+    const seat = seatAt(which, c);
+    const toMove = !view.result && toMoveOn(which) === c;
+    return (
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <div className="flex h-6.5 min-w-0 items-center gap-1.5">
+          <span
+            aria-hidden
+            className={cn(
+              "size-2.5 shrink-0 rounded-full ring-1 ring-line-strong",
+              c === "w" ? "bg-white" : "bg-surface-900",
+              toMove && "ring-2 ring-accent-400",
+            )}
           />
-          <PocketTray
-            pockets={pockets}
-            color={c}
-            picked={interactive && c === view.color ? dropKey : null}
-            onPick={interactive && c === view.color && myTurn ? setDropKey : undefined}
-            droppable={droppable}
-          />
+          <span className="min-w-0 flex-1 truncate font-semibold text-fg-strong text-xs">
+            {names[seat] ?? "Player"}
+          </span>
+          {b.aiThinking && toMoveOn(which) === c && <Spinner size="sm" aria-label="Thinking" />}
+          <ClockDisplay clock={b.clock} color={c} className="min-w-0 px-1.5 py-0 text-sm" />
         </div>
-      );
-    };
+        <PocketTray pockets={pocketsOf(b.fen)} color={c} picked={null} compact />
+      </div>
+    );
+  };
+
+  const board = (which: 0 | 1, px: number, interactive: boolean) => {
+    const b = view.boards[which];
+    return (
+      <div style={{ width: px, height: px }}>
+        {px > 0 && (
+          <ChessBoard
+            // Each board keeps its own instance: a big/small swap never hands
+            // one board's pieces to the other.
+            key={which}
+            bughouse
+            className="size-full overflow-hidden rounded-card-md shadow-lg"
+            fen={b.fen}
+            orientation={bottomOf(which)}
+            moves={interactive && myTurn ? moves : []}
+            onMove={(uci) => send({ kind: "move", uci })}
+            premoveColor={interactive && !view.result && !myTurn ? view.color : null}
+            premove={interactive ? premove : null}
+            onPremove={interactive ? setPremove : undefined}
+            dropKey={interactive ? dropKey : null}
+            onDropKeyChange={interactive ? setDropKey : undefined}
+            lastMove={b.history.at(-1)?.uci ?? null}
+            aria-label={`${BOARD_NAME[which]}, ${toMoveOn(which) === "w" ? "White" : "Black"} to move`}
+          />
+        )}
+      </div>
+    );
+  };
+
+  const column = (which: 0 | 1) => {
+    const bottom = bottomOf(which);
     return (
       <section
         className="flex flex-col gap-1"
         style={{ width: size }}
-        aria-label={BOARD_NAME[board]}
+        aria-label={BOARD_NAME[which]}
       >
         <Eyebrow size="sm" tone="neutral">
-          {BOARD_NAME[board]}
-          {board === myBoard ? " · you" : " · partner"}
+          {BOARD_NAME[which]}
+          {which === myBoard ? " · you" : " · partner"}
         </Eyebrow>
-        {strip(other(bottom))}
-        <div style={{ width: size, height: size }}>
-          {size > 0 && (
-            <ChessBoard
-              bughouse
-              className="size-full overflow-hidden rounded-card-md shadow-lg"
-              fen={b.fen}
-              orientation={bottom}
-              moves={interactive && myTurn ? moves : []}
-              onMove={(uci) => send({ kind: "move", uci })}
-              premoveColor={interactive && !view.result && !myTurn ? view.color : null}
-              premove={interactive ? premove : null}
-              onPremove={interactive ? setPremove : undefined}
-              dropKey={interactive ? dropKey : null}
-              onDropKeyChange={interactive ? setDropKey : undefined}
-              lastMove={b.history.at(-1)?.uci ?? null}
-              aria-label={`${BOARD_NAME[board]}, ${toMove === "w" ? "White" : "Black"} to move`}
-            />
-          )}
-        </div>
-        {strip(bottom)}
+        {strip(which, other(bottom), which === myBoard)}
+        {board(which, size, which === myBoard)}
+        {strip(which, bottom, which === myBoard)}
       </section>
     );
   };
+
+  // Phone: the board in focus big (yours playable), the other small above it.
+  const focused = focus;
+  const aside: 0 | 1 = focused === 0 ? 1 : 0;
+  // Your move on your board while it's the small one: the small panel says so.
+  const calling = aside === myBoard && myTurn;
+  const phone = (
+    <div
+      className="flex flex-col"
+      style={{ width: Math.max(big, Math.min(width, small * 2.2)), gap: GAP }}
+    >
+      <section
+        className="flex min-w-0 items-stretch gap-2"
+        aria-label={`${BOARD_NAME[aside]} (small)`}
+      >
+        <div className="relative shrink-0">
+          {board(aside, small, false)}
+          {/* biome-ignore lint/correctness/noRestrictedElements: the small board itself is the swap control */}
+          <button
+            type="button"
+            onClick={() => setFocus(aside)}
+            aria-label={`Show ${BOARD_NAME[aside]} big`}
+            className={cn(
+              "absolute inset-0 cursor-pointer rounded-card-md ring-inset focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400",
+              calling && "ring-2 ring-accent-400",
+            )}
+          />
+        </div>
+        <div className="flex min-w-0 flex-1 flex-col justify-between gap-1">
+          {mini(aside, other(bottomOf(aside)))}
+          <Eyebrow size="sm" tone={calling ? "accent" : "neutral"}>
+            {BOARD_NAME[aside]}
+            {aside === myBoard ? (calling ? " · your move" : " · you") : " · partner"}
+          </Eyebrow>
+          {mini(aside, bottomOf(aside))}
+        </div>
+      </section>
+      <section className="flex flex-col gap-1" aria-label={BOARD_NAME[focused]}>
+        {strip(focused, other(bottomOf(focused)), focused === myBoard, true)}
+        {board(focused, big, focused === myBoard)}
+        {strip(focused, bottomOf(focused), focused === myBoard, true)}
+      </section>
+    </div>
+  );
 
   const signals = legal.filter(
     (a): a is Extract<BughouseAction, { kind: "signal" }> => a.kind === "signal",
@@ -275,11 +370,18 @@ export default function BughouseBoard({ view, names, legal, send }: Props) {
       notice={signalChips}
     >
       {confirmDialog}
-      <div ref={box} className="flex min-h-0 flex-1 items-center justify-center">
-        <div className={sideBySide ? "flex items-start gap-6" : "flex flex-col gap-6"}>
-          {column(myBoard, view.color, true)}
-          {column(partnerBoard, other(view.color), false)}
-        </div>
+      <div
+        ref={box}
+        className="flex min-h-0 flex-1 items-center-safe justify-center-safe overflow-hidden"
+      >
+        {sideBySide ? (
+          <div className="flex items-start gap-6">
+            {column(myBoard)}
+            {column(partnerBoard)}
+          </div>
+        ) : (
+          phone
+        )}
       </div>
     </GameScreen>
   );

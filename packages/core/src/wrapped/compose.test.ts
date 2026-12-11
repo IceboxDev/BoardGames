@@ -266,6 +266,17 @@ describe("assignAwards", () => {
 describe("composeWrapped", () => {
   const result = composeWrapped(fixture());
 
+  it("names a member by first name when only a guest shares it", () => {
+    const base = fixture();
+    const named = (people: WrappedInputs["people"]) =>
+      JSON.stringify(composeWrapped({ ...base, people }).members.bob.story);
+    const guest = { ...base.people, ann: { name: "Ann Smith", image: null } };
+    // A guest Ann (in people, not a member) leaves member Ann her plain name.
+    const withGuest = named({ ...guest, g1: { name: "Ann Other", image: null } });
+    expect(withGuest).toContain('"Ann');
+    expect(withGuest).not.toContain("Ann S.");
+  });
+
   it("produces a valid story for every member, even one with no data", () => {
     for (const id of ["ann", "bob", "cat", "dan"]) {
       const story = result.members[id].story;
@@ -276,13 +287,9 @@ describe("composeWrapped", () => {
     }
   });
 
-  it("opens only chapters with two or more slides, in chapter order", () => {
+  it("tells the personal chapters in order with no chapter cards", () => {
     const slides = result.members.ann.story.slides;
-    slides.forEach((s, i) => {
-      if (s.kind !== "chapter" || s.chapter === "group") return;
-      const rest = slides.slice(i + 1).filter((x) => x.chapter === s.chapter);
-      expect(rest.length).toBeGreaterThanOrEqual(2);
-    });
+    expect(slides.filter((s) => s.kind === "chapter" && s.chapter !== "group")).toEqual([]);
     const order = slides.map((s) => s.chapter);
     const firstSeen = [...new Set(order)];
     expect(order).toEqual([...order].sort((a, b) => firstSeen.indexOf(a) - firstSeen.indexOf(b)));
@@ -322,13 +329,19 @@ describe("composeWrapped", () => {
       text: "A legend of the table.",
     });
   });
+
+  it("drops the verdict slide when no line was written", () => {
+    const story = withVerdict(result.members.ann.story, null);
+    expect(story.slides.some((s) => s.kind === "verdict")).toBe(false);
+    expect(story.slides.at(-1)?.kind).toBe("summary");
+  });
 });
 
 describe("awardPageSizes", () => {
-  it("shares winners out in pairs, so no page ends on a lone winner", () => {
-    expect(awardPageSizes(19, 2)).toEqual([10, 9]);
-    expect(awardPageSizes(18, 2)).toEqual([10, 8]);
-    expect(awardPageSizes(21, 3)).toEqual([8, 8, 5]);
+  it("shares winners out evenly, longer pages first", () => {
+    expect(awardPageSizes(19, 3)).toEqual([7, 6, 6]);
+    expect(awardPageSizes(18, 3)).toEqual([6, 6, 6]);
+    expect(awardPageSizes(13, 2)).toEqual([7, 6]);
     expect(awardPageSizes(7, 1)).toEqual([7]);
   });
 });

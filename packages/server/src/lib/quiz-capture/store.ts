@@ -32,6 +32,8 @@ export async function saveRound(
     slots: (CaptureSlot | null)[];
     startedAt: number | null;
     endedAt: number | null;
+    category?: string | null;
+    categorySource?: "host" | "questions" | null;
   },
 ): Promise<void> {
   // A saved round keeps any slot a person confirmed, whatever the phone sends.
@@ -40,10 +42,13 @@ export async function saveRound(
     (s, i) => (existing?.slots[i]?.confirmed ? existing.slots[i] : s) ?? null,
   );
   await db.execute({
-    sql: `INSERT INTO quiz_capture_rounds (user_id, night, round_no, kind, slots_json, started_at, ended_at, updated_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    sql: `INSERT INTO quiz_capture_rounds (user_id, night, round_no, kind, slots_json, started_at, ended_at, category, category_source, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
           ON CONFLICT (user_id, night, round_no, kind) DO UPDATE SET
-            slots_json = excluded.slots_json, started_at = excluded.started_at, ended_at = excluded.ended_at, updated_at = excluded.updated_at`,
+            slots_json = excluded.slots_json, started_at = excluded.started_at, ended_at = excluded.ended_at,
+            category = COALESCE(excluded.category, quiz_capture_rounds.category),
+            category_source = COALESCE(excluded.category_source, quiz_capture_rounds.category_source),
+            updated_at = excluded.updated_at`,
     args: [
       userId,
       r.night,
@@ -52,6 +57,8 @@ export async function saveRound(
       JSON.stringify(slots),
       r.startedAt,
       r.endedAt,
+      r.category ?? null,
+      r.category ? (r.categorySource ?? null) : null,
       nowIso(),
     ],
   });
@@ -65,6 +72,11 @@ const toRound = (row: Record<string, unknown>): CaptureRound => ({
   startedAt: row.started_at == null ? null : Number(row.started_at),
   endedAt: row.ended_at == null ? null : Number(row.ended_at),
   acceptedRun: row.accepted_run == null ? null : String(row.accepted_run),
+  category: row.category == null ? null : String(row.category),
+  categorySource:
+    row.category_source === "host" || row.category_source === "questions"
+      ? row.category_source
+      : null,
   updatedAt: String(row.updated_at),
 });
 

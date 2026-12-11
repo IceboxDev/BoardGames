@@ -2,14 +2,15 @@
 
 #include <algorithm>
 #include <cassert>
+#include <vector>
 
 #include "sw/wonders.hpp"
 
 namespace sw {
 
 namespace {
-
-constexpr int MAXP = 64;  // max production entries per pool
+constexpr int MAXP = PAY_MAX_POOL;
+}  // namespace
 
 // Own production: wonder initial resource + ALL tableau production (any color) +
 // built-stage production + Edifice bonus production. Entries are resource masks
@@ -52,9 +53,12 @@ int collectTradeable(const GameState& st, int pi, uint8_t* out) {
   return n;
 }
 
+namespace {
+
 struct Solver {
   const GameState* st;
   int player;
+  int tradeCost[2][2];  // [left/right][raw/manufactured]
   const uint8_t* pools[3];  // 0=own, 1=left, 2=right
   int poolLen[3];
   bool used[3][MAXP];
@@ -90,7 +94,7 @@ struct Solver {
       uint64_t mbit = uint64_t(1) << (m & 63);
       if (word & mbit) continue;
       word |= mbit;
-      int coins = (poolIdx == 0) ? 0 : getTradeCost(*st, player, poolIdx == 1 ? 0 : 1, resource);
+      int coins = (poolIdx == 0) ? 0 : tradeCost[poolIdx - 1][(b & RAW_MASK) ? 0 : 1];
       Split next = acc;
       if (poolIdx == 1)
         next.left = uint8_t(next.left + coins);
@@ -134,10 +138,60 @@ int getTradeCost(const GameState& st, int buyer, int side, int resource) {
   return 2;
 }
 
-PayResult solvePayments(const GameState& st, int player, const uint8_t* resCost, int bankCoins) {
+namespace {
+
+struct FrontKey {
+  uint64_t a, b;
+};
+struct FrontEntry {
+  uint64_t a = 0, b = 0;
+  uint8_t count = 0;
+  Split splits[MAX_SPLITS];
+};
+constexpr int FRONT_SLOTS = 1 << 16;
+
+FrontEntry* frontCache() {
+  thread_local std::vector<FrontEntry> table(FRONT_SLOTS);
+  return table.data();
+}
+
+FrontKey frontKey(const Solver& s, const uint8_t* resCost) {
+  uint64_t a = 0xcbf29ce484222325ull, b = 0x9e3779b97f4a7c15ull;
+  auto feed = [&](uint64_t x) {
+    a = (a ^ x) * 0x100000001b3ull;
+    b = (b + x + 0x632be59bd9b4e019ull) * 0xff51afd7ed558ccdull;
+    b ^= b >> 31;
+  };
+  for (int pi = 0; pi < 3; pi++) {
+    uint8_t sorted[MAXP];
+    int n = s.poolLen[pi];
+    for (int i = 0; i < n; i++) {
+      uint8_t v = s.pools[pi][i];
+      int j = i - 1;
+      while (j >= 0 && sorted[j] > v) {
+        sorted[j + 1] = sorted[j];
+        j--;
+      }
+      sorted[j + 1] = v;
+    }
+    for (int i = 0; i < n; i++) feed(sorted[i]);
+    feed(0x100 + pi);
+  }
+  feed(uint64_t(s.tradeCost[0][0]) | uint64_t(s.tradeCost[0][1]) << 2 | uint64_t(s.tradeCost[1][0]) << 4 |
+       uint64_t(s.tradeCost[1][1]) << 6);
+  uint64_t cost = 0;
+  for (int r = 0; r < NUM_RESOURCES; r++) cost = cost << 4 | resCost[r];
+  feed(cost);
+  return {a, b | 1};  // b never 0, so an empty slot never matches
+}
+
+}  // namespace
+
+PayResult solvePayments(const GameState& st, int player, const uint8_t* resCost, int bankCoins,
+                        int coinsOverride) {
   PayResult res;
-  const PlayerState& p = st.players[player];
-  if (bankCoins > p.coins) return res;  // affordable = false
+  const int coins = coinsOverride >= 0 ? coinsOverride : st.players[player].coins;
+  if (bankCoins > coins) return res;  // affordable = false
 
   Solver s;
   s.nreq = 0;
@@ -155,37 +209,72 @@ PayResult solvePayments(const GameState& st, int player, const uint8_t* resCost,
   uint8_t ownBuf[MAXP], leftBuf[MAXP], rightBuf[MAXP];
   s.poolLen[0] = collectOwn(st, player, ownBuf);
   s.pools[0] = ownBuf;
-  s.poolLen[1] = collectTradeable(st, leftOf(player), leftBuf);
+  s.poolLen[1] = collectTradeable(st, leftOf(player, st.n), leftBuf);
   s.pools[1] = leftBuf;
-  s.poolLen[2] = collectTradeable(st, rightOf(player), rightBuf);
+  s.poolLen[2] = collectTradeable(st, rightOf(player, st.n), rightBuf);
   s.pools[2] = rightBuf;
 
-  // Scarcity sort (tighter pruning; result set is order-independent).
-  auto providers = [&](int r) {
-    uint8_t b = bit(Resource(r));
-    int n = 0;
-    for (int pi = 0; pi < 3; pi++)
-      for (int i = 0; i < s.poolLen[pi]; i++)
-        if (s.pools[pi][i] & b) n++;
-    return n;
-  };
-  std::stable_sort(s.req, s.req + s.nreq,
-                   [&](uint8_t a, uint8_t b) { return providers(a) < providers(b); });
+  // Trade prices, once: 1 with a matching discount toward that side, else 2.
+  s.tradeCost[0][0] = getTradeCost(st, player, 0, Wood);
+  s.tradeCost[0][1] = getTradeCost(st, player, 0, Glass);
+  s.tradeCost[1][0] = getTradeCost(st, player, 1, Wood);
+  s.tradeCost[1][1] = getTradeCost(st, player, 1, Glass);
 
-  s.budget = p.coins - bankCoins;
+  // The front with unlimited coins depends only on the three pools, the trade
+  // prices and the resources asked: look it up; this purse's front is the part
+  // it can afford (a split under budget is dominated only by cheaper ones).
+  FrontKey key = frontKey(s, resCost);
+  FrontEntry& fe = frontCache()[key.a & (FRONT_SLOTS - 1)];
+  const int budget = coins - bankCoins;
+#ifndef SW_NO_FRONT_CACHE
+  if (fe.a == key.a && fe.b == key.b) {
+    for (int i = 0; i < fe.count; i++)
+      if (fe.splits[i].left + fe.splits[i].right <= budget) res.splits[res.count++] = fe.splits[i];
+    res.affordable = res.count > 0;
+    return res;
+  }
+#endif
+
+  // Scarcity sort (tighter pruning; result set is order-independent). A stable
+  // insertion sort: same order as std::stable_sort, no buffer to allocate.
+  int providers[NUM_RESOURCES] = {};
+  for (int pi = 0; pi < 3; pi++)
+    for (int i = 0; i < s.poolLen[pi]; i++)
+      for (int r = 0; r < NUM_RESOURCES; r++)
+        if (s.pools[pi][i] & bit(Resource(r))) providers[r]++;
+  for (int i = 1; i < s.nreq; i++) {
+    uint8_t v = s.req[i];
+    int j = i - 1;
+    while (j >= 0 && providers[s.req[j]] > providers[v]) {
+      s.req[j + 1] = s.req[j];
+      j--;
+    }
+    s.req[j + 1] = v;
+  }
+
+  s.budget = 255;  // unlimited: the cached front serves every purse
   for (int i = 0; i < 3; i++)
     std::fill(s.used[i], s.used[i] + s.poolLen[i], false);
   s.nsol = 0;
   s.solve(0, Split{0, 0});
 
-  if (s.nsol == 0) return res;  // affordable = false
-  std::sort(s.sols, s.sols + s.nsol, [](Split a, Split b) {
-    int ta = a.left + a.right, tb = b.left + b.right;
-    return ta != tb ? ta < tb : a.left < b.left;
-  });
-  res.affordable = true;
-  res.count = s.nsol;
-  for (int i = 0; i < s.nsol; i++) res.splits[i] = s.sols[i];
+  for (int i = 1; i < s.nsol; i++) {  // (total, left): distinct on a Pareto front
+    Split v = s.sols[i];
+    int tv = v.left + v.right, j = i - 1;
+    while (j >= 0 && (s.sols[j].left + s.sols[j].right > tv ||
+                      (s.sols[j].left + s.sols[j].right == tv && s.sols[j].left > v.left))) {
+      s.sols[j + 1] = s.sols[j];
+      j--;
+    }
+    s.sols[j + 1] = v;
+  }
+  fe.a = key.a;
+  fe.b = key.b;
+  fe.count = uint8_t(s.nsol);
+  for (int i = 0; i < s.nsol; i++) fe.splits[i] = s.sols[i];
+  for (int i = 0; i < s.nsol; i++)
+    if (s.sols[i].left + s.sols[i].right <= budget) res.splits[res.count++] = s.sols[i];
+  res.affordable = res.count > 0;
   return res;
 }
 

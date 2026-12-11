@@ -3,6 +3,7 @@
 #include "sw/setup.hpp"
 #include "tinytest.hpp"
 
+
 using namespace sw;
 
 // Cross-checks that C++ createInitialState reproduces the TS deal byte-for-byte
@@ -20,9 +21,9 @@ TEST_CASE("parity: C++ deal == TS deal (wonders, hands, decks, edifices)") {
   int firstBadSeed = 0;
   for (int b = 0; b < blocks; b++) {
     long seed = 0;
-    int sideMode = 0, edifice = 0;
-    in >> seed >> sideMode >> edifice;
-    GameState st = createInitialState(uint32_t(seed), SideMode(sideMode), edifice != 0);
+    int sideMode = 0, edifice = 0, N = 0;
+    in >> seed >> sideMode >> edifice >> N;
+    GameState st = createInitialState(uint32_t(seed), SideMode(sideMode), edifice != 0, N);
 
     int before = mismatches;
     for (int p = 0; p < N; p++) {
@@ -36,12 +37,12 @@ TEST_CASE("parity: C++ deal == TS deal (wonders, hands, decks, edifices)") {
         in >> id;
         if (st.hands[p][k] != id) mismatches++;
       }
-    for (int k = 0; k < 35; k++) {
+    for (int k = 0; k < 7 * N; k++) {
       int id = 0;
       in >> id;
       if (st.deck2[k] != id) mismatches++;
     }
-    for (int k = 0; k < 35; k++) {
+    for (int k = 0; k < 7 * N; k++) {
       int id = 0;
       in >> id;
       if (st.deck3[k] != id) mismatches++;

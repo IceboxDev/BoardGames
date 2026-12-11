@@ -143,6 +143,51 @@ describe("the online screens", () => {
     expect(delivered?.kind).toBe("yes-no");
   });
 
+  it("a wake that only shows something opens no dialog until the info itself, headed as the wake", () => {
+    const t = table();
+    const bag = t.game().setup?.bag;
+    if (bag && !bag.charactersInPlay.includes("washerwoman")) {
+      const from = bag.charactersInPlay.find((c) =>
+        bagCharacterReplacements(bag, c).includes("washerwoman"),
+      );
+      if (!from) throw new Error("no Townsfolk to swap");
+      t.st({ kind: "setup-swap-token", from, to: "washerwoman" });
+    }
+    t.st({ kind: "deal" });
+    t.st({ kind: "reveal-characters" });
+    for (let s = 1; s <= 7; s++) {
+      t.send(s, { kind: "ack-character" });
+      for (const d of t.game().inbox[s] ?? []) t.send(s, { kind: "dismiss-info", id: d.id });
+    }
+    t.st({ kind: "begin-night" });
+    const state = t.game().companion;
+    const queue = state ? nightQueue(state) : [];
+    const step = queue.find((s) => s.kind === "wake" && s.character === "washerwoman");
+    if (!state || !step || step.kind !== "wake") throw new Error("the Washerwoman doesn't wake");
+    const seat = state.players[step.seat]?.roomSeat ?? 0;
+    t.st({ kind: "grimoire", action: { type: "moveNightCursor", delta: queue.indexOf(step) } });
+    const stScreen = render(<t.Seat seat={0} />);
+    fireEvent.click(screen.getByRole("button", { name: /^Wake / }));
+    stScreen.unmount();
+
+    // Woken: no "Open your eyes" dialog of its own.
+    expect(t.game().wake?.seats).toContain(seat);
+    const woken = render(<t.Seat seat={seat} />);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    woken.unmount();
+
+    // Shown: the info IS the wake.
+    const st = render(<t.Seat seat={0} />);
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Show this" }));
+    });
+    st.unmount();
+    render(<t.Seat seat={seat} />);
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByText(/You are awake/i)).toBeTruthy();
+    expect(within(dialog).getByText("Washerwoman")).toBeTruthy();
+  });
+
   it("names the part of the day, counts it down, and takes a player's Ready", () => {
     // Let the stand-in bots play to the first discussion, then look as Ann.
     let game = table().game();

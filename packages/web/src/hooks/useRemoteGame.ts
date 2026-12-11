@@ -34,6 +34,12 @@ export interface RemoteGameState<TView, TAction, TResult> {
   resuming: boolean;
   /** The game came back from the server after a reload or a drop: how it was started. */
   resumedStart: ResumedStart | null;
+  /**
+   * How the game on now was started — by this page, or (resumed) by an earlier
+   * one. Kept by the shell, so a game left for the menu and opened again still
+   * names its seats and plays again the same.
+   */
+  currentStart: SoloStartRecord | null;
   /** Play one of `legalActions`; `seat` claims a human seat when one person holds several. */
   send: (action: TAction, seat?: number) => void;
   /** Start a game: who sits where (this player holds every human seat) and the options. */
@@ -46,23 +52,30 @@ export interface RemoteGameState<TView, TAction, TResult> {
  * gameplay. The session itself is owned by {@link useGameShell} so a single
  * WebSocket backs both this projection and {@link useMultiplayerRoom}.
  */
+/** A solo game's seats and options, as it was started. */
+export interface SoloStartRecord {
+  readonly seats: readonly SeatRequest[];
+  readonly config?: unknown;
+}
+
 export function useRemoteGame<TView = unknown, TAction = unknown, TResult = unknown>(
   gameSlug: string,
   session: GameSession<TView, TAction, TResult>,
 ): RemoteGameState<TView, TAction, TResult> {
-  const [started, setStarted] = useState(false);
+  const [ownStart, setOwnStart] = useState<SoloStartRecord | null>(null);
+  const started = ownStart !== null;
 
   const start = useCallback(
     (seats: readonly SeatRequest[], config: unknown = {}) => {
       session.createSession(gameSlug, seats, config);
-      setStarted(true);
+      setOwnStart({ seats, config });
     },
     [session.createSession, gameSlug],
   );
 
   const reset = useCallback(() => {
     session.leaveSession();
-    setStarted(false);
+    setOwnStart(null);
   }, [session.leaveSession]);
 
   // The shared session also carries room games (`useMultiplayerRoom`); this
@@ -87,6 +100,11 @@ export function useRemoteGame<TView = unknown, TAction = unknown, TResult = unkn
     connectionError: session.connectionError,
     resuming: session.resuming,
     resumedStart: isSoloGame ? session.resumedStart : null,
+    currentStart:
+      ownStart ??
+      (isSoloGame && session.resumedStart
+        ? { seats: session.resumedStart.seats, config: session.resumedStart.config }
+        : null),
     send: session.sendAction,
     start,
     reset,

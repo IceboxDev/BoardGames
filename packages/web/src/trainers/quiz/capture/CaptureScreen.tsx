@@ -1,8 +1,9 @@
 // The phone screen at a pub quiz: N fixed slots (live = italic, confirmed by the audio = solid), a footer
 // that is the Listen / Pause switch, past rounds behind the round label. Music: a waveform per song, the
 // answers only after "Reveal answers", then "Save answers" and tap-to-correct.
-import type { CaptureRound } from "@boardgames/core/protocol";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import type { CaptureRound, PictureRound } from "@boardgames/core/protocol";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { GlassesIcon, PhoneIcon } from "../../../components/icons";
 import { Button } from "../../../components/ui";
 import { cn } from "../../../lib/cn";
 import { CaptureEngine, type CaptureMode, type Slot } from "./engine";
@@ -42,7 +43,7 @@ function answerFlags(a: NonNullable<Slot["answer"]>): string {
   return `${a.confidence < 0.6 ? " · unsure" : ""}${a.title !== "?" && !a.searchedVotes ? " · memory" : ""}`;
 }
 
-/** One fixed slot. Tap: expand a question / correct a revealed song. Hold: remove it. */
+/** One fixed slot, its question always shown whole. Tap a revealed song to correct it; hold to remove. */
 function SlotRow({
   i,
   slot,
@@ -56,7 +57,6 @@ function SlotRow({
   onRemove: () => void;
   onCorrect: () => void;
 }) {
-  const [open, setOpen] = useState(false);
   const press = useRef<ReturnType<typeof setTimeout> | null>(null);
   const longPressed = useRef(false);
   const start = () => {
@@ -76,7 +76,7 @@ function SlotRow({
       ? "italic text-fg-secondary"
       : "text-fg-strong";
   return (
-    <li className="flex min-h-0 flex-1 border-b border-line-soft last:border-b-0">
+    <li className="flex flex-auto border-b border-line-soft last:border-b-0">
       <Button
         variant="plain"
         align="start"
@@ -89,7 +89,6 @@ function SlotRow({
         onClick={() => {
           if (longPressed.current) return;
           if (mode === "music" && slot?.answer) onCorrect();
-          else setOpen((o) => !o);
         }}
       >
         <span className="w-6 shrink-0 pt-0.5 text-right font-mono text-sm text-fg-muted tabular-nums">
@@ -99,25 +98,82 @@ function SlotRow({
           <span className="flex min-w-0 flex-1 flex-col gap-1">
             <Waveform bars={slot?.bars ?? slot?.liveBars ?? []} />
             {slot?.answer && (
-              <span className="truncate text-sm text-accent-300">
-                {slot.answer.title} <span className="text-fg-muted">· {slot.answer.artist}</span>
-                <span className="text-fg-muted">{answerFlags(slot.answer)}</span>
-              </span>
+              <>
+                {/* The round's own question (e.g. the film) leads; the song is its evidence. */}
+                {slot.answer.answer ? (
+                  <span className="text-base font-semibold text-fg-strong">
+                    {slot.answer.answer}
+                  </span>
+                ) : null}
+                <span
+                  className={cn(
+                    "truncate text-sm",
+                    slot.answer.answer ? "text-fg-muted" : "text-accent-300",
+                  )}
+                >
+                  {slot.answer.title} <span className="text-fg-muted">· {slot.answer.artist}</span>
+                  <span className="text-fg-muted">{answerFlags(slot.answer)}</span>
+                </span>
+              </>
             )}
           </span>
         ) : (
-          <span
-            className={cn(
-              "min-w-0 flex-1 text-base leading-snug font-normal sm:text-lg",
-              tone,
-              !open && "line-clamp-3",
-            )}
-          >
+          // Never clamped: a question is always shown whole; the list shrinks its font to fit instead.
+          <span className={cn("min-w-0 flex-1 leading-snug font-normal break-words", tone)}>
             {slot ? slot.text : "·"}
           </span>
         )}
       </Button>
     </li>
+  );
+}
+
+/** The picture round as the paper had it: the same rows and columns, and in each cell only what the table
+ *  wrote ("—" left empty, "?" unreadable). Fills the space between header and footer, never scrolls. */
+function AnswersGrid({ result }: { result: PictureRound }) {
+  const placed = result.items.every((it) => it.row != null && it.col != null);
+  const cols = placed ? Math.max(...result.items.map((it) => (it.col ?? 0) + 1)) : 3;
+  const rows = placed
+    ? Math.max(...result.items.map((it) => (it.row ?? 0) + 1))
+    : Math.ceil(result.items.length / cols);
+  return (
+    <ol
+      className="grid min-h-0 flex-1 gap-1.5 py-2"
+      style={{
+        gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
+        gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`,
+      }}
+    >
+      {result.items.map((it, k) => {
+        const text =
+          it.ourAnswerStatus === "readable"
+            ? it.ourAnswer
+            : it.ourAnswerStatus === "empty"
+              ? "—"
+              : "?";
+        return (
+          <li
+            key={it.n}
+            className="flex min-h-0 flex-col overflow-hidden rounded-card-md bg-fill-soft p-1.5"
+            style={
+              placed
+                ? { gridRow: (it.row ?? 0) + 1, gridColumn: (it.col ?? 0) + 1 }
+                : { gridRow: Math.floor(k / cols) + 1, gridColumn: (k % cols) + 1 }
+            }
+          >
+            <span className="text-xs text-fg-muted tabular-nums">{it.n}</span>
+            <span
+              className={cn(
+                "flex min-h-0 flex-1 items-center justify-center overflow-hidden text-center text-sm leading-tight break-words",
+                it.ourAnswerStatus === "readable" ? "text-fg-strong" : "text-fg-muted",
+              )}
+            >
+              <span className="line-clamp-4">{text}</span>
+            </span>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
@@ -133,7 +189,7 @@ function History({
   const all = [
     ...rounds.map((r) => ({
       key: `${r.kind}-${r.round}`,
-      title: `Round ${r.round}${r.kind === "music" ? " · music" : ""}`,
+      title: `Round ${r.round}${r.kind === "music" ? " · music" : ""}${r.category ? ` · ${r.category}${r.categorySource === "questions" ? " (guessed)" : ""}` : ""}`,
       slots: r.slots,
     })),
     ...(live ? [{ key: "now", title: `Round ${live.n} · now`, slots: live.slots }] : []),
@@ -175,16 +231,61 @@ function History({
   );
 }
 
-export function CaptureScreen({ mode, slots }: { mode: CaptureMode; slots: number }) {
-  const engine = useMemo(() => new CaptureEngine(mode, slots), [mode, slots]);
+/** The engine owns microphones and sockets, so exactly one may exist: it is created in an effect (never in
+ *  render or useMemo — React's dev StrictMode runs those twice and left a second engine listening unseen,
+ *  2026-12-07) and disposed by that effect's cleanup. */
+export function CaptureScreen({
+  mode,
+  slots,
+  pictureAfter = 3,
+}: {
+  mode: CaptureMode;
+  slots: number;
+  pictureAfter?: number;
+}) {
+  const [engine, setEngine] = useState<CaptureEngine | null>(null);
+  useEffect(() => {
+    const e = new CaptureEngine(mode, slots, pictureAfter);
+    setEngine(e);
+    return () => {
+      e.dispose();
+      setEngine(null);
+    };
+  }, [mode, slots, pictureAfter]);
+  return engine ? <CaptureView engine={engine} /> : null;
+}
+
+function CaptureView({ engine }: { engine: CaptureEngine }) {
   const s = useSyncExternalStore(engine.subscribe, engine.snapshot);
   const [history, setHistory] = useState<CaptureRound[] | null>(null);
   const [showLog, setShowLog] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const photoInput = useRef<HTMLInputElement>(null);
+  // Every question shows in full: when they don't fit at 18 px, the list steps its font down (to 11 px at the
+  // smallest) until they do — measured, never clamped (2026-12-07: questions were cut off with "…").
+  const slotList = useRef<HTMLOListElement>(null);
+  const [fontPx, setFontPx] = useState(18);
+  const slotTexts = s.view.slots.map((x) => x?.text ?? "").join("\n");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: refit whenever the questions change
+  useLayoutEffect(() => {
+    const fit = () => {
+      const el = slotList.current;
+      if (!el) return;
+      let size = 18;
+      el.style.fontSize = `${size}px`;
+      while (size > 11 && el.scrollHeight > el.clientHeight + 1) {
+        size -= 1;
+        el.style.fontSize = `${size}px`;
+      }
+      setFontPx(size);
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [slotTexts]);
 
   useEffect(() => {
     void engine.resumeIfRunning().catch((e: Error) => setError(e.message));
-    return () => engine.dispose();
   }, [engine]);
 
   // A stray back swipe closed the screen (and its mics) during round 6: while listening, Back stays here.
@@ -210,7 +311,12 @@ export function CaptureScreen({ mode, slots }: { mode: CaptureMode; slots: numbe
     setError(null);
     try {
       if (s.paused || !s.listening) await engine.listen();
-      else engine.pause();
+      else if (s.mode === "music") {
+        // A music round is never paused: the footer ends it and saves the recording (2026-11-30 lost a
+        // whole round to "tap to pause").
+        if (window.confirm(`End music round ${view.n} and save the recording?`))
+          engine.finishRound(true);
+      } else engine.pause();
     } catch (e) {
       setError((e as Error).message);
     }
@@ -218,87 +324,186 @@ export function CaptureScreen({ mode, slots }: { mode: CaptureMode; slots: numbe
   const footer = (() => {
     if (s.starting) return "opening the microphones…";
     if (s.mode === "music" && s.music.phase !== "idle" && !s.listening) return null;
+    if ((s.paused || !s.listening) && s.finishedShown)
+      return `Round ${view.n} saved · mic muted · ▶ Listen for round ${s.roundNo}`;
     if (s.paused || !s.listening) return `▶ Listen · round ${s.roundNo}`;
     if (s.finishedShown) return `Round ${view.n} complete · listening for round ${s.roundNo}`;
+    if (s.mode === "music")
+      return `recording · ${engine.clipsHeard} clips heard · keep in front · tap to end the round`;
     return `${filled} of ${s.slotsPerRound} · listening · keep in front · tap to pause`;
   })();
 
   return (
     <div className="flex h-dvh flex-col bg-surface-950 px-4 pt-3 pb-2 select-none">
-      <header className="flex shrink-0 items-center justify-between gap-3 border-b border-line pb-2">
+      {/* One row: "Round 3 · Television" takes what's left (truncated, never wrapped), then the mics as two
+          icons (lit = hearing sound, dim = live and quiet, amber = off or reconnecting — tap to retry), then
+          End round. Warning texts go to the message line above the footer. */}
+      <header className="flex shrink-0 items-center gap-2 border-b border-line pb-2">
         <Button
           variant="plain"
-          className="text-lg font-semibold text-fg-strong"
+          align="start"
+          className="min-w-0 flex-1 justify-start overflow-hidden px-0 whitespace-nowrap text-left text-lg font-semibold text-fg-strong"
           onClick={async () => setHistory(await engine.history().catch(() => []))}
         >
-          Round {view.n}
-          {s.mode === "music" ? " · music" : ""}
-        </Button>
-        <span className="flex min-w-0 items-center gap-2 text-xs text-fg-muted">
-          <span
-            className={cn(
-              "size-2 shrink-0 rounded-full",
-              s.level ? "bg-accent-300" : "bg-fill-strong",
+          <span className="truncate">
+            {s.pictureScreen ? (
+              <>
+                Picture round
+                {s.pictures.result?.task ? (
+                  <span className="font-normal text-accent-300"> · {s.pictures.result.task}</span>
+                ) : null}
+              </>
+            ) : (
+              <>
+                Round {view.n}
+                {s.mode === "music" ? " · Music" : ""}
+                {s.mode === "music" && s.music.task ? (
+                  <span className="font-normal text-accent-300"> · {s.music.task}</span>
+                ) : null}
+                {view.category ? (
+                  <span
+                    className={cn(
+                      "font-normal",
+                      view.categorySource === "host" ? "text-accent-300" : "text-fg-muted",
+                    )}
+                  >
+                    {" · "}
+                    {view.category}
+                    {view.categorySource === "questions" ? " (guessed)" : ""}
+                  </span>
+                ) : null}
+              </>
             )}
-          />
-          {s.warn ? (
-            <span className="text-amber-400">{s.warn}</span>
-          ) : s.missing.length && s.listening ? (
-            <Button variant="link" size="xs" onClick={() => void engine.retryMissing()}>
-              {s.mics} ·{" "}
-              <span className="text-amber-400">{s.missing.join(" + ")} mic off · tap to retry</span>
-            </Button>
-          ) : (
-            <span className="truncate">{s.listening ? s.mics : "paused"}</span>
-          )}
-          {s.listening && view.slots.some(Boolean) && !view.done && (
-            <Button
-              variant="link"
-              size="xs"
-              onClick={() => {
-                if (window.confirm(`End round ${view.n} now?`)) engine.finishRound(true);
-              }}
-            >
-              end round
-            </Button>
-          )}
-        </span>
+          </span>
+        </Button>
+        {s.listening ? (
+          <Button
+            variant="plain"
+            size="xs"
+            className="shrink-0 gap-1.5 px-1"
+            aria-label={`microphones: ${s.micList.map((m) => `${m.label} ${m.live ? "on" : "off"}`).join(", ")}`}
+            onClick={() => {
+              if (s.missing.length) void engine.retryMissing();
+            }}
+          >
+            {s.micList.map((m) => {
+              const Icon = m.label === "glasses" ? GlassesIcon : PhoneIcon;
+              return (
+                <Icon
+                  key={m.label}
+                  className={cn(
+                    "h-5 w-5",
+                    !m.live ? "text-amber-400" : m.loud ? "text-accent-300" : "text-fg-muted",
+                  )}
+                />
+              );
+            })}
+          </Button>
+        ) : (
+          <span className="shrink-0 text-xs text-fg-muted">muted</span>
+        )}
+        {s.listening && (s.mode === "music" || view.slots.some(Boolean)) && !view.done && (
+          <Button
+            variant="secondary"
+            size="xs"
+            className="shrink-0 whitespace-nowrap"
+            onClick={() => {
+              if (window.confirm(`End round ${view.n} now?`)) engine.finishRound(true);
+            }}
+          >
+            End
+          </Button>
+        )}
       </header>
 
-      <ol className="flex min-h-0 flex-1 flex-col">
-        {view.slots.map((slot, i) => (
-          <SlotRow
-            // biome-ignore lint/suspicious/noArrayIndexKey: slots are fixed positions — the index IS the question number
-            key={`${view.n}-${i}`}
-            i={i}
-            slot={slot}
-            mode={s.mode}
-            onRemove={() => {
-              if (
-                slot &&
-                window.confirm(
-                  `Remove ${s.mode === "music" ? "song" : "question"} ${i + 1}?\n\n${slot.text}`,
+      {s.pictureScreen ? (
+        s.pictures.result ? (
+          <AnswersGrid result={s.pictures.result} />
+        ) : (
+          // The picture round's own screen: answer it on paper, then upload a photo of the sheet.
+          <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 px-2 text-center">
+            <p className="text-fg-secondary">
+              Answer the picture round on paper, then upload a photo of the answered sheet.
+            </p>
+            {s.pictures.phase !== "working" && (
+              <Button variant="primary" size="lg" block onClick={() => photoInput.current?.click()}>
+                📷 Upload the answered sheet
+              </Button>
+            )}
+            {s.pictures.phase !== "working" && (
+              <Button variant="link" size="xs" onClick={() => engine.skipPictures()}>
+                no picture round tonight
+              </Button>
+            )}
+          </div>
+        )
+      ) : (
+        <ol
+          ref={slotList}
+          className="flex min-h-0 flex-1 flex-col overflow-hidden"
+          style={{ fontSize: `${fontPx}px` }}
+        >
+          {view.slots.map((slot, i) => (
+            <SlotRow
+              // biome-ignore lint/suspicious/noArrayIndexKey: slots are fixed positions — the index IS the question number
+              key={`${view.n}-${i}`}
+              i={i}
+              slot={slot}
+              mode={s.mode}
+              onRemove={() => {
+                if (
+                  slot &&
+                  window.confirm(
+                    `Remove ${s.mode === "music" ? "song" : "question"} ${i + 1}?\n\n${slot.text}`,
+                  )
                 )
-              )
-                engine.removeSlot(i);
-            }}
-            onCorrect={() => {
-              if (!slot?.answer) return;
-              const current = `${slot.answer.title} — ${slot.answer.artist}`;
-              const text = window.prompt(
-                `Song ${i + 1} — the right answer (Title — Artist):`,
-                current,
-              );
-              if (text && text !== current)
-                void engine.correct(i, text).catch((e: Error) => setError(e.message));
-            }}
-          />
-        ))}
-      </ol>
+                  engine.removeSlot(i);
+              }}
+              onCorrect={() => {
+                if (!slot?.answer) return;
+                const current = `${slot.answer.title} — ${slot.answer.artist}`;
+                const text = window.prompt(
+                  `Song ${i + 1} — the right answer (Title — Artist):`,
+                  current,
+                );
+                if (text && text !== current)
+                  void engine.correct(i, text).catch((e: Error) => setError(e.message));
+              }}
+            />
+          ))}
+        </ol>
+      )}
 
       <footer className="flex shrink-0 flex-col gap-1 border-t border-line pt-2">
-        {(error || s.music.text) && (
-          <p className="text-center text-sm text-fg-secondary">{error ?? s.music.text}</p>
+        {s.pictures.phase !== "idle" && s.pictures.text && (
+          <p
+            className={cn(
+              "text-center text-sm",
+              s.pictures.phase === "failed" ? "text-amber-400" : "text-fg-secondary",
+            )}
+          >
+            {s.pictures.text}
+          </p>
+        )}
+        {s.pictureScreen && s.pictures.result && (
+          <Button variant="primary" size="lg" block onClick={() => engine.closePictures()}>
+            Continue to round {s.roundNo}
+          </Button>
+        )}
+        {(error || s.warn || s.music.text) && (
+          <p
+            className={cn(
+              "text-center text-sm",
+              s.warn && !error ? "text-amber-400" : "text-fg-secondary",
+            )}
+          >
+            {error ?? s.warn ?? s.music.text}
+          </p>
+        )}
+        {s.mode === "music" && !s.listening && s.music.recover && (
+          <Button variant="secondary" size="lg" block onClick={() => void engine.recover()}>
+            Recover the unfinished music round ({s.music.recover.minutes} min saved)
+          </Button>
         )}
         {s.mode === "music" &&
           !s.listening &&
@@ -350,6 +555,18 @@ export function CaptureScreen({ mode, slots }: { mode: CaptureMode; slots: numbe
         )}
       </footer>
 
+      {/* biome-ignore lint/correctness/noRestrictedElements: the photo picker (hidden; the Picture round button opens it — gallery, files or camera) — no primitive for a capture input */}
+      <input
+        ref={photoInput}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          if (f) void engine.analysePictures(f);
+        }}
+      />
       {history && (
         <History
           rounds={history}

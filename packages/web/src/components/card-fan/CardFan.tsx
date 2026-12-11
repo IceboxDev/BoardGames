@@ -5,6 +5,8 @@ import type { CardFanProps } from "./types";
 import { useFanLayout } from "./use-fan-layout";
 import { PREVIEW_DELAY_MS, useHoverPreview } from "./use-hover-preview";
 
+/** How far above the fan (px) a card must be let go to count as played. */
+const PLAY_LIFT = 24;
 const SPRING = { type: "spring" as const, stiffness: 300, damping: 25 };
 
 export default function CardFan<T>({
@@ -14,6 +16,7 @@ export default function CardFan<T>({
   renderPreview,
   onCardClick,
   onCardDragEnd,
+  onCardPlay,
   disabled = false,
   maxRotation = 15,
   previewDelay = PREVIEW_DELAY_MS,
@@ -95,11 +98,15 @@ export default function CardFan<T>({
   const handleDragEnd = useCallback(
     (index: number, point: { x: number; y: number }) => {
       setDraggingIndex(null);
-      if (onCardDragEnd && didDragRef.current) {
-        onCardDragEnd(cards[index], point);
+      if (!didDragRef.current) return;
+      onCardDragEnd?.(cards[index], point);
+      // Let go clearly above the fan (framer's point is page coordinates).
+      const top = containerRef.current?.getBoundingClientRect().top;
+      if (onCardPlay && top !== undefined && point.y - window.scrollY < top - PLAY_LIFT) {
+        onCardPlay(cards[index]);
       }
     },
-    [onCardDragEnd, cards],
+    [onCardDragEnd, onCardPlay, cards],
   );
 
   const handleClick = useCallback(

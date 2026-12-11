@@ -5,10 +5,11 @@ import {
 } from "@boardgames/core/games/blood-on-the-clocktower/characters";
 import { useEffect, useState } from "react";
 import { Eyebrow, Textarea } from "../../../../components/ui";
-import { cn } from "../../../../lib/cn";
 import { TYPE_LABEL } from "../../companion/labels";
 import { CharacterIcon, CharacterTag } from "../../companion/ui";
+import { AlignmentSeal, ArtImg, CharacterToken } from "../components/Art";
 import { InfoCard } from "../components/InfoCard";
+import { RoleSplit } from "../components/RoleSplit";
 import { usePlayer } from "../context";
 
 const TYPES: CharacterType[] = ["townsfolk", "outsider", "minion", "demon", "traveller"];
@@ -41,31 +42,29 @@ export function YouPanel() {
   const learned = view.me.inbox.filter((d) => d.payload.kind !== "you-are" || d.when !== "Setup");
   const tableKey = `${view.names.join("|")}:${view.timeline[0]?.at ?? 0}`;
   const [notes, setNotes] = useNotes(tableKey);
+  // The setup sheet counts the town as dealt: Travellers come on top.
+  const residents = view.town.filter((t) => !t.traveller).length;
 
   return (
     <div className="flex flex-col gap-5">
       <section className="flex flex-col items-center gap-2 text-center">
         {shown ? (
           <>
-            <CharacterIcon character={shown.character} size="xl" />
-            <span className="text-lg">
+            <CharacterToken character={shown.character} className="w-32" />
+            <span className="flex flex-wrap items-center justify-center gap-2 text-lg">
               <CharacterTag character={shown.character} />
-              {shown.alignment && (
-                <span
-                  className={cn(
-                    "ml-2 text-sm",
-                    shown.alignment === "evil" ? "text-rose-300" : "text-sky-300",
-                  )}
-                >
-                  ({shown.alignment})
-                </span>
-              )}
+              {shown.alignment && <AlignmentSeal alignment={shown.alignment} />}
             </span>
             <p className="text-sm text-fg-secondary">{CHARACTERS[shown.character].ability}</p>
           </>
         ) : (
           <p className="text-sm text-fg-muted">The Storyteller is preparing the town.</p>
         )}
+      </section>
+
+      <section className="flex flex-col gap-2">
+        <Eyebrow>{`The town · ${residents} players`}</Eyebrow>
+        <RoleSplit players={residents} edition={view.edition} />
       </section>
 
       <section className="flex flex-col gap-2">
@@ -104,7 +103,10 @@ export function YouPanel() {
             if (chars.length === 0) return null;
             return (
               <div key={type} className="flex flex-col gap-1">
-                <span className="text-xs font-semibold text-fg-secondary">{TYPE_LABEL[type]}</span>
+                <span className="flex items-center gap-1.5 text-xs font-semibold text-fg-secondary">
+                  <ArtImg name={`crest-${type}`} className="size-5" />
+                  {TYPE_LABEL[type]}
+                </span>
                 {chars.map((c) => (
                   <div key={c} className="flex items-start gap-2">
                     <CharacterIcon character={c} size="sm" decorative />

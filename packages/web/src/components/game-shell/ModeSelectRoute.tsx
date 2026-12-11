@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useGameShell } from "../../hooks/useGameShell";
 import { gameFactsLine } from "../../lib/game-facts";
@@ -14,8 +15,16 @@ import { ModeSelect } from "../multiplayer";
  */
 export default function ModeSelectRoute() {
   const navigate = useNavigate();
-  const { def } = useGameShell();
+  const { def, game } = useGameShell();
   const slug = def.slug;
+  // A solo game left with "Leave for now" (or found parked after a reload)
+  // is still on: Singleplayer continues it. A finished one is done with —
+  // the menu is a fresh start, so it is let go rather than reopened.
+  const soloInProgress = game.view !== null && game.result === null;
+  const finished = game.result !== null;
+  useEffect(() => {
+    if (finished) game.reset();
+  }, [finished, game.reset]);
 
   return (
     <ModeSelect
@@ -27,6 +36,7 @@ export default function ModeSelectRoute() {
       extraMode={def.extraMode}
       onExtra={def.extraModePath ? () => navigate(`/play/${slug}/${def.extraModePath}`) : undefined}
       onSolo={() => navigate(`/play/${slug}/solo`)}
+      soloInProgress={soloInProgress}
       onMultiplayer={() => navigate(`/play/${slug}/mp/join`)}
       multiplayerComingSoon={def.multiplayerComingSoon}
       onRules={def.rulesUrl ? () => navigate(`/play/${slug}/rules`) : undefined}

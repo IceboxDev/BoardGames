@@ -7,9 +7,9 @@ import type { SideMode } from "./types";
 const fastMachine = sevenWondersMachine.provide({ delays: { revealDelay: 0 } });
 type Snap = SnapshotFrom<typeof sevenWondersMachine>;
 
-/** Plays a game to the end; seat 0 is a person when `person`, choosing by a fixed rule. */
+/** Plays a game to the end: AI seats as Architect, `null` seats as a person choosing by a fixed rule. */
 async function playGame(opts: {
-  strategies: ("random" | null)[];
+  strategies: ("heuristic" | null)[];
   seed: number;
   sideMode: SideMode;
   edifice: boolean;
@@ -39,7 +39,7 @@ async function playGame(opts: {
 describe("replayViews", () => {
   it("rebuilds a game with a person, chosen sides and Edifice exactly", async () => {
     const snap = await playGame({
-      strategies: [null, "random", "random"],
+      strategies: [null, "heuristic", "heuristic"],
       seed: 31,
       sideMode: "choose",
       edifice: true,
@@ -55,7 +55,10 @@ describe("replayViews", () => {
 
   it("rebuilds an all-AI 7-player game with pending actions", async () => {
     const snap = await playGame({
-      strategies: Array.from({ length: 7 }, () => "random" as const),
+      // Architect is deterministic, so this deal surely reaches a pending
+      // action (a Babylon seventh card or a Halikarnassos pick); random seats
+      // play by Math.random and sometimes never did.
+      strategies: Array.from({ length: 7 }, () => "heuristic" as const),
       seed: 123,
       sideMode: "random",
       edifice: false,

@@ -56,6 +56,8 @@ export interface BriefingCardProps {
   selected?: boolean;
   /** Not built yet: disabled, stamped "Coming soon". */
   unavailable?: boolean;
+  /** A corner stamp of its own ("In progress"), in place of "Chosen". */
+  stamp?: ReactNode;
   onClick?: () => void;
   /** Five or more cards in the row: smaller type. */
   dense?: boolean;
@@ -72,6 +74,7 @@ export function BriefingCard({
   accentColor,
   selected,
   unavailable = false,
+  stamp,
   onClick,
   dense = false,
 }: BriefingCardProps) {
@@ -126,6 +129,8 @@ export function BriefingCard({
         </span>
         {unavailable ? (
           <CardStamp muted>Coming soon</CardStamp>
+        ) : stamp ? (
+          <CardStamp>{stamp}</CardStamp>
         ) : (
           selected && (
             // Repeats aria-pressed, so hidden from assistive tech; a phone tile

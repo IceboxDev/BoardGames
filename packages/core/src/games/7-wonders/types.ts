@@ -198,6 +198,8 @@ export interface RevealedPlay {
   /** Hidden for discards/wonder builds only in the UI — always present in state. */
   cardId: CardId;
   payment?: Payment;
+  /** A wonder build that also joined this Age's Edifice project. */
+  participate?: boolean;
 }
 
 export interface MilitaryOutcome {

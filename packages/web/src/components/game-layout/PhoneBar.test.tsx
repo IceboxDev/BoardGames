@@ -75,3 +75,24 @@ describe("PhoneBar step buttons", () => {
     expect(shown()).toBe(held);
   });
 });
+
+describe("PhoneBar review middle button", () => {
+  const nav = { ...indexNav(0, 3, () => {}), togglePlay: () => {}, playing: false };
+  const bar = (again?: { label: string; onSelect: () => void }) =>
+    render(
+      <PhoneBar mode="review" nav={nav} onMenu={() => {}} left={null} panel={null} again={again} />,
+    );
+
+  it("offers play again after a game", () => {
+    const onSelect = vi.fn();
+    bar({ label: "Play again", onSelect });
+    fireEvent.click(screen.getByRole("button", { name: "Play again" }));
+    expect(onSelect).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("button", { name: "Autoplay" })).toBeNull();
+  });
+
+  it("says Autoplay, not Play, when there is nothing to play again", () => {
+    bar();
+    expect(screen.getByRole("button", { name: "Autoplay" })).toBeTruthy();
+  });
+});

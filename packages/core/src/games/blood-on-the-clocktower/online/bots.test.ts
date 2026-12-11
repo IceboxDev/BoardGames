@@ -5,10 +5,15 @@ import { nextBotPlan, runBotPlan } from "./bots.ts";
 import { createOnlineGame } from "./create.ts";
 import type { BotcOnline } from "./state.ts";
 
-function table(players: number, edition: "trouble-brewing" | "bad-moon-rising", seed: number) {
+function table(
+  players: number,
+  edition: "trouble-brewing" | "bad-moon-rising",
+  seed: number,
+  timers = true,
+) {
   return createOnlineGame({
     names: Array.from({ length: players + 1 }, (_, i) => (i === 0 ? "Storyteller" : `P${i}`)),
-    config: BotcConfigSchema.parse({ edition }),
+    config: BotcConfigSchema.parse({ edition, timers }),
     seed,
   });
 }
@@ -211,5 +216,62 @@ describe("stand-in bots", () => {
     const early = nextBotPlan(ready.game, bots, players);
     expect(early?.actions[0]).toMatchObject({ kind: "nominations", open: true });
     expect(early?.at).toBeLessThan(timer.endsAt);
+  });
+
+  describe("Singleplayer (timers off): nothing moves on because time ran out", () => {
+    const everyone = [0, 1, 2, 3, 4, 5, 6, 7];
+    const bots = everyone.filter((s) => s !== 3);
+    // The bot players are skipped, to read the Storyteller's plan alone.
+    const players = new Set(bots.filter((s) => s !== 0));
+
+    it("the day waits for the person, and its timers carry no countdown", () => {
+      const discussing = (g: BotcOnline) => g.day.timer?.kind === "discussion";
+      const { game } = run(table(7, "trouble-brewing", 4, false), everyone, 5000, discussing);
+      const timer = game.day.timer;
+      if (!timer) throw new Error("no timer");
+      // A town of bots alone still keeps time…
+      expect(timer.untimed).toBeUndefined();
+      // …but with a person in seat 3 the Storyteller waits, long past the timer.
+      expect(nextBotPlan(game, bots, players)).toBeNull();
+      const ready = applyOnline(game, 3, { kind: "ready", ready: true }, timer.endsAt + 3_600_000);
+      if (!ready.ok) throw new Error(ready.reason);
+      const next = nextBotPlan(ready.game, bots, players);
+      expect(next?.actions).toEqual([
+        { kind: "nominations", open: true },
+        expect.objectContaining({ kind: "timer", timer: "nominations", untimed: true }),
+      ]);
+    });
+
+    it("the vote's clock hand stops at the person until they say their vote", () => {
+      const defence = (g: BotcOnline) =>
+        g.day.vote?.status === "open" &&
+        g.day.timer?.kind === "defence" &&
+        g.day.vote.order.includes(3) &&
+        g.day.vote.nominee !== 3;
+      const found = run(table(7, "trouble-brewing", 4, false), everyone, 5000, defence).game;
+      expect(defence(found)).toBe(true);
+      expect(nextBotPlan(found, bots, players)).toBeNull();
+      const t0 = (found.log.at(-1)?.at ?? 0) + 1;
+      const ready = applyOnline(found, 3, { kind: "ready", ready: true }, t0);
+      if (!ready.ok) throw new Error(ready.reason);
+      const start = nextBotPlan(ready.game, bots, players);
+      expect(start?.actions).toEqual([{ kind: "start-vote", waitFor: [3] }]);
+      if (!start) throw new Error("no plan");
+      let game = runBotPlan(ready.game, start, start.at).game;
+      const at = game.day.vote?.order.indexOf(3) ?? -1;
+      // An hour later the hand still rests on seat 3.
+      game = tickVote(game, start.at + 3_600_000);
+      expect(game.day.vote).toMatchObject({ locked: at, nextTickAt: null, status: "running" });
+      const said = applyOnline(
+        game,
+        3,
+        { kind: "hand", up: false, final: true },
+        start.at + 3_600_000,
+      );
+      if (!said.ok) throw new Error(said.reason);
+      expect(said.game.day.vote?.nextTickAt).not.toBeNull();
+      game = tickVote(said.game, start.at + 3_600_000 + 1000);
+      expect(game.day.vote?.locked).toBeGreaterThan(at);
+    });
   });
 });

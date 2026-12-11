@@ -1,16 +1,9 @@
 import { useCallback, useEffect, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-
-/** The history-state flag on a solo game's entry. */
-const IN_GAME = "soloGame";
-
-function isInGame(state: unknown): boolean {
-  return (
-    typeof state === "object" &&
-    state !== null &&
-    (state as Record<string, unknown>)[IN_GAME] === true
-  );
-}
+import {
+  IN_GAME_STATE as IN_GAME,
+  isInGameState as isInGame,
+} from "../components/game-shell/leave-guard";
 
 /**
  * A solo game sits one browser-history entry above its setup screen, on the
@@ -21,7 +14,8 @@ function isInGame(state: unknown): boolean {
  *
  * `enterGame` pushes the entry as a game starts from the setup screen;
  * `exitGame` ("Change Setup") pops it. Whenever the entry is popped — by
- * either — `leaveGame` returns the component to its setup screen.
+ * either — `leaveGame` returns the component to its setup screen. Back from a
+ * game still being played asks first (`LeaveGameDialog`, in the shell).
  */
 export function useSoloGameHistory(enabled: boolean, leaveGame: () => void) {
   const navigate = useNavigate();

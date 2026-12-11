@@ -1,5 +1,8 @@
 import type { ReactNode } from "react";
+import { useMediaQuery, WIDE_BOARD_QUERY } from "../../hooks/useMediaQuery";
 import { cn } from "../../lib/cn";
+import { BarButton } from "../game-layout/PhoneBar";
+import { EyeIcon, GearIcon, MenuIcon, PlayIcon, RestartIcon, ShuffleIcon } from "../icons";
 import { Button } from "../ui/Button";
 import { PageHeader } from "../ui/PageHeader";
 
@@ -18,7 +21,18 @@ export interface GameOverAction {
   label: string;
   onClick: () => void;
   variant: "primary" | "secondary";
+  /** Its icon in the phone bar; the shared kinds have one, anything else shows an eye. */
+  icon?: ReactNode;
 }
+
+const KIND_ICONS: Record<GameOverActionKind, ReactNode> = {
+  "play-again": <RestartIcon className="h-5 w-5" />,
+  rematch: <RestartIcon className="h-5 w-5" />,
+  rotate: <ShuffleIcon className="h-5 w-5" />,
+  "change-setup": <GearIcon className="h-5 w-5" />,
+  "back-to-menu": <MenuIcon />,
+  "view-replay": <PlayIcon className="h-5 w-5" />,
+};
 
 interface GameOverLayoutProps {
   /** e.g. "You Win!", "Defeat", "Game Complete" */
@@ -62,6 +76,9 @@ export function GameOverLayout({
   wide = false,
 }: GameOverLayoutProps) {
   const width = wide ? "max-w-screen-2xl" : "max-w-2xl";
+  // A phone ends the game the way it played it: in a bar of big icon cells,
+  // the same shape as the in-game phone bar, not a wall of fat buttons.
+  const phone = !useMediaQuery(WIDE_BOARD_QUERY);
   return (
     <div className="flex min-h-0 w-full flex-1 flex-col">
       <div className={cn("flex min-h-0 flex-1 flex-col overflow-y-auto", centered && "p-4")}>
@@ -89,7 +106,29 @@ export function GameOverLayout({
         </div>
       </div>
 
-      {actions.length > 0 && (
+      {actions.length > 0 && phone && (
+        <nav
+          aria-label="Game over"
+          data-testid="game-over-bar"
+          className="grid h-phone-bar shrink-0 border-t border-line bg-surface-950 pb-safe"
+          style={{ gridTemplateColumns: `repeat(${actions.length}, minmax(0, 1fr))` }}
+        >
+          {actions.map((action) => (
+            <BarButton
+              key={action.label}
+              id={action.kind ?? action.label}
+              label={action.label}
+              icon={
+                action.icon ??
+                (action.kind ? KIND_ICONS[action.kind] : <EyeIcon className="h-5 w-5" />)
+              }
+              onClick={action.onClick}
+              tone={action.variant === "primary" ? "accent" : "plain"}
+            />
+          ))}
+        </nav>
+      )}
+      {actions.length > 0 && !phone && (
         <footer className="shrink-0 border-t border-line-soft bg-surface-950/80 px-6 py-3 backdrop-blur-md">
           <div className={cn("mx-auto flex w-full flex-wrap justify-center gap-3", width)}>
             {actions.map((action) => (

@@ -1,5 +1,6 @@
 // Quiz Capture: the real migration chain on in-memory libsql, the real routes behind an auth stub, and the
 // music pipeline end to end on a fake Gemini that answers from the audio itself (no network, no key).
+import { createHash } from "node:crypto";
 import { CaptureRoundsResponseSchema, MusicAcceptResponseSchema } from "@boardgames/core/protocol";
 import { type Client, createClient } from "@libsql/client";
 import { Hono } from "hono";
@@ -73,6 +74,19 @@ describe("rounds", () => {
     expect(theirs.rounds).toHaveLength(0);
   });
 
+  it("saves the round's category with where it came from, and keeps it on a later save without one", async () => {
+    const base = { night: NIGHT, round: 4, kind: "quiz", slots: [], startedAt: 1, endedAt: 2 };
+    await send("POST", "/rounds", { ...base, category: "Geography", categorySource: "host" });
+    await send("POST", "/rounds", base);
+    const { rounds } = CaptureRoundsResponseSchema.parse(
+      await (await send("GET", `/rounds?night=${NIGHT}`)).json(),
+    );
+    expect(rounds.find((r) => r.round === 4)).toMatchObject({
+      category: "Geography",
+      categorySource: "host",
+    });
+  });
+
   it("rejects a malformed round", async () => {
     const res = await send("POST", "/rounds", {
       night: "23.11.",
@@ -96,6 +110,52 @@ describe("rounds", () => {
     expect(res.status).toBe(503);
     expect(((await res.json()) as { code: string }).code).toBe("GEMINI_CONFIG");
     vi.unstubAllEnvs();
+  });
+
+  it("takes a recording in chunks; a cut or reveal of a missing upload is 410 UPLOAD_GONE", async () => {
+    const wav = Buffer.from("RIFF0000WAVEfmt the music round, in two chunks");
+    const sha256 = createHash("sha256").update(wav).digest("hex");
+    const start = await send("POST", "/music/upload/start", {
+      bytes: wav.length,
+      chunks: 2,
+      sha256,
+    });
+    expect(start.status).toBe(200);
+    const { upload } = (await start.json()) as { upload: string };
+    const half = Math.ceil(wav.length / 2);
+    const first = await send("POST", "/music/upload/chunk", {
+      upload,
+      index: 0,
+      data: wav.subarray(0, half).toString("base64"),
+    });
+    expect(await first.json()).toEqual({ received: 1, of: 2, complete: false });
+    const second = await send("POST", "/music/upload/chunk", {
+      upload,
+      index: 1,
+      data: wav.subarray(half).toString("base64"),
+    });
+    expect(((await second.json()) as { complete: boolean }).complete).toBe(true);
+    // Another admin cannot see it.
+    const theirs = await send(
+      "POST",
+      "/music/upload/chunk",
+      { upload, index: 0, data: "AAAA" },
+      OTHER,
+    );
+    expect(theirs.status).toBe(410);
+    const gone = await send("POST", "/music/segment", {
+      night: NIGHT,
+      round: 7,
+      n: 12,
+      upload: "up-0000000000000000",
+    });
+    expect(gone.status).toBe(410);
+    expect(((await gone.json()) as { code: string }).code).toBe("UPLOAD_GONE");
+    const reveal = await send("POST", "/music/reveal", {
+      seg: "nope",
+      upload: "up-0000000000000000",
+    });
+    expect(reveal.status).toBe(410);
   });
 
   it("an unknown job is a 404", async () => {

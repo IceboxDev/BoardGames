@@ -27,7 +27,7 @@ export const AWARDS: readonly AwardDef[] = [
     blurb: "Came to more game nights than anyone.",
     value: (m) => m.nightsAttended,
     min: 3,
-    label: (m) => plural(m.nightsAttended, "night"),
+    label: (m) => plural(m.nightsAttended, "night", "nights") + " at the table",
   },
   {
     id: "champion",
@@ -35,7 +35,7 @@ export const AWARDS: readonly AwardDef[] = [
     blurb: "Won more games than anyone else.",
     value: (m) => m.wins,
     min: 3,
-    label: (m) => plural(m.wins, "win"),
+    label: (m) => plural(m.wins, "game won", "games won"),
   },
   {
     id: "host",
@@ -52,7 +52,7 @@ export const AWARDS: readonly AwardDef[] = [
     value: (m) => m.voteDelayMedianMin,
     higherIsBetter: false,
     min: 0,
-    label: (m) => `${minutesLabel(m.voteDelayMedianMin ?? 0)} typical`,
+    label: (m) => `votes within ${minutesLabel(m.voteDelayMedianMin ?? 0)}`,
   },
   {
     id: "giant-slayer",
@@ -61,7 +61,7 @@ export const AWARDS: readonly AwardDef[] = [
     value: (m) => (m.upset ? m.upset.chance : null),
     higherIsBetter: false,
     min: 0,
-    label: (m) => `${Math.max(1, percent(m.upset?.chance ?? 0))} % odds`,
+    label: (m) => `won at ${Math.max(1, percent(m.upset?.chance ?? 0))} % odds`,
   },
   {
     id: "explorer",
@@ -69,7 +69,7 @@ export const AWARDS: readonly AwardDef[] = [
     blurb: "Learned the most new games.",
     value: (m) => m.newToMe.length,
     min: 3,
-    label: (m) => plural(m.newToMe.length, "new game"),
+    label: (m) => `${plural(m.newToMe.length, "new game")} learned`,
   },
   {
     id: "teacher",
@@ -77,7 +77,7 @@ export const AWARDS: readonly AwardDef[] = [
     blurb: "Offered to teach more games than anyone.",
     value: (m) => m.teach,
     min: 3,
-    label: (m) => plural(m.teach, "teach vote"),
+    label: (m) => `offered to teach ${plural(m.teach, "time")}`,
   },
   {
     id: "sharpshooter",
@@ -85,7 +85,7 @@ export const AWARDS: readonly AwardDef[] = [
     blurb: "The best win rate at the table.",
     value: (m) => (m.wins + m.losses + m.draws >= 8 ? m.winRate : null),
     min: 0.01,
-    label: (m) => `${percent(m.winRate ?? 0)} % won`,
+    label: (m) => `${percent(m.winRate ?? 0)} % of games won`,
   },
   {
     id: "kingmaker",
@@ -101,7 +101,7 @@ export const AWARDS: readonly AwardDef[] = [
     blurb: "Voted for what ended up on the table.",
     value: (m) => (m.voteHitChances >= 5 ? m.voteHits / m.voteHitChances : null),
     min: 0.01,
-    label: (m) => `${percent(m.voteHits / Math.max(1, m.voteHitChances))} % hit rate`,
+    label: (m) => `${percent(m.voteHits / Math.max(1, m.voteHitChances))} % of their picks played`,
   },
   {
     id: "always-free",
@@ -109,7 +109,7 @@ export const AWARDS: readonly AwardDef[] = [
     blurb: "Marked the most days available.",
     value: (m) => m.canDays + m.maybeDays,
     min: 10,
-    label: (m) => plural(m.canDays + m.maybeDays, "day"),
+    label: (m) => `${plural(m.canDays + m.maybeDays, "day")} free to play`,
   },
   {
     id: "marathoner",
@@ -117,7 +117,7 @@ export const AWARDS: readonly AwardDef[] = [
     blurb: "Spent the most hours at the table.",
     value: (m) => m.minutesAtTable,
     min: 600,
-    label: (m) => plural(Math.round(m.minutesAtTable / 60), "hour"),
+    label: (m) => `${plural(Math.round(m.minutesAtTable / 60), "hour")} of play`,
   },
   {
     id: "on-fire",
@@ -125,7 +125,7 @@ export const AWARDS: readonly AwardDef[] = [
     blurb: "The longest winning streak of the year.",
     value: (m) => m.winStreak,
     min: 3,
-    label: (m) => `${m.winStreak} in a row`,
+    label: (m) => `${m.winStreak} wins in a row`,
   },
   {
     id: "social-butterfly",
@@ -133,7 +133,7 @@ export const AWARDS: readonly AwardDef[] = [
     blurb: "Shared a table with the most different people.",
     value: (m) => m.tablemates,
     min: 5,
-    label: (m) => plural(m.tablemates, "person", "people"),
+    label: (m) => `played with ${plural(m.tablemates, "person", "people")}`,
   },
   {
     id: "scholar",
@@ -141,7 +141,7 @@ export const AWARDS: readonly AwardDef[] = [
     blurb: "Answered the most trainer questions.",
     value: (m) => m.trainerReviews,
     min: 100,
-    label: (m) => `${formatNumber(m.trainerReviews)} answers`,
+    label: (m) => `${formatNumber(m.trainerReviews)} trainer answers`,
   },
   {
     id: "online-ace",
@@ -149,7 +149,7 @@ export const AWARDS: readonly AwardDef[] = [
     blurb: "Won the most games on the site.",
     value: (m) => m.onlineWins,
     min: 3,
-    label: (m) => plural(m.onlineWins, "online win"),
+    label: (m) => `${plural(m.onlineWins, "game")} won online`,
   },
   {
     id: "curator",
@@ -157,7 +157,7 @@ export const AWARDS: readonly AwardDef[] = [
     blurb: "Their shelf fed the most games.",
     value: (m) => m.shelfPlays,
     min: 3,
-    label: (m) => plural(m.shelfPlays, "play"),
+    label: (m) => `${plural(m.shelfPlays, "play")} from their shelf`,
   },
   {
     id: "early-bird",
@@ -165,7 +165,7 @@ export const AWARDS: readonly AwardDef[] = [
     blurb: "First to say yes to a night, most often.",
     value: (m) => m.firstToRsvp,
     min: 2,
-    label: (m) => plural(m.firstToRsvp, "first yes", "first yeses"),
+    label: (m) => `first to say yes ${plural(m.firstToRsvp, "time")}`,
   },
   {
     id: "night-owl",
@@ -181,7 +181,7 @@ export const AWARDS: readonly AwardDef[] = [
       return late / total;
     },
     min: 0.15,
-    label: () => "after 22:00",
+    label: () => "online after 22:00",
   },
 ];
 

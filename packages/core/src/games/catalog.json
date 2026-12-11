@@ -649,6 +649,20 @@
     }
   },
   {
+    "slug": "deckers",
+    "bggId": 443306,
+    "accentHex": "#d32d33",
+    "skills": {
+      "int": 35,
+      "pln": 50,
+      "per": 10,
+      "soph": 0,
+      "soc": 5,
+      "dex": 0
+    },
+    "displayTitle": "Deckers"
+  },
+  {
     "slug": "decrypto",
     "bggId": 225694,
     "accentHex": "#b87927",
@@ -902,6 +916,44 @@
       "soph": 0,
       "soc": 10,
       "dex": 0
+    }
+  },
+  {
+    "slug": "flip-7",
+    "bggId": 420087,
+    "accentHex": "#d58e3b",
+    "skills": {
+      "int": 55,
+      "pln": 25,
+      "per": 15,
+      "soph": 0,
+      "soc": 5,
+      "dex": 0
+    },
+    "displayTitle": "Flip 7",
+    "family": {
+      "id": "flip-7",
+      "canonical": true,
+      "name": "Flip 7",
+      "variant": "Original"
+    }
+  },
+  {
+    "slug": "flip-7-with-a-vengeance",
+    "bggId": 463441,
+    "accentHex": "#a82427",
+    "skills": {
+      "int": 50,
+      "pln": 30,
+      "per": 15,
+      "soph": 0,
+      "soc": 5,
+      "dex": 0
+    },
+    "displayTitle": "Flip 7: With a Vengeance",
+    "family": {
+      "id": "flip-7",
+      "variant": "With a Vengeance"
     }
   },
   {
@@ -2306,6 +2358,20 @@
       "dex": 0
     },
     "displayTitle": "Two Rooms and a Boom"
+  },
+  {
+    "slug": "ultimate-werewolf",
+    "bggId": 152241,
+    "accentHex": "#d77840",
+    "skills": {
+      "int": 15,
+      "pln": 5,
+      "per": 10,
+      "soph": 10,
+      "soc": 60,
+      "dex": 0
+    },
+    "displayTitle": "Ultimate Werewolf"
   },
   {
     "slug": "uno",

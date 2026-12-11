@@ -54,7 +54,7 @@ const twMerge = extendTailwindMerge({
       h: [{ h: ["nav", "fan", "actions", "table-header", "phone-bar"] }],
       "min-h": [{ "min-h": ["below-nav", "lines-1", "lines-2", "lines-3", "lines-4"] }],
       pt: [{ pt: ["nav"] }],
-      top: [{ top: ["below-nav"] }],
+      top: [{ top: ["nav", "below-nav"] }],
       "max-w": [{ "max-w": ["modal-full", "modal-full-xl", "modal-full-2xl"] }],
     },
   },

@@ -7,8 +7,8 @@ import {
   FIRST_PLAYER_CHOICES,
 } from "@boardgames/core/games/connect-4/manifest";
 import { ControlGroup } from "../../../components/setup/ControlGroup";
-import type { SetupOption } from "../../../components/setup/SetupOptions";
-import { SegmentedControl } from "../../../components/ui";
+import { optionChoice } from "../../../components/setup/option-logic";
+import { OptionControl, type SetupOption } from "../../../components/setup/SetupOptions";
 
 interface Props {
   value: Connect4Config;
@@ -34,32 +34,17 @@ export function connect4OptionFields({
 }: Props): SetupOption[] {
   const set = (patch: Partial<Connect4Config>) => onChange({ ...value, ...patch });
   const openerWords = { ...openerLabels, random: "Random" };
-  const seg = <T extends string | number>(
-    label: string,
-    options: readonly { value: T; label: string }[],
-    current: T,
-    pick: (value: T) => void,
-  ) => (
-    <SegmentedControl<T>
-      options={options}
-      value={current}
-      onChange={pick}
-      disabled={disabled}
-      size="sm"
-      fullWidth
-      aria-label={label}
-    />
-  );
   return [
     {
       id: "board",
       label: "Board",
       summary: BOARD_LABELS[value.board],
-      control: seg(
-        "Board",
-        BOARD_SIZES.map((b) => ({ value: b, label: BOARD_LABELS[b] })),
+      about: "The grid's width × height. Four in a row wins on every size.",
+      choice: optionChoice(
         value.board,
+        BOARD_SIZES.map((b) => ({ value: b, label: BOARD_LABELS[b] })),
         (board) => set({ board }),
+        disabled,
       ),
       note:
         value.board === "8x7"
@@ -70,11 +55,13 @@ export function connect4OptionFields({
       id: "match",
       label: "Match",
       summary: BEST_OF_LABELS[value.bestOf],
-      control: seg(
-        "Match",
-        BEST_OF.map((n) => ({ value: n, label: BEST_OF_LABELS[n] })),
+      about:
+        "How long the match is: one game, or a series of three or five that ends once the leader can't be caught.",
+      choice: optionChoice<number>(
         value.bestOf,
-        (bestOf) => set({ bestOf }),
+        BEST_OF.map((n) => ({ value: n, label: BEST_OF_LABELS[n] })),
+        (bestOf) => set({ bestOf: bestOf as BestOf }),
+        disabled,
       ),
       note: value.bestOf > 1 ? "The opener alternates from game to game." : null,
     },
@@ -82,25 +69,31 @@ export function connect4OptionFields({
       id: "opener",
       label: value.bestOf > 1 ? "Opens game 1" : "Opens the game",
       summary: openerWords[value.firstPlayer],
-      control: seg(
-        "Opens the game",
-        FIRST_PLAYER_CHOICES.map((c) => ({ value: c, label: openerWords[c] })),
+      about: "Who drops the first disc. In a series the opener then alternates every game.",
+      choice: optionChoice(
         value.firstPlayer,
+        FIRST_PLAYER_CHOICES.map((c) => ({ value: c, label: openerWords[c] })),
         (firstPlayer) => set({ firstPlayer }),
+        disabled,
       ),
     },
     {
       id: "rules",
       label: "Rules",
       summary: value.popOut ? "PopOut" : "Classic",
-      control: seg(
-        "Rules",
-        [
-          { value: "classic", label: "Classic" },
-          { value: "popout", label: "PopOut" },
-        ],
+      about: "Classic Connect 4, or the PopOut variant where you may also remove a disc.",
+      choice: optionChoice(
         value.popOut ? "popout" : "classic",
+        [
+          { value: "classic", label: "Classic", hint: "Drop a disc each turn." },
+          {
+            value: "popout",
+            label: "PopOut",
+            hint: "Drop a disc, or pop one of your own out of the bottom row.",
+          },
+        ],
         (rules) => set({ popOut: rules === "popout" }),
+        disabled,
       ),
       note: value.popOut
         ? "On your turn, drop a disc or pop one of your own out of the bottom row. A threefold repeat is a draw."
@@ -111,14 +104,15 @@ export function connect4OptionFields({
       label: "Assists",
       summary: value.assists ? "Hints & analysis" : "Off",
       span: "full",
-      control: seg(
-        "Assists",
+      about: "Whether the solver helps during and after the game.",
+      choice: optionChoice(
+        value.assists ? "on" : "off",
         [
           { value: "on", label: "Hints & analysis" },
           { value: "off", label: "Off" },
         ],
-        value.assists ? "on" : "off",
         (assists) => set({ assists: assists === "on" }),
+        disabled,
       ),
       note: value.assists
         ? `A hint button, the solver's evaluation bar${value.popOut ? "" : ", and every move graded after the game"}.`
@@ -135,7 +129,7 @@ export function ConfigControls(props: Props) {
         <div key={field.id} className={field.span === "full" ? "sm:col-span-2" : undefined}>
           <ControlGroup label={String(field.label)}>
             <div className="flex flex-col gap-2">
-              {field.control}
+              <OptionControl option={field} />
               {field.note && <p className="text-xs leading-snug text-fg-muted">{field.note}</p>}
             </div>
           </ControlGroup>

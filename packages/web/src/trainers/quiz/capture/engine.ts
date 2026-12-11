@@ -6,11 +6,23 @@ import type {
   CaptureRound,
   CaptureSlot,
   MusicAnswer,
+  PictureRound,
   QuizQuestionsResponse,
 } from "@boardgames/core/protocol";
 import { captureApi } from "./api";
-import { latestMusic, musicKey, saveMusic } from "./music-store";
-import { blobToBase64, halve, tailOfRing, wavBlob } from "./wav";
+import {
+  appendChunk,
+  deleteChunks,
+  latestMusic,
+  loadChunks,
+  musicKey,
+  parseMusicKey,
+  type StoredMusic,
+  saveMusic,
+  unfinishedMusic,
+} from "./music-store";
+import { uploadRecording, withUpload } from "./upload";
+import { blobToBase64, halve, tailOfRing, wavBlob, wavFromParts } from "./wav";
 
 export type CaptureMode = "quiz" | "music";
 export interface Slot extends CaptureSlot {
@@ -24,6 +36,9 @@ export interface Round {
   start: number;
   slots: (Slot | null)[];
   done: boolean;
+  /** The round's category: heard from the host, or guessed from the questions at the end. */
+  category?: string | null;
+  categorySource?: "host" | "questions" | null;
 }
 export type MusicPhase =
   | "idle"
@@ -46,15 +61,32 @@ export interface Snapshot {
   warn: string | null;
   missing: string[];
   level: boolean;
+  /** Each microphone that should be on: open + its Live session ready, and whether it hears sound now. */
+  micList: { label: "glasses" | "phone"; live: boolean; loud: boolean }[];
   finishedShown: boolean;
   music: {
     phase: MusicPhase;
     text: string;
     unsure: number;
     memory: number;
+    /** What the host asks for each clip, heard in the recording ("name the film…"); null: not heard. */
+    task: string | null;
     round: number | null;
     run: string | null;
+    /** A music round saved piece by piece but never finished (page closed, reloaded or crashed). */
+    recover: { key: string; minutes: number } | null;
   };
+  /** A picture round, photographed after answering: its analysis replaces the slots until dismissed. */
+  pictures: {
+    phase: "idle" | "working" | "done" | "failed";
+    text: string;
+    result: PictureRound | null;
+    /** Tonight's picture round is saved (or skipped): it never comes back tonight. */
+    doneTonight: boolean;
+  };
+  /** The picture round is the round after round `pictureAfter`: between rounds, its own screen. */
+  pictureAfter: number;
+  pictureScreen: boolean;
   log: string[];
 }
 
@@ -137,10 +169,26 @@ export class CaptureEngine {
     text: "",
     unsure: 0,
     memory: 0,
+    task: null,
     round: null,
     run: null,
+    recover: null,
   };
   private disposed = false;
+  private pictures: Snapshot["pictures"] = {
+    phase: "idle",
+    text: "",
+    result: null,
+    doneTonight: false,
+  };
+  // Music: the round's recording is appended to IndexedDB every 15 s (see music-store.ts).
+  private musicRecKey: string | null = null;
+  private chunkSeq = 0;
+  private chunkTrack: Track | null = null;
+  private savedUpTo = 0;
+  private flushing: Promise<void> = Promise.resolve();
+  private uploadIds = new Map<string, string>();
+  private hiddenAt = 0;
   private readonly onVisibility = () => this.visibilityChanged();
   private readonly onDeviceChange = () => {
     if (!this.paused) void this.addGlassesIfNew();
@@ -149,6 +197,7 @@ export class CaptureEngine {
   constructor(
     readonly mode: CaptureMode,
     slotsPerRound: number,
+    readonly pictureAfter = 3,
   ) {
     this.N = slotsPerRound;
     this.key = `quiz-capture-${mode}`;
@@ -179,6 +228,11 @@ export class CaptureEngine {
       }, 5000),
     );
     this.timers.push(setInterval(() => this.emit(), 1000));
+    if (this.mode === "quiz") void this.checkPicturesTonight();
+    if (this.mode === "music") {
+      this.timers.push(setInterval(() => void this.flushMusicChunk(), 15000));
+      void this.checkRecoverable();
+    }
   }
 
   // ── React glue ──
@@ -208,14 +262,41 @@ export class CaptureEngine {
           : null,
       missing: [...this.missing],
       level: this.tracks.some((t) => t.level > 0.02),
+      micList: [
+        ...this.tracks.map((t) => ({
+          label: t.label,
+          live: t.ws?.readyState === 1 && Boolean(t.ws.ready),
+          loud: t.level > 0.02,
+        })),
+        ...this.missing.map((m) => ({
+          label: (m === "glasses" ? "glasses" : "phone") as "glasses" | "phone",
+          live: false,
+          loud: false,
+        })),
+      ].sort((a, b) => (a.label === b.label ? 0 : a.label === "glasses" ? -1 : 1)),
       finishedShown: Boolean(this.shownPrev),
       music: { ...this.music },
+      pictures: { ...this.pictures },
+      pictureAfter: this.pictureAfter,
+      pictureScreen:
+        this.mode === "quiz" &&
+        this.tracks.length === 0 &&
+        (Boolean(this.pictures.result) ||
+          this.pictures.phase === "working" ||
+          (!this.pictures.doneTonight &&
+            this.round.n === this.pictureAfter + 1 &&
+            !this.round.slots.some(Boolean))),
       log: [...this.logLines],
     };
   }
   private emit(): void {
     if (this.disposed) return;
-    if (this.shownPrev && (this.round.slots.some(Boolean) || Date.now() - this.round.start > 60000))
+    // The finished round stays on screen while the mic is muted between rounds; it goes when the next
+    // round fills its first slot (or a minute after Listen, if nothing has been asked yet).
+    if (
+      this.shownPrev &&
+      (this.round.slots.some(Boolean) || (!this.paused && Date.now() - this.round.start > 60000))
+    )
       this.shownPrev = null;
     try {
       localStorage.setItem(`${this.key}-round`, JSON.stringify(this.round));
@@ -225,10 +306,13 @@ export class CaptureEngine {
     this.snap = this.build();
     for (const fn of this.listeners) fn();
   }
+  /** A line for the on-screen log and the server log. It carries the phone's own time: on 2026-11-30 the
+   *  lines reached the server in bursts (the phone's network stalled), so the server's time was useless. */
   note(m: string): void {
-    this.logLines.push(`${new Date().toTimeString().slice(0, 8)} ${m}`);
+    const line = `${new Date().toTimeString().slice(0, 8)} ${m}`;
+    this.logLines.push(line);
     if (this.logLines.length > 200) this.logLines.shift();
-    captureApi.note(m).catch(() => {});
+    captureApi.note(line).catch(() => {});
   }
 
   // ── Microphones and Gemini Live ──
@@ -362,6 +446,7 @@ export class CaptureEngine {
   }
 
   private closeTracks(): void {
+    if (this.mode === "music") void this.flushMusicChunk();
     for (const t of this.tracks) {
       t.recording = false;
       try {
@@ -475,10 +560,15 @@ export class CaptureEngine {
       if (this.wakeLock?.released !== false) void this.requestWakeLock();
     }
     if (this.paused || !this.tracks.length) return;
-    if (document.hidden)
+    if (document.hidden) {
+      this.hiddenAt = Date.now();
       this.note("screen left the foreground — Android silences the mics until it is back");
-    else {
-      this.note("screen back in front");
+    } else {
+      const away = this.hiddenAt ? Math.round((Date.now() - this.hiddenAt) / 1000) : null;
+      this.hiddenAt = 0;
+      this.note(
+        `screen back in front${away == null ? "" : ` after ${away} s (that stretch is silent)`}`,
+      );
       setTimeout(() => {
         if (!this.paused && this.tracks.length && !this.anyLoud(2)) {
           this.lastReopen = 0;
@@ -557,6 +647,15 @@ export class CaptureEngine {
         }
       }, 6000);
       localStorage.setItem(`${this.key}-running`, String(Date.now()));
+      if (this.mode === "music" && !this.musicRecKey) {
+        const key = musicKey(nightOf(this.round.start), this.round.n);
+        // After a reload mid-round the same round goes on: append after the pieces already saved.
+        this.chunkSeq = (await loadChunks(key).catch(() => [])).length;
+        this.musicRecKey = key;
+        if (this.music.recover?.key === key) this.music = { ...this.music, recover: null };
+        if (this.chunkSeq)
+          this.note(`music: continuing round ${this.round.n} after ${this.chunkSeq} saved pieces`);
+      }
       await this.requestWakeLock();
       if (!this.started) {
         this.started = true;
@@ -587,22 +686,63 @@ export class CaptureEngine {
       }
     });
     if (changed) this.emit();
-    // Auto-end: the last song was announced 75 s ago.
-    const last = this.round.slots[this.N - 1];
-    if (last && Date.now() - last.at > 75000) this.finishRound();
+    // No auto-end: the host plays the set twice, so "song 12 was heard" is the middle of the round, not its
+    // end (the old 75-s rule would have cut 2026-12-07's round in half had detection worked). You end it.
+    if (Date.now() - this.lastListenAt > 30000) void this.listenForSongs();
+  }
+  // Music: song starts found in the AUDIO every 30 s — the live transcript is nearly empty over music.
+  private songStarts: number[] = [];
+  private lastListenAt = 0;
+  private listeningForSongs = false;
+  clipsHeard = 0;
+  private async listenForSongs(): Promise<void> {
+    const t = this.tracks[0];
+    if (!t || this.listeningForSongs || this.round.done) return;
+    this.listeningForSongs = true;
+    this.lastListenAt = Date.now();
+    const seconds = Math.min(45, t.written / 16000);
+    const sentAt = Date.now();
+    const forRound = this.round;
+    try {
+      if (seconds < 5) return;
+      const wav = await blobToBase64(
+        wavBlob(halve(tailOfRing(t.ring, t.written, seconds * 16000)), 8000),
+      );
+      const r = await captureApi.musicListen({ round: forRound.n, wav, seconds });
+      if (forRound !== this.round) return;
+      for (const s of r.starts) {
+        const at = sentAt - (seconds - s.at) * 1000;
+        if (!this.songStarts.some((x) => Math.abs(x - at) < 12000)) this.songStarts.push(at);
+      }
+      this.songStarts.sort((a, b) => a - b);
+      this.clipsHeard = this.songStarts.length;
+      // The first N clips are the songs (the second playthrough repeats them).
+      this.songStarts.slice(0, this.N).forEach((at, i) => {
+        const cur = forRound.slots[i];
+        if (!cur || cur.src === "live")
+          forRound.slots[i] = { text: `Song ${i + 1}`, src: "audio", at };
+      });
+      this.emit();
+    } catch (e) {
+      this.note(`song detection: ${(e as Error).message}`);
+    } finally {
+      this.listeningForSongs = false;
+    }
   }
 
-  pause(): void {
+  pause(reason = "paused by hand"): void {
     this.paused = true;
     localStorage.setItem(`${this.key}-paused`, "1");
     localStorage.removeItem(`${this.key}-running`);
     this.closeTracks();
     this.missing = [];
     void this.wakeLock?.release().catch(() => {});
-    this.note("paused by hand");
+    this.note(reason);
     this.emit();
   }
   async listen(): Promise<void> {
+    // Listening means the next round has begun: an open picture-round grid is done with.
+    if (this.pictures.result) this.closePictures();
     this.paused = false;
     localStorage.removeItem(`${this.key}-paused`);
     // A finished music round stays on screen until the next Listen starts the next round.
@@ -614,13 +754,21 @@ export class CaptureEngine {
         done: false,
       };
       this.shownPrev = null;
-      this.music = { phase: "idle", text: "", unsure: 0, memory: 0, round: null, run: null };
+      this.musicRecKey = null;
+      this.music = {
+        phase: "idle",
+        text: "",
+        unsure: 0,
+        memory: 0,
+        task: null,
+        round: null,
+        run: null,
+        recover: this.music.recover,
+      };
     }
     // A fresh round's clock starts now, so talk from before the round never counts.
-    if (!this.round.slots.some(Boolean)) {
-      this.round.start = Date.now();
-      this.shownPrev = null;
-    }
+    // (The last round stays on screen until this one's first question arrives.)
+    if (!this.round.slots.some(Boolean)) this.round.start = Date.now();
     this.note(`listening (${this.mode} round ${this.round.n})`);
     await this.start();
   }
@@ -768,11 +916,19 @@ export class CaptureEngine {
           ),
         })),
       );
-      const r = await captureApi.audioPass({
-        round: forRound.n,
-        n: this.N,
-        known: this.known(),
-        tracks,
+      // The audio check is told only what IT confirmed: a number live detection guessed must not anchor it
+      // (2026-12-07 round 5: a live slot-2 guess for question 4 was kept by the audio check).
+      const known = this.round.slots.flatMap((x, i) =>
+        x?.src === "audio" ? [{ n: i + 1, text: x.text }] : [],
+      );
+      const body = { round: forRound.n, n: this.N, known, tracks };
+      // A network failure ("Failed to fetch": a quarter of these on 2026-11-30's pub network) gets one
+      // retry; a timeout or a server error does not — the next rolling check covers the same audio.
+      const r = await captureApi.audioPass(body).catch(async (e: Error) => {
+        if (e.name !== "TypeError" || forRound !== this.round) throw e;
+        this.note("audio pass: network failed, retrying once");
+        await new Promise((res) => setTimeout(res, 2000));
+        return captureApi.audioPass(body);
       });
       this.applyQuestions(r, "audio", Date.now() - seconds * 1000, forRound);
     } catch (e) {
@@ -783,13 +939,33 @@ export class CaptureEngine {
       this.passing = false;
     }
     const round = this.round;
+    // The last question was read (the audio confirmed slot N), 90 s have passed and an audio check since
+    // found nothing new: the round is over even with gaps — a missed question can't be recovered once it is
+    // older than the audio check's 3-minute reach (2026-12-07: round 1 kept listening with 1–4 missing).
+    const last = round.slots[this.N - 1];
+    if (
+      !round.done &&
+      last?.src === "audio" &&
+      Date.now() - last.at > 90000 &&
+      this.lastPassAt > last.at + 45000
+    ) {
+      const missing = round.slots.flatMap((x, i) => (x ? [] : [i + 1]));
+      this.note(
+        `last question confirmed ${Math.round((Date.now() - last.at) / 1000)} s ago: round over${missing.length ? ` (never heard: ${missing.join(", ")})` : ""}`,
+      );
+      this.finishRound();
+      return;
+    }
     if (!round.done && round.slots.every(Boolean) && round.slots.some((x) => x?.src !== "audio")) {
       // Every slot filled but not every one confirmed: close once the last has had 60 s and an audio check after it.
       const lastFilled = Math.max(...round.slots.map((x) => x?.at ?? 0));
       if (Date.now() - lastFilled > 60000 && this.lastPassAt > lastFilled) {
         this.note("closing the round with live wording for the unconfirmed");
         this.finishRound();
-      } else setTimeout(() => void this.audioPass("recheck"), 8000);
+      } else
+        setTimeout(() => {
+          if (this.round === round) void this.audioPass("recheck");
+        }, 8000);
     }
   }
 
@@ -806,6 +982,12 @@ export class CaptureEngine {
     }
     const round = this.round;
     if (round.done) return;
+    if (r.category && this.mode === "quiz" && round.category !== r.category) {
+      round.category = r.category;
+      round.categorySource = "host";
+      this.note(`category heard: ${r.category}`);
+      this.emit();
+    }
     const qs =
       this.mode === "music" ? r.questions.map((q) => ({ ...q, text: `Song ${q.n}` })) : r.questions;
     const filledBefore = round.slots.filter(Boolean).length;
@@ -862,7 +1044,9 @@ export class CaptureEngine {
       this.emit();
       // The last slot filled live: confirm soon (the host often repeats it first).
       if (src === "live" && this.mode === "quiz" && round.slots.every(Boolean))
-        setTimeout(() => void this.audioPass("all filled"), 8000);
+        setTimeout(() => {
+          if (this.round === round) void this.audioPass("all filled");
+        }, 8000);
     }
     if (this.mode === "quiz" && round.slots.every((s) => s?.src === "audio")) this.finishRound();
   }
@@ -893,7 +1077,7 @@ export class CaptureEngine {
     }
     void (async () => {
       try {
-        const { questions, rejected } = await captureApi.polish(
+        const { questions, rejected, category } = await captureApi.polish(
           finished.slots.map((x) => x?.text ?? ""),
         );
         finished.slots.forEach((x, i) => {
@@ -903,6 +1087,11 @@ export class CaptureEngine {
             x.text = q;
           }
         });
+        if (category && !finished.category) {
+          finished.category = category;
+          finished.categorySource = "questions";
+          this.note(`category guessed from the questions: ${category}`);
+        }
         if (rejected.length)
           this.note(
             `polish: kept ${rejected.length} question(s) as heard (the fix changed too much)`,
@@ -922,6 +1111,8 @@ export class CaptureEngine {
           ),
           startedAt: finished.start,
           endedAt: Date.now(),
+          category: finished.category ?? null,
+          categorySource: finished.category ? (finished.categorySource ?? null) : null,
         })
         .catch((e) => this.note(`save failed: ${(e as Error).message}`));
       this.emit();
@@ -933,8 +1124,11 @@ export class CaptureEngine {
       slots: Array(this.N).fill(null),
       done: false,
     };
-    this.emit();
-    setTimeout(() => this.emit(), 61000);
+    // Between rounds the mic is muted: nothing listens to the break, and the next round's clock starts
+    // only when Listen is tapped (owner, 2026-12-07: "don't skip over to the new round so fast").
+    this.pause(
+      `round ${finished.n} over: microphone muted until you tap Listen for round ${this.round.n}`,
+    );
   }
 
   // ── Music ──
@@ -967,26 +1161,113 @@ export class CaptureEngine {
     this.music = { ...this.music, ...patch };
     this.emit();
   }
-  private async finishMusic(r: Round): Promise<void> {
+  /** Appends what the mic has recorded since the last piece to IndexedDB (every 15 s and at the end). */
+  private flushMusicChunk(): Promise<void> {
+    // The mic and round are taken NOW, so a flush called just before the mic closes still saves its tail.
+    const key = this.musicRecKey;
     const t = this.tracks[0];
-    const night = nightOf(r.start);
-    this.setMusic({ phase: "saving", text: "saving the round on this phone…", round: r.n });
+    this.flushing = this.flushing.then(async () => {
+      if (this.mode !== "music" || !key || !t) return;
+      // A reopened mic is a new track whose counter starts at 0 (the reopen gap itself is lost).
+      if (t !== this.chunkTrack) {
+        this.chunkTrack = t;
+        this.savedUpTo = 0;
+      }
+      const fresh = t.written - this.savedUpTo;
+      if (fresh <= 0) return;
+      if (fresh > t.ring.length)
+        this.note(
+          `music: ${Math.round((fresh - t.ring.length) / 16000)} s fell out of the buffer before it was saved`,
+        );
+      const pcm = tailOfRing(t.ring, t.written, fresh);
+      this.savedUpTo = t.written;
+      try {
+        await appendChunk(key, this.chunkSeq++, new Blob([pcm.buffer as ArrayBuffer]));
+      } catch (e) {
+        this.note(`music: could not save to the phone: ${(e as Error).message}`);
+      }
+    });
+    return this.flushing;
+  }
+  private async checkRecoverable(): Promise<void> {
     try {
-      if (!t) throw new Error("no microphone was recording");
-      const blob = wavBlob(
-        tailOfRing(t.ring, t.written, (Date.now() - r.start + 2000) * 16),
-        16000,
-      );
-      const key = musicKey(night, r.n);
-      await saveMusic({ key, night, round: r.n, wav: blob, seg: null, savedAt: Date.now() });
-      this.setMusic({ phase: "cutting", text: "finding the clips…" });
-      const seg = await captureApi.segment({
-        night,
-        round: r.n,
-        n: this.N,
-        wav: await blobToBase64(blob),
+      // A round already recorded and cut on this phone keeps its "Reveal answers" after a reload.
+      const done = await latestMusic();
+      if (done?.seg && this.music.phase === "idle")
+        this.setMusic({ phase: "ready", text: "", round: done.round });
+      const u = await unfinishedMusic();
+      // Pieces saved under a round that already has its finished recording are a stray restart after the
+      // round ended (2026-12-07: a reload resumed listening for 15 s) — never offer them: recovering would
+      // replace the real recording.
+      if (u && u.key !== this.musicRecKey && u.key !== done?.key)
+        this.setMusic({ recover: { key: u.key, minutes: Math.round(u.bytes / 32000 / 6) / 10 } });
+    } catch {
+      /* IndexedDB unavailable: nothing to recover */
+    }
+  }
+  /** The saved pieces of an unfinished round → one finished recording, then the cut. */
+  async recover(): Promise<void> {
+    const r = this.music.recover;
+    const where = r && parseMusicKey(r.key);
+    if (!r || !where) return;
+    this.setMusic({
+      recover: null,
+      phase: "saving",
+      text: "putting the saved recording together…",
+      round: where.round,
+    });
+    try {
+      const stored = await this.finishRecording(r.key, where.night, where.round);
+      await this.cutRecording(stored, this.shownPrev ?? this.round);
+    } catch (e) {
+      this.setMusic({
+        phase: "failed",
+        text: `could not recover the round: ${(e as Error).message}`,
       });
-      await saveMusic({ key, night, round: r.n, wav: blob, seg: seg.seg, savedAt: Date.now() });
+    }
+  }
+  private async finishRecording(key: string, night: string, round: number): Promise<StoredMusic> {
+    const parts = await loadChunks(key);
+    const bytes = parts.reduce((n, p) => n + p.size, 0);
+    if (bytes < 16000 * 2 * 10) throw new Error("less than 10 s of audio was saved");
+    const stored: StoredMusic = {
+      key,
+      night,
+      round,
+      wav: wavFromParts(parts, 16000),
+      seg: null,
+      savedAt: Date.now(),
+    };
+    await saveMusic(stored);
+    await deleteChunks(key);
+    this.note(`music round ${round}: ${Math.round(bytes / 32000)} s of audio saved on this phone`);
+    return stored;
+  }
+  /** Upload (chunked; again if the server forgot it) and run `step` with the upload id. */
+  private async withRecording<T>(
+    stored: StoredMusic,
+    step: (upload: string) => Promise<T>,
+  ): Promise<T> {
+    const { result, upload } = await withUpload(
+      this.uploadIds.get(stored.key) ?? null,
+      () =>
+        uploadRecording(stored.wav, captureApi, {
+          onProgress: (sent, of) =>
+            this.setMusic({ text: `uploading the recording · ${sent}/${of}…` }),
+        }),
+      step,
+    );
+    this.uploadIds.set(stored.key, upload);
+    return result;
+  }
+  private async cutRecording(stored: StoredMusic, r: Round): Promise<void> {
+    this.setMusic({ phase: "cutting", text: "uploading the recording…", round: stored.round });
+    try {
+      const seg = await this.withRecording(stored, (upload) => {
+        this.setMusic({ text: "finding the clips…" });
+        return captureApi.segment({ night: stored.night, round: stored.round, n: this.N, upload });
+      });
+      await saveMusic({ ...stored, seg: seg.seg });
       for (const c of seg.clips) {
         const i = c.n - 1;
         if (i >= 0 && i < this.N)
@@ -999,17 +1280,33 @@ export class CaptureEngine {
           };
       }
       this.note(
-        `music round ${r.n}: ${seg.clips.length} clips found${seg.notes.length ? ` (${seg.notes.join("; ")})` : ""}`,
+        `music round ${stored.round}: ${seg.clips.length} clips found${seg.notes.length ? ` (${seg.notes.join("; ")})` : ""}`,
       );
       this.setMusic({ phase: "ready", text: "" });
     } catch (e) {
-      this.note(`music save failed: ${(e as Error).message}`);
+      this.note(`music cut failed: ${(e as Error).message}`);
       this.setMusic({
         phase: "failed",
         text: `could not cut the round: ${(e as Error).message} · the recording is kept on this phone`,
       });
     }
-    this.pause();
+  }
+  private async finishMusic(r: Round): Promise<void> {
+    const night = nightOf(r.start);
+    const key = this.musicRecKey ?? musicKey(night, r.n);
+    this.setMusic({ phase: "saving", text: "saving the round on this phone…", round: r.n });
+    await this.flushMusicChunk();
+    this.musicRecKey = null;
+    this.pause("music round over: microphone closed");
+    let stored: StoredMusic;
+    try {
+      stored = await this.finishRecording(key, night, r.n);
+    } catch (e) {
+      this.note(`music save failed: ${(e as Error).message}`);
+      this.setMusic({ phase: "failed", text: `could not save the round: ${(e as Error).message}` });
+      return;
+    }
+    await this.cutRecording(stored, r);
   }
   /** The reveal runs as a job on the server (a few minutes); the phone polls, so a dark screen loses nothing. */
   async reveal(): Promise<void> {
@@ -1021,19 +1318,28 @@ export class CaptureEngine {
     this.setMusic({ phase: "revealing", text: "uploading the recording…", round: stored.round });
     try {
       let seg = stored.seg;
-      const wav = await blobToBase64(stored.wav);
       if (!seg) {
-        this.setMusic({ text: "finding the clips…" });
         seg = (
-          await captureApi.segment({ night: stored.night, round: stored.round, n: this.N, wav })
+          await this.withRecording(stored, (upload) => {
+            this.setMusic({ text: "finding the clips…" });
+            return captureApi.segment({
+              night: stored.night,
+              round: stored.round,
+              n: this.N,
+              upload,
+            });
+          })
         ).seg;
         await saveMusic({ ...stored, seg });
       }
-      let job = await captureApi.reveal({ seg, wav });
+      const segId = seg;
+      let job = await this.withRecording(stored, (upload) =>
+        captureApi.reveal({ seg: segId, upload }),
+      );
       while (job.status === "running") {
         const p = job.progress;
         this.setMusic({ text: `${p.stage}${p.total ? ` · ${p.done}/${p.total}` : ""}…` });
-        await new Promise((r) => setTimeout(r, 3000));
+        await new Promise((res) => setTimeout(res, 3000));
         job = await captureApi.job(job.id).catch(() => job);
       }
       if (job.status !== "done" || !job.answers) throw new Error(job.error ?? job.status);
@@ -1059,6 +1365,7 @@ export class CaptureEngine {
         round: stored.round,
         unsure: job.answers.filter((a) => a.confidence < 0.6).length,
         memory: job.answers.filter((a) => a.title !== "?" && !a.searchedVotes).length,
+        task: job.task ?? null,
       });
       this.lastMusicNight = stored.night;
     } catch (e) {
@@ -1100,6 +1407,81 @@ export class CaptureEngine {
   async history(): Promise<CaptureRound[]> {
     const { rounds } = await captureApi.rounds(nightOf(Date.now()));
     return rounds;
+  }
+
+  // ── Picture rounds ──
+  private setPictures(patch: Partial<Snapshot["pictures"]>): void {
+    this.pictures = { ...this.pictures, ...patch };
+    this.emit();
+  }
+  /** The photo of an answered picture-round sheet: shrunk here (≤ 2400 px JPEG), analysed on the server. */
+  async analysePictures(file: File): Promise<void> {
+    this.setPictures({ phase: "working", text: "preparing the photo…", result: null });
+    try {
+      const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+      const scale = Math.min(1, 2400 / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(bitmap.width * scale);
+      canvas.height = Math.round(bitmap.height * scale);
+      canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise<Blob>((res, rej) =>
+        canvas.toBlob(
+          (b) => (b ? res(b) : rej(new Error("could not encode the photo"))),
+          "image/jpeg",
+          0.85,
+        ),
+      );
+      this.setPictures({ text: "uploading the photo…" });
+      const afterRound = this.pictureAfter;
+      let job = await captureApi.pictures({
+        night: nightOf(Date.now()),
+        afterRound,
+        image: await blobToBase64(blob),
+      });
+      this.note(`picture round: photo sent (${Math.round(blob.size / 1024)} KB)`);
+      while (job.status === "running") {
+        const p = job.progress;
+        this.setPictures({ text: `${p.stage}${p.total ? ` · ${p.done}/${p.total}` : ""}…` });
+        await new Promise((res) => setTimeout(res, 2500));
+        job = await captureApi.pictureJob(job.id).catch(() => job);
+      }
+      if (job.status !== "done" || !job.result) throw new Error(job.error ?? job.status);
+      this.setPictures({ phase: "done", text: "", result: job.result });
+    } catch (e) {
+      this.note(`picture round failed: ${(e as Error).message}`);
+      this.setPictures({
+        phase: "failed",
+        text: `could not analyse the sheet: ${(e as Error).message}`,
+      });
+    }
+  }
+  private skipKey = () => `${this.key}-pictures-skipped-${nightOf(Date.now())}`;
+  private async checkPicturesTonight(): Promise<void> {
+    let done = false;
+    try {
+      done = Boolean(localStorage.getItem(this.skipKey()));
+    } catch {
+      /* storage blocked */
+    }
+    if (!done)
+      done =
+        (await captureApi.pictureRounds(nightOf(Date.now())).catch(() => ({ pictures: [] })))
+          .pictures.length > 0;
+    if (done) this.setPictures({ doneTonight: true });
+  }
+  /** "Continue to round N": the picture round is over for tonight. */
+  closePictures(): void {
+    this.setPictures({ phase: "idle", text: "", result: null, doneTonight: true });
+  }
+  /** No picture round tonight (or it was handed in unanswered): don't offer it again. */
+  skipPictures(): void {
+    try {
+      localStorage.setItem(this.skipKey(), "1");
+    } catch {
+      /* storage blocked */
+    }
+    this.note("picture round skipped");
+    this.setPictures({ phase: "idle", text: "", result: null, doneTonight: true });
   }
 
   dispose(): void {

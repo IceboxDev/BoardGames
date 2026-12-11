@@ -42,8 +42,8 @@ template <class F>
 inline int scopedSum(const GameState& st, int pi, uint8_t scopes, F valueOf) {
   int total = 0;
   if (scopes & SELF) total += valueOf(st.players[pi]);
-  if (scopes & LEFT) total += valueOf(st.players[leftOf(pi)]);
-  if (scopes & RIGHT) total += valueOf(st.players[rightOf(pi)]);
+  if (scopes & LEFT) total += valueOf(st.players[leftOf(pi, st.n)]);
+  if (scopes & RIGHT) total += valueOf(st.players[rightOf(pi, st.n)]);
   return total;
 }
 

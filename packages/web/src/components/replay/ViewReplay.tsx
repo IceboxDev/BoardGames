@@ -115,6 +115,7 @@ export function ViewReplay({
       disabled: count === 0,
     };
     const game: RemoteGameState<unknown, unknown, unknown> = {
+      currentStart: null,
       view,
       legalActions: [],
       phase: "playing",

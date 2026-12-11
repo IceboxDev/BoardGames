@@ -7,8 +7,11 @@ export const CaptureKindSchema = z.enum(["quiz", "music"]);
 const NightSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const RoundNo = z.number().int().min(1).max(99);
 const SlotCount = z.number().int().min(1).max(30);
-/** Base64 WAV (16-bit mono PCM). The music round's recording is ≈ 64 MB as base64. */
-const WavBase64 = z.string().min(64).max(90_000_000);
+/** An upload id from /music/upload/start. A music round's recording (≈ 48 MB for 25 min) travels in
+ *  chunks of ≤ 4 MB, never as one request: no proxy limit is in play, and a dropped connection costs one
+ *  chunk, not the round (2026-11-30: a quarter of the phone's bigger requests failed on the pub's network). */
+const UploadId = z.string().min(8).max(64);
+export const MUSIC_CHUNK_BYTES = 3 * 1024 * 1024;
 
 export const QuizCaptureTokenSchema = z.object({ token: z.string().min(1) });
 
@@ -42,6 +45,8 @@ export const QuizQuestionsResponseSchema = z.object({
   dropped: z.array(z.object({ n: z.unknown(), text: z.string(), why: z.string() })),
   ms: z.number(),
   prompt: z.string(),
+  /** The round's category when the host was heard naming it ("Geography"), else null. */
+  category: z.string().max(80).nullable().default(null),
 });
 
 export const QuizPolishRequestSchema = z.object({
@@ -53,6 +58,8 @@ export const QuizPolishResponseSchema = z.object({
   rejected: z.array(
     z.object({ i: z.number(), before: z.string(), after: z.unknown(), why: z.string().optional() }),
   ),
+  /** A category guessed from the questions themselves (used only when the host named none). */
+  category: z.string().max(80).nullable().default(null),
 });
 
 export const CaptureSlotSchema = z.object({
@@ -75,6 +82,8 @@ export const CaptureRoundSchema = z.object({
   endedAt: z.number().nullable(),
   acceptedRun: z.string().nullable(),
   updatedAt: z.string(),
+  category: z.string().max(80).nullable().default(null),
+  categorySource: z.enum(["host", "questions"]).nullable().default(null),
 });
 export const SaveCaptureRoundRequestSchema = z.object({
   night: NightSchema,
@@ -83,6 +92,8 @@ export const SaveCaptureRoundRequestSchema = z.object({
   slots: z.array(CaptureSlotSchema.nullable()).max(30),
   startedAt: z.number().nullable(),
   endedAt: z.number().nullable(),
+  category: z.string().max(80).nullable().default(null),
+  categorySource: z.enum(["host", "questions"]).nullable().default(null),
 });
 export const CaptureRoundsQuerySchema = z.object({ night: NightSchema.optional() });
 export const CaptureRoundsResponseSchema = z.object({ rounds: z.array(CaptureRoundSchema) });
@@ -100,7 +111,7 @@ export const MusicSegmentRequestSchema = z.object({
   night: NightSchema,
   round: RoundNo,
   n: SlotCount,
-  wav: WavBase64,
+  upload: UploadId,
 });
 export const MusicSegmentResponseSchema = z.object({
   seg: z.string(),
@@ -109,14 +120,41 @@ export const MusicSegmentResponseSchema = z.object({
 });
 export const MusicRevealRequestSchema = z.object({
   seg: z.string().min(1),
-  wav: WavBase64,
+  upload: UploadId,
   samples: z.number().int().min(1).max(4).default(2),
+});
+export const MusicUploadStartRequestSchema = z.object({
+  bytes: z
+    .number()
+    .int()
+    .min(44)
+    .max(120 * 1024 * 1024),
+  chunks: z.number().int().min(1).max(64),
+  /** sha256 of the whole WAV, hex: the server checks the assembled file against it. */
+  sha256: z.string().regex(/^[0-9a-f]{64}$/),
+});
+export const MusicUploadStartResponseSchema = z.object({ upload: UploadId });
+export const MusicUploadChunkRequestSchema = z.object({
+  upload: UploadId,
+  index: z.number().int().min(0).max(63),
+  /** Base64 of ≤ MUSIC_CHUNK_BYTES raw bytes. */
+  data: z
+    .string()
+    .min(4)
+    .max(Math.ceil((MUSIC_CHUNK_BYTES * 4) / 3) + 8),
+});
+export const MusicUploadChunkResponseSchema = z.object({
+  received: z.number().int(),
+  of: z.number().int(),
+  complete: z.boolean(),
 });
 const SourceSchema = z.object({ title: z.string(), uri: z.string() });
 export const MusicAnswerSchema = z.object({
   n: z.number().int(),
   title: z.string(),
   artist: z.string(),
+  /** The answer to what the round actually asks when that isn't the song itself (e.g. the film it is from). */
+  answer: z.string().nullable().optional(),
   /** Agreement between this run's sources (share of vote weight), not a calibrated probability. */
   confidence: z.number(),
   bars: z.array(z.number()).optional(),
@@ -149,6 +187,8 @@ export const MusicJobSchema = z.object({
   answers: z.array(MusicAnswerSchema).optional(),
   notes: z.array(z.string()).optional(),
   searchOk: z.boolean().optional(),
+  /** What the host asks the teams to name for each clip, as heard in the recording (null: not heard). */
+  task: z.string().nullable().optional(),
 });
 export const MusicJobQuerySchema = z.object({ id: z.string().min(1) });
 export const MusicAcceptRequestSchema = z.object({
@@ -192,3 +232,70 @@ export type QuizQuestionsResponse = z.infer<typeof QuizQuestionsResponseSchema>;
 export type MusicAnswer = z.infer<typeof MusicAnswerSchema>;
 export type MusicJob = z.infer<typeof MusicJobSchema>;
 export type MusicClip = z.infer<typeof MusicClipSchema>;
+
+// ── Picture rounds (photographed after answering) ──
+export const PictureRoundRequestSchema = z.object({
+  night: NightSchema,
+  /** The question round this picture round followed. */
+  afterRound: RoundNo,
+  /** The photo of the answered sheet, JPEG as base64 (the phone shrinks it to ≤ 2400 px first). */
+  image: z.string().min(100).max(12_000_000),
+});
+export const PictureMatchSchema = z.object({
+  kind: z.enum(["exact", "partial", "similar", "search"]),
+  imageUrl: z.string().nullable(),
+  pageUrl: z.string().nullable(),
+  pageTitle: z.string().nullable(),
+});
+export const PictureItemSchema = z.object({
+  n: z.number().int(),
+  /** Where the picture sits on the paper (0-based), so the phone can lay answers out like the sheet. */
+  row: z.number().int().optional(),
+  col: z.number().int().optional(),
+  /** The picture as cut from the photo of the sheet (JPEG data URL). */
+  crop: z.string(),
+  /** What the picture shows, in a few words, and the answer the paper asks for. */
+  shows: z.string(),
+  identified: z.string().nullable(),
+  /** The table's handwritten answer. */
+  ourAnswer: z.string().nullable(),
+  ourAnswerStatus: z.enum(["readable", "unreadable", "empty"]),
+  matches: z.array(PictureMatchSchema),
+  bestGuess: z.string().nullable(),
+  errors: z.array(z.string()),
+});
+export const PictureRoundSchema = z.object({
+  id: z.string(),
+  night: NightSchema,
+  afterRound: RoundNo,
+  task: z.string().nullable(),
+  items: z.array(PictureItemSchema),
+  /** "vision" = reverse image search (Cloud Vision web detection); "search" = text search only. */
+  matching: z.enum(["vision", "search"]),
+  createdAt: z.string(),
+});
+export const PictureJobSchema = z.object({
+  id: z.string(),
+  status: z.enum(["running", "done", "failed"]),
+  progress: z.object({ stage: z.string(), done: z.number(), total: z.number() }),
+  error: z.string().nullable(),
+  result: PictureRoundSchema.optional(),
+});
+export const PictureRoundsResponseSchema = z.object({ pictures: z.array(PictureRoundSchema) });
+export type PictureRound = z.infer<typeof PictureRoundSchema>;
+export type PictureItem = z.infer<typeof PictureItemSchema>;
+export type PictureJob = z.infer<typeof PictureJobSchema>;
+
+// ── Music: song starts from the audio itself (the live transcript is nearly empty over music) ──
+export const MusicListenRequestSchema = z.object({
+  round: RoundNo,
+  /** The last stretch of the recording (8 kHz WAV, base64) and how long it is. */
+  wav: z.string().min(64).max(12_000_000),
+  seconds: z.number().min(1).max(300),
+});
+export const MusicListenResponseSchema = z.object({
+  /** Where a new song clip starts, in seconds from the start of the sent audio; `number` = the host's
+   *  announced number for it, or null. */
+  starts: z.array(z.object({ at: z.number(), number: z.number().int().nullable() })),
+  ms: z.number(),
+});
