@@ -64,6 +64,17 @@ const fmtBytes = (n: number) =>
 // ── Local files ───────────────────────────────────────────────────────
 
 /** The area's files present here: path relative to the area root → absolute path. */
+const LFS_POINTER = Buffer.from("version https://git-lfs.github.com/spec/v1");
+
+/**
+ * A git-lfs pointer stands in for a file that was not fetched: the research
+ * reports on a checkout without LFS (CI, GIT_LFS_SKIP_SMUDGE). It is "not here".
+ */
+function isLfsPointer(abs: string): boolean {
+  if (statSync(abs).size > 1024) return false;
+  return readFileSync(abs).subarray(0, LFS_POINTER.length).equals(LFS_POINTER);
+}
+
 function listLocal(area: AssetArea): Map<string, string> {
   const root = join(ROOT, area.root);
   const out = new Map<string, string>();
@@ -76,7 +87,7 @@ function listLocal(area: AssetArea): Map<string, string> {
         // Another area's root is that area's business (art-src sits inside packages/web).
         if (AREAS.some((a) => a !== area && `${area.root}/${r}` === a.root)) continue;
         walk(join(dir, d.name), r);
-      } else if (d.isFile() && area.includes(r)) {
+      } else if (d.isFile() && area.includes(r) && !isLfsPointer(join(dir, d.name))) {
         out.set(r, join(dir, d.name));
       }
     }
