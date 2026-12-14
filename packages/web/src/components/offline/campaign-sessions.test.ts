@@ -3,6 +3,7 @@ import { type CalendarLocks, LockedDateSchema } from "@boardgames/core/protocol"
 import { describe, expect, it } from "vitest";
 import {
   campaignSessions,
+  campaignThread,
   matchChip,
   missionAttempts,
   missionOfMatch,
@@ -125,5 +126,41 @@ describe("missions", () => {
   it("says the campaign starts tonight on its first session", () => {
     const s = campaignSessions(BB, { "2026-10-02": lock() }, "2026-10-02", []);
     expect(summaryLine(BB, s, (k) => k)).toBe("Session 1 — the campaign starts tonight");
+  });
+});
+
+describe("campaignThread: one game, several campaigns", () => {
+  const dnd = {
+    "2026-07-02": lock(),
+    "2026-07-07": lock(),
+    "2027-01-17": lock({ isPrivate: true, seatedUserIds: ["a", "m"] }),
+    "2027-01-31": lock(),
+  };
+
+  it("a pause of months starts a new campaign", () => {
+    const t = campaignThread(BB, dnd, "2027-01-17", []);
+    expect(t.sessions.map((x) => [x.nightKey, x.n, x.when])).toEqual([
+      ["2027-01-17", 1, "tonight"],
+      ["2027-01-31", 2, "upcoming"],
+    ]);
+    expect(t.startReason).toBe("pause");
+    expect(t.previousCampaignEnd).toBe("2026-07-07");
+    expect(summaryLine(BB, t.sessions, (k) => k)).toBe("Session 1 — the campaign starts tonight");
+  });
+
+  it("the old campaign ends before the new one", () => {
+    const t = campaignThread(BB, dnd, "2026-07-07", []);
+    expect(t.sessions.map((x) => x.nightKey)).toEqual(["2026-07-02", "2026-07-07"]);
+    expect(t.startReason).toBe("first");
+    expect(t.previousCampaignEnd).toBeNull();
+  });
+
+  it("an admin's say beats the pause either way", () => {
+    const cont = { ...dnd, "2027-01-17": lock({ campaignStart: false }) };
+    expect(campaignSessions(BB, cont, "2027-01-17", []).map((x) => x.n)).toEqual([1, 2, 3, 4]);
+    const fresh = { ...dnd, "2026-07-07": lock({ campaignStart: true }) };
+    const t = campaignThread(BB, fresh, "2026-07-07", []);
+    expect(t.sessions.map((x) => x.nightKey)).toEqual(["2026-07-07"]);
+    expect(t.startReason).toBe("admin");
   });
 });

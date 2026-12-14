@@ -116,6 +116,12 @@ export const LockedDateSchema = z.object({
    */
   extraGuests: z.number().int().min(0).default(0),
   /**
+   * Campaign night: true = this night starts a new campaign, false = it
+   * continues the last one, null = decided automatically (a long pause
+   * starts a new campaign; see the web's `campaignSessions`).
+   */
+  campaignStart: z.boolean().nullable().default(null),
+  /**
    * True when the server stripped this lock for a viewer who is neither
    * invited nor admin: `rsvps`, `expectedUserIds`, `seatedUserIds`,
    * `waitlistUserIds` are empty, `title`/`eventTime`/`address` are null, and
@@ -303,6 +309,13 @@ export const AdminNightExtraGuestsBodySchema = z.object({
   count: z.number().int().min(0).max(MAX_EXTRA_GUESTS),
 });
 export type AdminNightExtraGuestsBody = z.infer<typeof AdminNightExtraGuestsBodySchema>;
+
+/** Admin: a campaign night starts a new campaign (true), continues (false), or auto (null). */
+export const AdminNightCampaignStartBodySchema = z.object({
+  date: NightKeySchema,
+  start: z.boolean().nullable(),
+});
+export type AdminNightCampaignStartBody = z.infer<typeof AdminNightCampaignStartBodySchema>;
 
 // ── Available games (per-date pick screen) ─────────────────────────────
 
@@ -541,6 +554,7 @@ export function mkOptimisticLock(
     waitlistUserIds,
     reservedUserIds,
     extraGuests: isPrivate ? 0 : (existing?.extraGuests ?? 0),
+    campaignStart: existing?.campaignStart ?? null,
     // The admin locking the night is never an outsider to it.
     redacted: false,
   };

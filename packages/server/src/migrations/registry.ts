@@ -86,6 +86,7 @@ import { bgaAccounts } from "./0078-bga-accounts.ts";
 import { reservedSeats } from "./0079-reserved-seats.ts";
 import { dndGroupRuns } from "./0080-dnd-group-runs.ts";
 import { extraGuests } from "./0081-extra-guests.ts";
+import { campaignStart } from "./0082-campaign-start.ts";
 import type { Migration } from "./types.ts";
 
 export const migrations: readonly Migration[] = [
@@ -170,6 +171,7 @@ export const migrations: readonly Migration[] = [
   reservedSeats,
   dndGroupRuns,
   extraGuests,
+  campaignStart,
 ];
 
 /**

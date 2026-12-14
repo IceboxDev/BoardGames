@@ -1,10 +1,11 @@
 import "./campaign-night.css";
 import { type CampaignNight, pickKeeper } from "@boardgames/core/ical/campaign";
 import { type CalendarLocks, nightDate } from "@boardgames/core/protocol";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { planetNineMission } from "../../games/the-crew-quest-for-planet-nine/logbook";
 import { useCurrentUser } from "../../hooks/useCurrentUser.ts";
+import { adminSetNightCampaignStart } from "../../lib/admin";
 import type { Attendee } from "../../lib/calendar-games";
 import { cn } from "../../lib/cn";
 import { formatDayKey } from "../../lib/date-format.ts";
@@ -20,7 +21,7 @@ import { Eyebrow } from "../ui/Label";
 import { CampaignRelic } from "./CampaignRelic";
 import {
   type CampaignSession,
-  campaignSessions,
+  campaignThread,
   matchChip,
   missionAttempts,
   nextMission,
@@ -76,10 +77,17 @@ export default function CampaignNightPanel({
     queryFn: ({ signal }) => fetchPlayers(signal),
   });
 
-  const sessions = useMemo(
-    () => campaignSessions(campaign.slug, locks ?? {}, date, historyQuery.data?.matches ?? []),
+  const thread = useMemo(
+    () => campaignThread(campaign.slug, locks ?? {}, date, historyQuery.data?.matches ?? []),
     [campaign.slug, locks, date, historyQuery.data],
   );
+  const sessions = thread.sessions;
+  const queryClient = useQueryClient();
+  // Admin: tonight starts a new campaign, or continues the last one.
+  const setCampaignStart = useMutation({
+    mutationFn: (start: boolean) => adminSetNightCampaignStart(date, start),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: qk.calendarLocks() }),
+  });
   const people = useMemo(() => {
     const map = new Map<string, Person>();
     for (const p of playersQuery.data?.players ?? []) {
@@ -132,6 +140,13 @@ export default function CampaignNightPanel({
           <p className="mt-0.5 text-xs text-fg-secondary">
             {summaryLine(campaign.slug, sessions, day)}
           </p>
+          <CampaignBoundary
+            tonightN={tonight?.n ?? null}
+            previousEnd={thread.previousCampaignEnd}
+            canEdit={isAdmin}
+            pending={setCampaignStart.isPending}
+            onChange={(start) => setCampaignStart.mutate(start)}
+          />
         </div>
       </header>
 
@@ -225,6 +240,47 @@ export default function CampaignNightPanel({
         </li>
       </ol>
     </div>
+  );
+}
+
+/**
+ * Where tonight's campaign begins: a note when tonight starts a new one after
+ * an earlier campaign, and for an admin the switch to say otherwise.
+ */
+function CampaignBoundary({
+  tonightN,
+  previousEnd,
+  canEdit,
+  pending,
+  onChange,
+}: {
+  tonightN: number | null;
+  previousEnd: string | null;
+  canEdit: boolean;
+  pending: boolean;
+  onChange: (start: boolean) => void;
+}) {
+  if (tonightN === null) return null;
+  const startsTonight = tonightN === 1;
+  if (startsTonight && previousEnd === null) return null;
+  if (!startsTonight && !canEdit) return null;
+  return (
+    <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-fg-muted">
+      {startsTonight && previousEnd && (
+        <span>A new campaign · the last one ended {day(previousEnd)}</span>
+      )}
+      {canEdit && (
+        <Button
+          variant="link"
+          size="sm"
+          disabled={pending}
+          onClick={() => onChange(!startsTonight)}
+          className="campaign-accent font-semibold"
+        >
+          {startsTonight ? "Continue that campaign instead" : "Start a new campaign tonight"}
+        </Button>
+      )}
+    </p>
   );
 }
 

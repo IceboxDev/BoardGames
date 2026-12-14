@@ -129,6 +129,15 @@ export const EVENT_LABELS: EventLabels = {
         : `Set ${when} to +${count} unnamed guest${count === 1 ? "" : "s"}${from ? ` (was +${from})` : ""}`;
     },
   },
+  "night-campaign-start": {
+    tone: "rsvp",
+    describe: ({ date, start }) => {
+      const when = day(date) ?? "a night";
+      if (start === true) return `Made ${when} the start of a new campaign`;
+      if (start === false) return `Made ${when} continue the last campaign`;
+      return `Let ${when}'s campaign be decided automatically`;
+    },
+  },
   "game-vote": {
     tone: "vote",
     describe: ({ date, slug, reaction, on, stage }, ctx) => {

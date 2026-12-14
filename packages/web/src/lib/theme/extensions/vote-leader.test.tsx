@@ -67,6 +67,7 @@ function mkLock(overrides: Partial<LockedDate> = {}): LockedDate {
     waitlistUserIds: [],
     reservedUserIds: [],
     extraGuests: 0,
+    campaignStart: null,
     redacted: false,
     ...overrides,
   };

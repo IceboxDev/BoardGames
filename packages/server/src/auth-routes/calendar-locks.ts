@@ -1,6 +1,7 @@
 import { isCatalogSlug } from "@boardgames/core/games/catalog";
 import { campaignBySlug } from "@boardgames/core/ical/campaign";
 import {
+  AdminNightCampaignStartBodySchema,
   AdminNightExtraGuestsBodySchema,
   AdminNightGuestBodySchema,
   AvailableGamesQuerySchema,
@@ -535,6 +536,7 @@ calendarLocksRoutes.get("/locks", async (c) => {
         ? lock.reservedUserIds.filter((id) => invited.has(id) && id !== lock.hostUserId)
         : [],
       extraGuests: lock.isPrivate ? 0 : lock.extraGuests,
+      campaignStart: lock.campaignStart,
       redacted: false,
     };
   }
@@ -964,6 +966,33 @@ adminCalendarLocksRoutes.post(
         args: [count === 0 ? null : count, date],
       });
       logActivity(admin.id, "night-extra-guests", { date, count, from: lock.extraGuests });
+    }
+    return c.json(OkResponseSchema.parse({ ok: true }));
+  },
+);
+
+// ── Admin: where a campaign starts ────────────────────────────────────
+//
+// A campaign night's thread groups the game's nights into campaigns. By
+// default a long pause starts a new one; an admin can say outright that a
+// night starts a new campaign (a new adventure, a new party) or continues
+// the last one. null goes back to the automatic rule.
+
+adminCalendarLocksRoutes.post(
+  "/night-campaign-start",
+  zJsonBody(AdminNightCampaignStartBodySchema),
+  async (c) => {
+    const admin = c.get("user");
+    const { date, start } = c.req.valid("json");
+    const db = getDb();
+    const lock = await loadNightLock(db, date);
+    if (!lock) return errorResponse(c, 400, "date is not locked");
+    if (start !== lock.campaignStart) {
+      await db.execute({
+        sql: "UPDATE locked_dates SET campaign_start = ? WHERE date_key = ? AND unlocked_at IS NULL",
+        args: [start === null ? null : start ? 1 : 0, date],
+      });
+      logActivity(admin.id, "night-campaign-start", { date, start, from: lock.campaignStart });
     }
     return c.json(OkResponseSchema.parse({ ok: true }));
   },

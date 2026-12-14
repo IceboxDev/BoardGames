@@ -1,6 +1,7 @@
-// A campaign's sessions, for the campaign night's thread: every locked night
-// that is (or will be) a night of this campaign game, in order, each with its
-// party and the matches recorded on it. Derived entirely from what the client
+// A campaign's sessions, for the campaign night's thread: the locked nights
+// of this campaign game that belong to the current night's campaign, in
+// order, each with its party and the matches recorded on it. A long pause
+// (or an admin's say, `campaignStart`) starts a new campaign. Derived entirely from what the client
 // already has — the calendar locks (each night's sealed vote winner or fixed
 // game) and the game's match history — so the thread can never disagree with
 // the calendar's campaign-night look.
@@ -38,23 +39,67 @@ function partyOf(lock: CalendarLocks[string]): string[] {
     .map(([id]) => id);
 }
 
-export function campaignSessions(
+/**
+ * A pause longer than this between two nights of the game starts a new
+ * campaign, unless an admin said otherwise on the later night
+ * (`campaignStart`). Half a year between two D&D nights is a new adventure,
+ * not "session 3".
+ */
+export const CAMPAIGN_BREAK_DAYS = 90;
+
+const DAY_MS = 86_400_000;
+const daysBetween = (a: string, b: string) =>
+  Math.round((Date.parse(nightDate(b)) - Date.parse(nightDate(a))) / DAY_MS);
+
+/** Why a campaign starts where it does. */
+export type CampaignStartReason = "first" | "pause" | "admin";
+
+export type CampaignThread = {
+  /** The current night's campaign, numbered from its own first night. */
+  sessions: CampaignSession[];
+  /** Why the campaign starts on its first night. */
+  startReason: CampaignStartReason;
+  /** The last night of the campaign before this one, when there was one. */
+  previousCampaignEnd: string | null;
+};
+
+/** True when night `key` (after night `prev`) starts a new campaign. */
+function startsCampaign(prev: string, key: string, lock: CalendarLocks[string]): boolean {
+  if (lock.campaignStart !== null) return lock.campaignStart;
+  return daysBetween(prev, key) > CAMPAIGN_BREAK_DAYS;
+}
+
+export function campaignThread(
   slug: string,
   locks: CalendarLocks,
   currentKey: string,
   matches: readonly MatchRecord[],
-): CampaignSession[] {
+): CampaignThread {
   const keys = Object.keys(locks).filter(
     (k) => k === currentKey || isCampaignNightOf(slug, locks[k]),
   );
   // Night keys sort as dates; a second night ("…_2") follows its first.
   keys.sort();
-  return keys.map((k, i) => {
+  // Cut the nights into campaigns and keep the one tonight belongs to.
+  let start = 0;
+  let end = keys.length;
+  for (let i = 1; i < keys.length; i++) {
+    if (!startsCampaign(keys[i - 1], keys[i], locks[keys[i]])) continue;
+    if (keys[i] <= currentKey) start = i;
+    else {
+      end = i;
+      break;
+    }
+  }
+  const first = keys[start];
+  const startReason: CampaignStartReason =
+    start === 0 ? "first" : locks[first]?.campaignStart === true ? "admin" : "pause";
+  const sessions = keys.slice(start, end).map((k, i) => {
     const lock = locks[k];
     return {
       nightKey: k,
       n: i + 1,
-      when: k === currentKey ? "tonight" : k < currentKey ? "past" : "upcoming",
+      when: (k === currentKey ? "tonight" : k < currentKey ? "past" : "upcoming") as SessionWhen,
       hostName: lock.host?.name ?? null,
       eventTime: lock.eventTime ?? null,
       partyIds: partyOf(lock),
@@ -65,6 +110,17 @@ export function campaignSessions(
         .sort((a, b) => b.sortOrder - a.sortOrder || a.playedAt.localeCompare(b.playedAt)),
     };
   });
+  return { sessions, startReason, previousCampaignEnd: start > 0 ? keys[start - 1] : null };
+}
+
+/** The sessions of the campaign the current night belongs to. */
+export function campaignSessions(
+  slug: string,
+  locks: CalendarLocks,
+  currentKey: string,
+  matches: readonly MatchRecord[],
+): CampaignSession[] {
+  return campaignThread(slug, locks, currentKey, matches).sessions;
 }
 
 // ── Missions ──────────────────────────────────────────────────────────

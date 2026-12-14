@@ -25,7 +25,7 @@ import { jsonColumn, parseRow, parseRows } from "./db-rows.ts";
 export const NIGHT_LOCK_COLUMNS =
   "date_key, locked_by, locked_at, expected_user_ids_json, host_user_id, host_name, " +
   "event_time, address, picks_locked_at, host_at_home, unlocked_at, private, seat_count, " +
-  "pick_mode, admin_picks, title, fixed_game_slug, reserved_user_ids_json, extra_guests, " +
+  "pick_mode, admin_picks, title, fixed_game_slug, reserved_user_ids_json, extra_guests, campaign_start, " +
   // Admins may pick on every private night (see `derivePrivate`), so each
   // lock carries the current admin list — one subquery, no extra round trip.
   `(SELECT json_group_array(id) FROM "user" WHERE role = 'admin') AS admin_ids_json`;
@@ -52,6 +52,8 @@ export const NightLockRowSchema = z.object({
   reserved_user_ids_json: jsonColumn(z.array(z.string())).nullable(),
   // NULL on every row from before migration 0081: no unnamed guests.
   extra_guests: z.number().nullable(),
+  // NULL on every row from before migration 0082: decided automatically.
+  campaign_start: z.number().nullable(),
   admin_ids_json: jsonColumn(z.array(z.string())),
 });
 
@@ -88,6 +90,11 @@ export type NightLock = {
    * nothing else. Ignored on a private night, whose table size is the count.
    */
   extraGuests: number;
+  /**
+   * Campaign night (migration 0082): true = starts a new campaign, false =
+   * continues the last one, null = decided automatically from the pause.
+   */
+  campaignStart: boolean | null;
 };
 
 /**
@@ -130,6 +137,7 @@ export function nightLockFromRow(row: z.infer<typeof NightLockRowSchema>): Night
     fixedGameSlug: row.fixed_game_slug,
     reservedUserIds: row.reserved_user_ids_json ?? [],
     extraGuests: Math.max(0, row.extra_guests ?? 0),
+    campaignStart: row.campaign_start === null ? null : row.campaign_start !== 0,
   };
 }
 

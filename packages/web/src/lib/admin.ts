@@ -7,6 +7,7 @@ import {
   type AdminMemberNote,
   AdminMemberNoteResponseSchema,
   AdminMemberNotesResponseSchema,
+  AdminNightCampaignStartBodySchema,
   AdminNightExtraGuestsBodySchema,
   AdminNightGuestBodySchema,
   type AdminOutstandingResponse,
@@ -83,6 +84,19 @@ export async function adminSetNightExtraGuests(date: string, count: number) {
     method: "POST",
     body: { date, count },
     request: AdminNightExtraGuestsBodySchema,
+    response: OkResponseSchema,
+  });
+}
+
+/**
+ * Say whether a campaign night starts a new campaign (true), continues the
+ * last one (false), or is decided automatically from the pause (null).
+ */
+export async function adminSetNightCampaignStart(date: string, start: boolean | null) {
+  await apiFetch("/api/admin/calendar/night-campaign-start", {
+    method: "POST",
+    body: { date, start },
+    request: AdminNightCampaignStartBodySchema,
     response: OkResponseSchema,
   });
 }
