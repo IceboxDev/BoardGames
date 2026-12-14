@@ -21,7 +21,12 @@ import type { GameOutcome } from "../../machines/outcome";
 import { playMachineToEnd } from "../../tournament/drive-machine";
 import type { TournamentSimulator } from "../../tournament/simulator";
 import type { SeatStrategies, SevenWondersAgent } from "./ai/agent";
-import { matchCanon, serializePosition } from "./ai/cpp-bridge";
+import {
+  matchCanon,
+  parseSideAnswer,
+  serializePosition,
+  serializeSideSetup,
+} from "./ai/cpp-bridge";
 import { sevenWondersSpec, withSevenWondersAgent } from "./machine";
 
 const DEFAULT_BIN = fileURLToPath(
@@ -34,8 +39,27 @@ const GAME_TIMEOUT_MS = 10 * 60_000;
 
 const execFileAsync = promisify(execFile);
 
+/** As the server's `sw7 side` options (`seven-wonders-agent.ts`); SW7_SIDE_ARGS adds keys. */
+const SIDE_ARGS = [
+  "threads=4",
+  "budget=4000",
+  ...(process.env.SW7_SIDE_ARGS ?? "").split(/\s+/),
+].filter(Boolean);
+
 /** The server's agent, except that every failure throws instead of declining. */
 const searchAgent: SevenWondersAgent = async (gs, seat, strategies) => {
+  // The opening wonder-side choice has its own command, as on the server.
+  if (gs.phase === "choosing-sides") {
+    if (gs.sideChoices?.[seat] !== null) return null;
+    const side = execFileAsync(SW7, ["side", ...SIDE_ARGS], {
+      timeout: 60_000,
+      maxBuffer: 1 << 20,
+    });
+    side.child.stdin?.end(serializeSideSetup(gs, seat));
+    const answer = parseSideAnswer((await side).stdout);
+    if (!answer) throw new Error("sw7 side gave no side");
+    return { type: "choose-side", side: answer };
+  }
   const child = execFileAsync(SW7, ["move", ...ARGS], {
     timeout: 60_000,
     maxBuffer: 1 << 20,
