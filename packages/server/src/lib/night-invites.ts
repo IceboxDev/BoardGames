@@ -52,7 +52,7 @@ export async function nextPendingInvite(
     lock,
     parseRows(RsvpRowSchema, rsvpResult.rows, "rsvps"),
     [],
-  ).seats ?? { total: 1, taken: 1, waitlisted: 0 };
+  ).seats ?? { total: 1, taken: 1, waitlisted: 0, held: 0 };
 
   return {
     kind: "night-invite",
@@ -62,6 +62,7 @@ export async function nextPendingInvite(
     eventTime: lock.eventTime as NightInviteGreeting["eventTime"],
     seats,
     pickMode: lock.pickMode,
+    sureSeat: lock.reservedUserIds.includes(viewerId),
   };
 }
 

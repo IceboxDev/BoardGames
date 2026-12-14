@@ -15,6 +15,7 @@ import { build42Days } from "../../lib/offline-week";
 import { useOnboardingHint } from "../onboarding/OnboardingHints";
 import { DayCell, type GroupCell, type Heat, type NightCell } from "./CalendarDayCell";
 import { firstName } from "./group-fit";
+import { isNyeNight, NYE_NEW_DAY_KEY, NYE_NIGHT_KEY } from "./new-years-eve";
 
 const DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -111,6 +112,18 @@ export default function Calendar({
 
   const days = build42Days(weekStart);
 
+  // New Year's Eve 2026: the open night on 31 December (alone on its date —
+  // a split cell keeps its panes) lights 1 January and a fuse between them.
+  const nyeNights = nightsForDate(locks, NYE_NIGHT_KEY);
+  const nyeLock = nyeNights.length === 1 ? nyeNights[0].lock : null;
+  const nyeOn =
+    !!nyeLock &&
+    !nyeLock.isPrivate &&
+    !campaignNightFor(nyeLock.picksLockedAt, nyeLock.topGameSlug);
+  const nyeIndex = nyeOn ? days.findIndex((d) => dateKey(d) === NYE_NIGHT_KEY) : -1;
+  // The fuse needs 1 January beside it, on the same row.
+  const nyeFuse = nyeIndex >= 0 && nyeIndex % 7 < 6 && nyeIndex + 1 < days.length;
+
   // The first upcoming night still waiting for the viewer's answer — an open
   // night they haven't RSVP'd, or a private one they're invited to — is where
   // the "a night is locked in" hint points.
@@ -169,7 +182,7 @@ export default function Calendar({
       <div
         // The "tap your days" hint points at the whole grid while marking.
         data-tour={interactive && !compact ? "calendar-cycle" : undefined}
-        className={`grid grid-cols-7 grid-rows-6 ${gridGap} ${gridGrowth} ${phoneCols} ${phoneRows}`}
+        className={`relative grid grid-cols-7 grid-rows-6 ${gridGap} ${gridGrowth} ${phoneCols} ${phoneRows}`}
       >
         {days.map((date, i) => {
           const key = dateKey(date);
@@ -195,6 +208,7 @@ export default function Calendar({
             picksLocked: !!lock.picksLockedAt,
             attendance: lock.attendance ?? null,
             campaign: campaignNightFor(lock.picksLockedAt, lock.topGameSlug),
+            newYearsEve: nyeOn && isNyeNight(nightKey),
             privateNight:
               lock.isPrivate && lock.seats
                 ? {
@@ -254,11 +268,40 @@ export default function Calendar({
               cellSeed={i}
               onClick={handleClick}
               tourAnchor={key === nightAnchorKey ? "night-open" : undefined}
+              newYearAfterglow={nyeOn && key === NYE_NEW_DAY_KEY}
             />
           );
         })}
+        {nyeFuse && <NyeFuse index={nyeIndex} compact={compact} />}
       </div>
     </div>
+  );
+}
+
+/**
+ * The fuse from New Year's Eve into 1 January: a lit line across the gutter
+ * with a spark at its middle. Absolutely positioned in 31 December's grid
+ * area (an absolute grid child takes no part in auto-placement, so the days
+ * keep their places), reaching just past the gap into both cells.
+ */
+function NyeFuse({ index, compact }: { index: number; compact: boolean }) {
+  // Matches the grid's gap (gap-1 / sm:gap-2 / md:gap-3), plus 6px into each cell.
+  const span = compact
+    ? "-right-[calc(0.25rem+6px)] w-[calc(0.25rem+12px)]"
+    : "-right-[calc(0.25rem+6px)] w-[calc(0.25rem+12px)] sm:-right-[calc(0.5rem+6px)] sm:w-[calc(0.5rem+12px)] md:-right-[calc(0.75rem+6px)] md:w-[calc(0.75rem+12px)]";
+  return (
+    <span
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-0 z-raised"
+      style={{
+        gridColumn: `${(index % 7) + 1} / span 1`,
+        gridRow: `${Math.floor(index / 7) + 1} / span 1`,
+      }}
+    >
+      <span className={`nye-fuse absolute top-1/2 h-0.5 -translate-y-1/2 ${span}`}>
+        <span className="nye-spark absolute top-1/2 left-1/2 size-3 -translate-x-1/2 -translate-y-1/2" />
+      </span>
+    </span>
   );
 }
 

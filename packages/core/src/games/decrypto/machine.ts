@@ -34,6 +34,7 @@ import {
   adviserFor,
   allCluesDone,
   allGuessesDone,
+  applyAskTiebreak,
   applyChat,
   applyDraft,
   applyGuess,
@@ -44,6 +45,7 @@ import {
   buildRoundTransmissions,
   buildTeams,
   canAskTeammate,
+  canAskTiebreak,
   chatAllowed,
   checkClueLegality,
   codesEqual,
@@ -259,6 +261,15 @@ function pendingAdvice(ctx: DecryptoContext): GuessPurpose[] {
   );
 }
 
+/** Teams whose AI teammate was asked to name the rival's keywords and hasn't answered. */
+function pendingTiebreakAdvice(ctx: DecryptoContext): Team[] {
+  const tiebreak = ctx.tiebreak;
+  if (!tiebreak) return [];
+  return ([0, 1] as Team[]).filter(
+    (t) => tiebreak.advice[t] !== null && tiebreak.advice[t]?.words === null,
+  );
+}
+
 interface AiAdviceResult {
   round: number;
   txIdx: number;
@@ -471,6 +482,37 @@ function aiActors(agent: DecryptoAiAgent) {
       },
     ),
 
+    // A person asked their AI teammate to name the rival's keywords: the same
+    // naming an all-AI team makes, shown to the team as suggestions.
+    computeTiebreakAdvice: fromPromise(
+      async ({
+        input,
+      }: {
+        input: { ctx: DecryptoContext };
+      }): Promise<{ team: Team; words: string[] }[]> => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        const ctx = input.ctx;
+        const tiebreak = ctx.tiebreak;
+        if (!tiebreak) return [];
+        return Promise.all(
+          pendingTiebreakAdvice(ctx).map(async (team) => {
+            const seat = tiebreak.advice[team]?.by ?? ctx.teams[team].players[0] ?? 0;
+            const nameInput: NameKeywordsInput = {
+              model: modelForSeat(ctx, seat),
+              rivalRevealedClues: revealedCluesFor(ctx, (1 - team) as Team),
+              columnReads: columnReadsFor(ctx, team),
+              language: ctx.language,
+            };
+            const named = agent.nameKeywords;
+            const raw = named
+              ? await raceOrNull(() => named.call(agent, nameInput), AI_GUESS_DEADLINE_MS)
+              : null;
+            return { team, words: cleanKeywordNames(raw) ?? fallbackKeywordNames(ctx, team) };
+          }),
+        );
+      },
+    ),
+
     // The keyword tiebreak for teams with no person on them.
     computeAiKeywords: fromPromise(
       async ({
@@ -568,6 +610,11 @@ export const decryptoMachine = setup({
         const team = teamOf(context, event.player);
         return team !== null && context.tiebreak.guesses[team] === null;
       })(),
+    isAskTiebreak: ({ context, event }) =>
+      event.type === "PLAYER_ACTION" &&
+      event.action.kind === "ask-tiebreak" &&
+      canAskTiebreak(context, event.player),
+    tiebreakAdvicePending: ({ context }) => pendingTiebreakAdvice(context).length > 0,
     tiebreakAnswered: ({ context }) => context.tiebreak?.guesses.every((g) => g !== null) === true,
     inTiebreak: ({ context }) => context.tiebreak !== null,
     hasNextTransmission: ({ context }) => context.txIdx + 1 < context.current.length,
@@ -898,6 +945,33 @@ export const decryptoMachine = setup({
       return safeApply("decrypto", () => applyNameKeywords(context, event.player, words));
     }),
 
+    markTiebreakAsking: assign(({ context, event }) => {
+      if (event.type !== "PLAYER_ACTION" || event.action.kind !== "ask-tiebreak") return {};
+      return safeApply("decrypto", () => applyAskTiebreak(context, event.player));
+    }),
+
+    recordTiebreakAdvice: assign(({ context, event }) => {
+      const output = (event as { output?: { team: Team; words: string[] }[] }).output ?? [];
+      const tiebreak = context.tiebreak;
+      if (!tiebreak) return {};
+      const advice = [...tiebreak.advice] as typeof tiebreak.advice;
+      for (const item of output) {
+        const old = advice[item.team];
+        if (old && old.words === null) advice[item.team] = { ...old, words: item.words };
+      }
+      return { tiebreak: { ...tiebreak, advice } };
+    }),
+
+    // A failed advice call drops the request, so the team may ask again.
+    dropTiebreakAdvice: assign(({ context }) => {
+      const tiebreak = context.tiebreak;
+      if (!tiebreak) return {};
+      const advice = tiebreak.advice.map((a) =>
+        a?.words === null ? null : a,
+      ) as typeof tiebreak.advice;
+      return { tiebreak: { ...tiebreak, advice } };
+    }),
+
     recordAiKeywords: assign(({ context, event }) => {
       const output = (event as { output?: { team: Team; words: string[] }[] }).output ?? [];
       if (!context.tiebreak) return {};
@@ -947,6 +1021,7 @@ export const decryptoMachine = setup({
           tied: result,
           guesses: [null, null] as [string[] | null, string[] | null],
           deadlineTs: Date.now() + context.beats.roundEnd + context.beats.tiebreakTimeout,
+          advice: [null, null] as NonNullable<DecryptoContext["tiebreak"]>["advice"],
         },
       };
     }),
@@ -1143,14 +1218,31 @@ export const decryptoMachine = setup({
 
         // Points level after the last round: each team names the rival's four
         // keywords (people type them; an all-AI team's AI names them).
+        // The parent's invoke (an all-AI team's naming) survives the advice
+        // sub-states' transitions: they never exit `tiebreak`.
         tiebreak: {
+          initial: "idle",
           on: {
-            PLAYER_ACTION: { guard: "isNameKeywords", actions: "nameKeywords" },
+            PLAYER_ACTION: [
+              { guard: "isNameKeywords", actions: "nameKeywords" },
+              { guard: "isAskTiebreak", actions: "markTiebreakAsking" },
+            ],
           },
           invoke: {
             src: "computeAiKeywords",
             input: ({ context }) => ({ ctx: context }),
             onDone: { actions: "recordAiKeywords" },
+          },
+          states: {
+            idle: { always: { guard: "tiebreakAdvicePending", target: "asking" } },
+            asking: {
+              invoke: {
+                src: "computeTiebreakAdvice",
+                input: ({ context }) => ({ ctx: context }),
+                onDone: { target: "idle", actions: "recordTiebreakAdvice" },
+                onError: { target: "idle", actions: "dropTiebreakAdvice" },
+              },
+            },
           },
           always: {
             guard: "tiebreakAnswered",
@@ -1192,6 +1284,7 @@ export function phaseOf(snapshot: DecryptoSnapshot): DecryptoViewPhase {
     if (active === "roundEnd") return "roundEnd";
     if (active === "tiebreak") return "tiebreak";
     if (typeof active === "object" && active !== null) {
+      if ("tiebreak" in active) return "tiebreak";
       if ("clueWriting" in active) return "clueWriting";
       if ("resolving" in active) {
         const resolving = (active as { resolving: unknown }).resolving;
@@ -1278,6 +1371,19 @@ function validateDecryptoAction(
       return rejectAction("there is no AI teammate to ask right now");
     }
     return acceptAction(toEvent(player, { kind: "ask-teammate", purpose }));
+  }
+
+  if (kind === "ask-tiebreak") {
+    if (phase !== "tiebreak" || !ctx.tiebreak) return rejectAction("there is no tiebreak now");
+    const team = teamOf(ctx, player);
+    if (team !== null && ctx.tiebreak.guesses[team] !== null) {
+      return rejectAction("your team has already answered");
+    }
+    if (team !== null && ctx.tiebreak.advice[team] !== null) {
+      return rejectAction("your AI teammate has already been asked");
+    }
+    if (!canAskTiebreak(ctx, player)) return rejectAction("there is no AI teammate to ask");
+    return acceptAction(toEvent(player, { kind: "ask-tiebreak" }));
   }
 
   if (kind === "hand-over") {

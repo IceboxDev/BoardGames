@@ -1,0 +1,160 @@
+{
+ "family": "H1",
+ "set": "G-H1",
+ "base": "iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin",
+ "finished": "2026-12-08T05:25:44Z",
+ "arms": [
+  {
+   "arm": "aa",
+   "verdict": "NULL",
+   "pooled": {
+    "deals": 1024,
+    "base_wins": 645,
+    "arm_wins": 616,
+    "only_base": 144,
+    "only_arm": 115,
+    "discordant_rate": 0.2529,
+    "sign_p": 0.08169,
+    "margin_diff": -0.5,
+    "margin_ci": [
+     -0.959,
+     -0.041
+    ],
+    "sign_p_holm": 0.49014
+   }
+  },
+  {
+   "arm": "it9k",
+   "verdict": "NULL",
+   "pooled": {
+    "deals": 1024,
+    "base_wins": 645,
+    "arm_wins": 667,
+    "only_base": 108,
+    "only_arm": 130,
+    "discordant_rate": 0.2324,
+    "sign_p": 0.17331,
+    "margin_diff": 0.71,
+    "margin_ci": [
+     0.275,
+     1.145
+    ],
+    "sign_p_holm": 0.69324
+   }
+  },
+  {
+   "arm": "peek2",
+   "verdict": "PROMOTE (provisional)",
+   "pooled": {
+    "deals": 1024,
+    "base_wins": 645,
+    "arm_wins": 739,
+    "only_base": 124,
+    "only_arm": 218,
+    "discordant_rate": 0.334,
+    "sign_p": 0.0,
+    "margin_diff": 1.944,
+    "margin_ci": [
+     1.397,
+     2.492
+    ],
+    "sign_p_holm": 0.0
+   }
+  },
+  {
+   "arm": "mw05",
+   "verdict": "NULL",
+   "pooled": {
+    "deals": 1024,
+    "base_wins": 645,
+    "arm_wins": 670,
+    "only_base": 63,
+    "only_arm": 88,
+    "discordant_rate": 0.1475,
+    "sign_p": 0.05045,
+    "margin_diff": 0.862,
+    "margin_ci": [
+     0.581,
+     1.144
+    ],
+    "sign_p_holm": 0.35315
+   }
+  },
+  {
+   "arm": "punif",
+   "verdict": "NULL",
+   "pooled": {
+    "deals": 1024,
+    "base_wins": 645,
+    "arm_wins": 630,
+    "only_base": 158,
+    "only_arm": 143,
+    "discordant_rate": 0.2939,
+    "sign_p": 0.41974,
+    "margin_diff": 0.003,
+    "margin_ci": [
+     -0.491,
+     0.497
+    ],
+    "sign_p_holm": 1.0
+   }
+  },
+  {
+   "arm": "pr2",
+   "verdict": "NULL",
+   "pooled": {
+    "deals": 1024,
+    "base_wins": 645,
+    "arm_wins": 650,
+    "only_base": 153,
+    "only_arm": 158,
+    "discordant_rate": 0.3037,
+    "sign_p": 0.82061,
+    "margin_diff": -0.181,
+    "margin_ci": [
+     -0.705,
+     0.344
+    ],
+    "sign_p_holm": 1.0
+   }
+  },
+  {
+   "arm": "roots3",
+   "verdict": "NULL",
+   "pooled": {
+    "deals": 1024,
+    "base_wins": 645,
+    "arm_wins": 650,
+    "only_base": 105,
+    "only_arm": 110,
+    "discordant_rate": 0.21,
+    "sign_p": 0.78508,
+    "margin_diff": 0.332,
+    "margin_ci": [
+     -0.072,
+     0.736
+    ],
+    "sign_p_holm": 1.0
+   }
+  },
+  {
+   "arm": "mw02",
+   "verdict": "NULL",
+   "pooled": {
+    "deals": 1024,
+    "base_wins": 645,
+    "arm_wins": 664,
+    "only_base": 60,
+    "only_arm": 79,
+    "discordant_rate": 0.1357,
+    "sign_p": 0.12652,
+    "margin_diff": 0.452,
+    "margin_ci": [
+     0.193,
+     0.712
+    ],
+    "sign_p_holm": 0.6326
+   }
+  }
+ ]
+}

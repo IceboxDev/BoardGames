@@ -1,0 +1,308 @@
+{
+ "name": "nonet18",
+ "family": "H7",
+ "verdict": "NULL",
+ "why": "no significant change in wins (Holm p 0.4828); stopped at look 1: futility (z -1.25)",
+ "arm": "iters=1800 worlds=1000 endgame=3",
+ "arm_canon": "endgame=3 iters=1800 worlds=1000",
+ "base": "iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin",
+ "set": "G-H7",
+ "sizes": [
+  6,
+  7
+ ],
+ "opps": [
+  "arch"
+ ],
+ "games": 512,
+ "block": 256,
+ "looks": 1,
+ "stopped": "look 1: futility (z -1.25)",
+ "aa_floor": 0.365,
+ "aa_source": "1 control(s) in this run",
+ "primary": [
+  "arch"
+ ],
+ "guards": [],
+ "guard": null,
+ "all_cells": {
+  "deals": 512,
+  "base_wins": 360,
+  "arm_wins": 344,
+  "only_base": 90,
+  "only_arm": 74,
+  "discordant_rate": 0.3203,
+  "sign_p": 0.24139,
+  "z": -1.249,
+  "margin_diff": -0.627,
+  "margin_ci": [
+   -1.398,
+   0.144
+  ],
+  "margin_n": 512,
+  "margin_sum": -321,
+  "margin_sumsq": 40727
+ },
+ "goal": {
+  "6": {
+   "wins": 178,
+   "deals": 256,
+   "rate": 0.6953,
+   "ci": [
+    0.6364,
+    0.7485
+   ]
+  },
+  "7": {
+   "wins": 166,
+   "deals": 256,
+   "rate": 0.6484,
+   "ci": [
+    0.5881,
+    0.7043
+   ]
+  }
+ },
+ "goal_base": {
+  "6": {
+   "wins": 395,
+   "deals": 512,
+   "rate": 0.7715,
+   "ci": [
+    0.7332,
+    0.8058
+   ]
+  },
+  "7": {
+   "wins": 338,
+   "deals": 512,
+   "rate": 0.6602,
+   "ci": [
+    0.6181,
+    0.6999
+   ]
+  }
+ },
+ "provenance": {
+  "sw7": "b39/build/sw7",
+  "sw7_sha1": "419a5af15cd94c3d",
+  "src_hash": "b350d6f32c66cc1e",
+  "git": "none",
+  "git_tree": "unknown"
+ },
+ "cells": [
+  {
+   "deals": 256,
+   "base_wins": 197,
+   "arm_wins": 178,
+   "only_base": 51,
+   "only_arm": 32,
+   "discordant_rate": 0.3242,
+   "sign_p": 0.04752,
+   "margin_diff": -1.555,
+   "margin_ci": [
+    -2.653,
+    -0.456
+   ],
+   "ms_per_decision": [
+    2442,
+    2938
+   ],
+   "ms_p50": [
+    2132,
+    2292
+   ],
+   "ms_p95": [
+    4962,
+    7796
+   ],
+   "close_share": [
+    0.6311,
+    0.6369
+   ],
+   "pred": [
+    {
+     "arch": {
+      "turns": 23040,
+      "model": 1.0,
+      "world": 0.6518,
+      "recall": 0.7031
+     }
+    },
+    {
+     "arch": {
+      "turns": 23040,
+      "model": 1.0,
+      "world": 0.652,
+      "recall": 0.7026
+     }
+    }
+   ],
+   "profile": [
+    {
+     "games": 256,
+     "mean": {
+      "military": 14.18,
+      "coins": 6.55,
+      "wonder": 8.16,
+      "civilian": 10.14,
+      "commercial": 5.39,
+      "guilds": 7.49,
+      "science": 6.28,
+      "edifice": 0.73
+     },
+     "science_ge30": 15,
+     "science_ge48": 4,
+     "off_arch_share": 0.5502
+    },
+    {
+     "games": 256,
+     "mean": {
+      "military": 14.3,
+      "coins": 6.79,
+      "wonder": 8.46,
+      "civilian": 9.12,
+      "commercial": 5.87,
+      "guilds": 8.4,
+      "science": 4.19,
+      "edifice": 0.59
+     },
+     "science_ge30": 13,
+     "science_ge48": 4,
+     "off_arch_share": 0.5405
+    }
+   ],
+   "n": 6,
+   "opp": "arch",
+   "identical": false,
+   "role": "primary"
+  },
+  {
+   "deals": 256,
+   "base_wins": 163,
+   "arm_wins": 166,
+   "only_base": 39,
+   "only_arm": 42,
+   "discordant_rate": 0.3164,
+   "sign_p": 0.82431,
+   "margin_diff": 0.301,
+   "margin_ci": [
+    -0.773,
+    1.374
+   ],
+   "ms_per_decision": [
+    3381,
+    3956
+   ],
+   "ms_p50": [
+    2841,
+    3189
+   ],
+   "ms_p95": [
+    7171,
+    8477
+   ],
+   "close_share": [
+    0.6386,
+    0.634
+   ],
+   "pred": [
+    {
+     "arch": {
+      "turns": 27648,
+      "model": 1.0,
+      "world": 0.5797,
+      "recall": 0.6359
+     }
+    },
+    {
+     "arch": {
+      "turns": 27648,
+      "model": 1.0,
+      "world": 0.5794,
+      "recall": 0.6367
+     }
+    }
+   ],
+   "profile": [
+    {
+     "games": 256,
+     "mean": {
+      "military": 13.69,
+      "coins": 5.84,
+      "wonder": 7.23,
+      "civilian": 10.5,
+      "commercial": 4.85,
+      "guilds": 7.55,
+      "science": 7.0,
+      "edifice": 0.43
+     },
+     "science_ge30": 12,
+     "science_ge48": 2,
+     "off_arch_share": 0.54
+    },
+    {
+     "games": 256,
+     "mean": {
+      "military": 13.7,
+      "coins": 6.45,
+      "wonder": 7.99,
+      "civilian": 9.64,
+      "commercial": 5.21,
+      "guilds": 8.04,
+      "science": 5.18,
+      "edifice": 0.35
+     },
+     "science_ge30": 12,
+     "science_ge48": 5,
+     "off_arch_share": 0.5478
+    }
+   ],
+   "n": 7,
+   "opp": "arch",
+   "identical": false,
+   "role": "primary"
+  }
+ ],
+ "pooled": {
+  "deals": 512,
+  "base_wins": 360,
+  "arm_wins": 344,
+  "only_base": 90,
+  "only_arm": 74,
+  "discordant_rate": 0.3203,
+  "sign_p": 0.24139,
+  "z": -1.249,
+  "margin_diff": -0.627,
+  "margin_ci": [
+   -1.398,
+   0.144
+  ],
+  "sign_p_holm": 0.48278
+ },
+ "evidence": {
+  "discovery_set": "G-H7",
+  "all": {
+   "sets": [
+    "G-H7"
+   ],
+   "deals": 512,
+   "only_base": 90,
+   "only_arm": 74,
+   "sign_p": 0.24139,
+   "margin_diff": -0.627,
+   "margin_ci": [
+    -1.398,
+    0.144
+   ]
+  },
+  "legacy_rows": 0,
+  "confirmed": false
+ },
+ "latency": null,
+ "note": "H6 follow-up: nonet +3.9/+3.5 pts at 6/7p, -2 at 5p; confirm on fresh deals and test a budget-fitting cut",
+ "finished": "2026-12-12T16:54:25Z",
+ "hours": 7.33,
+ "sw7": "b39/build/sw7",
+ "arms_in_family": 2
+}

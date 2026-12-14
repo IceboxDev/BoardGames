@@ -1,4 +1,4 @@
-import type { Action } from "@boardgames/core/games/connect-4/types";
+import type { Action, Colour } from "@boardgames/core/games/connect-4/types";
 import type { ReactNode } from "react";
 import type { GameMenuItem } from "../../../components/game-layout";
 import { FlagIcon, GaugeIcon, LightbulbIcon } from "../../../components/icons";
@@ -11,11 +11,15 @@ interface ControlsInput {
   assists: Assists;
   muted: boolean;
   onToggleMute: () => void;
+  /** The viewer's colour while they choose one (pie / swap), else null. */
+  chooserColour: Colour | null;
 }
 
 export interface Connect4Controls extends ControlsInput {
   resign: Action | undefined;
   next: Action | undefined;
+  /** The pie / swap choice, when it is the viewer's: the two buttons' words and actions. */
+  choice: { keep: Action; keepLabel: string; switch: Action; switchLabel: string } | null;
   /** Asks first, then resigns. */
   onResign: () => void;
   /** The same controls as the phone bar's ☰ items. */
@@ -24,12 +28,25 @@ export interface Connect4Controls extends ControlsInput {
   confirmDialog: ReactNode;
 }
 
+const COLOUR_WORDS = ["Red", "Yellow"] as const;
+
 /** What the bar can do, shared by the wide action bar and the phone menu. */
 export function useConnect4Controls(input: ControlsInput): Connect4Controls {
-  const { legal, send, assists, muted, onToggleMute } = input;
+  const { legal, send, assists, muted, onToggleMute, chooserColour } = input;
   const { confirm, confirmDialog } = useConfirm();
   const resign = legal.find((a) => a.type === "resign");
   const next = legal.find((a) => a.type === "continue");
+  const keep = legal.find((a) => a.type === "keep");
+  const switchColours = legal.find((a) => a.type === "switch");
+  const choice =
+    keep && switchColours && chooserColour !== null
+      ? {
+          keep,
+          keepLabel: `Keep ${COLOUR_WORDS[chooserColour]}`,
+          switch: switchColours,
+          switchLabel: `Switch to ${COLOUR_WORDS[chooserColour === 0 ? 1 : 0]}`,
+        }
+      : null;
 
   const onResign = async () => {
     if (!resign) return;
@@ -42,6 +59,25 @@ export function useConnect4Controls(input: ControlsInput): Connect4Controls {
   };
 
   const menu: GameMenuItem[] = [];
+  if (choice) {
+    menu.push(
+      {
+        id: "switch",
+        label: choice.switchLabel,
+        group: "game",
+        tone: "primary",
+        hint: "Take the other colour; your opponent plays on with yours",
+        onSelect: () => send(choice.switch),
+      },
+      {
+        id: "keep",
+        label: choice.keepLabel,
+        group: "game",
+        hint: "Play on with the colour you have",
+        onSelect: () => send(choice.keep),
+      },
+    );
+  }
   if (next) {
     menu.push({
       id: "next-game",
@@ -97,6 +133,7 @@ export function useConnect4Controls(input: ControlsInput): Connect4Controls {
     ...input,
     resign,
     next,
+    choice,
     onResign: () => void onResign(),
     menu,
     confirmDialog,

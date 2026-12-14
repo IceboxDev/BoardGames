@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Train the learned round-end leaf ("vround", plan Phase 2a) on collect-value.ts rows.
 
-    uv run --with numpy scripts/senso-train/train_vround.py scratch/value/p02-5p-*.rounds.bin \
-        --fixture scratch/value/vround-fixture.json --players 5 --out vround-weights-5p.ts
+    uv run --with numpy scripts/senso-train/train_vround.py research/senso-battle-for-japan/data/value/p02-5p-*.rounds.bin \
+        --fixture research/senso-battle-for-japan/data/value/vround-fixture.json --players 5 --out vround-weights-5p.ts
 
 Model: the additive tier structure with a learned correction per cell —
     pred[s] = Σ_p ( table[s][p][tier_p] + net(x_{s,p,tier_p}) )
@@ -201,7 +201,7 @@ def main() -> None:
             report(f"epoch {ep + 1}")
     if a.out:
         X, _ = inst.batch(test_ids[:16])
-        model.export_ts(a.out, a.name, a.note or f"vround leaf net {sizes}, {len(inst)} instances", X[:16].astype(np.float64), f"{a.out}.fixture.json")
+        model.export_ts(a.out, a.name, a.note or f"vround leaf net {sizes}, {len(inst)} instances", X[:16].astype(np.float64), f"{a.out}.fixture.json", inputs=a.files)
         print(f"wrote {a.out} (+ .fixture.json)")
 
 

@@ -40,9 +40,14 @@ async function handle(req: SolverRequest): Promise<void> {
   }
 
   if (req.kind === "columns") {
-    evaluateColumns(req.input, req.nodeBudget, (column, verdict) => {
-      scope.postMessage({ id: req.id, kind: "column", column, verdict });
-    });
+    evaluateColumns(
+      req.input,
+      req.nodeBudget,
+      (column, verdict) => {
+        scope.postMessage({ id: req.id, kind: "column", column, verdict });
+      },
+      req.only,
+    );
     scope.postMessage({ id: req.id, kind: "done" });
     return;
   }

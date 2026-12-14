@@ -5,13 +5,13 @@
 
 import type { Role } from "@boardgames/core/games/pandemic/types";
 import bgMapUrl from "./assets/board-map.jpg";
-import contingencyPlannerUrl from "./assets/roles/contingency_planner.png";
-import dispatcherUrl from "./assets/roles/dispatcher.png";
-import medicUrl from "./assets/roles/medic.png";
-import operationsExpertUrl from "./assets/roles/operations_expert.png";
-import quarantineSpecialistUrl from "./assets/roles/quarantine_specialist.png";
-import researcherUrl from "./assets/roles/researcher.png";
-import scientistUrl from "./assets/roles/scientist.png";
+import contingencyPlannerUrl from "./assets/roles/contingency_planner.webp";
+import dispatcherUrl from "./assets/roles/dispatcher.webp";
+import medicUrl from "./assets/roles/medic.webp";
+import operationsExpertUrl from "./assets/roles/operations_expert.webp";
+import quarantineSpecialistUrl from "./assets/roles/quarantine_specialist.webp";
+import researcherUrl from "./assets/roles/researcher.webp";
+import scientistUrl from "./assets/roles/scientist.webp";
 
 /**
  * Per-role portrait URL (the actual rendered card uses `<img>` directly,

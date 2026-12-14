@@ -5,10 +5,10 @@
  * appears: unearned clues, flags, NPC secrets/goals, monster stat blocks,
  * the RNG state.
  */
-import type { RunView } from "../../../protocol/http/dnd-solo";
+import { adventureArtUrl, type RunView } from "../../../protocol/http/dnd-solo";
 import { isDown, resourceLeft, slotsLeft, type Unit } from "../engine/creature";
 import type { AdventurePack } from "../pack/schema";
-import { LEVEL_XP, type RunState } from "./state";
+import { controllerOf, heroesOf, LEVEL_XP, type RunState } from "./state";
 
 export function woundOf(u: Unit): RunView["others"][number]["wound"] {
   if (u.st.dead) return "dead";
@@ -22,6 +22,10 @@ export function woundOf(u: Unit): RunView["others"][number]["wound"] {
 
 export interface ViewMeta {
   readonly id: string;
+  /** The viewing member's hero (Multiplayer); the run's own hero otherwise. */
+  readonly viewerUnit?: string | null;
+  /** Display names of the members, by user id (Multiplayer). */
+  readonly names?: Readonly<Record<string, string>>;
   readonly autosaves: RunView["autosaves"];
   readonly dmResting: string | null;
 }
@@ -34,7 +38,7 @@ export function buildRunView(pack: AdventurePack, s: RunState, meta: ViewMeta): 
       id,
       name: l?.name ?? id,
       readAloud: s.visited.includes(id) ? (l?.readAloud ?? "") : "",
-      scene: l?.scene ?? null,
+      scene: adventureArtUrl(l?.scene),
       exits: (l?.exits ?? [])
         .filter((x) => !x.hidden || s.found.includes(`exit:${id}:${x.to}`))
         .map((x) => ({ to: x.to, label: x.label, visited: s.visited.includes(x.to) })),
@@ -70,15 +74,22 @@ export function buildRunView(pack: AdventurePack, s: RunState, meta: ViewMeta): 
         xp,
         nextLevelXp: level >= 20 ? null : (LEVEL_XP[level] ?? null),
         levelUp: s.levelUps.includes(u.def.id),
+        player: (() => {
+          const uid = controllerOf(s, u.def.id);
+          return uid ? (meta.names?.[uid] ?? null) : null;
+        })(),
       };
     });
   const others = Object.values(s.world.units)
-    .filter((u) => u.side !== "party" && (u.st.pos !== null || !isDown(u)))
+    .filter((u) => !s.party.includes(u.def.id) && (u.st.pos !== null || !isDown(u)))
     .filter((u) => s.world.battle !== null && u.st.pos !== null)
     .map((u) => ({
       id: u.def.id,
       name: u.def.name,
-      side: (u.side === "enemy" ? "enemy" : "neutral") as "enemy" | "neutral",
+      side: (u.side === "enemy" ? "enemy" : u.side === "party" ? "ally" : "neutral") as
+        | "enemy"
+        | "ally"
+        | "neutral",
       size: u.def.size,
       type: u.def.type,
       wound: woundOf(u),
@@ -98,13 +109,14 @@ export function buildRunView(pack: AdventurePack, s: RunState, meta: ViewMeta): 
     status: s.status,
     seq: s.seq,
     options: s.options,
-    hero: s.hero,
+    hero: meta.viewerUnit ?? s.hero,
+    heroes: heroesOf(s),
     party,
     others,
     battle: b
       ? {
           map: b.map,
-          mapArt: here?.mapArt ?? null,
+          mapArt: adventureArtUrl(here?.mapArt),
           round: b.round,
           order: b.order.filter((o) => {
             const u = s.world.units[o.id];
@@ -134,7 +146,7 @@ export function buildRunView(pack: AdventurePack, s: RunState, meta: ViewMeta): 
         role: n.role,
         appearance: n.appearance,
         attitude: s.attitudes[n.id] ?? n.attitude,
-        portrait: n.portrait,
+        portrait: adventureArtUrl(n.portrait),
       })),
     clues: s.clues.map((id) => ({ id, text: pack.clues.find((c) => c.id === id)?.text ?? "" })),
     quests: pack.quests

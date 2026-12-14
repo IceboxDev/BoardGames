@@ -24,7 +24,7 @@ import { AiThinkingIndicator } from "../../../components/ui";
 import { Button } from "../../../components/ui/Button";
 import { DEBUG_LAYOUT } from "../../../lib/debug";
 import { getCardImageUrl, getCardSkin } from "../assets/card-art";
-import cardBackUrl from "../assets/card-back.png";
+import cardBackUrl from "../assets/card-back.webp";
 import { mapEKLog, type SeatNaming } from "../log-mapper";
 import Card from "./Card";
 import DefuseDialog, { ReinsertDialog } from "./DefuseDialog";

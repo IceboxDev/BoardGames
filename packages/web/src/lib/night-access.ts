@@ -51,8 +51,13 @@ export function canManageNight(
   return isAdmin || lock.host?.userId === userId;
 }
 
-/** Seats still free (0 when full); null on open nights. */
+/** Seats still free to the first-come guests (0 when full); null on open nights. */
 export function seatsLeft(lock: LockedDate | undefined): number | null {
   if (!lock?.seats) return null;
-  return Math.max(0, lock.seats.total - lock.seats.taken);
+  return Math.max(0, lock.seats.total - lock.seats.taken - lock.seats.held);
+}
+
+/** The viewer is invited with a saved seat: they need only say yes. */
+export function hasSureSeat(lock: LockedDate | undefined, userId: string | null): boolean {
+  return !!lock?.isPrivate && !!userId && lock.reservedUserIds.includes(userId);
 }

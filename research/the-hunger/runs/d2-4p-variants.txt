@@ -1,0 +1,12 @@
+4p 1vN  dracula:rollouts=4000 vs strigoi:rollouts=690 (elder, 300 deals, offset 2000)
+  candidate wins 38.7%  same chair all-baseline 26.0%  (fair 25.0%)
+  paired dwin +12.7% +- 3.7%   dscore +3.86 +- 0.86
+  survival 94.0% (all-baseline 88.3%)   821s
+4p 1vN  dracula:rollouts=4000,turnPlans=1 vs strigoi:rollouts=690 (elder, 300 deals, offset 2000)
+  candidate wins 46.5%  same chair all-baseline 26.0%  (fair 25.0%)
+  paired dwin +20.5% +- 3.9%   dscore +6.17 +- 0.93
+  survival 91.0% (all-baseline 88.3%)   632s
+4p 1vN  dracula:rollouts=4000,turnPlans=1,tierMargin=1 vs strigoi:rollouts=690 (elder, 300 deals, offset 2000)
+  candidate wins 48.3%  same chair all-baseline 26.0%  (fair 25.0%)
+  paired dwin +22.3% +- 3.8%   dscore +5.96 +- 0.91
+  survival 95.3% (all-baseline 88.3%)   631s

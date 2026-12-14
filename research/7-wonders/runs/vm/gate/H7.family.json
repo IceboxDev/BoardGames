@@ -1,0 +1,168 @@
+{
+ "family": "H7",
+ "set": "G-H7",
+ "base": "iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin",
+ "base_ckey": "7f15273571",
+ "finished": "2026-12-12T16:54:25Z",
+ "block": 256,
+ "aa_floor": 0.365,
+ "aa_source": "1 control(s) in this run",
+ "primary": [
+  "arch"
+ ],
+ "guards": [],
+ "goal": {
+  "base": {
+   "6": {
+    "wins": 395,
+    "deals": 512,
+    "rate": 0.7715,
+    "ci": [
+     0.7332,
+     0.8058
+    ]
+   },
+   "7": {
+    "wins": 338,
+    "deals": 512,
+    "rate": 0.6602,
+    "ci": [
+     0.6181,
+     0.6999
+    ]
+   }
+  },
+  "nonet": {
+   "6": {
+    "wins": 398,
+    "deals": 512,
+    "rate": 0.7773,
+    "ci": [
+     0.7393,
+     0.8112
+    ]
+   },
+   "7": {
+    "wins": 347,
+    "deals": 512,
+    "rate": 0.6777,
+    "ci": [
+     0.6361,
+     0.7168
+    ]
+   }
+  },
+  "nonet18": {
+   "6": {
+    "wins": 178,
+    "deals": 256,
+    "rate": 0.6953,
+    "ci": [
+     0.6364,
+     0.7485
+    ]
+   },
+   "7": {
+    "wins": 166,
+    "deals": 256,
+    "rate": 0.6484,
+    "ci": [
+     0.5881,
+     0.7043
+    ]
+   }
+  },
+  "aa1": {
+   "6": {
+    "wins": 198,
+    "deals": 256,
+    "rate": 0.7734,
+    "ci": [
+     0.7183,
+     0.8205
+    ]
+   },
+   "7": {
+    "wins": 158,
+    "deals": 256,
+    "rate": 0.6172,
+    "ci": [
+     0.5563,
+     0.6746
+    ]
+   }
+  }
+ },
+ "provenance": {
+  "sw7": "b39/build/sw7",
+  "sw7_sha1": "419a5af15cd94c3d",
+  "src_hash": "b350d6f32c66cc1e",
+  "git": "none",
+  "git_tree": "unknown"
+ },
+ "arms": [
+  {
+   "arm": "nonet",
+   "verdict": "NULL",
+   "skipped": null,
+   "pooled": {
+    "deals": 1024,
+    "base_wins": 733,
+    "arm_wins": 745,
+    "only_base": 139,
+    "only_arm": 151,
+    "discordant_rate": 0.2832,
+    "sign_p": 0.51839,
+    "z": 0.705,
+    "margin_diff": 0.306,
+    "margin_ci": [
+     -0.214,
+     0.826
+    ],
+    "sign_p_holm": 0.51839
+   }
+  },
+  {
+   "arm": "nonet18",
+   "verdict": "NULL",
+   "skipped": null,
+   "pooled": {
+    "deals": 512,
+    "base_wins": 360,
+    "arm_wins": 344,
+    "only_base": 90,
+    "only_arm": 74,
+    "discordant_rate": 0.3203,
+    "sign_p": 0.24139,
+    "z": -1.249,
+    "margin_diff": -0.627,
+    "margin_ci": [
+     -1.398,
+     0.144
+    ],
+    "sign_p_holm": 0.48278
+   }
+  },
+  {
+   "arm": "aa1",
+   "verdict": "CONTROL",
+   "skipped": null,
+   "pooled": {
+    "deals": 512,
+    "base_wins": 360,
+    "arm_wins": 356,
+    "only_base": 62,
+    "only_arm": 58,
+    "discordant_rate": 0.2344,
+    "sign_p": 0.78433,
+    "z": -0.365,
+    "margin_diff": -0.107,
+    "margin_ci": [
+     -0.742,
+     0.527
+    ],
+    "sign_p_holm": 0.78433
+   }
+  }
+ ]
+}

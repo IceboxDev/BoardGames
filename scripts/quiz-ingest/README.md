@@ -81,6 +81,10 @@ ever deleted — retire instead).
 Everything below writes through the same changelog. Check commands never write; every other one
 validates its result first and writes nothing when it fails.
 
+Card photos and crawled snapshots in `packages/quiz-archive/` live in the assets bucket, not git
+(docs/assets.md): after adding either, run `pnpm assets push quiz-archive` and commit the archive's
+`assets.lock.json` with the manifest; `pnpm assets pull quiz-archive` fetches them on a new machine.
+
 ### 7.1 Actors and runs (on every command that writes history)
 
 | flag | stored as |
@@ -171,6 +175,8 @@ question wording, body, notes, timeline, sources — and log it citing the repor
   snapshot so quotes from it verify, registers it in the target article's ledger as a
   `research-report` source (with `report: {file, sha256, pages, backlog, receivedAt, producer}`,
   served from GitHub's LFS media URL) and links it on the backlog item. Re-running is a no-op.
+  Reports are the one file kind still in git LFS (docs/assets.md "The one LFS exception"); run
+  `pnpm assets push quiz-archive` afterwards so the bucket mirrors it (`pnpm lint` fails until it does).
 - Then cite it per claim: `evidence add --fact=… --url=<the printed url> --kind=research-report
   --lang=en --quote="<a line of the report>" --verbatim --verdict=… --confidence=…`. Primary
   sources the report quotes can be added too (`--kind=primary|official|scholarly`, note "quoted

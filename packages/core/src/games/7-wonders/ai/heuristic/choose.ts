@@ -5,6 +5,7 @@ import { leftOf, passDirection, rightOf, TURNS_PER_AGE } from "../../types";
 import { evaluateSeat } from "./evaluate";
 import { makePricer, type Pricer } from "./features";
 import { projectPlay } from "./project";
+import { architectSide } from "./sides";
 import { type HeuristicWeights, WEIGHTS } from "./weights";
 
 /** The card an action takes out of the hand (none for a skip or a side choice). */
@@ -96,6 +97,11 @@ export function heuristicAction(
   seat: number,
   weights: HeuristicWeights = WEIGHTS,
 ): SevenWondersAction | null {
+  // Sides are picked before any card is seen: by the side table alone.
+  if (state.phase === "choosing-sides") {
+    if (state.sideChoices?.[seat] !== null) return null;
+    return { type: "choose-side", side: architectSide(state, seat) };
+  }
   const legal = getLegalActions(state, seat);
   if (legal.length <= 1) return legal[0] ?? null;
   const pricer = makePricer();

@@ -7,7 +7,9 @@ import {
   evaluatePosition,
   gradeFromScores,
   gradeGame,
+  nearBest,
   nearBestMoves,
+  SLIP_DISCS,
   solverFor,
   solverInReach,
   solverSupport,
@@ -21,7 +23,14 @@ function drops(columns: number[], first: Seat = 0): MoveRecord[] {
   return columns.map((column, i) => {
     const row = heights[column] ?? 0;
     heights[column] = row + 1;
-    return { type: "drop", column, row, player: (i % 2 === 0 ? first : 1 - first) as Seat };
+    const red = i % 2 === 0;
+    return {
+      type: "drop",
+      column,
+      row,
+      player: (red ? first : 1 - first) as Seat,
+      colour: red ? 0 : 1,
+    };
   });
 }
 
@@ -165,7 +174,7 @@ describe("column values", () => {
 });
 
 describe("near-best moves (the Perfect bot's pool)", () => {
-  it("takes every move within a disc of the best, only the best near the end, never worse", () => {
+  it("slips a disc only in a far-off win, else plays the best, never worse", () => {
     const solver = new BitSolver(6, 5, 20);
     let widened = 0;
     for (let seed = 1; seed <= 30; seed++) {
@@ -176,7 +185,7 @@ describe("near-best moves (the Perfect bot's pool)", () => {
       const best = Math.max(...scores.filter((s): s is number => s !== null));
       solver.setMoves(line);
       const discs = discsToWin(best, 30, line.length) ?? 0;
-      const floor = best === 0 || discs <= 2 ? best : best > 0 ? Math.max(1, best - 1) : best - 1;
+      const floor = best > 0 && discs > SLIP_DISCS ? Math.max(1, best - 1) : best;
       const expected = scores.flatMap((s, c) => (s !== null && s >= floor ? [c] : []));
       const got = nearBestMoves(
         {
@@ -191,15 +200,15 @@ describe("near-best moves (the Perfect bot's pool)", () => {
       expect(got, line.join("")).toEqual(expected);
       // Never a move that changes the result.
       for (const c of got) expect(Math.sign(scores[c] ?? 0), line.join("")).toBe(Math.sign(best));
-      // Grading agrees with the bot: what it may play is best or good, the rest that keep
-      // the result are inaccuracies.
+      // Grading forgives at least what the bot may play: best or good, never worse.
       const exact = (score: number) => ({ score, weak: false });
       for (const [c, score] of scores.entries()) {
         if (score === null || Math.sign(score) !== Math.sign(best)) continue;
         const grade = gradeFromScores(exact(best), exact(score), discs);
         expect(grade, `${line.join("")} col ${c}`).toBe(
-          got.includes(c) ? (score === best ? "best" : "good") : "inaccuracy",
+          score === best ? "best" : nearBest(best, score, discs) ? "good" : "inaccuracy",
         );
+        if (got.includes(c)) expect(["best", "good"]).toContain(grade);
       }
       if (got.length > scores.filter((s) => s === best).length) widened++;
     }
@@ -245,13 +254,14 @@ describe("evaluation", () => {
       1_000,
       null,
     );
-    expect(early).toEqual({ solved: false, reason: "too-early", best: [] });
+    expect(early).toEqual({ solved: false, reason: "too-early", best: [], advantage: null });
     const popOut = evaluatePosition(
       { cols: 6, rows: 5, popOut: true, board: createBoard(6, 5), toMove: 0 },
       1_000,
     );
     expect(popOut.solved).toBe(false);
     expect(popOut.best).toHaveLength(1); // the deep search's suggestion
+    expect(!popOut.solved && popOut.advantage !== null).toBe(true); // and its estimate
   });
 
   it("gives a quick win/draw/loss answer first when asked", () => {

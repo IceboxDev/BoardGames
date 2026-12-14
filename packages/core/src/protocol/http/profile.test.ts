@@ -203,6 +203,21 @@ describe("PublicProfileSchema", () => {
       "lost-cities",
     ]);
     expect(() => PublicProfileSchema.parse({ ...payload, newSlugs: ["Not A Slug"] })).toThrow();
+    // Wrapped awards: none on an older payload; a bad year is refused.
+    expect(PublicProfileSchema.parse(payload).wrappedAwards).toEqual([]);
+    const award = {
+      year: 2026,
+      awardId: "champion",
+      name: "Champion",
+      valueLabel: "88 games won",
+      blurb: "Won more games than anyone else.",
+    };
+    expect(PublicProfileSchema.parse({ ...payload, wrappedAwards: [award] }).wrappedAwards).toEqual(
+      [award],
+    );
+    expect(() =>
+      PublicProfileSchema.parse({ ...payload, wrappedAwards: [{ ...award, year: 26 }] }),
+    ).toThrow(/year/);
   });
 });
 

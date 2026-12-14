@@ -556,7 +556,7 @@ export interface RevealRecord {
 export async function reveal(
   db: Client,
   userId: string,
-  req: { seg: string; wav: Buffer; samples: number; fresh?: boolean },
+  req: { seg: string; wav: Buffer; samples: number; fresh?: boolean; task?: string | null },
   opts: {
     signal: AbortSignal;
     onProgress: (p: { stage: string; done: number; total: number }) => void;
@@ -718,7 +718,15 @@ export async function reveal(
       };
     }),
   );
-  const { task, asks } = await taskPromise;
+  // The task as heard in the whole recording; failing that, what the phone heard live during the round.
+  const heard = await taskPromise;
+  const liveTask = req.task?.trim() || null;
+  const task = heard.task ?? liveTask;
+  const asks = heard.task
+    ? heard.asks
+    : liveTask && !/^(name |give )?(the )?(song|title|artist|singer|band)s?\b/i.test(liveTask)
+      ? "other"
+      : "song-and-artist";
   if (task && !["song", "artist", "song-and-artist"].includes(asks)) {
     opts.onProgress({ stage: "answering the round's question", done: 0, total: answers.length });
     let answered = 0;
@@ -797,7 +805,7 @@ const jobs = new Map<string, Job>();
 export function startReveal(
   db: Client,
   userId: string,
-  req: { seg: string; wav: Buffer; samples: number },
+  req: { seg: string; wav: Buffer; samples: number; task?: string | null },
 ): Job {
   for (const j of jobs.values())
     if (j.userId === userId && j.seg === req.seg && j.status === "running") return j;

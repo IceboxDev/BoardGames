@@ -8,7 +8,7 @@
 //   Nv1  N−1 candidates, one baseline — the lone baseline should win < 1/N.
 //   h2h  two seats, every deal played in both seat orders.
 //
-// All-baseline games are cached under scratch/bench/hunger/cache, keyed by
+// All-baseline games are cached under scratch/cache/the-hunger/bench, keyed by
 // the baseline spec, table, mode and a hash of the engine + baseline code, so
 // a deterministic baseline (fixed rollout count) is only ever played once.
 //
@@ -22,6 +22,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { availableParallelism } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { gitStamp, scratchCache } from "../../lib/research";
 import type { BenchJob, DealResult, GameOutcome, Layout } from "./bench-worker";
 import type { Mode } from "./types";
 
@@ -38,8 +39,7 @@ interface Args {
 }
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const REPO = join(HERE, "../../../../..");
-const CACHE_DIR = join(REPO, "scratch/bench/hunger/cache");
+const CACHE_DIR = scratchCache("the-hunger", "bench");
 
 function parseArgs(argv: string[]): Args {
   const pos = argv.filter((a, i) => !a.startsWith("--") && !argv[i - 1]?.startsWith("--"));
@@ -234,5 +234,5 @@ for (const players of args.tables) {
 console.log(`total ${((Date.now() - t0) / 1000).toFixed(0)}s`);
 if (args.out) {
   mkdirSync(dirname(args.out), { recursive: true });
-  writeFileSync(args.out, JSON.stringify({ args, results: out }, null, 2));
+  writeFileSync(args.out, JSON.stringify({ git: gitStamp(), args, results: out }, null, 2));
 }

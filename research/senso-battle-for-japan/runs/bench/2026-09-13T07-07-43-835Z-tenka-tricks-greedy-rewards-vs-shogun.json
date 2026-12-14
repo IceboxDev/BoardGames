@@ -1,0 +1,71 @@
+{
+  "a": "tenka-tricks-greedy-rewards",
+  "b": "shogun",
+  "protocol": "3p",
+  "budgetMs": 200,
+  "mirror": true,
+  "cfg": null,
+  "tenkaPrev": null,
+  "tenka": null,
+  "node": "v25.9.0",
+  "git": "2f7b247",
+  "perTable": [
+    {
+      "players": 3,
+      "games": 600,
+      "a": {
+        "id": "tenka-tricks-greedy-rewards",
+        "wins": 252,
+        "rate": 0.42,
+        "ci": [
+          0.3811385851784758,
+          0.4598793241540379
+        ],
+        "latency": {
+          "p50": 200.13896499999828,
+          "p95": 209.44627300000138,
+          "n": 20000
+        },
+        "work": {
+          "n": 76517,
+          "iterations": 97341760
+        }
+      },
+      "b": {
+        "id": "shogun",
+        "wins": 296,
+        "rate": 0.49333333333333335,
+        "ci": [
+          0.45349840455660795,
+          0.5332530878877684
+        ],
+        "latency": {
+          "p50": 8.291696000000229,
+          "p95": 156.21622899999784,
+          "n": 20000
+        },
+        "work": {
+          "n": 76456,
+          "iterations": 1241771
+        }
+      },
+      "draws": 52,
+      "seatShareA": 0.5000000000000022,
+      "scoreDeltaA": -0.09583333333333334,
+      "parity": {
+        "evenRate": 0.5833333333333334,
+        "oddRate": 0.25666666666666665,
+        "gap": 0.3266666666666667,
+        "sigma": 0.040824829046386304,
+        "flagged": false
+      },
+      "mirror": true,
+      "paired": {
+        "delta": -0.07333333333333333,
+        "se": 0.03269511649900774,
+        "pairs": 300
+      },
+      "wallMs": 710765.956253
+    }
+  ]
+}

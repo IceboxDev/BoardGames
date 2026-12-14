@@ -1,0 +1,23 @@
+DSP1 893700 records (893700 kept), 10000 games, 500 held out; seats {3: 114264, 4: 139392, 5: 186120, 6: 209736, 7: 244188}; win rate 0.201, root value 0.189
+policy target visits: entropy 1.833 nats, top share 0.315, top > 0.9 in 0.036
+  n=3: root value 0.361, won 0.333 (bias +0.028)
+  n=4: root value 0.252, won 0.250 (bias +0.002)
+  n=5: root value 0.182, won 0.200 (bias -0.018)
+  n=6: root value 0.143, won 0.167 (bias -0.023)
+  n=7: root value 0.118, won 0.143 (bias -0.025)
+value initial: holdout loss 0.4393, test 0.4085
+value epoch 0: train 0.4266, holdout 0.4275, test 0.4067, grad 0.142, 5 s  (best)
+value epoch 1: train 0.4202, holdout 0.4265, test 0.4068, grad 0.134, 5 s  (best)
+value epoch 2: train 0.4164, holdout 0.4267, test 0.4073, grad 0.138, 5 s
+value test val/test64.bin: loss 0.4068
+  predicted ~0.05: actual 0.038 (5711)
+  predicted ~0.15: actual 0.145 (5448)
+  predicted ~0.25: actual 0.241 (3545)
+  predicted ~0.35: actual 0.352 (1829)
+  predicted ~0.45: actual 0.451 (951)
+  predicted ~0.55: actual 0.580 (542)
+  predicted ~0.65: actual 0.667 (301)
+  predicted ~0.75: actual 0.748 (193)
+  predicted ~0.85: actual 0.866 (120)
+  predicted ~0.95: actual 0.942 (51)
+wrote sp/f1ft.*: value epoch 1: holdout 0.4265, test 0.4068 in 15 s

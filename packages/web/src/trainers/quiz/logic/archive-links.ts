@@ -1,19 +1,30 @@
 // Where the quiz bank's provenance lives on the web: the card archive
-// (`packages/quiz-archive/…`: transcripts, run reports, photos' manifests),
-// the history files and Wikidata. Pure, shared by the wiki's history panel
-// and the admin Quiz desk.
+// (`packages/quiz-archive/…`: transcripts, run reports, photos' manifests on
+// GitHub; card photos and page snapshots on the assets CDN — they are not in
+// git, docs/assets.md), the history files and Wikidata. Pure, shared by the
+// wiki's history panel and the admin Quiz desk.
+
+import { quizArchiveUrl } from "@boardgames/core/assets/cdn";
+
+/** Archive folders whose files live in the assets bucket, not in git. */
+const CDN_FOLDERS = ["photos/", "snapshots/"];
 
 const REPO_BLOB = "https://github.com/IceboxDev/BoardGames/blob/master/packages";
 const REPO_TREE = "https://github.com/IceboxDev/BoardGames/tree/master/packages";
 
 /**
  * A history entry's or backlog item's `ref` / link as a URL: an http(s) URL
- * as it is, a `quiz-archive/…` path as its file on GitHub; anything else
- * (a free-text pointer) has no link.
+ * as it is, a `quiz-archive/…` path as its file — on the assets CDN for a
+ * photo or snapshot, else on GitHub; anything else (a free-text pointer) has
+ * no link.
  */
 export function archiveHref(ref: string): string | null {
   if (/^https?:\/\//.test(ref)) return ref;
-  if (/^quiz-archive\/[^\s]+$/.test(ref)) return `${REPO_BLOB}/${ref}`;
+  if (/^quiz-archive\/[^\s]+$/.test(ref)) {
+    const path = ref.slice("quiz-archive/".length);
+    if (CDN_FOLDERS.some((f) => path.startsWith(f))) return quizArchiveUrl(path);
+    return `${REPO_BLOB}/${ref}`;
+  }
   return null;
 }
 

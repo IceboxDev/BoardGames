@@ -229,6 +229,7 @@ export const TEST_PACK: AdventurePack = {
       },
       persona: "Gruff, loyal, hums marching songs.",
       role: "frontline",
+      portrait: null,
     },
     {
       id: "sela",
@@ -248,6 +249,7 @@ export const TEST_PACK: AdventurePack = {
       },
       persona: "Warm, practical, terrible at jokes.",
       role: "healer",
+      portrait: null,
     },
   ],
   conditionsUsed: [],

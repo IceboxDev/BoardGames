@@ -122,6 +122,8 @@ export const MusicRevealRequestSchema = z.object({
   seg: z.string().min(1),
   upload: UploadId,
   samples: z.number().int().min(1).max(4).default(2),
+  /** What the host asked for each clip, as the phone heard it live (used when the reveal can't hear it). */
+  task: z.string().max(200).nullable().optional(),
 });
 export const MusicUploadStartRequestSchema = z.object({
   bytes: z
@@ -297,5 +299,8 @@ export const MusicListenResponseSchema = z.object({
   /** Where a new song clip starts, in seconds from the start of the sent audio; `number` = the host's
    *  announced number for it, or null. */
   starts: z.array(z.object({ at: z.number(), number: z.number().int().nullable() })),
+  /** The host's words about the round in this stretch, if any: its title, and what to name for each clip. */
+  category: z.string().nullable().optional(),
+  task: z.string().nullable().optional(),
   ms: z.number(),
 });

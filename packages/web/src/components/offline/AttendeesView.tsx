@@ -506,11 +506,18 @@ function StalePill({
   headcount: number;
 }) {
   const at = stale.headcounts.join("/");
-  const which = stale.count === total ? "All their votes" : `${stale.count} of ${total} votes`;
+  // `total` counts only votes on games still on offer; an outdated vote the
+  // new headcount knocked off the list is stale but no longer counted.
+  const which =
+    stale.count >= total
+      ? stale.count === 1
+        ? "Their vote"
+        : `All ${stale.count} of their votes`
+      : `${stale.count} of ${total} votes`;
   return (
     <span
       className="inline-flex h-5 items-center gap-1 rounded-full border border-amber-400/45 px-2 text-3xs font-semibold leading-none text-amber-200"
-      title={`${which} were cast when ${stale.headcounts.join(" or ")} were coming; ${headcount} are coming now.`}
+      title={`${which} ${stale.count === 1 ? "was" : "were"} cast when ${stale.headcounts.join(" or ")} were coming; ${headcount} are coming now.`}
     >
       <ClockIcon className="h-3 w-3" />
       <span>

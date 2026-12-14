@@ -674,7 +674,8 @@ export type ListHistoryResponse = z.infer<typeof ListHistoryResponseSchema>;
 // Uploaded PDFs are persisted (chunked, server-side) so extraction can be
 // re-run and the Sources screen can serve them back.
 
-export const DndFileKindSchema = z.enum(["module", "character-sheet"]);
+/** `adventure-art`: the adventure pipeline's generated images (served to every member through `/api/dnd/solo/art/:id`, never listed in the DM tool). */
+export const DndFileKindSchema = z.enum(["module", "character-sheet", "adventure-art"]);
 export type DndFileKind = z.infer<typeof DndFileKindSchema>;
 
 export const DndFileSchema = z.object({

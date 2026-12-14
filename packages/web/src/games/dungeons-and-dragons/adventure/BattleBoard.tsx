@@ -53,7 +53,8 @@ export function BattleBoard({ run, ui }: { run: RunView; ui: BattleUi }) {
           m.set(key(c), { id: p.id, side: "party" });
     for (const o of run.others)
       if (o.pos && o.wound !== "dead")
-        for (const c of footprint(o.pos, sizeOf(o.size))) m.set(key(c), { id: o.id, side: o.side });
+        for (const c of footprint(o.pos, sizeOf(o.size)))
+          m.set(key(c), { id: o.id, side: o.side === "ally" ? "party" : o.side });
     return m;
   }, [run.party, run.others]);
 
@@ -143,7 +144,7 @@ export function BattleBoard({ run, ui }: { run: RunView; ui: BattleUi }) {
     pos: Point;
     size: Size;
     label: string;
-    side: "party" | "enemy" | "neutral";
+    side: "party" | "ally" | "enemy" | "neutral";
     ratio: number;
     conds: string[];
     down: boolean;
@@ -268,9 +269,11 @@ export function BattleBoard({ run, ui }: { run: RunView; ui: BattleUi }) {
                 className={
                   t.side === "party"
                     ? "fill-amber-700 stroke-amber-200"
-                    : t.side === "enemy"
-                      ? "fill-rose-900 stroke-rose-300"
-                      : "fill-sky-900 stroke-sky-300"
+                    : t.side === "ally"
+                      ? "fill-emerald-800 stroke-emerald-200"
+                      : t.side === "enemy"
+                        ? "fill-rose-900 stroke-rose-300"
+                        : "fill-sky-900 stroke-sky-300"
                 }
                 strokeWidth={t.id === current ? 3 : 1.5}
               />

@@ -1,5 +1,6 @@
 import "./calendar-fire.css";
 import "./campaign-night.css";
+import "./new-years-eve.css";
 import type { CampaignNight } from "@boardgames/core/ical/campaign";
 import { nightSlot } from "@boardgames/core/protocol";
 import { Children, type ReactNode } from "react";
@@ -9,6 +10,7 @@ import type { ViewerSeat } from "../../lib/night-access";
 import type { Availability, AvailabilityEntry } from "../../lib/offline-availability";
 import { CampaignRelic } from "./CampaignRelic";
 import { firstName } from "./group-fit";
+import { NYE_NEW_YEAR, NYE_OLD_YEAR } from "./new-years-eve";
 
 /** What a private night's cell needs beyond the lock: the tally and the viewer's own place. */
 export type PrivateNightCell = {
@@ -35,6 +37,8 @@ export type NightCell = {
   campaign: CampaignNight | null;
   /** Private (invitation-only) night — swaps in the frosted graphite treatment. */
   privateNight: PrivateNightCell | null;
+  /** The New Year's Eve 2026 night (new-years-eve.ts) — an open night only. */
+  newYearsEve?: boolean;
   viewerRsvp?: RsvpStatus;
   /** Whether tapping the night does anything (RSVP modal, lock-mode edit). */
   interactive: boolean;
@@ -82,6 +86,8 @@ export type DayCellProps = {
   onClick: () => void;
   /** A first-use hint points here (`data-tour`), e.g. the next night waiting for an answer. */
   tourAnchor?: string;
+  /** 1 January after the New Year's Eve night: its afterglow and the gilded new year. */
+  newYearAfterglow?: boolean;
 };
 
 export function DayCell(props: DayCellProps) {
@@ -113,6 +119,7 @@ function SingleDayCell({
   cellSeed,
   onClick,
   tourAnchor,
+  newYearAfterglow = false,
 }: DayCellProps & { night: NightCell | null }) {
   const locked = night !== null;
   const picksLocked = !!night?.picksLocked;
@@ -134,6 +141,8 @@ function SingleDayCell({
   // the viewer's own place on the pill. A campaign lineup still wins (a private
   // night arrives sealed from lock-in, so `picksLocked` is already true).
   const showPrivate = locked && !showCampaign && privateNight !== null;
+  // New Year's Eve: the open night only — a campaign or private night keeps its own art.
+  const showNye = locked && !showCampaign && !showPrivate && !!night?.newYearsEve;
   const invitedPending = showPrivate && !isPast && privateNight?.viewerSeat === "invited";
   // "Find a date": a free date that suits the group is ringed and tallied;
   // one that doesn't steps back (still clickable — the admin may want it).
@@ -174,8 +183,8 @@ function SingleDayCell({
         : "";
 
   const borderClass =
-    showCampaign || showPrivate
-      ? "" // `.campaign-night-cell` / `.private-night-cell` own their rim + glow.
+    showCampaign || showPrivate || showNye
+      ? "" // `.campaign-night-cell` / `.private-night-cell` / `.nye-night-cell` own their rim + glow.
       : groupFit && groupFit !== "none"
         ? GROUP_RING[groupFit]
         : locked
@@ -248,7 +257,7 @@ function SingleDayCell({
         !locked && heat.kind === "warming" ? ` — warming up, ${heat.can} confirmed` : ""
       }${!locked && heat.kind === "fire" ? ` — on fire, ${heat.can} confirmed` : ""}${
         showCampaign && campaign ? ` — ${campaign.night} night` : ""
-      }${
+      }${showNye ? " — New Year's Eve" : ""}${
         locked && privateNight
           ? ` — private night, ${privateNight.seats.taken} of ${privateNight.seats.total} seats${
               privateNight.viewerSeat && privateNight.viewerSeat !== "outsider"
@@ -266,7 +275,7 @@ function SingleDayCell({
             ? "Marked away — not counted in coverage"
             : undefined
       }
-      className={`group relative flex flex-col overflow-hidden rounded-card-xl border ${compact ? "" : "max-sm:rounded-card-md"} transition-all duration-200 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 ${layoutClass} ${aspectClass} ${padding} ${baseBgClass} ${borderClass} ${showCampaign ? "campaign-night-cell" : ""} ${showPrivate ? "private-night-cell" : ""} ${invitedPending ? "private-night-cell-invited" : ""} ${baseHover} ${lockedDisplayClass} ${heatAnim}`}
+      className={`group relative flex flex-col overflow-hidden rounded-card-xl border ${compact ? "" : "max-sm:rounded-card-md"} transition-all duration-200 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 ${layoutClass} ${aspectClass} ${padding} ${baseBgClass} ${borderClass} ${showCampaign ? "campaign-night-cell" : ""} ${showPrivate ? "private-night-cell" : ""} ${showNye ? "nye-night-cell" : ""} ${invitedPending ? "private-night-cell-invited" : ""} ${baseHover} ${lockedDisplayClass} ${heatAnim}`}
     >
       <span
         className={`pointer-events-none absolute inset-0 ${monthTintClass(monthBucket)}`}
@@ -291,8 +300,14 @@ function SingleDayCell({
         ) : showPrivate && privateNight ? (
           <PrivateNightLayer compact={compact} viewerSeat={privateNight.viewerSeat} />
         ) : (
-          <LockedLayer compact={compact} viewerRsvp={viewerRsvp} showMedallion={picksLocked} />
+          <LockedLayer
+            compact={compact}
+            viewerRsvp={viewerRsvp}
+            showMedallion={picksLocked}
+            nye={showNye}
+          />
         ))}
+      {newYearAfterglow && <NewYearAfterglow />}
       {/* Personal availability stripe — guarantees the user's own can/maybe
           mark stays visible against any background (fire, warming, locked
           gradients all override the cell's base color, so we draw a slim
@@ -312,10 +327,28 @@ function SingleDayCell({
       )}
       {monthLabel && (
         <span
-          className={`pointer-events-none absolute font-bold uppercase tracking-pill text-fg-strong/40 ${monthLabelPos} ${monthLabelSize} ${phoneHide}`}
+          className={`pointer-events-none absolute font-bold uppercase tracking-pill ${newYearAfterglow ? "z-lift flex flex-col items-start gap-0.5 nye-month" : "text-fg-strong/40"} ${monthLabelPos} ${monthLabelSize} ${phoneHide}`}
           aria-hidden="true"
         >
-          {monthLabel}
+          <span>{monthLabel}</span>
+          {newYearAfterglow && !compact && (
+            <>
+              {/* Under the month, not beside it: the day number is centred on the top line. */}
+              <span className="inline-flex items-center gap-1">
+                <NyeStar className="size-[0.95em]" />
+                <span className="nye-new-year">{NYE_NEW_YEAR}</span>
+              </span>
+            </>
+          )}
+        </span>
+      )}
+      {showNye && !compact && (
+        // The old year, where Jan 1 carries the new one. Dec 31 never has a month label.
+        <span
+          aria-hidden="true"
+          className={`nye-year pointer-events-none absolute z-lift font-bold tracking-pill ${monthLabelPos} ${monthLabelSize} ${phoneHide}`}
+        >
+          {NYE_OLD_YEAR}
         </span>
       )}
       {isToday && <TodayDot className={`${todayDotPos} ${phoneHide}`} />}
@@ -349,12 +382,12 @@ function SingleDayCell({
         // N1 = RSVP-yes (coming for sure), N2 = N1 plus maybes.
         <span className={`relative flex flex-1 items-center justify-center ${phoneHide}`}>
           <span
-            className={`flex items-baseline gap-1 font-extrabold leading-none text-warn-pale drop-shadow ${
+            className={`flex items-baseline gap-1 font-extrabold leading-none drop-shadow ${showNye ? "nye-ink" : "text-warn-pale"} ${
               compact ? "text-base" : "text-lg sm:text-3xl md:text-4xl lg:text-5xl xl:text-6xl"
             }`}
           >
             <span className="tabular-nums">{attendance.definite}</span>
-            <span className="text-warn-pale/60">/</span>
+            <span className={showNye ? "nye-ink-soft" : "text-warn-pale/60"}>/</span>
             <span className="tabular-nums">{attendance.definite + attendance.tentative}</span>
           </span>
         </span>
@@ -381,6 +414,7 @@ function SingleDayCell({
         <PhoneCellGrid
           day={day}
           monthLabel={monthLabel}
+          newYear={newYearAfterglow}
           isToday={isToday}
           hasPills={
             locked ||
@@ -396,7 +430,11 @@ function SingleDayCell({
             ) : showPrivate && privateNight ? (
               <PhoneTally a={privateNight.seats.taken} b={privateNight.seats.total} />
             ) : picksLocked && attendance ? (
-              <PhoneTally a={attendance.definite} b={attendance.definite + attendance.tentative} />
+              <PhoneTally
+                a={attendance.definite}
+                b={attendance.definite + attendance.tentative}
+                nye={showNye}
+              />
             ) : (
               <span
                 className={`${PHONE_NUMBER} font-bold leading-none ${dayNumberClass} ${
@@ -598,6 +636,7 @@ function LockedLayer({
   viewerRsvp,
   showMedallion,
   pane = false,
+  nye = false,
 }: {
   compact: boolean;
   viewerRsvp?: RsvpStatus;
@@ -606,7 +645,23 @@ function LockedLayer({
   showMedallion: boolean;
   /** Painting one pane of a split cell: corner medallion, container-sized pill. */
   pane?: boolean;
+  /** New Year's Eve: the night sky and still gold dust instead of the regal base and shimmer. */
+  nye?: boolean;
 }) {
+  if (nye) {
+    return (
+      <>
+        <span aria-hidden="true" className="nye-base pointer-events-none absolute inset-0" />
+        <span aria-hidden="true" className="nye-dust pointer-events-none absolute inset-0" />
+        <span
+          aria-hidden="true"
+          className={`nye-gilt pointer-events-none absolute inset-0 ${pane ? "rounded-card-md" : "rounded-card-xl max-sm:rounded-card-md"}`}
+        />
+        {showMedallion && <SealMedallion variant={medallionVariant(compact, pane)} />}
+        {!compact && !pane && <LockedPill viewerRsvp={viewerRsvp} />}
+      </>
+    );
+  }
   return (
     <>
       {/* Deep regal base — feels weighty. No animation on the bg itself. */}
@@ -1093,6 +1148,7 @@ function PersonalMarkChip({ value }: { value: Availability }) {
 function PhoneCellGrid({
   day,
   monthLabel,
+  newYear = false,
   isToday,
   main,
   pills,
@@ -1100,6 +1156,8 @@ function PhoneCellGrid({
 }: {
   day: number;
   monthLabel: string | null;
+  /** 1 January after New Year's Eve: the month in champagne (no room for the year). */
+  newYear?: boolean;
   isToday: boolean;
   main: ReactNode;
   pills: ReactNode;
@@ -1112,7 +1170,9 @@ function PhoneCellGrid({
       className="@container pointer-events-none absolute inset-0 z-raised flex flex-col sm:hidden"
     >
       {monthLabel && (
-        <span className="absolute inset-x-0 top-[6cqw] text-center text-[11cqw] font-bold uppercase leading-none tracking-label text-fg-strong/50">
+        <span
+          className={`absolute inset-x-0 top-[6cqw] text-center text-[11cqw] font-bold uppercase leading-none tracking-label ${newYear ? "nye-star" : "text-fg-strong/50"}`}
+        >
           {monthLabel}
         </span>
       )}
@@ -1146,16 +1206,16 @@ function PhoneCellGrid({
  * Set exactly like the day number (`PHONE_NUMBER`) so a row reads as one
  * line of type; only a two-digit pair ("10/12") steps down to fit. A
  * private night's waitlist is left to the viewer's own QUEUED pill. */
-function PhoneTally({ a, b }: { a: number; b: number }) {
+function PhoneTally({ a, b, nye = false }: { a: number; b: number; nye?: boolean }) {
   const long = `${a}/${b}`.length > 4;
   return (
     <span
-      className={`flex items-baseline font-bold leading-none tabular-nums text-warn-pale ${
+      className={`flex items-baseline font-bold leading-none tabular-nums ${nye ? "nye-ink" : "text-warn-pale"} ${
         long ? "text-[28cqw]" : PHONE_NUMBER
       }`}
     >
       {a}
-      <span className="mx-[1cqw] text-warn-pale/55">/</span>
+      <span className={`mx-[1cqw] ${nye ? "nye-ink-soft" : "text-warn-pale/55"}`}>/</span>
       {b}
     </span>
   );
@@ -1713,6 +1773,31 @@ function paneLabel(night: NightCell, showCampaign: boolean): string {
     if (night.attendance.tentative > 0) label += `, ${night.attendance.tentative} maybe`;
   }
   return label;
+}
+
+/**
+ * 1 January after the New Year's Eve night: the light the fuse carried over,
+ * strongest on the edge it crossed. Sits under everything the day draws.
+ */
+function NewYearAfterglow() {
+  return (
+    <span
+      aria-hidden="true"
+      className="nye-afterglow pointer-events-none absolute inset-0 rounded-card-xl max-sm:rounded-card-md"
+    />
+  );
+}
+
+/** A four-point star — the spark that crossed into the new year. */
+export function NyeStar({ className = "" }: { className?: string }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className={`nye-star shrink-0 ${className}`}>
+      <path
+        fill="currentColor"
+        d="M12 1.5c.5 5.6 2.6 8.9 9 10.5-6.4 1.6-8.5 4.9-9 10.5-.5-5.6-2.6-8.9-9-10.5 6.4-1.6 8.5-4.9 9-10.5z"
+      />
+    </svg>
+  );
 }
 
 function TodayDot({ className }: { className: string }) {

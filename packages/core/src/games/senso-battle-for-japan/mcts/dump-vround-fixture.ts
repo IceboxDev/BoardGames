@@ -4,6 +4,7 @@
 // disagrees. Not bundled.
 //   tsx .../dump-vround-fixture.ts <rounds.bin> <out.json> [rows=12]
 import { writeFileSync } from "node:fs";
+import { researchData } from "../../../lib/research";
 import { readSampleFile } from "./sample-file";
 import {
   roundViewFromRow,
@@ -13,8 +14,8 @@ import {
 } from "./vround-features";
 
 const [
-  input = "scratch/value/smoke.rounds.bin",
-  output = "scratch/value/vround-fixture.json",
+  input = researchData("senso-battle-for-japan", "value", "smoke.rounds.bin"),
+  output = researchData("senso-battle-for-japan", "value", "vround-fixture.json"),
   rowsArg = "12",
 ] = process.argv.slice(2);
 const file = readSampleFile(input);

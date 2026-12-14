@@ -1,0 +1,13 @@
+=== tenka shogun --protocol 5p --budget-ms 100 --workers 12 --tenka {"maxNodes":1,"leaf":"tier","rewardsSearch":false,"inference":3} ===
+5p 120 games: tenka 41.7% [33.2%, 50.6%] · shogun 58.3% [49.4%, 66.8%] · draws 0 · Δscore A−B -0.09 · A seat-share 50.0% → win-share 41.7%
+    latency ms p50/p95: tenka 100.0/100.1 · shogun 2.1/28.9 · parity gap 16.7% · 134 s wall
+=== tenka shogun --protocol 5p --budget-ms 300 --workers 12 --tenka {"maxNodes":1,"leaf":"tier","playout":"learned","rewardsSearch":false,"inference":3} ===
+5p 120 games: tenka 52.5% [43.6%, 61.2%] · shogun 47.5% [38.8%, 56.4%] · draws 0 · Δscore A−B -0.19 · A seat-share 50.0% → win-share 52.5%
+    latency ms p50/p95: tenka 300.0/300.3 · shogun 2.0/29.3 · parity gap 11.7% · 411 s wall
+=== tenka shogun --protocol 5p --budget-ms 300 --workers 12 --tenka {"maxNodes":1,"leaf":"tier","rewardsSearch":false,"inference":3} ===
+5p 120 games: tenka 42.5% [34.0%, 51.4%] · shogun 57.5% [48.6%, 66.0%] · draws 0 · Δscore A−B -0.23 · A seat-share 50.0% → win-share 42.5%
+    latency ms p50/p95: tenka 300.0/300.1 · shogun 2.0/27.5 · parity gap 15.0% · 384 s wall
+=== tenka shogun --protocol 3p --budget-ms 100 --workers 12 --tenka {"maxNodes":1,"leaf":"tier","rewardsSearch":false,"inference":3} ===
+3p 200 games: tenka 45.5% [38.7%, 52.4%] · shogun 47.5% [40.7%, 54.4%] · draws 14 · Δscore A−B -0.05 · A seat-share 50.0% → win-share 45.5%
+    latency ms p50/p95: tenka 100.0/100.1 · shogun 1.7/28.7 · parity gap 43.0% · 184 s wall
+ALL-DONE

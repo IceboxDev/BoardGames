@@ -52,6 +52,8 @@ export interface SevenWondersContext {
   humanPlayers: number[];
   /** AI selections computed in parallel with human input — applied when all humans have selected. */
   pendingAiSelections: (Selection | null)[] | null;
+  /** AI side picks, applied (still hidden) as soon as they are computed. */
+  pendingAiSides?: ("A" | "B" | null)[] | null;
   /**
    * Every choice applied, in order, AI and human alike — side picks,
    * selections and pending actions — so the replay log rebuilds the game
@@ -160,6 +162,26 @@ async function computeAiSelections(
   );
 }
 
+/**
+ * Every AI seat's wonder side, picked before any card is seen and without
+ * mutating state (picks are simultaneous and hidden): Architect by its side
+ * table, Strategist by the search agent (falling back to the table), Random
+ * keeps the dealt side. A failed pick is `null` and keeps the dealt side.
+ */
+async function computeAiSides(
+  gs: GameState,
+  strategies: readonly (SevenWondersStrategyId | null)[],
+  agent: SevenWondersAgent | null,
+): Promise<("A" | "B" | null)[]> {
+  return Promise.all(
+    strategies.map(async (strategy, i) => {
+      if (strategy === null || gs.sideChoices?.[i] !== null) return null;
+      const action = await chooseAiAction(gs, i, strategy, agent, undefined, strategies);
+      return action?.type === "choose-side" ? action.side : null;
+    }),
+  );
+}
+
 interface AiSelectionsInput {
   gameState: GameState;
   strategies: (SevenWondersStrategyId | null)[];
@@ -182,6 +204,10 @@ function aiActors(agent: SevenWondersAgent | null) {
     computeAiSelections: fromPromise(async ({ input }: { input: AiSelectionsInput }) => {
       await new Promise((resolve) => setTimeout(resolve, 0));
       return { selections: await computeAiSelections(input.gameState, input.strategies, agent) };
+    }),
+    computeAiSides: fromPromise(async ({ input }: { input: AiSelectionsInput }) => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      return { sides: await computeAiSides(input.gameState, input.strategies, agent) };
     }),
     computePendingAction: fromPromise(async ({ input }: { input: PendingActionInput }) => {
       await new Promise((resolve) => setTimeout(resolve, 0));
@@ -235,6 +261,17 @@ export const sevenWondersMachine = setup({
     noAiPlayers: ({ context }) => {
       return context.humanPlayers.length >= context.gameState.playerCount;
     },
+    allHumansSided: ({ context }) => {
+      const choices = context.gameState.sideChoices;
+      return !choices || context.humanPlayers.every((p) => choices[p] !== null);
+    },
+    lastHumanSided: ({ context, event }) => {
+      if (event.type !== "PLAYER_ACTION") return false;
+      const choices = context.gameState.sideChoices;
+      if (!choices) return false;
+      const open = context.humanPlayers.filter((p) => choices[p] === null);
+      return open.length === 1 && open[0] === event.playerIndex;
+    },
     allHumansAlreadySelected: ({ context }) => {
       const gs = context.gameState;
       return context.humanPlayers.every((p) => gs.selections[p] !== null);
@@ -252,29 +289,22 @@ export const sevenWondersMachine = setup({
       if (event.type !== "START") return {};
       return safeApply("7-wonders", () => {
         const sideMode = event.sideMode ?? "random";
-        let gs = createInitialState({
+        const gs = createInitialState({
           playerCount: event.strategies.length,
           seed: event.seed ?? randomSeed(),
           sideMode,
           edifice: event.edifice,
         });
         const moves: SevenWondersMove[] = [];
-        // AI seats take the side the seed dealt them; people choose theirs.
-        if (gs.phase === "choosing-sides") {
-          for (const [i, s] of event.strategies.entries()) {
-            if (s !== null) {
-              const action = { type: "choose-side", side: gs.players[i].side } as const;
-              gs = applySideChoice(gs, i, action);
-              moves.push({ seat: i, action });
-            }
-          }
-        }
+        // With sideMode "choose", every seat picks in the choosingSides state:
+        // people on their screens, AI seats by their own judgement (computeAiSides).
         const humanPlayers = event.strategies.flatMap((s, i) => (s === null ? [i] : []));
         return {
           gameState: gs,
           strategies: event.strategies,
           humanPlayers,
           pendingAiSelections: null,
+          pendingAiSides: null,
           moves,
           sideMode,
         };
@@ -312,6 +342,25 @@ export const sevenWondersMachine = setup({
         gameState: applySideChoice(context.gameState, event.playerIndex, event.action),
         moves: [...context.moves, { seat: event.playerIndex, action: event.action }],
       }));
+    }),
+
+    applyCachedAiSides: assign(({ context }) => {
+      const cached = context.pendingAiSides ?? [];
+      return safeApply("7-wonders", () => {
+        let state = context.gameState;
+        const moves = [...context.moves];
+        for (const [i, strategy] of context.strategies.entries()) {
+          if (strategy === null || state.phase !== "choosing-sides") continue;
+          if (state.sideChoices?.[i] !== null) continue;
+          const action = {
+            type: "choose-side",
+            side: cached[i] ?? state.players[i].side,
+          } as const;
+          state = applySideChoice(state, i, action);
+          moves.push({ seat: i, action });
+        }
+        return { gameState: state, moves, pendingAiSides: null };
+      });
     }),
 
     applyReveal: assign(({ context }) => {
@@ -417,8 +466,53 @@ export const sevenWondersMachine = setup({
         },
 
         choosingSides: {
-          on: {
-            PLAYER_ACTION: { target: "routing", actions: "applySideChoice" },
+          // Parallel, as the draft: AI seats pick while people choose. Every
+          // pick stays hidden until the last seat's (applySideChoice).
+          type: "parallel",
+          onDone: { target: "routing", actions: "applyCachedAiSides" },
+          states: {
+            aiSides: {
+              initial: "check",
+              states: {
+                check: {
+                  always: [{ guard: "noAiPlayers", target: "done" }, { target: "deciding" }],
+                },
+                deciding: {
+                  invoke: {
+                    id: "computeAiSides",
+                    src: "computeAiSides",
+                    input: ({ context }) => ({
+                      gameState: context.gameState,
+                      strategies: context.strategies,
+                    }),
+                    onDone: {
+                      target: "done",
+                      actions: [
+                        assign(({ event }) => ({ pendingAiSides: event.output.sides })),
+                        "applyCachedAiSides",
+                      ],
+                    },
+                    onError: { target: "done" },
+                  },
+                },
+                done: { type: "final" },
+              },
+            },
+            humanSides: {
+              initial: "waiting",
+              states: {
+                waiting: {
+                  always: [{ guard: "allHumansSided", target: "done" }],
+                  on: {
+                    PLAYER_ACTION: [
+                      { guard: "lastHumanSided", target: "done", actions: "applySideChoice" },
+                      { actions: "applySideChoice" },
+                    ],
+                  },
+                },
+                done: { type: "final" },
+              },
+            },
           },
         },
 

@@ -1,0 +1,25 @@
+DSP2 412416 records (412416 kept), 2036 games, 101 held out; seats {6: 219888, 7: 192528}; win rate 0.156, root value 0.132
+policy target power:4: entropy 1.147 nats, top share 0.581, top > 0.9 in 0.283
+  n=6: root value 0.144, won 0.167 (bias -0.022)
+  n=7: root value 0.119, won 0.143 (bias -0.024)
+policy epoch 0: train 3.3309, holdout 2.3775, top-1 0.391, grad 0.852, 3 s  (best)
+policy epoch 1: train 2.2264, holdout 2.1441, top-1 0.426, grad 0.772, 2 s  (best)
+policy epoch 2: train 2.0822, holdout 2.0587, top-1 0.445, grad 0.684, 2 s  (best)
+policy epoch 3: train 1.9939, holdout 1.9791, top-1 0.455, grad 0.643, 2 s  (best)
+policy epoch 4: train 1.9246, holdout 1.9328, top-1 0.459, grad 0.626, 2 s  (best)
+policy epoch 5: train 1.8739, holdout 1.8886, top-1 0.473, grad 0.624, 2 s  (best)
+policy epoch 6: train 1.8353, holdout 1.8648, top-1 0.483, grad 0.614, 2 s  (best)
+policy epoch 7: train 1.8063, holdout 1.8425, top-1 0.493, grad 0.612, 2 s  (best)
+policy epoch 8: train 1.7815, holdout 1.8282, top-1 0.495, grad 0.601, 2 s  (best)
+policy epoch 9: train 1.7620, holdout 1.8266, top-1 0.489, grad 0.593, 2 s  (best)
+policy epoch 10: train 1.7441, holdout 1.8134, top-1 0.499, grad 0.580, 2 s  (best)
+policy epoch 11: train 1.7289, holdout 1.8138, top-1 0.491, grad 0.574, 2 s
+policy epoch 12: train 1.7159, holdout 1.8104, top-1 0.485, grad 0.570, 2 s  (best)
+policy epoch 13: train 1.7038, holdout 1.8058, top-1 0.493, grad 0.567, 2 s  (best)
+policy epoch 14: train 1.6920, holdout 1.8067, top-1 0.497, grad 0.567, 2 s
+policy epoch 15: train 1.6814, holdout 1.8058, top-1 0.493, grad 0.559, 2 s
+policy epoch 16: train 1.6704, holdout 1.8085, top-1 0.490, grad 0.547, 2 s
+policy epoch 17: train 1.6315, holdout 1.7946, top-1 0.496, grad 0.453, 2 s  (best)
+policy epoch 18: train 1.6238, holdout 1.7966, top-1 0.498, grad 0.451, 2 s
+policy epoch 19: train 1.6201, holdout 1.8000, top-1 0.499, grad 0.459, 2 s
+wrote sp/r2p4.*: policy epoch 17: holdout 1.7946 (KL to target 0.6531), top-1 0.4958 in 50 s

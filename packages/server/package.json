@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch --include ../core/src src/index.ts",
-    "build": "tsup",
+    "build": "tsup && node ../../scripts/build-sw7-agent.mjs",
     "typecheck": "tsc -b --noEmit",
     "test": "vitest run",
     "migrate": "tsx src/migrations/cli.ts",

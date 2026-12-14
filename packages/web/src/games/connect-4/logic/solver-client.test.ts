@@ -46,11 +46,13 @@ const drops = (n: number) =>
     column: i % 7,
     row: Math.floor(i / 7),
     player: (i % 2) as Seat,
+    colour: (i % 2) as Seat,
   }));
 
 const gradeOf = (index: number) => ({
   index,
   player: (index % 2) as Seat,
+  colour: (index % 2) as Seat,
   column: index % 7,
   grade: "best" as const,
   before: { kind: "draw" as const },
@@ -92,7 +94,7 @@ describe("SolverClient", () => {
     const game = {
       cols: 7,
       rows: 6,
-      moves: [{ type: "drop" as const, column: 3, row: 0, player: 0 as Seat }],
+      moves: [{ type: "drop" as const, column: 3, row: 0, player: 0 as Seat, colour: 0 as Seat }],
     };
     client.requestAnalysis(game);
     const [worker] = workers;
@@ -101,6 +103,7 @@ describe("SolverClient", () => {
     const grade = {
       index: 0,
       player: 0 as Seat,
+      colour: 0 as Seat,
       column: 3,
       grade: "best" as const,
       before: { kind: "win" as const, discs: 18 },
@@ -158,17 +161,36 @@ describe("SolverClient", () => {
     };
     answer(0); // the first background move, already running
     expect(worker.sent[1]).toMatchObject({ kind: "evaluate" });
-    for (let n = 1; n < 4; n++) answer(n);
-    expect(worker.sent).toHaveLength(4); // 2 grades, 1 position's columns, 1 evaluation
+    // 1 evaluation, the other grade, then the position's 7 columns one by one.
+    for (let n = 1; n < 10; n++) answer(n);
+    expect(worker.sent).toHaveLength(10);
+    expect(worker.sent.slice(3).map((r) => (r.kind === "columns" ? r.only : null))).toEqual(
+      [0, 1, 2, 3, 4, 5, 6].map((c) => [c]),
+    );
+    expect(client.columns(positionKey(position(0)))).toMatchObject({ done: true });
     // The game goes on; the same moves aren't graded twice.
     const longer = { ...game, moves: drops(3) };
     client.prefetchGame(longer, []);
-    expect(worker.sent[4]).toMatchObject({ kind: "grade", from: 2, to: 3 });
-    answer(4);
+    expect(worker.sent[10]).toMatchObject({ kind: "grade", from: 2, to: 3 });
+    answer(10);
     // At the end, the analysis is complete without asking the worker again.
     client.requestAnalysis(longer);
     expect(client.analysis(gameKey(longer))).toMatchObject({ done: true, error: false });
-    expect(worker.sent).toHaveLength(5);
+    expect(worker.sent).toHaveLength(11);
+  });
+
+  it("puts what's on screen one column behind background work at most", () => {
+    const { client, workers } = harness();
+    client.prefetchGame({ cols: 7, rows: 6, moves: [] }, [position(0)]);
+    const [worker] = workers;
+    expect(worker.sent[0]).toMatchObject({ kind: "columns", only: [0] });
+    client.requestColumns(position(4));
+    worker.reply({ id: worker.sent[0].id, kind: "done" });
+    expect(worker.sent[1]).toMatchObject({ kind: "columns", only: undefined });
+    // A background position asked for on screen brings all its remaining columns forward.
+    client.requestColumns(position(0));
+    worker.reply({ id: worker.sent[1].id, kind: "done" });
+    expect(worker.sent[2]).toMatchObject({ kind: "columns", only: [1] });
   });
 
   it("brings background moves forward when their analysis is wanted", () => {

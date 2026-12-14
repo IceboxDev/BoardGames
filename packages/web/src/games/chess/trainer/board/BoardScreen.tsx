@@ -25,6 +25,7 @@ import { Button, SegmentedControl } from "../../../../components/ui";
 import { cn } from "../../../../lib/cn";
 import { EvalBar } from "../../analysis/EvalBar";
 import type { Score } from "../../analysis/grade";
+import type { BrushKey } from "../../components/board/arrows";
 import ChessBoard, { type BoardArrow } from "../../components/board/ChessBoard";
 import { useSquareFit } from "../../logic/board-view";
 import { useDrill } from "../drill/useDrill";
@@ -42,7 +43,7 @@ import { FolderPanel } from "./FolderPanel";
 import { FolderRail } from "./FolderRail";
 import { currentFolder, flatten, type Placed, splitName } from "./folder-tree";
 import { MapTrail } from "./MapTrail";
-import { KIND_OF } from "./markers";
+import { KIND_OF, type MoveKind } from "./markers";
 import { lineValue, START, walkLine } from "./model";
 import { TrainerHome } from "./TrainerHome";
 import { useBoardKeys } from "./useBoardKeys";
@@ -64,6 +65,9 @@ interface Props {
   /** Shown above the folders (connection errors). */
   readonly notice?: ReactNode;
 }
+
+/** The trainer's move kinds as lichess brushes: your pick yellow, the engine's blue, popular green. */
+const KIND_BRUSH: Record<MoveKind, BrushKey> = { pick: "yellow", engine: "blue", popular: "green" };
 
 export function BoardScreen({ builds, link, token, importer, notice }: Props) {
   const pos = useTrainerPosition();
@@ -134,15 +138,16 @@ export function BoardScreen({ builds, link, token, importer, notice }: Props) {
             )
             .slice(0, 3);
     const best = evaluation?.lines[0]?.uci;
-    // One colour per kind; the engine's best is the bold, solid one.
+    // One lichess brush per kind; beside several replies the engine's best is the full-width one.
     return shown.flatMap((m): BoardArrow[] =>
       m.uci.length >= 4
         ? [
             {
               from: m.uci.slice(0, 2),
               to: m.uci.slice(2, 4),
-              tone: KIND_OF[m.source],
-              emphasis: shown.length > 1 && m.uci === best,
+              brush: KIND_BRUSH[KIND_OF[m.source]],
+              // Beside the engine's best, the other replies are drawn thinner.
+              ...(shown.length > 1 && m.uci !== best ? { lineWidth: 7 } : {}),
             },
           ]
         : [],

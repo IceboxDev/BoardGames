@@ -159,6 +159,10 @@ const router = createBrowserRouter(
             path="play/decrypto/solo/drills"
             lazy={page(() => import("./games/decrypto/drills/DrillsPage"))}
           />
+          {/* EXIT's box gallery, built ahead of the game: reachable by URL only,
+              never listed among the playable games yet. */}
+          <Route path="play/exit" lazy={page(() => import("./games/exit/ExitBoxesPage"))} />
+          <Route path="play/exit/box/:slug" lazy={page(() => import("./games/exit/ExitBoxPage"))} />
           <Route
             path="play/:slug"
             lazy={named(() => import("./hooks/useGameShell"), "GameShellLayout")}

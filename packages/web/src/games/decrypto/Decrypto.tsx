@@ -15,8 +15,10 @@ import type { DecryptoSetupPrefs } from "./logic/preferences";
 
 /**
  * Standard: you (White 1) with an AI teammate (its own level, or the
- * rivals') against an AI team. Interceptor: a two-AI team transmits and you
- * intercept from seat 2.
+ * rivals') against an AI team. The 3-player variant seats a two-seat team
+ * (0, 1) against an interceptor (seat 2): "interceptor" puts you in seat 2
+ * against a two-AI team, "transmit" puts you and an AI partner in seats 0–1
+ * against an AI interceptor.
  */
 function toSoloStart({
   mode,
@@ -28,9 +30,9 @@ function toSoloStart({
   const rival: SeatRequest = { kind: "ai", strategy: rivals };
   const partner: SeatRequest = { kind: "ai", strategy: teammate ?? rivals };
   const config: DecryptoConfig = { timerEnabled, guessTimerEnabled: false, language };
-  return mode === "interceptor"
-    ? { seats: [rival, rival, { kind: "human" }], config }
-    : { seats: [{ kind: "human" }, partner, rival, rival], config };
+  if (mode === "interceptor") return { seats: [rival, rival, { kind: "human" }], config };
+  if (mode === "transmit") return { seats: [{ kind: "human" }, partner, rival], config };
+  return { seats: [{ kind: "human" }, partner, rival, rival], config };
 }
 
 export default function Decrypto({ source }: GameComponentProps) {
@@ -59,8 +61,13 @@ export default function Decrypto({ source }: GameComponentProps) {
       view={flow.view}
       playerNames={playerNames}
       images={flow.seats.map((s) => s.image ?? null)}
-      onAction={flow.sendAction}
+      onAction={(action) => {
+        // A new move answers any old refusal: the next one shows even if worded the same.
+        flow.clearError();
+        flow.sendAction(action);
+      }}
       error={flow.error}
+      onClearError={flow.clearError}
     />
   );
 }

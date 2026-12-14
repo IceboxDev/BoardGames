@@ -52,7 +52,9 @@ const server = createServer((req, res) => {
       const label =
         event.kind === "gamedatas"
           ? "gamedatas"
-          : `notif:${event?.payload?.type ?? event?.payload?.source ?? "?"}`;
+          : event?.payload?.source === "outgoing"
+            ? `out:${event.payload.via}`
+            : `notif:${event?.payload?.type ?? event?.payload?.source ?? "?"}`;
       seenKinds.set(label, (seenKinds.get(label) ?? 0) + 1);
     }
 

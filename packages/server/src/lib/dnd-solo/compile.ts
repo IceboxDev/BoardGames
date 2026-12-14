@@ -8,8 +8,15 @@
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { makeMap } from "@boardgames/core/games/dungeons-and-dragons/engine/grid";
 import {
+  type GridMap,
+  makeMap,
+  type Point,
+  terrainAt,
+  walkable,
+} from "@boardgames/core/games/dungeons-and-dragons/engine/grid";
+import {
+  type PackPass,
   type PackProblem,
   packProblems,
 } from "@boardgames/core/games/dungeons-and-dragons/pack/problems";
@@ -192,7 +199,12 @@ const EncountersPass = z.object({
       location: z.string(),
       kind: z.enum(["combat", "social", "hazard", "trap"]),
       creatures: z.array(
-        z.object({ ref: z.string(), count: z.number().int(), name: z.string().nullable() }),
+        z.object({
+          ref: z.string(),
+          count: z.number().int(),
+          name: z.string().nullable(),
+          side: z.enum(["enemy", "ally", "bystander"]),
+        }),
       ),
       trigger: z.string(),
       tactics: z.string(),
@@ -345,8 +357,24 @@ const PremadesPass = z.object({
 
 /* ---------------------------------------------------------------- runner */
 
+/** Bumped when any pass's prompt or schema changes: a cached answer from another version is never reused. */
+export const PASS_VERSION = "p1";
+/** Per-pass bumps on top of it, so one changed pass doesn't re-run (and re-bill) all seven. */
+export const PASS_VERSIONS: Readonly<Record<string, string>> = {
+  encounters: "p2", // creatures' side (2026-12-14)
+};
+export const passVersion = (name: string) => PASS_VERSIONS[name] ?? PASS_VERSION;
+
 export interface CompileInput {
   readonly packId: string;
+  /** sha256 of the module PDF — part of every pass's cache key. */
+  readonly pdfSha?: string;
+  /** The fix stage: per pass, the problems its last answer caused (re-runs that pass with them). */
+  readonly fixes?: Partial<Record<PackPass, string>>;
+  /** Passes that must be re-asked even when cached (a fixed pass and every pass after it). */
+  readonly fresh?: ReadonlySet<string>;
+  /** Where the pre-pipeline compile cached passes as `<packId>.<pass>.json` (read-only fallback). */
+  readonly legacyCacheDir?: string;
   readonly pdfDataUri: string;
   readonly filename: string;
   readonly sourceCampaignId: string | null;
@@ -377,9 +405,22 @@ async function pass<T extends z.ZodType>(
   fix: string | null,
 ): Promise<z.infer<T>> {
   const started = Date.now();
-  if (input.cacheDir && !fix) {
-    const file = join(input.cacheDir, `${input.packId}.${name}.json`);
-    if (existsSync(file)) {
+  const cacheFile = input.cacheDir
+    ? join(
+        input.cacheDir,
+        `${name}.${(input.pdfSha ?? "nosha").slice(0, 12)}.${passVersion(name)}.json`,
+      )
+    : null;
+  // Passes build on the ones before them: once one has run afresh, a later pass's cached answer
+  // was made from the old one (ids, flags), so it runs again too.
+  const upstreamFresh = Object.keys(passes).length > 0;
+  if (!fix && !input.fresh?.has(name) && !upstreamFresh) {
+    const candidates = [
+      cacheFile,
+      input.legacyCacheDir ? join(input.legacyCacheDir, `${input.packId}.${name}.json`) : null,
+    ].filter((f): f is string => f !== null);
+    for (const file of candidates) {
+      if (!existsSync(file)) continue;
       const cached = schema.safeParse(JSON.parse(readFileSync(file, "utf8")));
       if (cached.success) {
         input.log?.(`[compile] ${name}: cached`);
@@ -415,9 +456,9 @@ async function pass<T extends z.ZodType>(
       });
       cost.usd += call.usage.costUsd ?? 0;
       const parsed = schema.parse(output);
-      if (input.cacheDir) {
+      if (cacheFile && input.cacheDir) {
         mkdirSync(input.cacheDir, { recursive: true });
-        writeFileSync(join(input.cacheDir, `${input.packId}.${name}.json`), JSON.stringify(output));
+        writeFileSync(cacheFile, JSON.stringify(output));
       }
       passes[name] = {
         ms: Date.now() - started,
@@ -590,6 +631,55 @@ function toMonster(raw: z.infer<typeof PeoplePass>["customMonsters"][number]): M
   };
 }
 
+/**
+ * Start squares on a wall or off the map are a drawing slip, not a design: move each to the
+ * nearest free walkable square (ring by ring), so no fix round is spent on it. Each move is
+ * reported as a warning.
+ */
+export function snapSpawns(
+  map: GridMap,
+  party: readonly Point[],
+  enemies: readonly Point[],
+  where: string,
+  repairs: PackProblem[],
+): { party: Point[]; enemies: Point[] } {
+  const taken = new Set<string>();
+  const key = (p: Point) => `${p.x},${p.y}`;
+  const ok = (p: Point) =>
+    p.x >= 0 &&
+    p.y >= 0 &&
+    p.x < map.width &&
+    p.y < map.height &&
+    walkable(terrainAt(map, p)) &&
+    !taken.has(key(p));
+  const place = (p: Point): Point | null => {
+    if (ok(p)) {
+      taken.add(key(p));
+      return p;
+    }
+    const max = Math.max(map.width, map.height);
+    for (let r = 1; r < max; r++)
+      for (let dy = -r; dy <= r; dy++)
+        for (let dx = -r; dx <= r; dx++) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+          const q = { x: p.x + dx, y: p.y + dy };
+          if (ok(q)) {
+            taken.add(key(q));
+            repairs.push({
+              severity: "warning",
+              where: `location ${where}`,
+              message: `spawn square ${p.x},${p.y} isn't walkable — moved to ${q.x},${q.y}`,
+              pass: "maps",
+            });
+            return q;
+          }
+        }
+    return null;
+  };
+  const snap = (list: readonly Point[]) => list.map(place).filter((p): p is Point => p !== null);
+  return { party: snap(party), enemies: snap(enemies) };
+}
+
 /** Run every pass and assemble the pack. */
 export async function compilePack(input: CompileInput): Promise<CompileResult> {
   const cost = { usd: 0 };
@@ -610,7 +700,7 @@ export async function compilePack(input: CompileInput): Promise<CompileResult> {
     `CURATED BY THE DM TOOL:\n${input.curated}`,
     cost,
     passes,
-    null,
+    input.fixes?.structure ?? null,
   );
   const locIds = structure.locations.map((l) => l.id).join(", ");
   const people = await pass(
@@ -621,19 +711,19 @@ export async function compilePack(input: CompileInput): Promise<CompileResult> {
     `Location ids: ${locIds}\n\nCURATED NPC CARDS:\n${input.curated}`,
     cost,
     passes,
-    null,
+    input.fixes?.people ?? null,
   );
   const custom = people.customMonsters.map(toMonster);
   const statIds = [...custom.map((m) => m.id), "(any SRD id)"].join(", ");
   const encounters = await pass(
     "encounters",
     EncountersPass,
-    "PASS 3 — ENCOUNTERS. Every fight, social scene, hazard and trap: where, who (SRD id or custom id + count), the trigger in the module's terms, how they fight, escalation tables, the flag set when it is resolved, whether the party may flee, surprise. Declare every flag you use.",
+    "PASS 3 — ENCOUNTERS. Every fight, social scene, hazard and trap: where, who (SRD id or custom id + count, and each group's side: enemy = fights the party; ally = an NPC who fights beside the party; bystander = people caught in it who take no part, e.g. townsfolk to protect — never list allies or bystanders as enemies), the trigger in the module's terms, how they fight, escalation tables, the flag set when it is resolved, whether the party may flee, surprise. Declare every flag you use.",
     input,
     `Location ids: ${locIds}\nCustom stat block ids: ${statIds}\nNPC ids: ${people.npcs.map((n) => n.id).join(", ")}`,
     cost,
     passes,
-    null,
+    input.fixes?.encounters ?? null,
   );
   const flagIds = encounters.flags.map((f) => f.id).join(", ");
   const lists = `Location ids: ${locIds}\nNPC ids: ${people.npcs.map((n) => n.id).join(", ")}\nFlags so far: ${flagIds}\nEncounters: ${encounters.encounters.map((e) => `${e.id}→${e.winFlag ?? "-"}`).join(", ")}`;
@@ -645,7 +735,7 @@ export async function compilePack(input: CompileInput): Promise<CompileResult> {
     lists,
     cost,
     passes,
-    null,
+    input.fixes?.clues ?? null,
   );
   const rewards = await pass(
     "rewards",
@@ -655,7 +745,7 @@ export async function compilePack(input: CompileInput): Promise<CompileResult> {
     `${lists}\nClue flags: ${cluesPass.clues.map((c) => c.flag).join(", ")}`,
     cost,
     passes,
-    null,
+    input.fixes?.rewards ?? null,
   );
   const story = {
     features: cluesPass.features,
@@ -690,7 +780,7 @@ export async function compilePack(input: CompileInput): Promise<CompileResult> {
           .join("\n")}`,
         cost,
         passes,
-        null,
+        input.fixes?.maps ?? null,
       )
     : { maps: [] };
   const premades = await pass(
@@ -701,10 +791,11 @@ export async function compilePack(input: CompileInput): Promise<CompileResult> {
     srdHint,
     cost,
     passes,
-    null,
+    input.fixes?.premades ?? null,
   );
 
-  const assemble = (): AdventurePack => {
+  const spawnRepairs: PackProblem[] = [];
+  const assemble = (): ReturnType<typeof fitToSchema> => {
     const allFlags = new Map<string, string>();
     for (const f of [...encounters.flags, ...story.extraFlags])
       allFlags.set(slugify(f.id), f.description);
@@ -742,7 +833,9 @@ export async function compilePack(input: CompileInput): Promise<CompileResult> {
       locations: structure.locations.map((l) => {
         const id = slugify(l.id);
         const m = mapFor(id);
-        const grid = m ? makeMap(m.rows) : null;
+        // A battle has no "open the door" action (it is a free interaction in the rules), so a
+        // closed door on a battle map would wall the fight in two: draw them open.
+        const grid = m ? makeMap(m.rows.map((r) => r.replaceAll("D", "d"))) : null;
         return {
           id,
           name: l.name,
@@ -777,7 +870,9 @@ export async function compilePack(input: CompileInput): Promise<CompileResult> {
           map: grid,
           mapArt: null,
           scene: null,
-          spawn: { party: m?.party ?? [], enemies: m?.enemies ?? [] },
+          spawn: grid
+            ? snapSpawns(grid, m?.party ?? [], m?.enemies ?? [], id, spawnRepairs)
+            : { party: m?.party ?? [], enemies: m?.enemies ?? [] },
           light: l.light,
           notes: l.notes.slice(0, 1500),
         };
@@ -809,6 +904,7 @@ export async function compilePack(input: CompileInput): Promise<CompileResult> {
           ref: slugify(c.ref),
           count: Math.max(1, c.count),
           ...(c.name ? { name: c.name } : {}),
+          ...(c.side && c.side !== "enemy" ? { side: c.side } : {}),
         })),
         trigger: e.trigger.slice(0, 800),
         tactics: e.tactics.slice(0, 1200),
@@ -922,6 +1018,7 @@ export async function compilePack(input: CompileInput): Promise<CompileResult> {
           fightingStyle: p.fightingStyle,
         },
         persona: p.persona.slice(0, 2000),
+        portrait: null,
         role: p.role,
       })),
       conditionsUsed: [],
@@ -931,10 +1028,95 @@ export async function compilePack(input: CompileInput): Promise<CompileResult> {
       description: description.slice(0, 300),
       initial: false,
     }));
-    return AdventurePackSchema.parse(pack);
+    return fitToSchema(pack, input.log);
   };
 
-  const pack = assemble();
-  const problems = packProblems(pack);
+  const fitted = assemble();
+  const pack = fitted.pack;
+  const problems = [...spawnRepairs, ...fitted.repairs, ...packProblems(pack)];
   return { pack, problems, costUsd: cost.usd, passes };
+}
+
+/** Every pass schema, for the strict-schema size guard (compile.test.ts). */
+export const PASS_SCHEMAS = {
+  structure: StructurePass,
+  people: PeoplePass,
+  encounters: EncountersPass,
+  clues: CluesPass,
+  rewards: RewardsPass,
+  maps: MapsPass,
+  premades: PremadesPass,
+} as const;
+
+/**
+ * The passes answer through strict schemas, which carry no min/max (Anthropic's strict mode
+ * rejects them), so a value can come back out of range anywhere: 40 rats in one encounter, a
+ * 900-character tagline. Clamp numbers, cut strings and lists at the exact path Zod reports, and
+ * keep each repair as a warning; anything else that doesn't parse is a real error and throws.
+ */
+export function fitToSchema(
+  raw: unknown,
+  log?: (line: string) => void,
+): { pack: AdventurePack; repairs: PackProblem[] } {
+  const value = structuredClone(raw) as Record<string, unknown>;
+  const repairs: PackProblem[] = [];
+  for (let round = 0; round < 50; round++) {
+    const r = AdventurePackSchema.safeParse(value);
+    if (r.success) return { pack: r.data, repairs };
+    let fixed = 0;
+    for (const issue of r.error.issues) {
+      const path = issue.path.map((k) => (typeof k === "symbol" ? String(k) : k));
+      const key = path[path.length - 1];
+      let parent: unknown = value;
+      for (const k of path.slice(0, -1))
+        parent = (parent as Record<string | number, unknown>)?.[k as string | number];
+      if (parent === null || typeof parent !== "object" || key === undefined) continue;
+      const holder = parent as Record<string | number, unknown>;
+      const cur = holder[key as string | number];
+      const limit =
+        "maximum" in issue
+          ? Number(issue.maximum)
+          : "minimum" in issue
+            ? Number(issue.minimum)
+            : null;
+      if (limit === null || !Number.isFinite(limit)) continue;
+      let next: unknown = cur;
+      if (typeof cur === "number")
+        next = issue.code === "too_big" ? limit : issue.code === "too_small" ? limit : cur;
+      else if (typeof cur === "string" && issue.code === "too_big") next = cur.slice(0, limit);
+      else if (Array.isArray(cur) && issue.code === "too_big") next = cur.slice(0, limit);
+      if (next === cur) continue;
+      holder[key as string | number] = next;
+      fixed += 1;
+      const where = path.join(".");
+      const what = typeof cur === "number" ? `${cur} → ${String(next)}` : `cut to ${limit}`;
+      repairs.push({
+        severity: "warning",
+        where,
+        message: `out of range, repaired (${what})`,
+        pass: passOfPath(path),
+      });
+      log?.(`[compile] repaired ${where}: ${what}`);
+    }
+    if (fixed === 0) throw r.error;
+  }
+  return { pack: AdventurePackSchema.parse(value), repairs };
+}
+
+/** Which pass wrote the value at a pack path (for the fix stage). */
+function passOfPath(path: readonly (string | number)[]): PackPass {
+  const top = String(path[0] ?? "");
+  if (top === "locations") return path.includes("map") ? "maps" : "structure";
+  const map: Record<string, PackPass> = {
+    npcs: "people",
+    customMonsters: "people",
+    encounters: "encounters",
+    flags: "encounters",
+    clues: "clues",
+    treasure: "rewards",
+    quests: "rewards",
+    endings: "rewards",
+    premades: "premades",
+  };
+  return map[top] ?? "structure";
 }

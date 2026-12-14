@@ -106,3 +106,20 @@ export async function listCompanionRecords(
   }
   return entries;
 }
+
+/** The activity trail's summary of a first save. */
+export function companionActivityMeta(record: CompanionRecord) {
+  const minutes =
+    record.startedAt === null
+      ? undefined
+      : Math.round((Date.parse(record.endedAt) - Date.parse(record.startedAt)) / 60_000);
+  if (record.game === "connect-4") return { slug: record.game, players: 2, minutes };
+  return record.game === "blood-on-the-clocktower"
+    ? { slug: record.game, winner: record.winner, players: record.players.length, minutes }
+    : {
+        slug: record.game,
+        players: record.members.length,
+        minutes,
+        ...(record.campaignTitle ? { title: record.campaignTitle } : {}),
+      };
+}

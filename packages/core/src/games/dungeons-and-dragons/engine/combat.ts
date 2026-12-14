@@ -570,6 +570,9 @@ export function applyOutcomes(
 ): void {
   let flatUsed = false;
   const source = sourceId ? ctx.w.units[sourceId] : undefined;
+  // One attack or effect is one damage instance: a rider (a bite's acid) landing after the first
+  // part dropped the target adds to the same hit, not a fresh hit on a dying creature.
+  const upBefore = (ctx.w.units[targetId]?.st.hp ?? 0) > 0;
   for (const e of effects) {
     const target = ctx.w.units[targetId];
     if (!target || target.st.dead) return;
@@ -596,7 +599,10 @@ export function applyOutcomes(
         }
         if (source && !opts.rolled) total += damageBonus(source, opts.label);
         if (opts.half) total = Math.floor(total / 2);
-        dealDamage(ctx, targetId, Math.max(0, total), e.type, sourceId, { crit: opts.crit });
+        dealDamage(ctx, targetId, Math.max(0, total), e.type, sourceId, {
+          crit: opts.crit,
+          sameHit: upBefore,
+        });
         break;
       }
       case "heal": {
@@ -672,7 +678,7 @@ export function dealDamage(
   raw: number,
   type: DamageType,
   sourceId: string | null,
-  opts: { crit?: boolean } = {},
+  opts: { crit?: boolean; sameHit?: boolean } = {},
 ): void {
   const t = unitOf(ctx, targetId);
   if (t.st.dead) return;
@@ -718,7 +724,7 @@ export function dealDamage(
         die(ctx, t);
         return;
       }
-      addDeathFailures(ctx, t, opts.crit ? 2 : 1);
+      if (!opts.sameHit) addDeathFailures(ctx, t, opts.crit ? 2 : 1);
     }
     return;
   }

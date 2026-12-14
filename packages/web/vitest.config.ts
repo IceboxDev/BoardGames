@@ -1,6 +1,7 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig, mergeConfig } from "vitest/config";
 import shared from "../../vitest.shared.ts";
+import { remoteAssets } from "./build/remote-assets.ts";
 
 // Vitest config kept separate from vite.config.ts so the test environment
 // doesn't drag in Tailwind, the bundle visualizer, or the dev-server proxy.
@@ -18,9 +19,10 @@ export default mergeConfig(
     // Mirrors the build-time constant vite.config.ts injects; tests run as a
     // development bundle (see `src/lib/ws-client.ts`).
     define: { __DEPLOY_ENV__: JSON.stringify("development") },
-    plugins: [react()],
+    // Same PDF imports as the build: the files are git-ignored and absent in CI.
+    plugins: [remoteAssets(), react()],
     test: {
-      include: ["src/**/*.test.{ts,tsx}"],
+      include: ["src/**/*.test.{ts,tsx}", "build/**/*.test.ts"],
       environment: "jsdom",
       globals: false,
       setupFiles: ["./src/test/setup.ts"],

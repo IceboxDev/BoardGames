@@ -16,7 +16,7 @@ import {
   applyRunCommand,
   type RunCommand,
 } from "@boardgames/core/games/dungeons-and-dragons/run/commands";
-import type { RunState } from "@boardgames/core/games/dungeons-and-dragons/run/state";
+import { heroesOf, type RunState } from "@boardgames/core/games/dungeons-and-dragons/run/state";
 import {
   itemByName,
   monsterById,
@@ -137,13 +137,26 @@ export function summarizeEvents(
   return out.join("\n") || "done";
 }
 
+/**
+ * Diagnostics only (the playtest stage counts them): told about every write the rules refused
+ * the DM, with the command and the reason. Never part of play.
+ */
+const refusalListeners = new Set<(cmd: RunCommand, reason: string) => void>();
+export function onDmRefusal(fn: (cmd: RunCommand, reason: string) => void): () => void {
+  refusalListeners.add(fn);
+  return () => refusalListeners.delete(fn);
+}
+
 function apply(
   sess: TurnSession,
   cmd: RunCommand,
   actor: CommandEntry["actor"],
 ): { ok: boolean; result: string } {
   const r = applyRunCommand(sess.pack, sess.state, cmd);
-  if (r.refused) return { ok: false, result: `REFUSED: ${r.refused}` };
+  if (r.refused) {
+    for (const fn of refusalListeners) fn(cmd, r.refused);
+    return { ok: false, result: `REFUSED: ${r.refused}` };
+  }
   const seq = sess.state.seq;
   sess.state = r.state;
   sess.entries.push({ command: cmd, events: r.events, actor, turnId: sess.turnId });
@@ -186,6 +199,11 @@ export function narrateSchema(speakers: readonly string[]) {
 }
 
 export const AskRollSchema = z.object({
+  who: z
+    .string()
+    .nullable()
+    .default(null)
+    .describe("Which person-played hero rolls (their id). null = the only hero, in a solo game."),
   ability: Ability,
   skill: Skill.nullable().describe("The skill, or null for a plain ability check."),
   dc: z.number().int().min(5).max(30),
@@ -265,8 +283,8 @@ function dmTools(sess: TurnSession) {
         reason: z.string().max(120),
       }),
       execute: async (a) => {
-        if (a.who === s().hero)
-          return "REFUSED: the hero rolls their own checks — use ask_hero_to_roll";
+        if (heroesOf(s()).includes(a.who))
+          return "REFUSED: a hero's player rolls their own checks — use ask_hero_to_roll";
         return apply(
           sess,
           {
@@ -506,11 +524,12 @@ function speakersOf(sess: TurnSession): string[] {
   const npcs = sess.pack.npcs
     .filter((n) => n.location === s.location || s.npcsMet.includes(n.id))
     .map((n) => n.id);
-  return [...npcs, ...s.party.filter((id) => id !== s.hero)];
+  const heroes = heroesOf(s);
+  return [...npcs, ...s.party.filter((id) => !heroes.includes(id))];
 }
 
-function heroModifier(s: RunState, ability: string, skill: string | null): number {
-  const u = s.world.units[s.hero];
+function heroModifier(s: RunState, who: string, ability: string, skill: string | null): number {
+  const u = s.world.units[who];
   if (!u) return 0;
   const sk = skill ? (SKILL_IDS as readonly string[]).find((x) => x === skill) : undefined;
   return sk
@@ -549,7 +568,10 @@ export async function runDm(args: {
     const parsed = AskRollSchema.safeParse(ask.input);
     if (parsed.success) {
       const a = parsed.data;
-      const hero = sess.state.world.units[sess.state.hero];
+      const heroes = heroesOf(sess.state);
+      // The roller: the named hero when it is a person's; the only (or host's) hero otherwise.
+      const who = a.who && heroes.includes(a.who) ? a.who : sess.state.hero;
+      const hero = sess.state.world.units[who];
       return {
         runId: run.runId,
         costUsd: cost,
@@ -558,13 +580,13 @@ export async function runDm(args: {
           messages,
           pending: {
             toolCallId: ask.toolCallId,
-            who: sess.state.hero,
+            who,
             whoName: hero?.def.name ?? "Hero",
             label: a.skill ? a.skill.replace(/-/g, " ") : `${a.ability.toUpperCase()} check`,
             reason: a.reason,
             dc: a.dc,
             advantage: a.advantage,
-            modifier: heroModifier(sess.state, a.ability, a.skill),
+            modifier: heroModifier(sess.state, who, a.ability, a.skill),
             clue: a.clue,
             ability: a.ability,
             skill: a.skill,

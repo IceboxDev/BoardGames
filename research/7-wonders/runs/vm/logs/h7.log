@@ -1,0 +1,65 @@
+== look 1/2: deals 0..255 per cell; arms nonet, nonet18, aa1
+base n=6 opp=arch
+  b39/build/sw7 arena n=6 set=G-H7 games=256 threads=8 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 0: deals 0..255]
+  done in 1480 s
+base n=7 opp=arch
+  b39/build/sw7 arena n=7 set=G-H7 games=256 threads=8 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 0: deals 0..255]
+  done in 2056 s
+arm nonet n=6 opp=arch
+  b39/build/sw7 arena n=6 set=G-H7 games=256 threads=8 opp=arch ... iters=3000 worlds=1000 endgame=3 [block 0: deals 0..255]
+  done in 2500 s
+arm nonet n=7 opp=arch
+  b39/build/sw7 arena n=7 set=G-H7 games=256 threads=8 opp=arch ... iters=3000 worlds=1000 endgame=3 [block 0: deals 0..255]
+  done in 3172 s
+  nonet after 512 deals: only base 69, only arm 80, p 0.41274, z +0.90
+arm nonet18 n=6 opp=arch
+  b39/build/sw7 arena n=6 set=G-H7 games=256 threads=8 opp=arch ... iters=1800 worlds=1000 endgame=3 [block 0: deals 0..255]
+  done in 1782 s
+arm nonet18 n=7 opp=arch
+  b39/build/sw7 arena n=7 set=G-H7 games=256 threads=8 opp=arch ... iters=1800 worlds=1000 endgame=3 [block 0: deals 0..255]
+  done in 2398 s
+  nonet18 after 512 deals: only base 90, only arm 74, p 0.24139, z -1.25
+  nonet18 stops: look 1: futility (z -1.25)
+arm aa1 n=6 opp=arch
+  b39/build/sw7 arena n=6 set=G-H7 games=256 threads=8 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sseed=1 [block 0: deals 0..255]
+  done in 1526 s
+arm aa1 n=7 opp=arch
+  b39/build/sw7 arena n=7 set=G-H7 games=256 threads=8 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sseed=1 [block 0: deals 0..255]
+  done in 2060 s
+  aa1 after 512 deals: only base 62, only arm 58, p 0.78433, z -0.36
+== look 2/2: deals 256..511 per cell; arms nonet
+base n=6 opp=arch
+  b39/build/sw7 arena n=6 set=G-H7 games=256 threads=8 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 1: deals 256..511]
+  done in 1510 s
+base n=7 opp=arch
+  b39/build/sw7 arena n=7 set=G-H7 games=256 threads=8 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 1: deals 256..511]
+  done in 2082 s
+arm nonet n=6 opp=arch
+  b39/build/sw7 arena n=6 set=G-H7 games=256 threads=8 opp=arch ... iters=3000 worlds=1000 endgame=3 [block 1: deals 256..511]
+  done in 2570 s
+arm nonet n=7 opp=arch
+  b39/build/sw7 arena n=7 set=G-H7 games=256 threads=8 opp=arch ... iters=3000 worlds=1000 endgame=3 [block 1: deals 256..511]
+  done in 3261 s
+  nonet after 1024 deals: only base 139, only arm 151, p 0.51839, z +0.70
+A/A floor |z| 0.36 from 1 control(s) in this run
+decision: primary arch
+goal vs arch: base: 6p 395/512 = 77.1% [73.3-80.6], 7p 338/512 = 66.0% [61.8-70.0]
+goal vs arch: nonet: 6p 398/512 = 77.7% [73.9-81.1], 7p 347/512 = 67.8% [63.6-71.7]
+goal vs arch: nonet18: 6p 178/256 = 69.5% [63.6-74.9], 7p 166/256 = 64.8% [58.8-70.4]
+goal vs arch: aa1: 6p 198/256 = 77.3% [71.8-82.0], 7p 158/256 = 61.7% [55.6-67.5]
+nonet: NULL: no significant change in wins (Holm p 0.5184)
+  pooled over 1024 deals (2 look(s)): base 733, arm 745; only base 139, only arm 151, p 0.51839 (Holm 0.51839), z +0.70; discordant 28%; margin +0.31 [-0.21, +0.83]
+    n=6 arch: base 395 / arm 398 of 512; only base 65, only arm 68, p 0.8624; p95 ms 4912 -> 12399
+    n=7 arch: base 338 / arm 347 of 512; only base 74, only arm 83, p 0.5233; p95 ms 7173 -> 12883
+nonet18: NULL: no significant change in wins (Holm p 0.4828); stopped at look 1: futility (z -1.25)
+  pooled over 512 deals (1 look(s)): base 360, arm 344; only base 90, only arm 74, p 0.24139 (Holm 0.48278), z -1.25; discordant 32%; margin -0.63 [-1.40, +0.14]
+    n=6 arch: base 197 / arm 178 of 256; only base 51, only arm 32, p 0.04752; p95 ms 4962 -> 7796
+    n=7 arch: base 163 / arm 166 of 256; only base 39, only arm 42, p 0.82431; p95 ms 7171 -> 8477
+aa1: CONTROL: A/A: only base 62, only arm 58, z -0.36
+  pooled over 512 deals (1 look(s)): base 360, arm 356; only base 62, only arm 58, p 0.78433 (Holm 0.78433), z -0.36; discordant 23%; margin -0.11 [-0.74, +0.53]
+    n=6 arch: base 197 / arm 198 of 256; only base 26, only arm 27, p 1.0; p95 ms 4962 -> 5087
+    n=7 arch: base 163 / arm 158 of 256; only base 36, only arm 31, p 0.62541; p95 ms 7171 -> 7065
+  confirmation sets ['G-H7']: only base 62, only arm 58, p 0.78433 -> not confirmed
+prediction (base) n=6 arch: arch: model 1.000 world 0.652 recall 0.703
+prediction (base) n=7 arch: arch: model 1.000 world 0.579 recall 0.636
+2026-12-12 16:54:25 done

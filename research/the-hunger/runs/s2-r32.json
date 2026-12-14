@@ -1,0 +1,58 @@
+{
+  "args": {
+    "candidate": "strigoi",
+    "baseline": "heuristic-v1",
+    "tables": [
+      2,
+      4
+    ],
+    "deals": 46,
+    "offset": 0,
+    "mode": "elder",
+    "workers": 23,
+    "strigoi": {
+      "rollouts": 32
+    },
+    "out": "../../scratch/bench/hunger/s2-r32.json"
+  },
+  "results": [
+    {
+      "players": 2,
+      "deals": 46,
+      "winRate": 0.2391304347826087,
+      "winCI": [
+        0.13912036561131397,
+        0.37935416169118025
+      ],
+      "baselineWinRate": 0.5652173913043478,
+      "pairedWinDelta": -0.32608695652173914,
+      "pairedWinSE": 0.10334664629569316,
+      "pairedScoreDelta": -18.282608695652176,
+      "pairedScoreSE": 3.822342535339673,
+      "survival": 0.6304347826086957,
+      "baselineSurvival": 0.9782608695652174,
+      "msMean": 221.23340845030668,
+      "msP95": 785.839003,
+      "decisions": 2445
+    },
+    {
+      "players": 4,
+      "deals": 46,
+      "winRate": 0.5217391304347826,
+      "winCI": [
+        0.38137172148151327,
+        0.6587554012432788
+      ],
+      "baselineWinRate": 0.1956521739130435,
+      "pairedWinDelta": 0.32608695652173914,
+      "pairedWinSE": 0.08821552344077216,
+      "pairedScoreDelta": 7.065217391304348,
+      "pairedScoreSE": 2.2261949890754367,
+      "survival": 0.8913043478260869,
+      "baselineSurvival": 0.8913043478260869,
+      "msMean": 565.9737135854936,
+      "msP95": 1836.0261859999882,
+      "decisions": 3047
+    }
+  ]
+}

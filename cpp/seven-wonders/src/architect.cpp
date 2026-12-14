@@ -490,13 +490,39 @@ struct EconSlot {
 };
 constexpr int ECON_SLOTS = 1 << 18;
 
+// The weights' identity for the memo: a hash of their CONTENT. Until b43 the memo
+// keyed on the weights' address, so weights rewritten in place (Strategist's
+// fastSelf / opponent-weight copies, a tuner's scratch set) read economy values
+// computed with the previous contents. A few recent sets are remembered per thread.
+uint64_t weightsKey(const ArchitectWeights& w) {
+  struct Entry {
+    const ArchitectWeights* p = nullptr;
+    ArchitectWeights copy;
+    uint64_t key = 0;
+  };
+  thread_local Entry recent[4];
+  thread_local int next = 0;
+  for (Entry& e : recent)
+    if (e.p == &w && std::memcmp(&e.copy, &w, sizeof w) == 0) return e.key;
+  uint64_t h = 1469598103934665603ull;
+  const unsigned char* bytes = reinterpret_cast<const unsigned char*>(&w);
+  for (size_t i = 0; i < sizeof w; i++) h = (h ^ bytes[i]) * 1099511628211ull;
+  Entry& e = recent[next];
+  next = (next + 1) & 3;
+  e.p = &w;
+  e.copy = w;
+  e.key = h;
+  return h;
+}
+
 double economyMemo(const GameState& st, int seat, const ArchitectWeights& w, Pricer& price, const Sig& sig) {
   thread_local std::vector<EconSlot> table(ECON_SLOTS);
   const PlayerState& me = st.players[seat];
   uint64_t small = uint64_t(me.wonderId) | uint64_t(me.side) << 4 | uint64_t(me.stagesBuilt) << 5 |
                    uint64_t(st.age) << 9 | uint64_t(picksLeftInAge(st)) << 11 | uint64_t(st.n) << 15;
-  uint64_t a = sig.a ^ (small * 0x9E3779B97F4A7C15ull) ^ reinterpret_cast<uintptr_t>(&w);
-  uint64_t b = (sig.b + small + (reinterpret_cast<uintptr_t>(&w) << 1)) | 1;
+  uint64_t wk = weightsKey(w);
+  uint64_t a = sig.a ^ (small * 0x9E3779B97F4A7C15ull) ^ wk;
+  uint64_t b = (sig.b + small + (wk << 1)) | 1;
   a ^= a >> 29;
   a *= 0xbf58476d1ce4e5b9ull;
   EconSlot& e = table[a & (ECON_SLOTS - 1)];
@@ -517,6 +543,7 @@ double evaluateTotal(const GameState& st, int seat, const ArchitectWeights& w, A
   double liquidity = liquidityValue(st, seat, w);
   double military = militaryValue(st, seat, w) * w.militaryScale;
   if (w.civilianBoost != 0) vp += w.civilianBoost * b.civilian;
+  if (w.guildBoost != 0) vp += w.guildBoost * b.guilds;
   double economy = live ? economyMemo(st, seat, w, price, sig) : 0;
   double science = scienceValue(st, seat, w);
   double chains = live ? chainValue(st, seat, w, price) : 0;
@@ -647,7 +674,7 @@ const ArchitectWeights& scienceArchitectWeights() {
   return w;
 }
 
-const char* const PLAN_NAMES[] = {"arch", "sci", "sci3", "mil", "civ", "deny", "wonder",
+const char* const PLAN_NAMES[] = {"arch", "sci", "sci3", "mil", "civ", "deny", "wonder", "guild",
                                   "tuned3", "tuned4", "tuned5", "tuned6", "tuned7"};
 const int NUM_PLANS = int(sizeof(PLAN_NAMES) / sizeof(PLAN_NAMES[0]));
 
@@ -666,6 +693,7 @@ const ArchitectWeights* namedPlan(const std::string& name) {
         w.seventhVP *= 2;
         return w;
       }(),
+      [] { ArchitectWeights w = ARCHITECT_WEIGHTS; w.guildBoost = 1.0; return w; }(),
       tunedWeights(3), tunedWeights(4), tunedWeights(5), tunedWeights(6), tunedWeights(7),
   };
   for (int k = 0; k < NUM_PLANS; k++)

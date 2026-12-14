@@ -1,9 +1,10 @@
 /**
  * Disc and frame colours — SVG fills, so they live here as literals rather
- * than as Tailwind classes. Seat 0 is Red, seat 1 Yellow, for a whole series.
+ * than as Tailwind classes, indexed by colour (0 Red, 1 Yellow) — not by
+ * seat: the pie and swap rules can hand a seat the other colour.
  */
 
-import type { Seat } from "@boardgames/core/games/connect-4/types";
+import type { Colour } from "@boardgames/core/games/connect-4/types";
 
 export const DISC_COLORS = [
   { fill: "#e5484d", rim: "#a8262b", shine: "#ff8a8d", name: "Red" },
@@ -22,10 +23,10 @@ export const MARK_FILL = "#ffffff";
 export const DRAW_FILL = "#64748b";
 
 /**
- * A seat's colour as *text* ink. The disc fill mixed a third of the way
+ * A colour as *text* ink. The disc fill mixed a third of the way
  * towards the theme's strongest ink: paler on a dark ramp, deeper on a light
  * one — Yellow's raw fill is unreadable on a light surface.
  */
-export function seatInk(seat: Seat): string {
-  return `color-mix(in oklab, ${DISC_COLORS[seat].fill} 65%, var(--color-fg-strong))`;
+export function colourInk(colour: Colour): string {
+  return `color-mix(in oklab, ${DISC_COLORS[colour].fill} 65%, var(--color-fg-strong))`;
 }

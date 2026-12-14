@@ -29,12 +29,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      # No LFS to skip: large files live in the assets bucket (docs/assets.md);
+      # the only LFS objects left (research-report PDFs) are never fetched.
       - uses: actions/checkout@v5
-        with:
-          # LFS holds the game art. Skip it — nothing in this job renders
-          # images, and pulling it burns the same bandwidth budget that has
-          # already blocked a deploy once.
-          lfs: false
 
       - uses: pnpm/action-setup@v4
 
@@ -64,8 +61,6 @@ jobs:
         package: [core, server, web]
     steps:
       - uses: actions/checkout@v5
-        with:
-          lfs: false
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v5
         with:
@@ -88,8 +83,6 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
-        with:
-          lfs: false
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v5
         with:
@@ -105,8 +98,6 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
-        with:
-          lfs: false
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v5
         with:
@@ -133,8 +124,6 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
-        with:
-          lfs: false
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v5
         with:
@@ -165,8 +154,6 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
-        with:
-          lfs: false
 
       # The parity suite compares the C++ engine against fixtures dumped from
       # the TypeScript rules. It has never run automatically — `make test` was

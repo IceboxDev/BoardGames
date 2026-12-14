@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { encounterDifficulty, packProblems, publishable } from "./problems";
+import { blamedPass, encounterDifficulty, packProblems, publishable } from "./problems";
 import { AdventurePackSchema } from "./schema";
 import { TEST_PACK } from "./test-pack";
 
@@ -38,5 +38,30 @@ describe("adventure pack", () => {
     const den = broken.locations[1];
     if (den) den.spawn.party = [{ x: 2, y: 1 }];
     expect(packProblems(broken).some((p) => p.message.includes("not walkable"))).toBe(true);
+  });
+
+  it("names the compile pass each problem comes from", () => {
+    const broken = structuredClone(TEST_PACK);
+    broken.encounters[0]?.creatures.push({ ref: "not-a-monster", count: 1 });
+    broken.endings[0]?.when.push("never-declared");
+    const den = broken.locations[1];
+    if (den) den.spawn.party = [{ x: 2, y: 1 }];
+    const byMessage = Object.fromEntries(packProblems(broken).map((p) => [p.message, p.pass]));
+    expect(byMessage['creature "not-a-monster" has no stat block']).toBe("encounters");
+    expect(byMessage['flag "never-declared" is not declared']).toBe("rewards");
+    expect(byMessage["spawn square 2,1 is not walkable"]).toBe("maps");
+    expect(blamedPass({ where: "premade x", message: "y" })).toBe("premades");
+  });
+
+  it("builds every premade and flags one that can't be played", () => {
+    expect(packProblems(TEST_PACK).filter((p) => p.where.startsWith("premade"))).toEqual([]);
+    const broken = structuredClone(TEST_PACK);
+    const p = broken.premades[0];
+    if (p) p.builder.equipment = [];
+    expect(
+      packProblems(broken).some(
+        (x) => x.where === "premade brannoc" && /no weapon attack/.test(x.message),
+      ),
+    ).toBe(true);
   });
 });

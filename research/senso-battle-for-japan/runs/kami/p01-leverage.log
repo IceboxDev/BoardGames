@@ -1,0 +1,41 @@
+=== 07:40:35 random-tricks shogun --protocol 5p --budget-ms 200 --workers 20 --games 800 --mirror ===
+5p 800 games: random-tricks 33.0% [29.8%, 36.3%] · shogun 67.0% [63.7%, 70.2%] · draws 0 · Δscore A−B -0.74 · A seat-share 50.0% → win-share 33.0% · paired A−B -34.0 ± 6.2 pts (400 pairs)
+    latency ms p50/p95: random-tricks 0.0/2.2 · shogun 8.5/111.0 · parity gap 15.5% · 192 s wall
+wrote /home/mantas/Documents/Projects/Personal/BoardGames/scratch/bench/2026-09-13T05-43-48-129Z-random-tricks-vs-shogun.json
+=== 07:43:48 daimyo-tricks shogun --protocol 5p --budget-ms 200 --workers 20 --games 800 --mirror ===
+5p 800 games: daimyo-tricks 31.4% [28.3%, 34.7%] · shogun 68.6% [65.3%, 71.7%] · draws 0 · Δscore A−B -0.77 · A seat-share 50.0% → win-share 31.4% · paired A−B -37.3 ± 6.0 pts (400 pairs)
+    latency ms p50/p95: daimyo-tricks 0.0/2.3 · shogun 8.6/108.5 · parity gap 13.8% · 212 s wall
+wrote /home/mantas/Documents/Projects/Personal/BoardGames/scratch/bench/2026-09-13T05-47-20-141Z-daimyo-tricks-vs-shogun.json
+=== 07:47:20 greedy-rewards shogun --protocol 5p --budget-ms 200 --workers 20 --games 800 --mirror ===
+5p 800 games: greedy-rewards 38.3% [34.9%, 41.7%] · shogun 61.8% [58.3%, 65.1%] · draws 0 · Δscore A−B -0.50 · A seat-share 50.0% → win-share 38.3% · paired A−B -23.5 ± 6.1 pts (400 pairs)
+    latency ms p50/p95: greedy-rewards 6.5/112.3 · shogun 8.4/110.5 · parity gap 18.0% · 404 s wall
+wrote /home/mantas/Documents/Projects/Personal/BoardGames/scratch/bench/2026-09-13T05-54-04-906Z-greedy-rewards-vs-shogun.json
+=== 07:54:04 tenka shogun --protocol 5p --budget-ms 200 --workers 20 --games 800 --mirror --tenka {"rewardsSearch":true} ===
+5p 800 games: tenka 56.8% [53.3%, 60.1%] · shogun 43.3% [39.9%, 46.7%] · draws 0 · Δscore A−B 0.19 · A seat-share 50.0% → win-share 56.8%
+    latency ms p50/p95: tenka 200.1/201.3 · shogun 5.5/69.9 · parity gap 20.0% · 1178 s wall
+wrote /home/mantas/Documents/Projects/Personal/BoardGames/scratch/bench/2026-09-13T06-13-43-701Z-tenka-vs-shogun.json
+=== 08:13:43 tenka-tricks-greedy-rewards shogun --protocol 5p --budget-ms 200 --workers 20 --games 800 --mirror ===
+5p 800 games: tenka-tricks-greedy-rewards 37.5% [34.2%, 40.9%] · shogun 62.5% [59.1%, 65.8%] · draws 0 · Δscore A−B -0.55 · A seat-share 50.0% → win-share 37.5% · paired A−B -25.0 ± 6.6 pts (400 pairs)
+    latency ms p50/p95: tenka-tricks-greedy-rewards 200.1/200.7 · shogun 4.9/62.7 · parity gap 7.5% · 1231 s wall
+wrote /home/mantas/Documents/Projects/Personal/BoardGames/scratch/bench/2026-09-13T06-34-15-294Z-tenka-tricks-greedy-rewards-vs-shogun.json
+=== 08:34:15 random-tricks shogun --protocol 3p --budget-ms 200 --workers 20 --games 600 --mirror ===
+3p 600 games: random-tricks 20.8% [17.8%, 24.3%] · shogun 73.8% [70.2%, 77.2%] · draws 32 · Δscore A−B -2.65 · A seat-share 50.0% → win-share 20.8% · paired A−B -53.0 ± 5.8 pts (300 pairs)
+    latency ms p50/p95: random-tricks 0.0/1.8 · shogun 10.2/201.0 · parity gap 22.3% · 159 s wall
+wrote /home/mantas/Documents/Projects/Personal/BoardGames/scratch/bench/2026-09-13T06-36-55-575Z-random-tricks-vs-shogun.json
+=== 08:36:55 daimyo-tricks shogun --protocol 3p --budget-ms 200 --workers 20 --games 600 --mirror ===
+3p 600 games: daimyo-tricks 28.7% [25.2%, 32.4%] · shogun 66.0% [62.1%, 69.7%] · draws 32 · Δscore A−B -1.73 · A seat-share 50.0% → win-share 28.7% · paired A−B -37.3 ± 6.0 pts (300 pairs)
+    latency ms p50/p95: daimyo-tricks 0.0/2.9 · shogun 10.5/186.1 · parity gap 24.7% · 154 s wall
+wrote /home/mantas/Documents/Projects/Personal/BoardGames/scratch/bench/2026-09-13T06-39-30-170Z-daimyo-tricks-vs-shogun.json
+=== 08:39:30 greedy-rewards shogun --protocol 3p --budget-ms 200 --workers 20 --games 600 --mirror ===
+3p 600 games: greedy-rewards 38.5% [34.7%, 42.5%] · shogun 54.0% [50.0%, 57.9%] · draws 45 · Δscore A−B -0.37 · A seat-share 50.0% → win-share 38.5% · paired A−B -15.5 ± 6.4 pts (300 pairs)
+    latency ms p50/p95: greedy-rewards 6.7/152.2 · shogun 8.3/152.3 · parity gap 27.0% · 239 s wall
+wrote /home/mantas/Documents/Projects/Personal/BoardGames/scratch/bench/2026-09-13T06-43-29-895Z-greedy-rewards-vs-shogun.json
+=== 08:43:29 tenka shogun --protocol 3p --budget-ms 200 --workers 20 --games 600 --mirror --tenka {"rewardsSearch":true} ===
+3p 600 games: tenka 50.5% [46.5%, 54.5%] · shogun 39.8% [36.0%, 43.8%] · draws 58 · Δscore A−B 0.29 · A seat-share 50.0% → win-share 50.5% · paired A−B 10.7 ± 5.7 pts (300 pairs)
+    latency ms p50/p95: tenka 200.1/206.2 · shogun 7.0/123.4 · parity gap 29.0% · 742 s wall
+wrote /home/mantas/Documents/Projects/Personal/BoardGames/scratch/bench/2026-09-13T06-55-52-236Z-tenka-vs-shogun.json
+=== 08:55:52 tenka-tricks-greedy-rewards shogun --protocol 3p --budget-ms 200 --workers 20 --games 600 --mirror ===
+3p 600 games: tenka-tricks-greedy-rewards 42.0% [38.1%, 46.0%] · shogun 49.3% [45.3%, 53.3%] · draws 52 · Δscore A−B -0.10 · A seat-share 50.0% → win-share 42.0% · paired A−B -7.3 ± 6.4 pts (300 pairs)
+    latency ms p50/p95: tenka-tricks-greedy-rewards 200.1/209.4 · shogun 8.3/156.2 · parity gap 32.7% · 711 s wall
+wrote /home/mantas/Documents/Projects/Personal/BoardGames/scratch/bench/2026-09-13T07-07-43-835Z-tenka-tricks-greedy-rewards-vs-shogun.json
+P01-DONE 09:07:43

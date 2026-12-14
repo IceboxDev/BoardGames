@@ -1,0 +1,26 @@
+cell n=6 opp=arch
+  b28/build/sw7 arena n=6 set=G-F1c games=256 threads=12 opp=arch iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin out=gate/base/962409f350-G-F1c-n6-arch-256.jsonl
+  done in 928 s
+  b28/build/sw7 arena n=6 set=G-F1c games=256 threads=12 opp=arch iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin puct=1 netcands=1 policy=sp/f1p4.policy.bin out=gate/polP4-big/arm-n6-arch.jsonl
+  done in 1174 s
+  n=6 arch: base 208, arm 206 of 256; only base 31, only arm 29, p 0.8974; margin -0.53 [-1.56, +0.51]
+cell n=6 opp=tuned
+  b28/build/sw7 arena n=6 set=G-F1c games=256 threads=12 opp=tuned iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin out=gate/base/962409f350-G-F1c-n6-tuned-256.jsonl
+  done in 561 s
+  b28/build/sw7 arena n=6 set=G-F1c games=256 threads=12 opp=tuned iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin puct=1 netcands=1 policy=sp/f1p4.policy.bin out=gate/polP4-big/arm-n6-tuned.jsonl
+  done in 791 s
+  n=6 tuned: base 155, arm 152 of 256; only base 44, only arm 41, p 0.8284; margin -0.40 [-1.55, +0.75]
+cell n=7 opp=arch
+  b28/build/sw7 arena n=7 set=G-F1c games=256 threads=12 opp=arch iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin out=gate/base/962409f350-G-F1c-n7-arch-256.jsonl
+  done in 1262 s
+  b28/build/sw7 arena n=7 set=G-F1c games=256 threads=12 opp=arch iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin puct=1 netcands=1 policy=sp/f1p4.policy.bin out=gate/polP4-big/arm-n7-arch.jsonl
+  done in 1523 s
+  n=7 arch: base 175, arm 183 of 256; only base 30, only arm 38, p 0.3961; margin -0.66 [-1.71, +0.39]
+cell n=7 opp=tuned
+  b28/build/sw7 arena n=7 set=G-F1c games=256 threads=12 opp=tuned iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin out=gate/base/962409f350-G-F1c-n7-tuned-256.jsonl
+  done in 656 s
+  b28/build/sw7 arena n=7 set=G-F1c games=256 threads=12 opp=tuned iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin puct=1 netcands=1 policy=sp/f1p4.policy.bin out=gate/polP4-big/arm-n7-tuned.jsonl
+  done in 880 s
+  n=7 tuned: base 119, arm 138 of 256; only base 34, only arm 53, p 0.053; margin +0.45 [-0.70, +1.59]
+NULL: no cell worse, no significant gain
+pooled over 1024 deals: base 657, arm 679; only base 139, only arm 161, p 0.2253; margin -0.29 [-0.83, +0.26]

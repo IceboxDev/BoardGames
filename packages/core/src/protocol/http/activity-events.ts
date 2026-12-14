@@ -110,6 +110,8 @@ export const ActivityMetaSchemas = {
   "rsvp-cleared": z.object({ date: Night }),
   "rsvp-kick": z.object({ date: Night, targetUserId: z.string() }),
   "night-guest": z.object({ date: Night, targetUserId: z.string(), on: On }),
+  /** An admin set how many unnamed guests an open night counts in. */
+  "night-extra-guests": z.object({ date: Night, count: z.number().int(), from: z.number().int() }),
   "game-vote": z.object({
     date: Night,
     slug: z.string(),

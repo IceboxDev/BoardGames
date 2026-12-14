@@ -48,6 +48,29 @@ describe("deriveNightParticipants — open night", () => {
     expect(p.canReact("anyone", false)).toBe(true);
     expect(p.seatOf("c1")).toBeNull();
   });
+
+  it("counts unnamed guests into both ends of the window, and lists them nowhere", () => {
+    const open = {
+      isPrivate: false,
+      seatCount: null,
+      pickMode: "group" as const,
+      hostUserId: HOST,
+    };
+    const p = deriveNightParticipants(
+      { ...open, expectedUserIds: [], extraGuests: 12 },
+      [],
+      [
+        { user_id: "c1", status: "can" },
+        { user_id: "m1", status: "maybe" },
+      ],
+    );
+    expect(p.window).toEqual({ lo: 13, hi: 14 });
+    expect(p.definite).toEqual(["c1"]);
+    expect([...p.voters]).toEqual(["c1"]);
+    // A private night's table size is its headcount: unnamed guests don't move it.
+    const priv = deriveNightParticipants(privateLock({ extraGuests: 12 }), [], []);
+    expect(priv.window).toEqual({ lo: 4, hi: 4 });
+  });
 });
 
 describe("deriveNightParticipants — private night", () => {
@@ -67,7 +90,7 @@ describe("deriveNightParticipants — private night", () => {
     expect(p.waitlisted).toEqual(["d"]);
     expect(p.declined).toEqual(["e"]);
     expect(p.invitedNoAnswer).toEqual([]);
-    expect(p.seats).toEqual({ total: 4, taken: 4, waitlisted: 1 });
+    expect(p.seats).toEqual({ total: 4, taken: 4, waitlisted: 1, held: 0 });
     expect(p.definite).toEqual(p.seated);
     expect(p.tentative).toEqual([]);
     expect(p.seatOf(HOST)).toBe("host");
@@ -183,13 +206,80 @@ describe("deriveNightParticipants — admins' picks count", () => {
     expect([...p.voters].sort()).toEqual([ADMIN, "a", HOST].sort());
   });
 
-  it("admin picks: only the admins — never the host, even an admin host", () => {
-    const p = deriveNightParticipants(
+  it("admin picks: only the admins — a host picks only as an admin", () => {
+    const plain = deriveNightParticipants(
+      privateLock({ pickMode: "admin", adminUserIds: [ADMIN] }),
+      seatedYes,
+      [],
+    );
+    expect([...plain.voters]).toEqual([ADMIN]);
+    expect(plain.canReact(HOST, false)).toBe(false);
+    expect(plain.canReact("a", false)).toBe(false);
+    // An admin who hosts: their picks count (one D&D pick makes a D&D night).
+    const adminHost = deriveNightParticipants(
       privateLock({ pickMode: "admin", adminUserIds: [ADMIN, HOST] }),
       seatedYes,
       [],
     );
-    expect([...p.voters]).toEqual([ADMIN]);
-    expect(p.canReact("a", false)).toBe(false);
+    expect([...adminHost.voters].sort()).toEqual([ADMIN, HOST].sort());
+  });
+});
+
+describe("deriveNightParticipants — saved seats", () => {
+  // 4 seats: the host + 3 guest seats. "a" has a saved seat.
+  const lock = privateLock({ reservedUserIds: ["a"] });
+
+  it("holds a saved seat while its guest hasn't answered", () => {
+    const p = deriveNightParticipants(
+      lock,
+      [
+        yes("b", "2026-09-01 10:00:00"),
+        yes("c", "2026-09-01 10:01:00"),
+        yes("d", "2026-09-01 10:02:00"),
+      ],
+      [],
+    );
+    expect(p.seated).toEqual([HOST, "b", "c"]);
+    expect(p.waitlisted).toEqual(["d"]);
+    expect(p.held).toEqual(["a"]);
+    expect(p.seats).toEqual({ total: 4, taken: 3, waitlisted: 1, held: 1 });
+    expect(p.seatOf("a")).toBe("invited");
+  });
+
+  it("seats a saved guest whenever they answer, ahead of the first-come queue", () => {
+    const p = deriveNightParticipants(
+      lock,
+      [
+        yes("b", "2026-09-01 10:00:00"),
+        yes("c", "2026-09-01 10:01:00"),
+        yes("d", "2026-09-01 10:02:00"),
+        yes("a", "2026-09-02 10:00:00"),
+      ],
+      [],
+    );
+    expect(p.seated).toEqual([HOST, "a", "b", "c"]);
+    expect(p.waitlisted).toEqual(["d"]);
+    expect(p.held).toEqual([]);
+  });
+
+  it("a saved guest's no frees the seat for the next in line", () => {
+    const p = deriveNightParticipants(
+      lock,
+      [
+        yes("b", "2026-09-01 10:00:00"),
+        yes("c", "2026-09-01 10:01:00"),
+        yes("d", "2026-09-01 10:02:00"),
+        no("a", "2026-09-02 10:00:00"),
+      ],
+      [],
+    );
+    expect(p.seated).toEqual([HOST, "b", "c", "d"]);
+    expect(p.held).toEqual([]);
+  });
+
+  it("ignores a saved seat for the host or someone off the list", () => {
+    const p = deriveNightParticipants(privateLock({ reservedUserIds: [HOST, "zz"] }), [], []);
+    expect(p.held).toEqual([]);
+    expect(p.seats?.held).toBe(0);
   });
 });

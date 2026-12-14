@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "game": "decrypto",
+  "remote": "s3://icebox-boardgames-research/decrypto/data/",
+  "totals": {"files":11,"bytes":6718079},
+  "datasets": [
+    {"path":"games.jsonl","description":"Whole AI-vs-AI games (sides swapped per seed); source of the trainer's drills.generated.ts.","producer":"decrypto-bench.ts"},
+    {"path":"intercepts.jsonl","description":"Interception bench: 160 fixed transmissions guessed by each method.","producer":"decrypto-intercepts.ts"},
+    {"path":"positions.jsonl","description":"Frozen-position bench rows.","producer":"decrypto-positions.ts"},
+    {"path":"intercept-items-v1.json","description":"Frozen interception items: the 156 non-void items the 2026-11-23 i1/i2 runs guessed.","producer":"decrypto-intercepts.ts --freeze=v1 --from-label=i2"},
+    {"path":"intercept-items-v2.json","description":"Frozen interception items: v1 + 244 spread (400; tune 292 / holdout 108 by hash of the id).","producer":"decrypto-intercepts.ts --freeze=v2 --items=400 --keep=v1"},
+    {"path":"leak-positions-v1.json","description":"Frozen encrypt positions for the leak bench (120, rounds 2-4; tune 94 / holdout 26).","producer":"decrypto-positions.ts --freeze=v1"},
+    {"path":"tiebreak.jsonl","description":"Keyword-tiebreak bench rows: each arm's nameKeywords on frozen end-of-game tables.","producer":"decrypto-tiebreak.ts"},
+    {"path":"tiebreak-states-v1.json","description":"Frozen: 512 end-of-game tables (both teams of the 256 non-void bench games; tune 398 / holdout 114 by game).","producer":"decrypto-tiebreak.ts --freeze=v1"},
+    {"path":"trajectory.jsonl","description":"Interceptor-variant games: the arm transmits rounds 1-5 against one fixed interceptor; rounds survived.","producer":"decrypto-trajectory.ts"},
+    {"path":"arbiter.jsonl","description":"One more adjudication on items two recorded interception arms guessed differently.","producer":"decrypto-intercepts.ts --arbiter"},
+    {"path":"leak-positions-v2.json","description":"Frozen: the 36 v1 tune positions l1 showed contested (mixed outcomes).","producer":"decrypto-positions.ts --freeze=v2 --from=v1 --contested=l1,l0-smoke"}
+  ],
+  "files": [
+    {"path":"arbiter.jsonl","bytes":138531,"sha256":"86be30ec2fb2573158b24923136b491b1e8f2f2df6732d2736d37cb0d1e6c3e9"},
+    {"path":"games.jsonl","bytes":721614,"sha256":"10fe8a0b1d1086c0e87949d9a85cbc62644acd4e75ba737ad5af749e53c68b02"},
+    {"path":"intercept-items-v1.json","bytes":98368,"sha256":"7ebe573e6352f28d2d2d52f94799cfa0785ddb11e4013de02713681323ba6213"},
+    {"path":"intercept-items-v2.json","bytes":262086,"sha256":"699424938aa916b1b9e6febb7fcb9e3634d3186cab876e8e09e3038bf328677f"},
+    {"path":"intercepts.jsonl","bytes":1475802,"sha256":"26029987d6cb6d2e2871b8ecd3cb69b532ee11e263b12d25aef765b5ae8c7dc3"},
+    {"path":"leak-positions-v1.json","bytes":191287,"sha256":"09167cb48c3635cc96c32a35be158e7334d5360ddad0c5df51211fe8d00e90e1"},
+    {"path":"leak-positions-v2.json","bytes":56916,"sha256":"5bb191e86d2049aabef0bbffcd52f43f7a5cea0a594cd774e84dc28a37b49d49"},
+    {"path":"positions.jsonl","bytes":242871,"sha256":"4099e3088eb1976305f548493351697c5d2be94d45116896c0c33f8dbb597de8"},
+    {"path":"tiebreak-states-v1.json","bytes":517857,"sha256":"144b69ba4ab8dcad4fde35497c5b2ae3dc3dc53a35c2269ceea9dc85b9b0ed5a"},
+    {"path":"tiebreak.jsonl","bytes":2781034,"sha256":"079ba583003b6b2b4dd002c7715ee7bb407dc1428653c81bf114703bc1e7b906"},
+    {"path":"trajectory.jsonl","bytes":231713,"sha256":"677f46450b15d9da27b6b60731d3452701b28aefda712c69894cc89122f224b0"}
+  ]
+}

@@ -106,6 +106,18 @@ function anthropicProvider() {
   });
 }
 
+/**
+ * Short names benches may use to pin a model for one arm ("decrypto-expert:fable").
+ * Kept here because only the AI platform may name a provider's models
+ * (provider-coupling.test.ts).
+ */
+export const BENCH_MODEL_ALIASES: Readonly<Record<string, string>> = {
+  fable: "anthropic:claude-fable-5-2",
+  opus: "anthropic:claude-opus-5-5",
+  sonnet: "anthropic:claude-sonnet-5-5",
+  haiku: "anthropic:claude-haiku-5-5",
+};
+
 export interface ModelRef {
   /** Registry id, `<provider>:<model>` — what the ledger records. */
   id: string;
@@ -161,4 +173,14 @@ export function requireKey(ref: ModelRef): void {
 /** The AI SDK model for a registry id. */
 export function languageModel(ref: ModelRef): LanguageModel {
   return providers().languageModel(`${ref.provider}:${ref.model}`);
+}
+
+/** A dedicated image model (OpenAI's images API: `openai:gpt-image-2`), for text-to-image. */
+export function imageModel(ref: ModelRef) {
+  return providers().imageModel(`${ref.provider}:${ref.model}`);
+}
+
+/** Is this ref an images-API model rather than a multimodal language model? */
+export function isImageApiModel(ref: ModelRef): boolean {
+  return ref.provider === "openai" && /^(gpt-image|dall-e)/.test(ref.model);
 }

@@ -11,7 +11,7 @@ import { configArray, DRACULA_CONFIG_FIELDS, wasmPick } from "./wasm-agent";
 // 30 % of its utility is survival alone, so a losing seat still runs home.
 //
 // Benchmarks (cpp `hg duel`, 300 fresh deals, vs Strigoi at the rollout count
-// its live 1.2 s buys): see scratch/bench/hunger/NOTES.md.
+// its live 1.2 s buys): see research/the-hunger/NOTES.md.
 
 export interface DraculaConfig {
   /** Rollouts per decision when `timeMs` is 0 (benches, tournaments). */
@@ -45,6 +45,8 @@ export interface DraculaConfig {
  * among Dracula fields). Order: pace, margin, lastOut, lab, forest, chest,
  * tavern, crypt, plains, outHumanVp, outNegSpeed, outPower, backForest, huntMin.
  */
+// Provenance: CMA-ES best plans, research/the-hunger/data/lilith/exec/p5-best.txt (sha256 3b4d087323ce…)
+// and p6-best.txt (sha256 275c4f667333…); runs and gates in research/the-hunger/runs/lilith/.
 export const LILITH_PLAN_5P = [
   0.9283, 1.3679, 8.1806, 1.0943, 1.8376, 3.8512, 2.0253, 1.0087, 0.2872, 0.0022, 3.5841, 1.4315,
   -2.1845, 0.7911,
@@ -58,7 +60,7 @@ export const LILITH_PLAN_6P = [
  * Lilith's setup for a table: the Rose run at 2–4 seats, the optimised plan at
  * 5–6 (where the Rose run stops paying), each line also proposed as a candidate.
  * Gates (200 held-out deals each vs Dracula, rules from aec6088): +19.5 / +39.5 /
- * +51.5 / +44.0 / +42.5 paired Δwin at 2–6p — scratch/bench/hunger/NOTES.md.
+ * +51.5 / +44.0 / +42.5 paired Δwin at 2–6p — research/the-hunger/NOTES.md.
  */
 export function lilithForTable(players: number, base: DraculaConfig): DraculaConfig {
   if (players <= 4) return { ...base, goals: 16, goalArms: true, exec: undefined };

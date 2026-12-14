@@ -6,15 +6,16 @@ and snapshots of cited pages. The bank is the edited, current text. The archive 
 cards really say, and it is what any fact can be traced back to.
 
 The archive lives outside `core`, so neither the web bundle nor Railway's watch paths see it.
-Nothing at runtime reads it.
+At runtime only the admin Quiz desk reads it (manifests, transcripts, runs); photos are linked on
+the assets CDN.
 
 ## Layout
 
 ```
-photos/<source>/<card>.jpg         the card's photo (LFS)
-photos/<source>/<card>.dupN.jpg    a re-photographed copy of the same card (LFS)
+photos/<source>/<card>.jpg         the card's photo (assets bucket)
+photos/<source>/<card>.dupN.jpg    a re-photographed copy of the same card (assets bucket)
 manifest/<source>.json             one entry per card, in the source file's order
-research-reports/<bNNNNN>.pdf      a commissioned deep-research report on a backlog item (LFS)
+research-reports/<bNNNNN>.pdf      a commissioned deep-research report on a backlog item (LFS + bucket)
 research-reports/<bNNNNN>.json     its manifest: backlog, target, sha256, pages, text snapshot, url
 research-prompts/                  the prompts those reports answer, with a checklist
 ```
@@ -60,19 +61,28 @@ keeps its size and every offset stays where it was. The script checks each file 
 `sha256Original` is kept so that a photo can still be matched against a copy straight off the
 phone.
 
-## Git LFS
+## Where the files live
 
-`.gitattributes` routes `photos/**`, `snapshots/**` and every `*.pdf` to LFS. The full archive is about 3 GB.
-Vercel's build runs `git lfs pull --exclude="packages/quiz-archive/**"`, so deploys never
-download it. To fetch it locally, run `git lfs pull --include="packages/quiz-archive/**"`.
+`photos/` and `snapshots/` (about 3.2 GB) are not in git: they live in the assets bucket, mirrored
+path for path under `quiz-archive/`, and `assets.lock.json` here lists every file with its sha256
+and size (docs/assets.md). The admin Quiz desk links each photo on the CDN
+(`<cdn>/quiz-archive/photos/<source>/<card>.jpg`).
+
+- Fetch them: `pnpm assets pull quiz-archive` (or a part: `pnpm assets pull quiz-archive photos/quiztopia/`).
+  No credentials are needed.
+- After adding photos or snapshots: `pnpm assets push quiz-archive`, then commit the lockfile with
+  the manifest. `pnpm lint` fails while a file here is not in the lockfile.
+- Archived files never change: `push` refuses a changed photo or snapshot unless `--force` (the
+  bucket keeps every version).
+- Research reports are the exception: they stay in git LFS as well, because the evidence ledger
+  cites them by GitHub's LFS media URL (docs/assets.md "The one LFS exception").
 
 `packages/core/src/quiz/archive.test.ts` checks the following:
 
-- every card in the bank has exactly one manifest entry whose files exist;
+- every card in the bank has exactly one manifest entry, locked in `assets.lock.json` with the
+  manifest's size and sha256;
 - every entry is a real card;
-- the size and sha256 of each photo match the manifest.
-
-A photo that is still an LFS pointer (not pulled) is skipped by the hash check.
+- a photo present on this machine hashes to the manifest's sha256 (one not pulled is skipped).
 
 ## Adding a game's photos (or rebuilding one)
 

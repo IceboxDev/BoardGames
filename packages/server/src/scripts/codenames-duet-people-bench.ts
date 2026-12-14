@@ -1,6 +1,6 @@
 // Duet guesser bench on PEOPLE's clues: the clues the AI partner really has to
 // read. Every clue a person gave in a production Duet game (exported once,
-// read-only, to scratch/bench/codenames/duet-prod-games.json — scratch is not
+// read-only, to research/codenames/data/duet-prod-games.json — data/ is not
 // in git) is rebuilt as its position (the game replayed by the rules up to
 // that clue); the AI guesser then guesses it from the person's partner's seat
 // in several arms, paired per position, scored against the real key:
@@ -18,8 +18,7 @@
 
 import "../env.ts";
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { resolve } from "node:path";
 import type { GuessInput } from "@boardgames/core/games/codenames/ai/agent";
 import type { CodenamesAiModel } from "@boardgames/core/games/codenames/ai/models";
 import { duetTable } from "@boardgames/core/games/codenames/ai/stop-rule";
@@ -38,10 +37,10 @@ import {
   judgedSide,
 } from "@boardgames/core/games/codenames-duet/rules";
 import type { DuetState } from "@boardgames/core/games/codenames-duet/types";
+import { researchData } from "@boardgames/core/lib/research";
 import { type GuessProfile, guessWith, profileOf } from "../games/codenames-agent.ts";
 
-const HERE = dirname(fileURLToPath(import.meta.url));
-const OUT_DIR = resolve(HERE, "../../../../scratch/bench/codenames");
+const OUT_DIR = researchData("codenames");
 const GAMES = resolve(OUT_DIR, "duet-prod-games.json");
 const OUT = resolve(OUT_DIR, "duet-people.jsonl");
 const args = process.argv.slice(2);

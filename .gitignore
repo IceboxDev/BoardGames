@@ -18,6 +18,13 @@ scripts/bgg-new-games.json
 # Raw generated card art (multi-MB PNGs); only the optimised webp is committed
 packages/web/art-src/
 
+# Large files in the assets bucket (docs/assets.md): their lockfiles are
+# tracked, the files are not — `pnpm assets pull` fetches them.
+packages/web/src/games/**/*.pdf
+packages/web/src/games/**/*.png
+packages/quiz-archive/photos/
+packages/quiz-archive/snapshots/
+
 # BGA bridge dev capture logs
 bga-ingest-debug.jsonl
 bga-capture.jsonl

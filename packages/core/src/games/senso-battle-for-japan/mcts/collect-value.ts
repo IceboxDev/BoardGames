@@ -22,6 +22,7 @@
 //
 // Output: `<outPrefix>.rounds.bin` and `<outPrefix>.plies.bin` (+ `.cols.json`), see sample-file.ts.
 
+import { researchData } from "../../../lib/research";
 import { createRng } from "../../../lib/rng";
 import { evalPosition, lightClone, NO_WEIGHTS } from "../ai-rewards";
 import { tierTable, voidsOf } from "../ai-search";
@@ -97,7 +98,7 @@ const [
   playersArg = "5",
   gamesArg = "20",
   offsetArg = "0",
-  outPrefix = "scratch/value/rounds",
+  outPrefix = researchData("senso-battle-for-japan", "value", "rounds"),
   budgetArg = "100",
   populationArg = "tenka:0.5,shogun:0.3,heuristic-v1:0.1,aggressive:0.1",
   counterfactualsArg = "8",

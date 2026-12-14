@@ -175,14 +175,16 @@ export async function computeOutstanding(
       reactions,
     });
 
-    // The admin view's stale-vote chips: counted votes (a voter's, on a game
-    // still on offer) cast when the headcount was not what it is now.
+    // `hyped`: a hype that counts — a voter's, on a game still on offer; one
+    // on a game the night can't play shows as 0 on the night, so a vote is
+    // still owed. `staleVotes`: a voter's votes cast at another headcount,
+    // counted or not — the night card's "Voted at 4 · now 5" pill.
     const headcount = participants.window.lo;
     const staleVotes = new Map<string, number>();
     const hyped = new Set<string>();
     for (const r of reactions) {
-      if (r.reaction === "hype") hyped.add(r.user_id);
-      if (!participants.voters.has(r.user_id) || !playableSlugs.has(r.game_slug)) continue;
+      if (!participants.voters.has(r.user_id)) continue;
+      if (r.reaction === "hype" && playableSlugs.has(r.game_slug)) hyped.add(r.user_id);
       if (r.headcount !== null && r.headcount !== headcount) {
         staleVotes.set(r.user_id, (staleVotes.get(r.user_id) ?? 0) + 1);
       }

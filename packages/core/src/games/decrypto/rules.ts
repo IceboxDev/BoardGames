@@ -693,9 +693,14 @@ export function completeDraft(draft: DraftCode): Code {
 // The keyword tiebreak (rulebook: points level → name the rival's keywords)
 // ---------------------------------------------------------------------------
 
-/** The comparison form of a named keyword: letters and digits, lowercase, no plural "s". */
+/**
+ * The comparison form of a named keyword: letters and digits, lowercase, no
+ * plural "s". Umlauts and ß are spelled out first (`foldKeyword`), so "Bär",
+ * "BAER" and "Baer" all name the same German keyword, as do "Straße" and
+ * "Strasse"; other accents are dropped.
+ */
 export function keywordForm(word: string): string {
-  const bare = word
+  const bare = foldKeyword(word)
     .normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
@@ -743,6 +748,39 @@ export function tiebreakHumanTeams(ctx: DecryptoContext): Team[] {
   return ([0, 1] as Team[]).filter((t) =>
     ctx.teams[t].players.some((seat) => ctx.humanPlayers.includes(seat)),
   );
+}
+
+/**
+ * The AI teammate who names the rival's keywords for `team` when a person on
+ * it asks: its first AI seat, only on a team with people (an all-AI team's AI
+ * answers on its own), or null.
+ */
+export function tiebreakAdviser(ctx: DecryptoContext, team: Team): number | null {
+  const players = ctx.teams[team].players;
+  if (!players.some((seat) => ctx.humanPlayers.includes(seat))) return null;
+  return players.find((seat) => isAiSeat(ctx, seat)) ?? null;
+}
+
+/** Whether `seat` may ask its AI teammate to name the rival's keywords now. */
+export function canAskTiebreak(ctx: DecryptoContext, seat: number): boolean {
+  const tiebreak = ctx.tiebreak;
+  if (!tiebreak || !ctx.humanPlayers.includes(seat)) return false;
+  const team = teamOf(ctx, seat);
+  if (team === null || tiebreak.guesses[team] !== null || tiebreak.advice[team] !== null) {
+    return false;
+  }
+  return tiebreakAdviser(ctx, team) !== null;
+}
+
+/** A person asked: their team's adviser starts thinking (`words` null until it answers). */
+export function applyAskTiebreak(ctx: DecryptoContext, seat: number): CtxPatch {
+  const tiebreak = ctx.tiebreak;
+  if (!tiebreak || !canAskTiebreak(ctx, seat)) throw new Error("there is no AI teammate to ask");
+  const team = teamOf(ctx, seat) as Team;
+  const by = tiebreakAdviser(ctx, team) as number;
+  const advice = [...tiebreak.advice] as typeof tiebreak.advice;
+  advice[team] = { by, words: null };
+  return { tiebreak: { ...tiebreak, advice } };
 }
 
 export function applyNameKeywords(

@@ -37,7 +37,7 @@ export default function ModeSelectRoute() {
       onExtra={def.extraModePath ? () => navigate(`/play/${slug}/${def.extraModePath}`) : undefined}
       onSolo={() => navigate(`/play/${slug}/solo`)}
       soloInProgress={soloInProgress}
-      onMultiplayer={() => navigate(`/play/${slug}/mp/join`)}
+      onMultiplayer={() => navigate(`/play/${slug}/${def.multiplayerPath ?? "mp/join"}`)}
       multiplayerComingSoon={def.multiplayerComingSoon}
       onRules={def.rulesUrl ? () => navigate(`/play/${slug}/rules`) : undefined}
       onMatchHistory={() => navigate(`/play/${slug}/match-history`)}

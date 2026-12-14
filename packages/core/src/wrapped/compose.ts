@@ -7,7 +7,7 @@
 
 import type { WrappedChapter, WrappedSlide, WrappedStory } from "../protocol/http/wrapped.ts";
 import { type Archetype, assignArchetypes } from "./archetype.ts";
-import { type AwardWinner, assignAwards, awardDef } from "./awards.ts";
+import { type AwardWinner, assignAwards, awardBlurb } from "./awards.ts";
 import {
   availabilityFacts,
   type Candidate,
@@ -393,7 +393,7 @@ export function composeWrapped(inputs: WrappedInputs, options: ComposeOptions = 
         chapter: "you",
         eyebrow: `${inputs.period.year} award`,
         headline: a.name,
-        body: awardDef(a.awardId)?.blurb,
+        body: awardBlurb(a.awardId, a.top),
         awardId: a.awardId,
         name: a.name,
         valueLabel: a.valueLabel,

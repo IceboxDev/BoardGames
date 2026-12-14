@@ -28,7 +28,8 @@ import { Select } from "../ui/Select";
 import { Stepper } from "../ui/Stepper";
 import { Surface } from "../ui/Surface";
 import AddressAutocomplete from "./AddressAutocomplete";
-import { PICK_MODE_OPTIONS, pickModeHint } from "./private-night-copy";
+import { guestListHint, PICK_MODE_OPTIONS, pickModeHint } from "./private-night-copy";
+import { SureSeatChip } from "./SureSeatChip";
 
 type NightKind = "open" | "private";
 const KIND_OPTIONS: SegmentedOption<NightKind>[] = [
@@ -130,6 +131,10 @@ export default function LockInModal({
           : [...(start?.inviteeIds ?? suggestedInviteeIds ?? [])],
       ),
   );
+  // Invitees with a sure seat; the rest share what's left, first come.
+  const [reserved, setReserved] = useState<ReadonlySet<string>>(
+    () => new Set(initialLock?.isPrivate ? initialLock.reservedUserIds : []),
+  );
   const memberRows = useMemo(
     () =>
       members
@@ -138,6 +143,8 @@ export default function LockInModal({
     [members, hostUserId],
   );
   const inviteeCount = [...invitees].filter((id) => id !== hostUserId).length;
+  const reservedIds = [...reserved].filter((id) => invitees.has(id) && id !== hostUserId);
+  const canReserveMore = reservedIds.length < seatCount - 1;
 
   // Dedupe candidates by userId; preserve the first occurrence so the admin
   // appears in the list with the label they were given by the caller. An
@@ -182,6 +189,7 @@ export default function LockInModal({
             pickMode,
             title: title.trim() || null,
             inviteeIds: [...invitees].filter((id) => id !== host?.userId),
+            reservedIds: reservedIds.filter((id) => id !== host?.userId),
           }
         : {}),
     });
@@ -348,11 +356,7 @@ export default function LockInModal({
 
               <FieldGroup
                 label="Guest list"
-                hint={
-                  inviteeCount === 0
-                    ? "Nobody invited yet — the host can add people later."
-                    : `${inviteeCount} invited · seats go first come, first served.`
-                }
+                hint={guestListHint(inviteeCount, reservedIds.length, seatCount)}
               >
                 <MemberPicker
                   members={memberRows}
@@ -369,6 +373,24 @@ export default function LockInModal({
                   suggestionHint="Free that day"
                   selectedNoun="invited"
                   disabled={busy}
+                  renderAside={(m, selected) =>
+                    selected ? (
+                      <SureSeatChip
+                        name={m.name}
+                        sure={reserved.has(m.id)}
+                        canAdd={canReserveMore}
+                        disabled={busy}
+                        onToggle={() =>
+                          setReserved((prev) => {
+                            const next = new Set(prev);
+                            if (next.has(m.id)) next.delete(m.id);
+                            else next.add(m.id);
+                            return next;
+                          })
+                        }
+                      />
+                    ) : null
+                  }
                 />
               </FieldGroup>
             </>

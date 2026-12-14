@@ -44,7 +44,10 @@ type UseRsvpAvailabilityResult = {
   kickMutation: UseMutationResult<unknown, Error, { userId: string }, unknown>;
   /** Admin: clear the night's game votes — everyone's, or one person's (`userId`). */
   resetVotesMutation: UseMutationResult<unknown, Error, { userId?: string } | undefined, unknown>;
+  /** Coming for sure, unnamed guests included. */
   definiteCount: number;
+  /** Open night: people counted in without an account or a name. */
+  extraGuests: number;
   tentativeCount: number;
   reactions: Record<string, ReactionAggregate>;
   topSlugs: string[];
@@ -116,7 +119,9 @@ export function useRsvpAvailability({
     },
   });
 
-  const definiteCount = gamesQuery.data?.definiteCount ?? 0;
+  // A headcount: an open night's unnamed guests are coming for sure.
+  const extraGuests = gamesQuery.data?.extraGuests ?? 0;
+  const definiteCount = (gamesQuery.data?.definiteCount ?? 0) + extraGuests;
   const tentativeCount = gamesQuery.data?.tentativeCount ?? 0;
   const reactions = gamesQuery.data?.reactions ?? {};
   const topSlugs = gamesQuery.data?.topSlugs ?? [];
@@ -170,6 +175,7 @@ export function useRsvpAvailability({
     kickMutation,
     resetVotesMutation,
     definiteCount,
+    extraGuests,
     tentativeCount,
     reactions,
     topSlugs,

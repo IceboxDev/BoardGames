@@ -1,0 +1,104 @@
+{
+ "name": "polP4-big",
+ "verdict": "NULL",
+ "why": "no cell worse, no significant gain",
+ "arm": "iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin puct=1 netcands=1 policy=sp/f1p4.policy.bin",
+ "base": "iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin",
+ "set": "G-F1c",
+ "sizes": [
+  6,
+  7
+ ],
+ "opps": [
+  "arch",
+  "tuned"
+ ],
+ "games": 256,
+ "cells": [
+  {
+   "deals": 256,
+   "base_wins": 208,
+   "arm_wins": 206,
+   "only_base": 31,
+   "only_arm": 29,
+   "sign_p": 0.8974,
+   "margin_diff": -0.527,
+   "margin_ci": [
+    -1.563,
+    0.508
+   ],
+   "n": 6,
+   "opp": "arch",
+   "base_file": "gate/base/962409f350-G-F1c-n6-arch-256.jsonl",
+   "arm_file": "gate/polP4-big/arm-n6-arch.jsonl"
+  },
+  {
+   "deals": 256,
+   "base_wins": 155,
+   "arm_wins": 152,
+   "only_base": 44,
+   "only_arm": 41,
+   "sign_p": 0.8284,
+   "margin_diff": -0.398,
+   "margin_ci": [
+    -1.549,
+    0.752
+   ],
+   "n": 6,
+   "opp": "tuned",
+   "base_file": "gate/base/962409f350-G-F1c-n6-tuned-256.jsonl",
+   "arm_file": "gate/polP4-big/arm-n6-tuned.jsonl"
+  },
+  {
+   "deals": 256,
+   "base_wins": 175,
+   "arm_wins": 183,
+   "only_base": 30,
+   "only_arm": 38,
+   "sign_p": 0.3961,
+   "margin_diff": -0.66,
+   "margin_ci": [
+    -1.71,
+    0.39
+   ],
+   "n": 7,
+   "opp": "arch",
+   "base_file": "gate/base/962409f350-G-F1c-n7-arch-256.jsonl",
+   "arm_file": "gate/polP4-big/arm-n7-arch.jsonl"
+  },
+  {
+   "deals": 256,
+   "base_wins": 119,
+   "arm_wins": 138,
+   "only_base": 34,
+   "only_arm": 53,
+   "sign_p": 0.053,
+   "margin_diff": 0.445,
+   "margin_ci": [
+    -0.703,
+    1.593
+   ],
+   "n": 7,
+   "opp": "tuned",
+   "base_file": "gate/base/962409f350-G-F1c-n7-tuned-256.jsonl",
+   "arm_file": "gate/polP4-big/arm-n7-tuned.jsonl"
+  }
+ ],
+ "pooled": {
+  "deals": 1024,
+  "base_wins": 657,
+  "arm_wins": 679,
+  "only_base": 139,
+  "only_arm": 161,
+  "sign_p": 0.2253,
+  "margin_diff": -0.285,
+  "margin_ci": [
+   -0.834,
+   0.263
+  ]
+ },
+ "note": "confirm visits^4 policy at 6-7 seats on fresh deals",
+ "finished": "2026-12-05T16:43:22Z",
+ "hours": 2.16,
+ "sw7": "b28/build/sw7"
+}

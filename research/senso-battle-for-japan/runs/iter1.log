@@ -1,0 +1,14 @@
+--- fit: tenka only
+epoch 30: train top1 61.8% nll 0.978 · held-out top1 60.5% nll 0.999 · held-out leads(k≥4) 40.0% (n=2697)
+wrote ../../scratch/policy/tenka-mlp16-weights.ts
+--- fit: mixed
+epoch 30: train top1 61.7% nll 0.991 · held-out top1 61.3% nll 1.001 · held-out leads(k≥4) 37.1% (n=5095)
+wrote ../../scratch/policy/mixed-mlp16-weights.ts
+=== tenka shogun --protocol 2p --budget-ms 100 --workers 12 --tenka {"maxNodes":1,"leaf":"tier","playout":"learned","rewardsSearch":false,"inference":3} ===
+2p 400 games: tenka 55.8% [50.9%, 60.5%] · shogun 42.3% [37.5%, 47.1%] · draws 8 · Δscore A−B 1.42
+    latency ms p50/p95: tenka 100.0/100.3 · shogun 1.6/25.7 · parity gap 5.5% · 214 s wall
+=== tenka shogun --protocol 2p --budget-ms 100 --workers 12 --tenka {"maxNodes":1,"leaf":"tier","playout":"learned","rewardsSearch":false,"inference":3} ===
+2p 400 games: tenka 57.3% [52.4%, 62.0%] · shogun 39.5% [34.8%, 44.4%] · draws 13 · Δscore A−B 1.78
+    latency ms p50/p95: tenka 100.0/100.3 · shogun 1.6/26.5 · parity gap 3.5% · 215 s wall
+restored shogun-fitted weights
+ALL-DONE

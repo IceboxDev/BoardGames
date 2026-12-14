@@ -11,11 +11,20 @@ import type {
   UnsolvedReason,
   Verdict,
 } from "@boardgames/core/games/connect-4/solver/analysis";
-import type { EndReason, GameRecord, Seat } from "@boardgames/core/games/connect-4/types";
+import type {
+  Colour,
+  ColourDecision,
+  EndReason,
+  GameRecord,
+  OpeningRule,
+  Seat,
+} from "@boardgames/core/games/connect-4/types";
 import { DISC_COLORS } from "../components/board/palette";
 import {
   type Change,
   classFor,
+  type DecisionStory,
+  estimateLeader,
   type Flaw,
   type MoveStory,
   type Outcome,
@@ -23,14 +32,56 @@ import {
   type ResultClass,
 } from "./analysis-model";
 
-/** The seat's colour word. */
-export function colourName(seat: Seat): string {
-  return DISC_COLORS[seat].name;
+/** A colour's word: "Red" / "Yellow". */
+export function colourName(colour: Colour): string {
+  return DISC_COLORS[colour].name;
 }
 
-/** Who sits at a seat: their name, or the colour when there is none. */
-export function seatName(seat: Seat, names: readonly string[]): string {
-  return names[seat] ?? colourName(seat);
+/**
+ * A side's name: `names[side]`, or its colour word when there is none.
+ * `names` are per seat on the live board and per colour on the analysis
+ * board (`namesByColour`), so `side` is whichever the names are keyed by.
+ */
+export function seatName(side: Seat | Colour, names: readonly string[]): string {
+  return names[side] ?? colourName(side);
+}
+
+/** The names of whoever held Red and Yellow, from names per seat and each seat's colour. */
+export function namesByColour(
+  names: readonly string[],
+  seatColour: readonly [Colour, Colour],
+): string[] {
+  const holder = (colour: Colour) => (seatColour[0] === colour ? 0 : 1);
+  return [0, 1].map((colour) => names[holder(colour as Colour)] ?? colourName(colour as Colour));
+}
+
+const OPENING_WORDS: Record<OpeningRule, string> = {
+  none: "No opening rule",
+  pie: "Pie rule",
+  swap: "Swap rule",
+};
+
+/** An opening rule's name. */
+export function openingName(rule: OpeningRule): string {
+  return OPENING_WORDS[rule];
+}
+
+/**
+ * The colour choice in words: "Ann switched to Red" / "Ann kept Yellow".
+ * `chooserColourBefore` is the colour the chooser held when choosing.
+ */
+export function decisionText(
+  decision: ColourDecision,
+  chooserColourBefore: Colour,
+  names: readonly string[],
+): string {
+  const name = seatName(decision.seat, names);
+  const you = isYou(name);
+  if (decision.switched) {
+    const to = colourName(chooserColourBefore === 0 ? 1 : 0);
+    return `${name} ${you ? "switch" : "switched"} to ${to}`;
+  }
+  return `${name} ${you ? "keep" : "kept"} ${colourName(chooserColourBefore)}`;
 }
 
 /** The viewer's own seat is named "You" in a solo game (`useSessionFlow`): it takes "you" grammar. */
@@ -88,6 +139,12 @@ const DRAWS: Record<Exclude<EndReason, "connect" | "resign">, Omit<EndWords, "ac
     summary: "Nobody could make progress.",
     brief: "Drawn — no way forward",
   },
+  "move-cap": {
+    log: "Draw — the game ran past its move limit",
+    status: "Drawn game — the move limit",
+    summary: "The game ran past PopOut's move limit.",
+    brief: "Drawn at the move limit",
+  },
 };
 
 export function endWords(game: GameRecord, names: readonly string[]): EndWords {
@@ -128,6 +185,12 @@ export function outcomeText(outcome: Outcome, names: readonly string[]): string 
       return "Draw with best play";
     case "unknown":
       return "Not solved";
+    case "estimate": {
+      const leader = estimateLeader(outcome);
+      if (leader === null) return "About even (search estimate)";
+      const clearly = Math.abs(outcome.lead) > 0.5 ? "clearly " : "";
+      return `${seatDoes(leader, names, `is ${clearly}better`, `are ${clearly}better`)} (search estimate)`;
+    }
     case "over":
       return outcome.winner === null
         ? "Drawn — the board is full"
@@ -156,6 +219,10 @@ export function chipText(outcome: Outcome): string {
       return "=";
     case "unknown":
       return "?";
+    case "estimate":
+      return estimateLeader(outcome) === null
+        ? "≈"
+        : `${Math.round(50 + Math.abs(outcome.lead) * 50)}%`;
     case "over":
       return outcome.winner === null ? "drawn" : "won";
     case "win":
@@ -181,6 +248,7 @@ export const CHANGE_LABEL: Record<Change, string> = {
   "win-to-draw": "Win → draw",
   "draw-to-loss": "Draw → loss",
   "win-to-loss": "Win → loss",
+  estimated: "Search estimate",
   unknown: "Not solved",
 };
 
@@ -209,7 +277,7 @@ function chipNote(outcome: Outcome): string {
 
 /** What a move did, as a sentence for the move card. */
 export function storyText(story: MoveStory, names: readonly string[]): string {
-  const mover = story.player;
+  const mover = story.colour;
   const result = classFor(story.before, mover);
   const holds = result ? RESULT_WORD[result] : "result";
   if (story.after.kind === "win" && story.after.winner === mover && story.after.discs === 1) {
@@ -237,10 +305,22 @@ export function storyText(story: MoveStory, names: readonly string[]): string {
       return `Turns a win into a loss: ${outcomeText(story.after, names)}.`;
     case "draw-to-loss":
       return `Loses the draw: ${outcomeText(story.after, names)}.`;
+    case "estimated":
+      return ESTIMATED_STORY[story.grade];
     case "unknown":
       return "The solver couldn't judge this move.";
   }
 }
+
+/** A move graded on the search's estimates (not solved), by its grade. */
+const ESTIMATED_STORY: Record<MoveStory["grade"], string> = {
+  best: "The search's choice too.",
+  good: "Close to the search's choice.",
+  inaccuracy: "The search liked another move a little better.",
+  mistake: "The search rates this clearly worse than its choice.",
+  blunder: "The search rates this far worse — it gives a lot away.",
+  unknown: "The search couldn't judge this move.",
+};
 
 /** "Best: column 3 or 5." when the move wasn't one of them. */
 export function bestText(story: MoveStory): string {
@@ -284,9 +364,9 @@ export function bestColumns(evaluation: PositionEval): number[] {
 
 /** The task for one practice position. */
 export function practicePrompt(story: MoveStory, names: readonly string[]): string {
-  const result = classFor(story.before, story.player);
+  const result = classFor(story.before, story.colour);
   const keep = result === "win" ? "keeps the win" : "keeps the draw";
-  return `Move ${story.index + 1}: ${seatName(story.player, names)} played column ${story.column + 1} — ${CHANGE_LABEL[story.change].toLowerCase()}. Find a move that ${keep}.`;
+  return `Move ${story.index + 1}: ${seatName(story.colour, names)} played column ${story.column + 1} — ${CHANGE_LABEL[story.change].toLowerCase()}. Find a move that ${keep}.`;
 }
 
 /** What a practice answer led to. */
@@ -316,4 +396,25 @@ export function practiceAnswer(best: readonly number[]): string {
 /** The end of a practice run. */
 export function practiceDone(found: number, total: number): string {
   return `You found ${found} of ${total} on your own.`;
+}
+
+/** The verdict on a colour choice: "The right call — Red wins with best play." */
+export function decisionVerdict(story: DecisionStory): string {
+  const taken = colourName(story.chosen);
+  const left = colourName(story.chosen === 0 ? 1 : 0);
+  if (story.favoured !== null || (story.result === null && story.wrong === false)) {
+    if (story.favoured === null) return "The search rates both colours about even here.";
+    return story.favoured === story.chosen
+      ? `Good call — the search prefers ${taken} here.`
+      : story.wrong
+        ? `The search prefers ${left} here: taking it was better.`
+        : `The search leans ${left} here, but only a little.`;
+  }
+  if (story.wrong === null || story.result === null) return "Not solved yet.";
+  const verdict = story.result === "win" ? "wins" : story.result === "draw" ? "draws" : "loses";
+  if (story.wrong) {
+    const alt = story.alternative === "win" ? "would have won" : "would have held the draw";
+    return `${taken} ${verdict} with best play — ${left} ${alt}.`;
+  }
+  return `The right call — ${taken} ${verdict} with best play.`;
 }

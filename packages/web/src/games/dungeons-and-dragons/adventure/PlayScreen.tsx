@@ -162,7 +162,18 @@ function TurnBlock({ t, run }: { t: TurnView; run: RunView }) {
   );
 }
 
-function RollCard({ t, onRoll, busy }: { t: TurnView; onRoll: () => void; busy: boolean }) {
+function RollCard({
+  t,
+  onRoll,
+  busy,
+  mine,
+}: {
+  t: TurnView;
+  onRoll: () => void;
+  busy: boolean;
+  /** Is the roll this viewer's to throw? (Multiplayer: only the named hero's player rolls.) */
+  mine: boolean;
+}) {
   const p = t.pending;
   if (!p) return null;
   return (
@@ -175,9 +186,13 @@ function RollCard({ t, onRoll, busy }: { t: TurnView; onRoll: () => void; busy: 
         </p>
         <p className="truncate text-xs text-fg-secondary">{p.reason}</p>
       </div>
-      <Button variant="solid" tone="amber" size="lg" onClick={onRoll} disabled={busy}>
-        🎲 Roll
-      </Button>
+      {mine ? (
+        <Button variant="solid" tone="amber" size="lg" onClick={onRoll} disabled={busy}>
+          🎲 Roll
+        </Button>
+      ) : (
+        <span className="text-sm text-fg-secondary">Waiting for {p.whoName} to roll…</span>
+      )}
     </div>
   );
 }
@@ -222,11 +237,33 @@ function Play({
     feedRef.current?.scrollTo({ top: feedRef.current.scrollHeight, behavior: "smooth" });
   }, [scrollKey]);
 
+  // Multiplayer: a line sent while the DM speaks is queued for its next turn, not refused.
+  const group = run.heroes.length > 1;
+  const [queued, setQueued] = useState<string | null>(null);
+  const blocked = !!open && !group;
   const say = (t: string) => {
     const v = t.trim();
-    if (!v || open || post.isPending) return;
-    post.mutate({ text: v, to: null }, { onSuccess: () => setText("") });
+    if (!v || blocked || post.isPending) return;
+    post.mutate(
+      { text: v, to: null },
+      {
+        onSuccess: (r) => {
+          setText("");
+          setQueued(r.queued ? v : null);
+        },
+      },
+    );
   };
+  const lastId = last?.id;
+  useEffect(() => {
+    // The DM's next turn took the queued line.
+    if (lastId) setQueued(null);
+  }, [lastId]);
+  const current = run.battle?.current ?? null;
+  const waitingOn =
+    group && current && current !== run.hero && run.heroes.includes(current)
+      ? run.party.find((p) => p.id === current)
+      : null;
   const levelUp = (unit: string) =>
     action.mutate({
       action: { type: "level-up", unit, hp: "average", spells: [], cantrips: [] },
@@ -292,26 +329,38 @@ function Play({
       menu={menu}
       notice={
         open?.status === "awaiting-roll" ? (
-          <RollCard t={open} busy={roll.isPending} onRoll={() => roll.mutate(open.id)} />
+          <RollCard
+            t={open}
+            mine={open.pending?.who === run.hero}
+            busy={roll.isPending}
+            onRoll={() => roll.mutate(open.id)}
+          />
         ) : undefined
       }
       fanActions={
         inBattle ? (
           <span className="truncate text-xs text-fg-muted">
-            {refused
-              ? `⚠ ${refused}`
-              : lastBattleEvents
-                  .filter((e) => e.type === "attack")
-                  .slice(-1)
-                  .map((e) =>
-                    e.type === "attack"
-                      ? `${nameIn(run, e.attacker)} → ${nameIn(run, e.target)}: ${e.hit ? (e.crit ? "critical hit!" : "hit") : "miss"}`
-                      : "",
-                  )
-                  .join("")}
+            {waitingOn
+              ? `Waiting for ${waitingOn.player ?? "a friend"} (${waitingOn.def.name})…`
+              : refused
+                ? `⚠ ${refused}`
+                : lastBattleEvents
+                    .filter((e) => e.type === "attack")
+                    .slice(-1)
+                    .map((e) =>
+                      e.type === "attack"
+                        ? `${nameIn(run, e.attacker)} → ${nameIn(run, e.target)}: ${e.hit ? (e.crit ? "critical hit!" : "hit") : "miss"}`
+                        : "",
+                    )
+                    .join("")}
           </span>
         ) : open?.status === "awaiting-roll" ? (
-          <RollCard t={open} busy={roll.isPending} onRoll={() => roll.mutate(open.id)} />
+          <RollCard
+            t={open}
+            mine={open.pending?.who === run.hero}
+            busy={roll.isPending}
+            onRoll={() => roll.mutate(open.id)}
+          />
         ) : (
           <div className="flex w-full flex-wrap justify-center gap-1.5">
             {(last?.status === "done" ? last.suggestions : []).map((s) => (
@@ -320,7 +369,7 @@ function Play({
                 size="sm"
                 variant="ghost"
                 tone="amber"
-                disabled={!!open || ended}
+                disabled={blocked || ended}
                 onClick={() => say(s)}
               >
                 {s}
@@ -360,18 +409,22 @@ function Play({
               maxLength={1200}
               placeholder={
                 run.dmResting ??
-                (open
-                  ? "The Dungeon Master is speaking…"
-                  : `What does ${run.party.find((p) => p.id === run.hero)?.def.name ?? "your hero"} do?`)
+                (queued
+                  ? `Queued: “${queued.slice(0, 60)}” — the DM answers it next`
+                  : open
+                    ? group
+                      ? "The DM is speaking — what you say now is answered next"
+                      : "The Dungeon Master is speaking…"
+                    : `What does ${run.party.find((p) => p.id === run.hero)?.def.name ?? "your hero"} do?`)
               }
-              disabled={!!open || !!run.dmResting}
+              disabled={blocked || !!run.dmResting}
               className="flex-1"
             />
             <Button
               type="submit"
               variant="solid"
               tone="amber"
-              disabled={!text.trim() || !!open || post.isPending || !!run.dmResting}
+              disabled={!text.trim() || blocked || post.isPending || !!run.dmResting}
             >
               Send
             </Button>

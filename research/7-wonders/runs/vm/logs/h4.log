@@ -1,0 +1,141 @@
+== look 1/2: deals 0..63 per cell; arms p3, p3e, p3r, aa1, aa2
+base n=5 opp=arch
+  b36/build/sw7 arena n=5 set=G-H4 games=64 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 0: deals 0..63]
+  done in 155 s
+base n=5 opp=tuned
+  b36/build/sw7 arena n=5 set=G-H4 games=64 threads=14 opp=tuned ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 0: deals 0..63]
+  done in 111 s
+base n=6 opp=arch
+  b36/build/sw7 arena n=6 set=G-H4 games=64 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 0: deals 0..63]
+  done in 249 s
+base n=6 opp=tuned
+  b36/build/sw7 arena n=6 set=G-H4 games=64 threads=14 opp=tuned ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 0: deals 0..63]
+  done in 141 s
+base n=7 opp=arch
+  b36/build/sw7 arena n=7 set=G-H4 games=64 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 0: deals 0..63]
+  done in 319 s
+base n=7 opp=tuned
+  b36/build/sw7 arena n=7 set=G-H4 games=64 threads=14 opp=tuned ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 0: deals 0..63]
+  done in 164 s
+arm p3 n=5 opp=arch
+  b36/build/sw7 arena n=5 set=G-H4 games=64 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin plans=arch,mil,deny piters=3000 [block 0: deals 0..63]
+  done in 426 s
+arm p3 n=5 opp=tuned
+  b36/build/sw7 arena n=5 set=G-H4 games=64 threads=14 opp=tuned ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin plans=arch,mil,deny piters=3000 [block 0: deals 0..63]
+  done in 292 s
+arm p3 n=6 opp=arch
+  b36/build/sw7 arena n=6 set=G-H4 games=64 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin plans=arch,mil,deny piters=3000 [block 0: deals 0..63]
+  done in 865 s
+arm p3 n=6 opp=tuned
+  b36/build/sw7 arena n=6 set=G-H4 games=64 threads=14 opp=tuned ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin plans=arch,mil,deny piters=3000 [block 0: deals 0..63]
+  done in 431 s
+arm p3 n=7 opp=arch
+  b36/build/sw7 arena n=7 set=G-H4 games=64 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin plans=arch,mil,deny piters=3000 [block 0: deals 0..63]
+  done in 1174 s
+arm p3 n=7 opp=tuned
+  b36/build/sw7 arena n=7 set=G-H4 games=64 threads=14 opp=tuned ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin plans=arch,mil,deny piters=3000 [block 0: deals 0..63]
+  done in 564 s
+  p3 after 192 deals: only base 24, only arm 21, p 0.76599, z -0.45
+arm p3e n=5 opp=arch
+  b36/build/sw7 arena n=5 set=G-H4 games=64 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin plans=arch,mil,deny piters=1000 [block 0: deals 0..63]
+  done in 340 s
+arm p3e n=5 opp=tuned
+  b36/build/sw7 arena n=5 set=G-H4 games=64 threads=14 opp=tuned ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin plans=arch,mil,deny piters=1000 [block 0: deals 0..63]
+  done in 146 s
+arm p3e n=6 opp=arch
+  b36/build/sw7 arena n=6 set=G-H4 games=64 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin plans=arch,mil,deny piters=1000 [block 0: deals 0..63]
+  done in 571 s
+arm p3e n=6 opp=tuned
+  b36/build/sw7 arena n=6 set=G-H4 games=64 threads=14 opp=tuned ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin plans=arch,mil,deny piters=1000 [block 0: deals 0..63]
+  done in 188 s
+arm p3e n=7 opp=arch
+  b36/build/sw7 arena n=7 set=G-H4 games=64 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin plans=arch,mil,deny piters=1000 [block 0: deals 0..63]
+  done in 820 s
+arm p3e n=7 opp=tuned
+  b36/build/sw7 arena n=7 set=G-H4 games=64 threads=14 opp=tuned ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin plans=arch,mil,deny piters=1000 [block 0: deals 0..63]
+  done in 215 s
+  p3e after 192 deals: only base 26, only arm 23, p 0.77545, z -0.43
+arm p3r n=5 opp=arch
+  b36/build/sw7 arena n=5 set=G-H4 games=64 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin plans=arch,mil,deny piters=3000 prollout=1 [block 0: deals 0..63]
+  done in 898 s
+arm p3r n=5 opp=tuned
+  b36/build/sw7 arena n=5 set=G-H4 games=64 threads=14 opp=tuned ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin plans=arch,mil,deny piters=3000 prollout=1 [block 0: deals 0..63]
+  done in 732 s
+arm p3r n=6 opp=arch
+  b36/build/sw7 arena n=6 set=G-H4 games=64 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin plans=arch,mil,deny piters=3000 prollout=1 [block 0: deals 0..63]
+  done in 1342 s
+arm p3r n=6 opp=tuned
+  b36/build/sw7 arena n=6 set=G-H4 games=64 threads=14 opp=tuned ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin plans=arch,mil,deny piters=3000 prollout=1 [block 0: deals 0..63]
+  done in 931 s
+arm p3r n=7 opp=arch
+  b36/build/sw7 arena n=7 set=G-H4 games=64 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin plans=arch,mil,deny piters=3000 prollout=1 [block 0: deals 0..63]
+  done in 1622 s
+arm p3r n=7 opp=tuned
+  b36/build/sw7 arena n=7 set=G-H4 games=64 threads=14 opp=tuned ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin plans=arch,mil,deny piters=3000 prollout=1 [block 0: deals 0..63]
+  done in 1028 s
+  p3r after 192 deals: only base 19, only arm 25, p 0.45138, z +0.91
+arm aa1 n=5 opp=arch
+  b36/build/sw7 arena n=5 set=G-H4 games=64 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sseed=1 [block 0: deals 0..63]
+  done in 215 s
+arm aa1 n=5 opp=tuned
+  b36/build/sw7 arena n=5 set=G-H4 games=64 threads=14 opp=tuned ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sseed=1 [block 0: deals 0..63]
+  done in 154 s
+arm aa1 n=6 opp=arch
+  b36/build/sw7 arena n=6 set=G-H4 games=64 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sseed=1 [block 0: deals 0..63]
+  done in 310 s
+arm aa1 n=6 opp=tuned
+  b36/build/sw7 arena n=6 set=G-H4 games=64 threads=14 opp=tuned ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sseed=1 [block 0: deals 0..63]
+  done in 190 s
+arm aa1 n=7 opp=arch
+  b36/build/sw7 arena n=7 set=G-H4 games=64 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sseed=1 [block 0: deals 0..63]
+  done in 442 s
+arm aa1 n=7 opp=tuned
+  b36/build/sw7 arena n=7 set=G-H4 games=64 threads=14 opp=tuned ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sseed=1 [block 0: deals 0..63]
+  done in 216 s
+  aa1 after 192 deals: only base 21, only arm 25, p 0.65874, z +0.59
+arm aa2 n=5 opp=arch
+  b36/build/sw7 arena n=5 set=G-H4 games=64 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sseed=2 [block 0: deals 0..63]
+  done in 215 s
+arm aa2 n=5 opp=tuned
+  b36/build/sw7 arena n=5 set=G-H4 games=64 threads=14 opp=tuned ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sseed=2 [block 0: deals 0..63]
+  done in 149 s
+arm aa2 n=6 opp=arch
+  b36/build/sw7 arena n=6 set=G-H4 games=64 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sseed=2 [block 0: deals 0..63]
+  done in 312 s
+arm aa2 n=6 opp=tuned
+  b36/build/sw7 arena n=6 set=G-H4 games=64 threads=14 opp=tuned ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sseed=2 [block 0: deals 0..63]
+  done in 194 s
+arm aa2 n=7 opp=arch
+  b36/build/sw7 arena n=7 set=G-H4 games=64 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sseed=2 [block 0: deals 0..63]
+  done in 424 s
+arm aa2 n=7 opp=tuned
+  b36/build/sw7 arena n=7 set=G-H4 games=64 threads=14 opp=tuned ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sseed=2 [block 0: deals 0..63]
+  done in 227 s
+  aa2 after 192 deals: only base 26, only arm 19, p 0.3713, z -1.04
+== look 2/2: deals 64..127 per cell; arms p3, p3e, p3r
+base n=5 opp=arch
+  b36/build/sw7 arena n=5 set=G-H4 games=64 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 1: deals 64..127]
+  done in 213 s
+base n=5 opp=tuned
+  b36/build/sw7 arena n=5 set=G-H4 games=64 threads=14 opp=tuned ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 1: deals 64..127]
+  done in 142 s
+base n=6 opp=arch
+  b36/build/sw7 arena n=6 set=G-H4 games=64 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 1: deals 64..127]
+  done in 311 s
+base n=6 opp=tuned
+  b36/build/sw7 arena n=6 set=G-H4 games=64 threads=14 opp=tuned ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 1: deals 64..127]
+  done in 188 s
+base n=7 opp=arch
+  b36/build/sw7 arena n=7 set=G-H4 games=64 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 1: deals 64..127]
+  done in 448 s
+base n=7 opp=tuned
+  b36/build/sw7 arena n=7 set=G-H4 games=64 threads=14 opp=tuned ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 1: deals 64..127]
+  done in 219 s
+arm p3 n=5 opp=arch
+  b36/build/sw7 arena n=5 set=G-H4 games=64 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin plans=arch,mil,deny piters=3000 [block 1: deals 64..127]
+  done in 583 s
+arm p3 n=5 opp=tuned
+  b36/build/sw7 arena n=5 set=G-H4 games=64 threads=14 opp=tuned ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin plans=arch,mil,deny piters=3000 [block 1: deals 64..127]
+  done in 384 s
+arm p3 n=6 opp=arch
+  b36/build/sw7 arena n=6 set=G-H4 games=64 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin plans=arch,mil,deny piters=3000 [block 1: deals 64..127]

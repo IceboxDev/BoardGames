@@ -2,7 +2,7 @@ import type { MoveGrade } from "@boardgames/core/games/connect-4/solver/analysis
 import { type PointerEvent, useId, useState } from "react";
 import { MicroLabel } from "../../../../components/ui";
 import type { PlyPoint } from "../../logic/analysis-model";
-import { DISC_COLORS, seatInk } from "../board/palette";
+import { colourInk, DISC_COLORS } from "../board/palette";
 import { GRADES } from "./grades";
 
 const W = 600;
@@ -222,14 +222,14 @@ export function OutcomeGraph({ points, grades, ply, onSelect, describe }: Props)
         <span
           aria-hidden
           className="pointer-events-none absolute top-1 left-1.5 text-2xs font-medium uppercase tracking-label opacity-70"
-          style={{ color: seatInk(0) }}
+          style={{ color: colourInk(0) }}
         >
           Red
         </span>
         <span
           aria-hidden
           className="pointer-events-none absolute bottom-1 left-1.5 text-2xs font-medium uppercase tracking-label opacity-70"
-          style={{ color: seatInk(1) }}
+          style={{ color: colourInk(1) }}
         >
           Yellow
         </span>

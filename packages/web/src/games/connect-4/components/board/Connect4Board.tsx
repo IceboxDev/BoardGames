@@ -1,4 +1,4 @@
-import type { Cell, MoveRecord, Seat } from "@boardgames/core/games/connect-4/types";
+import type { Cell, Colour, MoveRecord } from "@boardgames/core/games/connect-4/types";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useMemo, useState } from "react";
 import {
@@ -22,13 +22,13 @@ import {
 } from "./geometry";
 import { type BoardMotion, discMotion } from "./motion";
 import {
+  colourInk,
   DISC_COLORS,
   DRAW_FILL,
   FACE_EDGE,
   FACE_FILL,
   HIGHLIGHT_FILL,
   MARK_FILL,
-  seatInk,
   WELL_FILL,
 } from "./palette";
 
@@ -38,7 +38,7 @@ export interface ColumnMark {
   /** "#7", "=", "?" — empty while it is being worked out. */
   label: string;
   /** The colour that wins, a draw, or not known. */
-  tone: Seat | "draw" | "unknown";
+  tone: Colour | "draw" | "unknown";
   /** One of the best columns. */
   best: boolean;
   /** Its meaning, for a tooltip. */
@@ -61,7 +61,7 @@ export interface Connect4BoardProps {
   moves: readonly MoveRecord[];
   winningCells: readonly Cell[];
   /** The colour that would drop next (the hovering disc). */
-  toMove: Seat;
+  toMove: Colour;
   /** Columns the viewer may drop into / pop now. Empty when it isn't their move. */
   droppable: readonly number[];
   poppable: readonly number[];
@@ -80,7 +80,7 @@ export interface Connect4BoardProps {
   /** Marks the newest disc in place of the plain last-move dot. */
   lastMoveMark?: LastMoveMark | null;
   /** Translucent discs where a move could have gone instead. */
-  ghosts?: readonly { column: number; row: number; player: Seat }[];
+  ghosts?: readonly { column: number; row: number; colour: Colour }[];
   /** The column the next move went into (a chevron in the mover's colour). */
   nextColumn?: number | null;
   /** Hovering a column previews the disc where it lands (the strip is busy with marks). */
@@ -94,16 +94,16 @@ const MARK_BAR_Y = 54;
 const MARK_BAR_W = 46;
 
 /** A colour-blind cue on every disc: a ring for Red, a dot for Yellow. */
-function DiscMark({ player }: { player: Seat }) {
-  return player === 0 ? (
+function DiscMark({ colour }: { colour: Colour }) {
+  return colour === 0 ? (
     <circle r={DISC_R * 0.42} fill="none" stroke="rgba(0,0,0,0.22)" strokeWidth={5} />
   ) : (
     <circle r={DISC_R * 0.16} fill="rgba(0,0,0,0.22)" />
   );
 }
 
-function Disc({ player, ghost = false }: { player: Seat; ghost?: boolean }) {
-  const c = DISC_COLORS[player];
+function Disc({ colour, ghost = false }: { colour: Colour; ghost?: boolean }) {
+  const c = DISC_COLORS[colour];
   return (
     <g opacity={ghost ? 0.55 : 1}>
       <circle r={DISC_R} fill={c.fill} stroke={c.rim} strokeWidth={4} />
@@ -116,7 +116,7 @@ function Disc({ player, ghost = false }: { player: Seat; ghost?: boolean }) {
         strokeWidth={5}
         strokeLinecap="round"
       />
-      <DiscMark player={player} />
+      <DiscMark colour={colour} />
     </g>
   );
 }
@@ -201,7 +201,7 @@ export default function Connect4Board({
             key={`ghost-${ghost.column}-${ghost.row}`}
             transform={`translate(${cellX(ghost.column)},${cellY(g, ghost.row)})`}
           >
-            <Disc player={ghost.player} ghost />
+            <Disc colour={ghost.colour} ghost />
           </g>
         ))}
         {previewLanding &&
@@ -209,7 +209,7 @@ export default function Connect4Board({
           droppable.includes(shown) &&
           landingRow(shown) < rows && (
             <g transform={`translate(${cellX(shown)},${cellY(g, landingRow(shown))})`}>
-              <Disc player={toMove} ghost />
+              <Disc colour={toMove} ghost />
             </g>
           )}
         <AnimatePresence initial={false}>
@@ -229,7 +229,7 @@ export default function Connect4Board({
                 reduced === true,
               )}
             >
-              <Disc player={d.player} />
+              <Disc colour={d.colour} />
             </motion.g>
           ))}
         </AnimatePresence>
@@ -247,7 +247,7 @@ export default function Connect4Board({
       {/* The disc about to drop, over the hovered column. */}
       {!previewLanding && shown !== null && droppable.includes(shown) && (
         <g transform={`translate(${cellX(shown)},${hoverY()})`} aria-hidden>
-          <Disc player={toMove} ghost />
+          <Disc colour={toMove} ghost />
         </g>
       )}
 
@@ -317,7 +317,7 @@ export default function Connect4Board({
           const seat = typeof mark.tone === "number" ? mark.tone : null;
           const ink =
             seat !== null
-              ? seatInk(seat)
+              ? colourInk(seat)
               : mark.tone === "draw"
                 ? "var(--color-fg-secondary)"
                 : "var(--color-fg-disabled)";

@@ -2,6 +2,7 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { visualizer } from "rollup-plugin-visualizer";
 import { defineConfig } from "vite";
+import { remoteAssets } from "./build/remote-assets.ts";
 
 export default defineConfig({
   define: {
@@ -16,6 +17,8 @@ export default defineConfig({
   // opening book only when that board is first solved.
   worker: { format: "es" },
   plugins: [
+    // Rulebook PDFs are linked from the assets CDN, never bundled (docs/assets.md).
+    remoteAssets(),
     react(),
     tailwindcss(),
     // Bundle analyzer; emits dist/stats.html on build when ANALYZE=1.

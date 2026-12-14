@@ -1,0 +1,623 @@
+{
+ "name": "mine",
+ "family": "H5",
+ "verdict": "NULL",
+ "why": "no significant change in wins (Holm p 0.6852)",
+ "arm": "iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sides=me",
+ "arm_canon": "endgame=3 hybrid=1 iters=3000 net=sha1:906d9f964f6107f1 sides=me worlds=1000",
+ "base": "iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin",
+ "set": "G-H5",
+ "sizes": [
+  3,
+  4,
+  5,
+  6,
+  7
+ ],
+ "opps": [
+  "arch"
+ ],
+ "games": 256,
+ "block": 128,
+ "looks": 2,
+ "stopped": null,
+ "aa_floor": 0.333,
+ "aa_source": "1 control(s) in this run",
+ "primary": [
+  "arch"
+ ],
+ "guards": [],
+ "guard": null,
+ "all_cells": {
+  "deals": 1280,
+  "base_wins": 1106,
+  "arm_wins": 1100,
+  "only_base": 57,
+  "only_arm": 51,
+  "discordant_rate": 0.0844,
+  "sign_p": 0.63063,
+  "z": -0.577,
+  "margin_diff": 0.405,
+  "margin_ci": [
+   0.07,
+   0.741
+  ],
+  "margin_n": 1280,
+  "margin_sum": 519,
+  "margin_sumsq": 48275
+ },
+ "goal": {
+  "3": {
+   "wins": 255,
+   "deals": 256,
+   "rate": 0.9961,
+   "ci": [
+    0.9782,
+    0.9993
+   ]
+  },
+  "4": {
+   "wins": 246,
+   "deals": 256,
+   "rate": 0.9609,
+   "ci": [
+    0.9296,
+    0.9786
+   ]
+  },
+  "5": {
+   "wins": 226,
+   "deals": 256,
+   "rate": 0.8828,
+   "ci": [
+    0.8376,
+    0.9167
+   ]
+  },
+  "6": {
+   "wins": 206,
+   "deals": 256,
+   "rate": 0.8047,
+   "ci": [
+    0.7518,
+    0.8486
+   ]
+  },
+  "7": {
+   "wins": 167,
+   "deals": 256,
+   "rate": 0.6523,
+   "ci": [
+    0.5921,
+    0.708
+   ]
+  }
+ },
+ "goal_base": {
+  "3": {
+   "wins": 255,
+   "deals": 256,
+   "rate": 0.9961,
+   "ci": [
+    0.9782,
+    0.9993
+   ]
+  },
+  "4": {
+   "wins": 247,
+   "deals": 256,
+   "rate": 0.9648,
+   "ci": [
+    0.9345,
+    0.9814
+   ]
+  },
+  "5": {
+   "wins": 228,
+   "deals": 256,
+   "rate": 0.8906,
+   "ci": [
+    0.8465,
+    0.9232
+   ]
+  },
+  "6": {
+   "wins": 212,
+   "deals": 256,
+   "rate": 0.8281,
+   "ci": [
+    0.7771,
+    0.8694
+   ]
+  },
+  "7": {
+   "wins": 164,
+   "deals": 256,
+   "rate": 0.6406,
+   "ci": [
+    0.5802,
+    0.6969
+   ]
+  }
+ },
+ "provenance": {
+  "sw7": "b38/build/sw7",
+  "sw7_sha1": "bc5787355cafd8d0",
+  "src_hash": "7fec84ea96389c54",
+  "git": "none",
+  "git_tree": "unknown"
+ },
+ "cells": [
+  {
+   "deals": 256,
+   "base_wins": 255,
+   "arm_wins": 255,
+   "only_base": 0,
+   "only_arm": 0,
+   "discordant_rate": 0.0,
+   "sign_p": 1.0,
+   "margin_diff": -0.074,
+   "margin_ci": [
+    -0.772,
+    0.624
+   ],
+   "ms_per_decision": [
+    1136,
+    788
+   ],
+   "ms_p50": [
+    989,
+    811
+   ],
+   "ms_p95": [
+    2836,
+    1746
+   ],
+   "close_share": [
+    0.4914,
+    0.4904
+   ],
+   "pred": [
+    {
+     "arch": {
+      "turns": 9216,
+      "model": 1.0,
+      "world": 0.8789,
+      "recall": 0.907
+     }
+    },
+    {
+     "arch": {
+      "turns": 9216,
+      "model": 1.0,
+      "world": 0.8793,
+      "recall": 0.9071
+     }
+    }
+   ],
+   "profile": [
+    {
+     "games": 256,
+     "mean": {
+      "military": 16.09,
+      "coins": 4.79,
+      "wonder": 8.02,
+      "civilian": 10.22,
+      "commercial": 3.15,
+      "guilds": 7.99,
+      "science": 10.38,
+      "edifice": 0.42
+     },
+     "science_ge30": 36,
+     "science_ge48": 10,
+     "off_arch_share": 0.5679
+    },
+    {
+     "games": 256,
+     "mean": {
+      "military": 16.37,
+      "coins": 4.73,
+      "wonder": 7.28,
+      "civilian": 10.54,
+      "commercial": 2.9,
+      "guilds": 8.5,
+      "science": 10.54,
+      "edifice": 0.31
+     },
+     "science_ge30": 28,
+     "science_ge48": 10,
+     "off_arch_share": 0.5723
+    }
+   ],
+   "n": 3,
+   "opp": "arch",
+   "identical": false,
+   "role": "primary"
+  },
+  {
+   "deals": 256,
+   "base_wins": 247,
+   "arm_wins": 246,
+   "only_base": 3,
+   "only_arm": 2,
+   "discordant_rate": 0.0195,
+   "sign_p": 1.0,
+   "margin_diff": 0.266,
+   "margin_ci": [
+    -0.45,
+    0.982
+   ],
+   "ms_per_decision": [
+    1232,
+    1247
+   ],
+   "ms_p50": [
+    1239,
+    1242
+   ],
+   "ms_p95": [
+    2637,
+    2659
+   ],
+   "close_share": [
+    0.6133,
+    0.6056
+   ],
+   "pred": [
+    {
+     "arch": {
+      "turns": 13824,
+      "model": 1.0,
+      "world": 0.7997,
+      "recall": 0.8376
+     }
+    },
+    {
+     "arch": {
+      "turns": 13824,
+      "model": 1.0,
+      "world": 0.7989,
+      "recall": 0.8373
+     }
+    }
+   ],
+   "profile": [
+    {
+     "games": 256,
+     "mean": {
+      "military": 14.81,
+      "coins": 5.18,
+      "wonder": 8.6,
+      "civilian": 9.39,
+      "commercial": 3.09,
+      "guilds": 8.18,
+      "science": 8.94,
+      "edifice": 0.97
+     },
+     "science_ge30": 23,
+     "science_ge48": 3,
+     "off_arch_share": 0.5862
+    },
+    {
+     "games": 256,
+     "mean": {
+      "military": 14.63,
+      "coins": 5.54,
+      "wonder": 8.32,
+      "civilian": 9.37,
+      "commercial": 3.28,
+      "guilds": 8.72,
+      "science": 8.57,
+      "edifice": 0.91
+     },
+     "science_ge30": 28,
+     "science_ge48": 5,
+     "off_arch_share": 0.5847
+    }
+   ],
+   "n": 4,
+   "opp": "arch",
+   "identical": false,
+   "role": "primary"
+  },
+  {
+   "deals": 256,
+   "base_wins": 228,
+   "arm_wins": 226,
+   "only_base": 12,
+   "only_arm": 10,
+   "discordant_rate": 0.0859,
+   "sign_p": 0.83181,
+   "margin_diff": 0.383,
+   "margin_ci": [
+    -0.338,
+    1.104
+   ],
+   "ms_per_decision": [
+    1993,
+    1926
+   ],
+   "ms_p50": [
+    1783,
+    1745
+   ],
+   "ms_p95": [
+    4291,
+    4130
+   ],
+   "close_share": [
+    0.6283,
+    0.6266
+   ],
+   "pred": [
+    {
+     "arch": {
+      "turns": 18432,
+      "model": 1.0,
+      "world": 0.7247,
+      "recall": 0.7711
+     }
+    },
+    {
+     "arch": {
+      "turns": 18432,
+      "model": 1.0,
+      "world": 0.7239,
+      "recall": 0.7708
+     }
+    }
+   ],
+   "profile": [
+    {
+     "games": 256,
+     "mean": {
+      "military": 15.19,
+      "coins": 6.45,
+      "wonder": 8.96,
+      "civilian": 9.27,
+      "commercial": 5.2,
+      "guilds": 7.55,
+      "science": 5.47,
+      "edifice": 0.64
+     },
+     "science_ge30": 14,
+     "science_ge48": 2,
+     "off_arch_share": 0.5822
+    },
+    {
+     "games": 256,
+     "mean": {
+      "military": 14.7,
+      "coins": 6.61,
+      "wonder": 8.53,
+      "civilian": 9.51,
+      "commercial": 5.28,
+      "guilds": 7.59,
+      "science": 6.41,
+      "edifice": 0.64
+     },
+     "science_ge30": 19,
+     "science_ge48": 4,
+     "off_arch_share": 0.5746
+    }
+   ],
+   "n": 5,
+   "opp": "arch",
+   "identical": false,
+   "role": "primary"
+  },
+  {
+   "deals": 256,
+   "base_wins": 212,
+   "arm_wins": 206,
+   "only_base": 18,
+   "only_arm": 12,
+   "discordant_rate": 0.1172,
+   "sign_p": 0.36159,
+   "margin_diff": 0.262,
+   "margin_ci": [
+    -0.457,
+    0.98
+   ],
+   "ms_per_decision": [
+    2917,
+    2895
+   ],
+   "ms_p50": [
+    2472,
+    2432
+   ],
+   "ms_p95": [
+    6418,
+    6426
+   ],
+   "close_share": [
+    0.6357,
+    0.6341
+   ],
+   "pred": [
+    {
+     "arch": {
+      "turns": 23040,
+      "model": 1.0,
+      "world": 0.6515,
+      "recall": 0.702
+     }
+    },
+    {
+     "arch": {
+      "turns": 23040,
+      "model": 1.0,
+      "world": 0.6508,
+      "recall": 0.7023
+     }
+    }
+   ],
+   "profile": [
+    {
+     "games": 256,
+     "mean": {
+      "military": 14.31,
+      "coins": 6.2,
+      "wonder": 8.38,
+      "civilian": 9.51,
+      "commercial": 5.17,
+      "guilds": 8.58,
+      "science": 6.1,
+      "edifice": 0.89
+     },
+     "science_ge30": 15,
+     "science_ge48": 0,
+     "off_arch_share": 0.5476
+    },
+    {
+     "games": 256,
+     "mean": {
+      "military": 14.64,
+      "coins": 6.12,
+      "wonder": 8.27,
+      "civilian": 9.77,
+      "commercial": 5.05,
+      "guilds": 8.35,
+      "science": 6.23,
+      "edifice": 0.84
+     },
+     "science_ge30": 18,
+     "science_ge48": 0,
+     "off_arch_share": 0.5449
+    }
+   ],
+   "n": 6,
+   "opp": "arch",
+   "identical": false,
+   "role": "primary"
+  },
+  {
+   "deals": 256,
+   "base_wins": 164,
+   "arm_wins": 167,
+   "only_base": 24,
+   "only_arm": 27,
+   "discordant_rate": 0.1992,
+   "sign_p": 0.77977,
+   "margin_diff": 1.191,
+   "margin_ci": [
+    0.309,
+    2.074
+   ],
+   "ms_per_decision": [
+    4097,
+    4112
+   ],
+   "ms_p50": [
+    3387,
+    3407
+   ],
+   "ms_p95": [
+    8979,
+    9376
+   ],
+   "close_share": [
+    0.642,
+    0.6311
+   ],
+   "pred": [
+    {
+     "arch": {
+      "turns": 27648,
+      "model": 1.0,
+      "world": 0.5805,
+      "recall": 0.6377
+     }
+    },
+    {
+     "arch": {
+      "turns": 27648,
+      "model": 1.0,
+      "world": 0.5803,
+      "recall": 0.6374
+     }
+    }
+   ],
+   "profile": [
+    {
+     "games": 256,
+     "mean": {
+      "military": 12.98,
+      "coins": 5.92,
+      "wonder": 7.46,
+      "civilian": 10.08,
+      "commercial": 4.68,
+      "guilds": 7.94,
+      "science": 6.89,
+      "edifice": 0.34
+     },
+     "science_ge30": 15,
+     "science_ge48": 5,
+     "off_arch_share": 0.5325
+    },
+    {
+     "games": 256,
+     "mean": {
+      "military": 13.7,
+      "coins": 6.05,
+      "wonder": 7.24,
+      "civilian": 10.43,
+      "commercial": 4.75,
+      "guilds": 8.61,
+      "science": 6.32,
+      "edifice": 0.29
+     },
+     "science_ge30": 16,
+     "science_ge48": 3,
+     "off_arch_share": 0.5407
+    }
+   ],
+   "n": 7,
+   "opp": "arch",
+   "identical": false,
+   "role": "primary"
+  }
+ ],
+ "pooled": {
+  "deals": 1280,
+  "base_wins": 1106,
+  "arm_wins": 1100,
+  "only_base": 57,
+  "only_arm": 51,
+  "discordant_rate": 0.0844,
+  "sign_p": 0.63063,
+  "z": -0.577,
+  "margin_diff": 0.405,
+  "margin_ci": [
+   0.07,
+   0.741
+  ],
+  "sign_p_holm": 0.68516
+ },
+ "evidence": {
+  "discovery_set": "G-H5",
+  "all": {
+   "sets": [
+    "G-H5"
+   ],
+   "deals": 1280,
+   "only_base": 57,
+   "only_arm": 51,
+   "sign_p": 0.63063,
+   "margin_diff": 0.405,
+   "margin_ci": [
+    0.07,
+    0.741
+   ]
+  },
+  "legacy_rows": 0,
+  "confirmed": false
+ },
+ "latency": null,
+ "note": "side choice: Strategist alone (mine), every seat (all), vs dealt sides",
+ "finished": "2026-12-12T04:51:37Z",
+ "hours": 6.07,
+ "sw7": "b38/build/sw7",
+ "arms_in_family": 2
+}

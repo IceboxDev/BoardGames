@@ -6,7 +6,7 @@
 import { allSkills } from "@boardgames/core/games/dungeons-and-dragons/engine/character";
 import type { Unit } from "@boardgames/core/games/dungeons-and-dragons/engine/creature";
 import type { AdventurePack } from "@boardgames/core/games/dungeons-and-dragons/pack/schema";
-import type { RunState } from "@boardgames/core/games/dungeons-and-dragons/run/state";
+import { heroesOf, type RunState } from "@boardgames/core/games/dungeons-and-dragons/run/state";
 
 export const DM_PROMPT_VERSION = "dm-1";
 
@@ -22,8 +22,24 @@ export function dmInstructions(pack: AdventurePack, s: RunState): string {
     s.options.language === "de"
       ? "German (casual, vivid; keep names, spells and items as printed)"
       : "English";
-  return `You are the Dungeon Master of a solo Dungeons & Dragons (5e, 2024 rules) game: the published adventure "${pack.meta.title}". One person plays ${hero?.def.name ?? "the hero"}; any other party members are companions you voice yourself.
-
+  const heroes = heroesOf(s);
+  const group = heroes.length > 1;
+  const names = heroes.map((id) => `${s.world.units[id]?.def.name ?? id} (${id})`).join(", ");
+  const intro = group
+    ? `You are the Dungeon Master of an online Dungeons & Dragons (5e, 2024 rules) game: the published adventure "${pack.meta.title}". ${heroes.length} people play together, each their own hero: ${names}. Any other party members are companions you voice yourself.`
+    : `You are the Dungeon Master of a solo Dungeons & Dragons (5e, 2024 rules) game: the published adventure "${pack.meta.title}". One person plays ${hero?.def.name ?? "the hero"}; any other party members are companions you voice yourself.`;
+  const table = group
+    ? `
+A TABLE OF SEVERAL PLAYERS
+- Each turn you get what one or more players said, each line labelled with their hero. Answer EVERY line in one narration; where actions conflict, resolve them in the order given.
+- Address the group in second person plural, and name a hero when something is theirs alone. Rotate the spotlight: a hero who has been quiet gets a moment (a detail only they notice, an NPC turning to them) — never a decision.
+- Never decide what any player's hero does, says or feels. A hero no player spoke for this turn simply stays with the group.
+- ask_hero_to_roll names the hero who rolls (who = their id): the one whose action it is. Only their player throws the die.
+- Suggestions are for the whole party.
+`
+    : "";
+  return `${intro}
+${table}
 HOW THIS TABLE WORKS
 - A rules ENGINE owns every number: dice, hit points, damage, conditions, slots, gold, XP, positions. You never invent or state one. To make anything mechanical happen you CALL A TOOL; its result tells you what the dice decided. Narrate THAT — never a different outcome.
 - Your narration is pure fiction: no hit points, no DCs, no roll totals, no "you succeed on your check", no rules words. Show the result ("the lock gives with a dry click", "the wolf's jaws close on empty air").
@@ -128,7 +144,10 @@ export function companionFloor(
   recentSpeakers: readonly string[],
 ): string | null {
   const companions = s.party.filter(
-    (id) => id !== s.hero && !s.world.units[id]?.st.dead && (s.world.units[id]?.st.hp ?? 0) > 0,
+    (id) =>
+      !heroesOf(s).includes(id) &&
+      !s.world.units[id]?.st.dead &&
+      (s.world.units[id]?.st.hp ?? 0) > 0,
   );
   if (companions.length === 0) return null;
   const text = playerText.toLowerCase();
@@ -179,7 +198,7 @@ export function turnBrief(args: {
       if (!e) continue;
       const done = s.encounters[e.id];
       out.push(
-        `Encounter ${e.id} (${e.kind}) "${e.name}"${done ? ` — RESOLVED (${done})` : ""}: trigger: ${e.trigger}. Creatures: ${e.creatures.map((c) => `${c.count}× ${c.name ?? c.ref}`).join(", ") || "—"}. Tactics: ${e.tactics}${e.hazard ? ` Hazard: ${e.hazard.effect}` : ""}`,
+        `Encounter ${e.id} (${e.kind}) "${e.name}"${done ? ` — RESOLVED (${done})` : ""}: trigger: ${e.trigger}. Creatures: ${e.creatures.map((c) => `${c.count}× ${c.name ?? c.ref}${c.side && c.side !== "enemy" ? ` (${c.side})` : ""}`).join(", ") || "—"}. Tactics: ${e.tactics}${e.hazard ? ` Hazard: ${e.hazard.effect}` : ""}`,
       );
     }
     for (const id of here.treasure) {
@@ -203,7 +222,7 @@ export function turnBrief(args: {
   out.push("PARTY:");
   for (const id of s.party) {
     const u = s.world.units[id];
-    if (u) out.push(unitBrief(u, id === s.hero));
+    if (u) out.push(unitBrief(u, heroesOf(s).includes(id)));
   }
   const flagsOn = Object.entries(s.flags)
     .filter(([, v]) => v)

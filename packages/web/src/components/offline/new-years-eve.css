@@ -1,0 +1,118 @@
+/* New Year's Eve 2026 (new-years-eve.ts). Literal on purpose, like the
+   campaign nights: midnight blue warming to champagne is this one night's
+   identity, not the calendar's theme. No motion — the light is still. */
+
+/* ── The Dec 31 cell ─────────────────────────────────────────────────── */
+.nye-night-cell {
+  border-color: rgb(232 201 140 / 0.55);
+  box-shadow: 0 0 22px -8px rgb(246 220 160 / 0.45);
+}
+.nye-base {
+  /* Night on the left, the year's last hours turning gold on the right —
+     the edge the fuse leaves from. */
+  background:
+    radial-gradient(ellipse 60% 90% at 100% 50%, rgb(243 214 150 / 0.3), transparent 70%),
+    linear-gradient(90deg, #0a0e1d 0%, #151a38 55%, #3a2f22 100%);
+  box-shadow: inset 0 0 24px -8px rgb(0 0 0 / 0.6);
+}
+/* Still gold dust: a handful of fixed specks, no sparkle animation. */
+.nye-dust {
+  background-image:
+    radial-gradient(circle at 12% 22%, rgb(246 226 176 / 0.8) 0 0.75px, transparent 1.6px),
+    radial-gradient(circle at 23% 70%, rgb(246 226 176 / 0.6) 0 0.5px, transparent 1.3px),
+    radial-gradient(circle at 31% 14%, rgb(246 226 176 / 0.5) 0 0.5px, transparent 1.3px),
+    radial-gradient(circle at 78% 18%, rgb(246 226 176 / 0.7) 0 0.75px, transparent 1.6px),
+    radial-gradient(circle at 86% 64%, rgb(246 226 176 / 0.6) 0 0.5px, transparent 1.3px),
+    radial-gradient(circle at 9% 50%, rgb(246 226 176 / 0.5) 0 0.5px, transparent 1.3px),
+    radial-gradient(circle at 92% 36%, rgb(246 226 176 / 0.55) 0 0.5px, transparent 1.3px),
+    radial-gradient(circle at 45% 10%, rgb(246 226 176 / 0.4) 0 0.5px, transparent 1.3px);
+}
+.nye-gilt {
+  box-shadow: inset 0 0 0 1px rgb(232 201 140 / 0.3);
+}
+.nye-ink {
+  color: #f3e3bd;
+}
+.nye-ink-soft {
+  color: rgb(243 227 189 / 0.6);
+}
+.nye-year {
+  color: rgb(243 227 189 / 0.55);
+}
+
+/* ── 1 January: the afterglow the fuse lands in ──────────────────────── */
+.nye-afterglow {
+  background: linear-gradient(
+    90deg,
+    rgb(243 214 150 / 0.2),
+    rgb(243 214 150 / 0.05) 45%,
+    transparent 72%
+  );
+  box-shadow: inset 1px 0 0 rgb(243 214 150 / 0.55);
+}
+/* "2027" beside the month: gilded type with a soft halo, after a small
+   four-point star — the spark that crossed the gutter. */
+.nye-new-year {
+  background: linear-gradient(180deg, #fff3d0 0%, #f2d38c 55%, #c99a4c 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 4px rgb(246 220 160 / 0.45));
+}
+.nye-star {
+  color: #f6dca0;
+  filter: drop-shadow(0 0 3px rgb(255 240 200 / 0.9));
+}
+.nye-month {
+  color: rgb(243 227 189 / 0.62);
+}
+
+/* ── The fuse across the gutter (Calendar overlay) ───────────────────── */
+.nye-fuse {
+  background: linear-gradient(90deg, rgb(243 214 150 / 0.15), #f6dca0 50%, rgb(243 214 150 / 0.15));
+  box-shadow: 0 0 8px rgb(246 220 160 / 0.8);
+}
+.nye-spark {
+  background: radial-gradient(circle, #fff6dc 0 18%, rgb(246 220 160 / 0.75) 30%, transparent 62%);
+}
+
+/* ── The RSVP modal ──────────────────────────────────────────────────── */
+.nye-panel {
+  border-color: rgb(232 201 140 / 0.28);
+  /* Its own stacking context, so the band below paints over the panel's
+     fill but under the header text. */
+  isolation: isolate;
+}
+.nye-panel::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  z-index: -1;
+  height: 9.5rem;
+  border-radius: inherit;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 45% 120% at 100% 0%, rgb(243 214 150 / 0.14), transparent 70%),
+    linear-gradient(
+      90deg,
+      rgb(10 14 29 / 0.85) 0%,
+      rgb(21 26 56 / 0.6) 55%,
+      rgb(58 47 34 / 0.55) 100%
+    );
+  -webkit-mask-image: linear-gradient(180deg, #000 55%, transparent);
+  mask-image: linear-gradient(180deg, #000 55%, transparent);
+}
+.nye-eyebrow {
+  color: #e9cf96;
+}
+.nye-timeline-track {
+  background: linear-gradient(90deg, rgb(158 149 138 / 0.35), #f6dca0 72%, rgb(246 220 160 / 0.15));
+}
+.nye-timeline-dot {
+  background: #9e958a;
+}
+.nye-timeline-label {
+  color: #f6dca0;
+}

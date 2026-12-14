@@ -100,6 +100,8 @@ p.add_argument("--fail-if-unchanged", action="store_true",
 p.add_argument("--seed", type=int, default=1)
 p.add_argument("--threads", type=int, default=8)
 p.add_argument("--note", default="")
+p.add_argument("--hide-hands", action="store_true",
+               help="the policy never reads the other seats' hands (first layer's columns held at 0); writes SWP2")
 args = p.parse_args()
 if len(args.paths) < 2:
     p.error("need at least one data file and an output prefix")
@@ -353,10 +355,11 @@ def mlp(sizes, out):
 
 
 def load_net(path, magic, out):
-    """An SWV1/SWP1 file as a torch Sequential (layout: value.cpp Mlp::load)."""
+    """An SWV1/SWP1/SWP2 file as a torch Sequential (layout: value.cpp Mlp::load)."""
     with open(path, "rb") as f:
         raw = f.read()
-    assert raw[:4] == magic, f"{path}: not {magic!r}"
+    magics = magic if isinstance(magic, tuple) else (magic,)
+    assert raw[:4] in magics, f"{path}: not {magics!r}"
     fin, nl = struct.unpack_from("<ii", raw, 4)
     assert fin == feats, f"{path}: {fin} inputs, data has {feats}"
     outs = list(struct.unpack_from(f"<{nl}i", raw, 12))
@@ -583,16 +586,36 @@ base = {"args": vars(args), "data": data_meta, "seeds_by_n": by_n, "seed": args.
         "started": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
 sizes = [int(s) for s in args.hidden.split(",")]
 summary = []
+# --hide-hands: the other seats' hand blocks (seat blocks 1..6, features 52..131 of each; value.hpp
+# VAL_HAND_OFFSET) never reach the policy. Their first-layer weight columns start at 0 and their
+# gradient is zeroed, so Adam never moves them: the net is exactly one fed zeros there, which is
+# what PolicyNet::features gives an SWP2 file. The value net (used on sampled worlds) still reads them.
+HIDDEN_COLS = [k * 132 + 52 + j for k in range(1, 7) for j in range(80)]
+
+
+def hide_hands(net):
+    first = next(m for m in net if isinstance(m, torch.nn.Linear))
+    cols = torch.tensor(HIDDEN_COLS)
+    with torch.no_grad():
+        first.weight[:, cols] = 0
+    first.weight.register_hook(lambda g: g.index_fill(1, cols, 0.0))
+
+
+POLICY_MAGIC = b"SWP2" if args.hide_hands else b"SWP1"
 if not args.no_policy:
     if args.init_policy:
-        pol, psizes = load_net(args.init_policy, b"SWP1", POLICY_OUT)
+        if open(args.init_policy, "rb").read(4) == b"SWP2" and not args.hide_hands:
+            raise SystemExit(f"{args.init_policy} is SWP2 (never saw other hands): pass --hide-hands")
+        pol, psizes = load_net(args.init_policy, (b"SWP1", b"SWP2"), POLICY_OUT)
     else:
         pol, psizes = mlp(sizes, POLICY_OUT), sizes
+    if args.hide_hands:
+        hide_hands(pol)
     pl, pe, ph = fit(pol, policy_rows, "policy", ptrain, phold, args.policy_epochs or args.epochs,
                      args.policy_lr or args.lr)
     best_row = next(r for r in ph if r["epoch"] == pe)
-    changed.append(save(pol, args.prefix + ".policy.bin", b"SWP1",
-         {**base, "hidden": psizes, "init": args.init_policy, "target_stats": target_stats,
+    changed.append(save(pol, args.prefix + ".policy.bin", POLICY_MAGIC,
+         {**base, "hidden_hands": bool(args.hide_hands), "hidden": psizes, "init": args.init_policy, "target_stats": target_stats,
           "policy_records": {"train": len(ptrain), "holdout": len(phold)}, "best_epoch": pe,
           "holdout_loss": pl, "kl_to_target": round(pl - float(ent[phold].mean()), 5),
           "top1": best_row.get("top1"), "selection": "lowest holdout loss (epoch -1 = initial weights)",

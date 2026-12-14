@@ -1,0 +1,56 @@
+{
+  "args": {
+    "candidate": "strigoi:rollouts=384",
+    "baseline": "strigoi",
+    "tables": [
+      2,
+      4
+    ],
+    "deals": 69,
+    "offset": 0,
+    "mode": "elder",
+    "layout": "1vN",
+    "workers": 23,
+    "out": "../../scratch/bench/hunger/d0-r384-vs-r96.json"
+  },
+  "results": [
+    {
+      "players": 2,
+      "layout": "1vN",
+      "deals": 69,
+      "focusWinRate": 0.7391304347826086,
+      "focusWinCI": [
+        0.6248920202857632,
+        0.82814580425406
+      ],
+      "sameChairBaseline": 0.5507246376811594,
+      "pairedWinDelta": 0.18840579710144928,
+      "pairedWinSE": 0.07522447883531387,
+      "pairedScoreDelta": 4.246376811594203,
+      "pairedScoreSE": 2.6237818021047463,
+      "survival": 0.927536231884058,
+      "baselineSurvival": 0.855072463768116,
+      "msMean": 615.3881915456315,
+      "msP95": 1583.0295470000128
+    },
+    {
+      "players": 4,
+      "layout": "1vN",
+      "deals": 69,
+      "focusWinRate": 0.5507246376811594,
+      "focusWinCI": [
+        0.43378559191253313,
+        0.6623133405656112
+      ],
+      "sameChairBaseline": 0.15942028985507245,
+      "pairedWinDelta": 0.391304347826087,
+      "pairedWinSE": 0.07784773020575156,
+      "pairedScoreDelta": 8.420289855072463,
+      "pairedScoreSE": 2.189489521244816,
+      "survival": 0.9130434782608695,
+      "baselineSurvival": 0.7971014492753623,
+      "msMean": 1516.6077749411875,
+      "msP95": 3467.970555
+    }
+  ]
+}

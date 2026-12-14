@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { GameActionBar, SoundToggle } from "../../../components/game-layout";
 import { FlagIcon, GaugeIcon, LightbulbIcon } from "../../../components/icons";
-import { Button } from "../../../components/ui";
+import { Button, Surface } from "../../../components/ui";
 import type { Connect4Controls } from "../logic/useConnect4Controls";
 
 interface Props {
@@ -15,7 +15,7 @@ interface Props {
  * in the players rail and on the board, guidance in tooltips.
  */
 export function ActionBar({ controls, extra }: Props) {
-  const { send, assists, muted, onToggleMute, resign, next, onResign } = controls;
+  const { send, assists, muted, onToggleMute, resign, next, choice, onResign } = controls;
   return (
     <GameActionBar
       start={
@@ -47,6 +47,7 @@ export function ActionBar({ controls, extra }: Props) {
         </>
       }
     >
+      {choice && <ChoiceButtons controls={controls} />}
       {next && (
         <Button
           size="xs"
@@ -71,5 +72,45 @@ export function ActionBar({ controls, extra }: Props) {
         </Button>
       )}
     </GameActionBar>
+  );
+}
+
+/** The pie / swap choice's two buttons. */
+function ChoiceButtons({ controls }: { controls: Connect4Controls }) {
+  const { choice, send } = controls;
+  if (!choice) return null;
+  return (
+    <>
+      <Button
+        size="xs"
+        variant="primary"
+        onClick={() => send(choice.switch)}
+        title="Take the other colour: your opponent plays on with yours"
+      >
+        ⇄ {choice.switchLabel}
+      </Button>
+      <Button
+        size="xs"
+        variant="secondary"
+        onClick={() => send(choice.keep)}
+        title="Play on with the colour you have"
+      >
+        {choice.keepLabel}
+      </Button>
+    </>
+  );
+}
+
+/** The same choice above the phone bar: something to answer now. */
+export function ChoiceNotice({ controls }: { controls: Connect4Controls }) {
+  if (!controls.choice) return null;
+  return (
+    <Surface
+      variant="raised"
+      padding="sm"
+      className="flex flex-wrap items-center justify-center gap-2 whitespace-nowrap"
+    >
+      <ChoiceButtons controls={controls} />
+    </Surface>
   );
 }

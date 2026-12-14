@@ -101,7 +101,8 @@ its code (so does the refill), so ws21's checkout must follow master.
 **Upkeep** (since 2026-11-02; `ws21-upkeep.sh` → `~/chess-farm/farm-upkeep.sh`, units
 `ws21-upkeep.{service,timer}` → `chess-farm-upkeep.*`, every 15 min):
 - fast-forwards the checkout to GitHub's master, only on a clean tree (untracked files are
-  fine) and without LFS files (`GIT_LFS_SKIP_SMUDGE=1`: they cost GitHub LFS budget);
+  fine) and without LFS files (`GIT_LFS_SKIP_SMUDGE=1`: the research-report PDFs, the only LFS
+  files left, cost GitHub LFS budget);
 - runs `pnpm install` when the lockfile moved;
 - restarts `boardgames-server` when server or core code moved, and goes back to the old commit
   if it doesn't come up healthy;

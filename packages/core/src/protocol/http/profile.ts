@@ -213,6 +213,22 @@ export const NextNightSchema = z
   .nullable();
 export type NextNight = z.infer<typeof NextNightSchema>;
 
+/**
+ * A Board Games Wrapped award the member won, from a PUBLISHED edition only.
+ * Awards are public already (every story's group chapter shows the whole
+ * board), so the profile may show them to every member.
+ */
+export const ProfileWrappedAwardSchema = z.object({
+  year: z.number().int().min(2000).max(3000),
+  awardId: z.string().min(1).max(40),
+  name: z.string().min(1).max(60),
+  /** The number it was won on, e.g. "88 games won". */
+  valueLabel: z.string().max(60),
+  /** One line about the holder — "most" only when they topped the field outright. */
+  blurb: z.string().max(120).default(""),
+});
+export type ProfileWrappedAward = z.infer<typeof ProfileWrappedAwardSchema>;
+
 export const PublicProfileSchema = z.object({
   user: ProfileUserSummarySchema,
   profile: ProfileEditableSchema,
@@ -229,6 +245,8 @@ export const PublicProfileSchema = z.object({
   stats: ProfileStatsSchema,
   recentMatches: z.array(MatchRecordSchema),
   nextNight: NextNightSchema,
+  /** Wrapped awards, newest year first. Defaulted so a persisted profile from before the field parses. */
+  wrappedAwards: z.array(ProfileWrappedAwardSchema).max(64).default([]),
 });
 export type PublicProfile = z.infer<typeof PublicProfileSchema>;
 

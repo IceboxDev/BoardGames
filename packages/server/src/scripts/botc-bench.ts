@@ -13,13 +13,12 @@
 // bots: ~7 %), how often the Demon was executed, the share of stand-in
 // answers and why (timeout / error / refused), cost and latency. A win rate
 // means little under ~30 games a size: the interval says how little.
-// Per-game lines append to scratch/bench/botc/games.jsonl, and each game's
-// square and story to scratch/bench/botc/<label>/<seed>.txt for reading.
+// Per-game lines append to research/blood-on-the-clocktower/data/games.jsonl, and each game's
+// square and story to research/blood-on-the-clocktower/data/<label>/<seed>.txt for reading.
 
 import "../env.ts";
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { resolve } from "node:path";
 import { CHARACTERS } from "@boardgames/core/games/blood-on-the-clocktower/characters";
 import { BotcConfigSchema } from "@boardgames/core/games/blood-on-the-clocktower/manifest";
 import { driveGame } from "@boardgames/core/games/blood-on-the-clocktower/online/ai/driver";
@@ -29,12 +28,15 @@ import {
 } from "@boardgames/core/games/blood-on-the-clocktower/online/ai/types";
 import { BOT_NAMES } from "@boardgames/core/games/blood-on-the-clocktower/online/bots";
 import { createOnlineGame } from "@boardgames/core/games/blood-on-the-clocktower/online/create";
+import { gitStamp, researchData } from "@boardgames/core/lib/research";
 import { llmBotcAgent } from "../games/botc-agent.ts";
 import { BOTC_PROMPT_VERSION } from "../games/botc-prompts.ts";
 import { aiAvailable } from "../lib/ai";
 
-const HERE = dirname(fileURLToPath(import.meta.url));
-const OUT_DIR = resolve(HERE, "../../../../scratch/bench/botc");
+/** The code these rows were made with (sha, +dirty). */
+const GIT = gitStamp();
+
+const OUT_DIR = researchData("blood-on-the-clocktower");
 const args = process.argv.slice(2);
 const flag = (name: string) => args.find((a) => a.startsWith(`--${name}=`))?.split("=")[1];
 const tier = flag("tier") ?? "botc-regular";
@@ -192,7 +194,10 @@ async function main() {
         if (!job) break;
         const line = await playOne(job.players, job.seed);
         lines.push(line);
-        appendFileSync(resolve(OUT_DIR, "games.jsonl"), `${JSON.stringify(line)}\n`);
+        appendFileSync(
+          resolve(OUT_DIR, "games.jsonl"),
+          `${JSON.stringify({ ...line, git: GIT })}\n`,
+        );
         console.log(
           `${job.players}p seed ${job.seed}: ${line.winner ?? "unfinished"} (${line.reason}) in ${line.days} days · ${line.decisions} decisions, ${line.standIns} stand-in (timeout ${line.reasons.timeout}, error ${line.reasons.error}, refused ${line.reasons.refused}) · $${line.costUsd.toFixed(3)} · ${line.meanMs} ms/call`,
         );

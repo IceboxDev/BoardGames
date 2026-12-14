@@ -14,7 +14,7 @@ import {
   storyText,
 } from "../../logic/text";
 import type { Practice } from "../../logic/useAnalysisBoard";
-import { seatInk } from "../board/palette";
+import { colourInk } from "../board/palette";
 import { DiscGlyph, EvalChip } from "./EvalChip";
 import { GRADES, ONLY_MOVE } from "./grades";
 
@@ -56,22 +56,14 @@ const Prose = ({ children }: { children: ReactNode }) => (
 );
 
 /** Where a move went, quietly: "Move 25 · ○ You → column 3". */
-function MoveLine({
-  move,
-  index,
-  names,
-}: {
-  move: MoveRecord;
-  index: number;
-  names: readonly string[];
-}) {
+function MoveLine({ move, index, mover }: { move: MoveRecord; index: number; mover: string }) {
   return (
     <span className="flex min-w-0 items-center gap-1.5 text-xs text-fg-muted">
       <span className="font-mono tabular-nums">Move {index + 1}</span>
       <span aria-hidden>·</span>
-      <span className="flex min-w-0 items-center gap-1" style={{ color: seatInk(move.player) }}>
-        <DiscGlyph seat={move.player} />
-        <span className="truncate">{seatName(move.player, names)}</span>
+      <span className="flex min-w-0 items-center gap-1" style={{ color: colourInk(move.colour) }}>
+        <DiscGlyph colour={move.colour} />
+        <span className="truncate">{mover}</span>
       </span>
       <span className="shrink-0">
         → {move.type === "drop" ? "column" : "pops"} {move.column + 1}
@@ -121,14 +113,17 @@ interface MoveCardProps {
   index: number;
   /** Null while the move waits to be graded. */
   story: MoveStory | null;
+  /** Names per colour (outcomes). */
   names: readonly string[];
+  /** Who placed the disc (the swap's opener places a Yellow one too). */
+  mover: string;
   /** Why a move the solver couldn't judge has no grade. */
   unsolvedNote: string;
 }
 
 /** What the selected move did: its grade, the outcome before → after, the best move. */
-export function MoveCard({ move, index, story, names, unsolvedNote }: MoveCardProps) {
-  const line = <MoveLine move={move} index={index} names={names} />;
+export function MoveCard({ move, index, story, names, mover, unsolvedNote }: MoveCardProps) {
+  const line = <MoveLine move={move} index={index} mover={mover} />;
   if (!story) {
     return (
       <Frame kicker={line}>
@@ -210,9 +205,9 @@ export function SideLineCard({
           <li
             key={`${m.column}-${m.row}`}
             className="flex items-center gap-1"
-            style={{ color: seatInk(m.player) }}
+            style={{ color: colourInk(m.colour) }}
           >
-            <DiscGlyph seat={m.player} />
+            <DiscGlyph colour={m.colour} />
             {m.column + 1}
           </li>
         ))}
@@ -220,7 +215,7 @@ export function SideLineCard({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Prose>
           {end === "four" && last
-            ? `${seatName(last.player, names)} connects four.`
+            ? `${seatName(last.colour, names)} connects four.`
             : end === "full"
               ? "The board is full — a draw."
               : `${outcomeText(outcome, names)}.`}

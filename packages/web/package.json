@@ -12,6 +12,7 @@
     "test:watch": "vitest",
     "thumbnails": "node scripts/optimize-thumbnails.mjs",
     "card-art": "node scripts/optimize-card-art.mjs",
+    "game-images": "node scripts/optimize-game-images.mjs",
     "wrapped-edges": "node scripts/wrapped-edges.mjs"
   },
   "dependencies": {

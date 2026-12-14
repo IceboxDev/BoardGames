@@ -26,7 +26,7 @@ describe("sevenWondersMachine", () => {
     actor.stop();
   });
 
-  it("lets each person choose a side before Age I; AI seats have chosen already", () => {
+  it("lets each person choose a side before Age I while AI seats pick their own", async () => {
     const actor = createActor(fastMachine);
     actor.start();
     actor.send({ type: "START", strategies: [null, null, "random"], seed: 11, sideMode: "choose" });
@@ -36,11 +36,19 @@ describe("sevenWondersMachine", () => {
       { type: "choose-side", side: "A" },
       { type: "choose-side", side: "B" },
     ]);
-    expect(sevenWondersSpec.getLegalActions(snap, 2)).toEqual([]);
     const view = sevenWondersSpec.getPlayerView(snap, 0);
     expect(view.me?.hand).toEqual([]);
-    expect(view.players.map((p) => p.hasSelected)).toEqual([false, false, true]);
     expect(view.players.map((p) => p.side)).toEqual(["A", "A", "A"]);
+
+    // The AI seat picks in the background; its pick stays hidden.
+    snap = await waitFor(actor, (s) => s.context.gameState.sideChoices?.[2] != null);
+    expect(snap.context.gameState.phase).toBe("choosing-sides");
+    expect(sevenWondersSpec.getLegalActions(snap, 2)).toEqual([]);
+    expect(sevenWondersSpec.getPlayerView(snap, 0).players.map((p) => p.hasSelected)).toEqual([
+      false,
+      false,
+      true,
+    ]);
 
     actor.send({
       type: "PLAYER_ACTION",
@@ -56,10 +64,30 @@ describe("sevenWondersMachine", () => {
       playerIndex: 1,
       action: { type: "choose-side", side: "A" },
     });
-    snap = actor.getSnapshot();
-    expect(snap.context.gameState.phase).toBe("selecting");
+    snap = await waitFor(actor, (s) => s.context.gameState.phase === "selecting");
     expect(snap.context.gameState.players.slice(0, 2).map((p) => p.side)).toEqual(["B", "A"]);
     expect(sevenWondersSpec.getPlayerView(snap, 0).me?.hand).toHaveLength(7);
+    actor.stop();
+  });
+
+  it("starts Age I once people have chosen, even before an AI's pick lands", async () => {
+    const actor = createActor(fastMachine);
+    actor.start();
+    actor.send({
+      type: "START",
+      strategies: [null, "heuristic", "heuristic"],
+      seed: 5,
+      sideMode: "choose",
+    });
+    actor.send({
+      type: "PLAYER_ACTION",
+      playerIndex: 0,
+      action: { type: "choose-side", side: "A" },
+    });
+    const snap = await waitFor(actor, (s) => s.context.gameState.phase === "selecting");
+    // Every seat's pick is in the replay log, in the order applied.
+    const sides = snap.context.moves.filter((m) => m.action.type === "choose-side");
+    expect(sides.map((m) => m.seat).sort()).toEqual([0, 1, 2]);
     actor.stop();
   });
 

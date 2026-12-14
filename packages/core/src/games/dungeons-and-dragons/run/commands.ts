@@ -37,11 +37,12 @@ import {
 } from "../engine/grid";
 import { abilityMod } from "../engine/types";
 import { EngineRefusal, makeCtx, refuse, type World } from "../engine/world";
+import { creatureXp, encounterBudget } from "../pack/problems";
 import type { AdventurePack, PackEncounter } from "../pack/schema";
 import { AttitudeSchema } from "../pack/schema";
-import { itemById, monsterById } from "../srd";
+import { itemById, monsterById, monsterByName, normalizeName, srdMonsters } from "../srd";
 import { SkillIdSchema } from "../srd/schema";
-import { LEVEL_XP, levelForXp, memberDef, type RunState } from "./state";
+import { heroesOf, LEVEL_XP, levelForXp, memberDef, type RunState, RunStateSchema } from "./state";
 
 const AdhocCreatureSchema = z.object({
   ref: z.string(),
@@ -155,6 +156,15 @@ export function applyRunCommand(pack: AdventurePack, state: RunState, cmd: RunCo
     const events = run(pack, s, cmd);
     s.seq += 1;
     afterEveryCommand(pack, s, events);
+    // Never hand back a state the run's own schema rejects: it would be stored and then fail to
+    // load for good (a treasure's 600-character text once went into a 400-character note).
+    const valid = RunStateSchema.safeParse(s);
+    if (!valid.success) {
+      const issue = valid.error.issues[0];
+      refuse(
+        `that would break the record of the adventure (${issue?.path.join(".")}: ${issue?.message})`,
+      );
+    }
     return { state: s, events, refused: null };
   } catch (err) {
     if (err instanceof EngineRefusal)
@@ -168,6 +178,15 @@ export function applyRunCommand(pack: AdventurePack, state: RunState, cmd: RunCo
 }
 
 /* ---------------------------------------------------------------- helpers */
+
+/** What a refused step is waiting for, in the pack's own words, so the DM doesn't retry blind. */
+function needs(pack: AdventurePack, flags: readonly string[]): string {
+  const what = flags.map((f) => {
+    const d = pack.flags.find((x) => x.id === f)?.description;
+    return d ? `"${f}" (${d})` : `"${f}"`;
+  });
+  return `it waits for ${what.join(" and ")}; set it only when that has really happened`;
+}
 
 function locationOf(pack: AdventurePack, id: string) {
   const l = pack.locations.find((x) => x.id === id);
@@ -195,7 +214,14 @@ function addItem(
     (i) => i.itemId === itemId && i.name === name && i.carrier === carrier,
   );
   if (existing) existing.count = Math.max(0, existing.count + count);
-  else if (count > 0) s.inventory.push({ itemId, name, count, carrier, note });
+  else if (count > 0)
+    s.inventory.push({
+      itemId,
+      name: name.slice(0, 120),
+      count,
+      carrier,
+      note: note.slice(0, 400),
+    });
   s.inventory = s.inventory.filter((i) => i.count > 0);
 }
 
@@ -346,7 +372,7 @@ function run(pack: AdventurePack, s: RunState, cmd: RunCommand): EngineEvent[] {
       if (s.treasureTaken.includes(t.id)) refuse(`${t.name} is already taken`);
       if (t.hidden && !s.found.includes(`treasure:${t.id}`)) refuse(`${t.name} hasn't been found`);
       const missing = t.requires.filter((f) => !s.flags[f]);
-      if (missing.length > 0) refuse(`can't take ${t.name} yet`);
+      if (missing.length > 0) refuse(`can't take ${t.name} yet — ${needs(pack, missing)}`);
       s.treasureTaken.push(t.id);
       const isCoins =
         t.itemId === null && /coin|gold|silver|copper|purse|bowl of/i.test(`${t.name} ${t.text}`);
@@ -544,41 +570,101 @@ function freeSquares(
   return out;
 }
 
+/**
+ * A creature's stat block: the pack's own, an SRD id, or an SRD name ("Brown Bear", "wolves").
+ * Refused with the nearest ids, so a DM that guessed an id can pick a real one next time.
+ */
+function statBlock(pack: AdventurePack, ref: string) {
+  const found =
+    pack.customMonsters.find((x) => x.id === ref) ?? monsterById(ref) ?? monsterByName(ref);
+  if (found) return found;
+  const words = normalizeName(ref.replace(/-/g, " "))
+    .split(" ")
+    .filter((w) => w.length > 2);
+  const ids = [...pack.customMonsters.map((m) => m.id), ...srdMonsters().map((m) => m.id)];
+  const near = ids
+    .map((id) => ({ id, hits: words.filter((w) => id.includes(w)).length }))
+    .filter((x) => x.hits > 0)
+    .sort((a, b) => b.hits - a.hits || a.id.length - b.id.length)
+    .slice(0, 6)
+    .map((x) => x.id);
+  return refuse(
+    `no stat block "${ref}"${near.length > 0 ? ` — did you mean: ${near.join(", ")}?` : " — use an SRD monster id (wolf, bandit, guard, …) or one of the module's own"}`,
+  );
+}
+
 function monsterUnit(
   pack: AdventurePack,
   s: RunState,
   ref: string,
   id: string,
   name: string,
+  side: "enemy" | "ally" | "bystander" = "enemy",
 ): Unit {
-  const m = pack.customMonsters.find((x) => x.id === ref) ?? monsterById(ref);
-  if (!m) refuse(`no stat block "${ref}"`);
+  const m = statBlock(pack, ref);
   const def = creatureFromMonster(m, id, name);
-  if (s.options.difficulty === "deadly") def.maxHp = Math.round(def.maxHp * 1.5);
-  return { def, st: freshState(def), side: "enemy", control: "ai" };
+  if (side === "enemy" && s.options.difficulty === "deadly")
+    def.maxHp = Math.round(def.maxHp * 1.5);
+  const unitSide = side === "ally" ? "party" : side === "bystander" ? "neutral" : "enemy";
+  return { def, st: freshState(def), side: unitSide, control: "ai" };
 }
 
 function spawnCreatures(
   pack: AdventurePack,
   s: RunState,
   prefix: string,
-  creatures: readonly { ref: string; count: number; name?: string; placement?: readonly Point[] }[],
+  creatures: readonly {
+    ref: string;
+    count: number;
+    name?: string;
+    placement?: readonly Point[];
+    side?: "enemy" | "ally" | "bystander";
+  }[],
 ): string[] {
   const ids: string[] = [];
   for (const c of creatures) {
-    const m = pack.customMonsters.find((x) => x.id === c.ref) ?? monsterById(c.ref);
-    if (!m) refuse(`no stat block "${c.ref}"`);
+    const m = statBlock(pack, c.ref);
     for (let i = 1; i <= c.count; i++) {
       let id = `${prefix}-${c.ref}-${i}`;
       let k = i;
       while (s.world.units[id]) id = `${prefix}-${c.ref}-${++k}`;
       const base = c.name ?? m.name;
       const name = c.count > 1 ? `${base} ${i}` : base;
-      s.world.units[id] = monsterUnit(pack, s, c.ref, id, name);
+      s.world.units[id] = monsterUnit(pack, s, c.ref, id, name, c.side);
       ids.push(id);
     }
   }
   return ids;
+}
+
+/**
+ * Trim a fight's enemies to what this party can take: at most the "moderate" XP budget of its
+ * level and size (story difficulty: "low"). One creature at a time comes off the group worth the
+ * most, never below one per group, so a lone boss always stays. Deadly difficulty is untouched.
+ */
+function balanceToParty(
+  pack: AdventurePack,
+  s: RunState,
+  groups: { ref: string; count: number; side?: "enemy" | "ally" | "bystander" }[],
+): void {
+  if (s.options.difficulty === "deadly") return;
+  const alive = partyUnits(s).filter((u) => !u.st.dead);
+  if (alive.length === 0) return;
+  const level = Math.round(alive.reduce((n, u) => n + (u.def.level ?? 1), 0) / alive.length);
+  const budget = encounterBudget(level, alive.length);
+  // The AI plays the companions (and sometimes a hero), so a party fights below a table of
+  // people: standard aims at the rulebook's "moderate", story at "low" (2026-12-14 playtests: at
+  // "high", two ankhegs wiped three level-3 heroes).
+  const cap = s.options.difficulty === "story" ? budget.low : budget.moderate;
+  const enemies = groups.filter((g) => (g.side ?? "enemy") === "enemy");
+  const xpOf = (g: { ref: string }) => creatureXp(pack, g.ref) ?? 0;
+  const total = () => enemies.reduce((n, g) => n + xpOf(g) * g.count, 0);
+  for (let guard = 0; guard < 200 && total() > cap; guard++) {
+    const trimmable = enemies.filter((g) => g.count > 1);
+    if (trimmable.length === 0) return;
+    const worst = trimmable.reduce((a, b) => (xpOf(b) * b.count > xpOf(a) * a.count ? b : a));
+    worst.count -= 1;
+  }
 }
 
 function startEncounter(
@@ -598,7 +684,7 @@ function startEncounter(
     if (s.encounters[enc.id]) refuse(`${enc.name} is already over`);
     if (enc.kind !== "combat") refuse(`${enc.name} is a ${enc.kind} encounter, not a fight`);
     const missing = enc.requires.filter((f) => !s.flags[f]);
-    if (missing.length > 0) refuse(`${enc.name} can't happen yet`);
+    if (missing.length > 0) refuse(`${enc.name} can't happen yet — ${needs(pack, missing)}`);
   } else if (adhoc.length === 0) refuse("a fight needs an encounter or creatures");
   if (!encounterId && adhoc.reduce((n, c) => n + c.count, 0) > 8)
     refuse("an improvised fight has at most 8 creatures");
@@ -609,6 +695,7 @@ function startEncounter(
     count: number;
     name?: string;
     placement?: readonly Point[];
+    side?: "enemy" | "ally" | "bystander";
   }[] = enc ? enc.creatures : adhoc;
   const prelude: EngineEvent[] = [];
   // A random-encounter table: no fixed creatures — roll who turns up.
@@ -638,24 +725,74 @@ function startEncounter(
   // Modules are written for four heroes: groups scale to the party's size (a lone creature stays).
   const partySize = s.party.filter((id) => !s.world.units[id]?.st.dead).length;
   const scaled = creatures.map((c) =>
-    c.count >= 2 ? { ...c, count: Math.max(1, Math.round((c.count * partySize) / 4)) } : c,
+    c.count >= 2 && (c.side ?? "enemy") === "enemy"
+      ? { ...c, count: Math.max(1, Math.round((c.count * partySize) / 4)) }
+      : { ...c },
   );
-  const enemyIds = spawnCreatures(pack, s, prefix, scaled);
+  const sideOf = (c: { side?: string }) => c.side ?? "enemy";
+  if (s.balance) balanceToParty(pack, s, scaled);
+  // Helpers and onlookers stand for the crowd: a few on the grid, the rest is the DM's to tell.
+  const limits: Record<string, number> = { ally: 4, bystander: 6 };
+  const used: Record<string, number> = { ally: 0, bystander: 0 };
+  const fielded = scaled
+    .map((c) => {
+      const side = sideOf(c);
+      const limit = limits[side];
+      if (limit === undefined) return c;
+      const n = Math.min(c.count, limit - (used[side] ?? 0));
+      used[side] = (used[side] ?? 0) + Math.max(0, n);
+      return { ...c, count: n };
+    })
+    .filter((c) => c.count > 0);
+  const enemyIds = spawnCreatures(
+    pack,
+    s,
+    prefix,
+    scaled.filter((c) => sideOf(c) === "enemy"),
+  );
+  const allyIds = spawnCreatures(
+    pack,
+    s,
+    prefix,
+    scaled.filter((c) => sideOf(c) === "ally"),
+  );
+  const bystanderIds = spawnCreatures(
+    pack,
+    s,
+    prefix,
+    fielded.filter((c) => sideOf(c) === "bystander"),
+  );
   const taken = new Set<string>();
   const partyAlive = s.party.filter((id) => !s.world.units[id]?.st.dead);
-  const partyPos = freeSquares(
+  const partyWanted = here.map ? here.spawn.party : [{ x: 1, y: map.height - 2 }];
+  // Allies stand with the party, bystanders where the module puts them (else mid-field).
+  const allyWanted: Point[] = [];
+  const bystanderWanted: Point[] = [];
+  const enemyWanted: Point[] = [];
+  if (enc)
+    for (const c of enc.creatures)
+      for (const p of c.placement ?? [])
+        (sideOf(c) === "ally"
+          ? allyWanted
+          : sideOf(c) === "bystander"
+            ? bystanderWanted
+            : enemyWanted
+        ).push(p);
+  const partyPos = freeSquares(map, partyWanted, partyAlive.length, taken);
+  const allyPos = freeSquares(map, [...allyWanted, ...partyWanted], allyIds.length, taken);
+  const bystanderPos = freeSquares(
     map,
-    here.map ? here.spawn.party : [{ x: 1, y: map.height - 2 }],
-    partyAlive.length,
+    [...bystanderWanted, { x: Math.floor(map.width / 2), y: Math.floor(map.height / 2) }],
+    bystanderIds.length,
     taken,
   );
-  const enemyWanted: Point[] = [];
-  if (enc) for (const c of enc.creatures) for (const p of c.placement ?? []) enemyWanted.push(p);
   enemyWanted.push(...(here.map ? here.spawn.enemies : [{ x: map.width - 2, y: 1 }]));
   const enemyPos = freeSquares(map, enemyWanted, enemyIds.length, taken);
   const placements: Placement[] = [
     ...partyAlive.map((id, i) => ({ id, pos: partyPos[i] ?? { x: 0, y: 0 } })),
     ...enemyIds.map((id, i) => ({ id, pos: enemyPos[i] ?? { x: map.width - 1, y: 0 } })),
+    ...allyIds.map((id, i) => ({ id, pos: allyPos[i] ?? { x: 0, y: map.height - 1 } })),
+    ...bystanderIds.map((id, i) => ({ id, pos: bystanderPos[i] ?? { x: 0, y: 0 } })),
   ];
   const surprised =
     surprise === "party"
@@ -777,8 +914,11 @@ function closeBattle(
       s.flags[enc.winFlag] = true;
   }
   s.activeEncounter = null;
-  // Remove the fallen foes from the world (they stay in the log).
+  // Remove the fallen foes from the world (they stay in the log), and the allies and bystanders
+  // the fight brought: they were only on the field for it.
   for (const u of enemies) if (isDown(u) || outcome !== "parley") delete s.world.units[u.def.id];
+  for (const u of Object.values(s.world.units))
+    if (u.side !== "enemy" && !s.party.includes(u.def.id)) delete s.world.units[u.def.id];
   if (xp > 0) {
     const each = Math.floor(xp / Math.max(1, s.party.length));
     grantXp(s, each);
@@ -796,8 +936,17 @@ function closeBattle(
       }
     }
   } else {
-    // Dying party members left at 0 HP after the fight are stabilized by their friends.
-    for (const u of partyUnits(s)) if (u.st.hp <= 0 && !u.st.dead) u.st.stable = true;
+    // Dying party members left at 0 HP after the fight are stabilized by their friends, and a
+    // stable creature comes to with 1 HP (after 1d4 hours in the rules — the DM tells the time).
+    // Without this a lost fight left the survivors unconscious for ever and the run stuck.
+    for (const u of partyUnits(s)) {
+      if (u.st.hp > 0 || u.st.dead) continue;
+      u.st.stable = false;
+      u.st.hp = 1;
+      u.st.deathSaves = { successes: 0, failures: 0 };
+      u.st.conditions = u.st.conditions.filter((c) => c.condition !== "unconscious");
+      events.push({ type: "revived", who: u.def.id });
+    }
   }
   return events;
 }
@@ -948,7 +1097,10 @@ function afterEveryCommand(pack: AdventurePack, s: RunState, events: EngineEvent
   const wiped =
     party.length > 0 &&
     party.every((u) => u.st.dead || (u.st.hp <= 0 && !s.world.battle && !u.st.stable));
-  if (wiped && s.options.difficulty !== "story") {
+  // Every person-played hero dead: nobody is left to play, whoever else still stands.
+  const heroes = heroesOf(s).map((id) => s.world.units[id]);
+  const heroesDead = heroes.length > 0 && heroes.every((u) => !u || u.st.dead);
+  if ((wiped || heroesDead) && s.options.difficulty !== "story") {
     s.status = "lost";
     events.push({ type: "narrative", who: null, text: "The party has fallen." });
   }

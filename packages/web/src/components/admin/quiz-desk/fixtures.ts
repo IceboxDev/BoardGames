@@ -1,3 +1,4 @@
+import { quizArchiveUrl } from "@boardgames/core/assets/cdn";
 import {
   QuizDeskBacklogResponseSchema,
   type QuizDeskProvenance,
@@ -16,8 +17,7 @@ import { filterBacklog, filterRetired, page, SHAPE_TARGET } from "./logic";
 // wire shape fails loudly. `fixtureQuizDeskApi` answers like the server
 // (filters, order, pagination) from these lists.
 
-const PHOTO =
-  "https://media.githubusercontent.com/media/IceboxDev/BoardGames/master/packages/quiz-archive/photos/quiztopia";
+const PHOTO = quizArchiveUrl("photos/quiztopia");
 
 // ── Summary ──────────────────────────────────────────────────────────────
 

@@ -1022,6 +1022,11 @@ export function finishBattle(
     u.st.pos = null;
     u.st.hidden = false;
     u.st.effects = u.st.effects.filter((e) => e.endsAt === null);
+    // Holds and footing belong to the fight: a grapple whose grappler has gone (the foes leave
+    // the world after a battle) would otherwise last forever.
+    u.st.conditions = u.st.conditions.filter(
+      (c) => c.condition !== "grappled" && c.condition !== "prone",
+    );
   }
   w.battle = null;
   emit(ctx, { type: "battle-end", outcome });

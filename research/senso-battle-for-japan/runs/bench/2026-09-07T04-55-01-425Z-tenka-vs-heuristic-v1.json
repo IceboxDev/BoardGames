@@ -1,0 +1,70 @@
+{
+  "a": "tenka",
+  "b": "heuristic-v1",
+  "protocol": "2p",
+  "budgetMs": 100,
+  "cfg": null,
+  "tenka": {
+    "maxNodes": 1,
+    "leaf": "tier",
+    "playout": "learned",
+    "rewardsSearch": false,
+    "inference": 3,
+    "inferenceFloor": 0.1
+  },
+  "node": "v25.9.0",
+  "git": "53c6494",
+  "perTable": [
+    {
+      "players": 2,
+      "games": 200,
+      "a": {
+        "id": "tenka",
+        "wins": 169,
+        "rate": 0.845,
+        "ci": [
+          0.7883919410627441,
+          0.8886043148536146
+        ],
+        "latency": {
+          "p50": 100.04440899999463,
+          "p95": 100.27814099999523,
+          "n": 17473
+        },
+        "work": {
+          "n": 17473,
+          "iterations": 55533539
+        }
+      },
+      "b": {
+        "id": "heuristic-v1",
+        "wins": 28,
+        "rate": 0.14,
+        "ci": [
+          0.09866918625271481,
+          0.19489993800847627
+        ],
+        "latency": {
+          "p50": 0.02206199998909142,
+          "p95": 0.07136500000342494,
+          "n": 17152
+        },
+        "work": {
+          "n": 17152,
+          "iterations": 0
+        }
+      },
+      "draws": 3,
+      "seatShareA": 0.5,
+      "scoreDeltaA": 7.72,
+      "parity": {
+        "evenRate": 0.85,
+        "oddRate": 0.84,
+        "gap": 0.010000000000000009,
+        "sigma": 0.07071067811865475,
+        "flagged": false
+      },
+      "wallMs": 103531.768161
+    }
+  ]
+}

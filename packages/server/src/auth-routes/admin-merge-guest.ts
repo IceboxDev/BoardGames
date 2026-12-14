@@ -169,6 +169,12 @@ export const GUEST_MERGE_COVERAGE = {
     "dnd_adventure_versions.published_by",
     "dnd_solo_runs.user_id",
     "dnd_solo_turns.user_id",
+    // D&D Multiplayer: lobbies, run membership and queued lines — a guest never signs in to play.
+    "dnd_solo_lobbies.host_id",
+    "dnd_solo_run_members.user_id",
+    "dnd_solo_queue.user_id",
+    // Play on BGA: a member's own BGA sign-in; a guest stub never signs in to link one.
+    "bga_accounts.user_id",
   ],
 } as const;
 
@@ -242,6 +248,19 @@ function transferStatements(guestId: string, targetId: string): InStatement[] {
       args: [guestId, targetId, guestId],
     });
   }
+  // A private night's saved seats (0079) name guests the same way.
+  statements.push({
+    sql: `UPDATE locked_dates
+             SET reserved_user_ids_json = (
+               SELECT json_group_array(v) FROM (
+                 SELECT CASE WHEN value = ? THEN ? ELSE value END AS v, MIN(key) AS k
+                   FROM json_each(locked_dates.reserved_user_ids_json)
+                  GROUP BY v ORDER BY k))
+           WHERE reserved_user_ids_json IS NOT NULL
+             AND EXISTS (SELECT 1 FROM json_each(locked_dates.reserved_user_ids_json)
+                          WHERE value = ?)`,
+    args: [guestId, targetId, guestId],
+  });
   return statements;
 }
 

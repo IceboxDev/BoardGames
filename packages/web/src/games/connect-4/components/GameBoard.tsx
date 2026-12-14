@@ -5,16 +5,16 @@ import { GameScreen } from "../../../components/game-layout";
 import { useMuted } from "../../../lib/sound/useMuted";
 import { mapConnect4Log } from "../log-mapper";
 import { CONNECT4_MUTE_KEY } from "../logic/sound";
-import { endWords, seatName } from "../logic/text";
+import { colourName, endWords, namesByColour, seatName } from "../logic/text";
 import { useAssists } from "../logic/useAssists";
 import { useBackgroundAnalysis } from "../logic/useBackgroundAnalysis";
 import { useBoardHotkeys } from "../logic/useBoardHotkeys";
 import { useConnect4Controls } from "../logic/useConnect4Controls";
 import { useMoveSender } from "../logic/useMoveSender";
 import { useMoveSounds } from "../logic/useMoveSounds";
-import { ActionBar } from "./ActionBar";
+import { ActionBar, ChoiceNotice } from "./ActionBar";
 import Connect4Board from "./board/Connect4Board";
-import { seatInk } from "./board/palette";
+import { colourInk } from "./board/palette";
 import { EvalBar } from "./EvalBar";
 import { PlayersPanel } from "./PlayersPanel";
 
@@ -43,8 +43,17 @@ function statusLine(
     const { status } = endWords(last, names);
     return view.phase === "between-games" ? `${status} · next game starts shortly` : status;
   }
-  if (seat === view.currentPlayer) return "Your move";
   const name = seatName(view.currentPlayer, names);
+  const mine = seat === view.currentPlayer;
+  if (view.openingStage === "placing") {
+    const disc = `${colourName(view.toMove)} disc ${view.moves.length + 1} of 3`;
+    return mine ? `Place the opening — ${disc}` : `${name} places the opening — ${disc}`;
+  }
+  if (view.openingStage === "choose") {
+    if (mine) return "Keep your colour, or switch?";
+    return thinking ? `${name} is choosing a colour…` : `${name} chooses a colour`;
+  }
+  if (mine) return "Your move";
   return thinking ? `${name} is thinking…` : `${name} to move`;
 }
 
@@ -88,7 +97,15 @@ export default function GameBoard({
     assists,
     muted,
     onToggleMute: toggleMuted,
+    chooserColour:
+      view.openingStage === "choose" && seat === view.currentPlayer
+        ? view.seatColour[view.currentPlayer]
+        : null,
   });
+  const colourNames = useMemo(
+    () => namesByColour(names, view.seatColour),
+    [names, view.seatColour],
+  );
 
   const playing = view.phase === "playing";
   return (
@@ -99,8 +116,8 @@ export default function GameBoard({
           {assists.evalOn && (
             <EvalBar
               state={assists.evaluation}
-              toMove={view.currentPlayer}
-              names={names}
+              toMove={view.toMove}
+              names={colourNames}
               board={view}
               reach={assists.reach}
             />
@@ -109,11 +126,21 @@ export default function GameBoard({
       }
       sidebar={
         <ActionLog
-          blocks={mapConnect4Log(view.games, { moves: view.moves, inProgress: playing }, names)}
+          blocks={mapConnect4Log(
+            view.games,
+            {
+              moves: view.moves,
+              inProgress: playing,
+              decision: view.decision,
+              firstPlayer: view.firstPlayer,
+            },
+            names,
+          )}
           emptyMessage="No moves yet"
         />
       }
       actionBar={<ActionBar controls={controls} />}
+      notice={controls.choice ? <ChoiceNotice controls={controls} /> : null}
       menu={controls.menu}
     >
       {controls.confirmDialog}
@@ -121,7 +148,7 @@ export default function GameBoard({
         <p
           className="text-center text-sm font-semibold text-fg-primary"
           aria-live="polite"
-          style={playing ? { color: seatInk(view.currentPlayer) } : undefined}
+          style={playing ? { color: colourInk(view.toMove) } : undefined}
         >
           {statusLine(view, seat, names, isAiThinking)}
         </p>
@@ -134,7 +161,7 @@ export default function GameBoard({
           gameIndex={view.gameIndex}
           moves={view.moves}
           winningCells={playing ? [] : view.winningCells}
-          toMove={view.currentPlayer}
+          toMove={view.toMove}
           droppable={droppable}
           poppable={poppable}
           onDrop={mover.drop}

@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "game": "dungeons-and-dragons",
+  "remote": "s3://icebox-boardgames-research/dungeons-and-dragons/data/",
+  "totals": {"files":1,"bytes":461},
+  "datasets": [
+    {"path":"runs.log","description":"AI DM bench runs (turns, leaks, spend per turn) against the Wound of the Forest pack (commercial content: names only).","producer":"dnd-solo-bench.ts","private":true}
+  ],
+  "files": [
+    {"path":"runs.log","bytes":461,"sha256":"9830cefd2b1f7bc4b14a6d45baf478b24d88ab9222ff7a0582267129b3c5a713"}
+  ]
+}

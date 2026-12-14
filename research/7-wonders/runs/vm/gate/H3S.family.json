@@ -1,0 +1,209 @@
+{
+ "family": "H3S",
+ "set": "G-H2",
+ "base": "iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin",
+ "base_ckey": "7f15273571",
+ "finished": "2026-12-10T16:19:13Z",
+ "block": 128,
+ "aa_floor": 1.238,
+ "aa_source": "2 control(s) in this run",
+ "primary": [
+  "arch"
+ ],
+ "guards": [],
+ "goal": {
+  "base": {
+   "6": {
+    "wins": 293,
+    "deals": 384,
+    "rate": 0.763,
+    "ci": [
+     0.718,
+     0.8028
+    ]
+   },
+   "7": {
+    "wins": 237,
+    "deals": 384,
+    "rate": 0.6172,
+    "ci": [
+     0.5676,
+     0.6644
+    ]
+   }
+  },
+  "it6k": {
+   "6": {
+    "wins": 300,
+    "deals": 384,
+    "rate": 0.7812,
+    "ci": [
+     0.7372,
+     0.8197
+    ]
+   },
+   "7": {
+    "wins": 253,
+    "deals": 384,
+    "rate": 0.6589,
+    "ci": [
+     0.6101,
+     0.7045
+    ]
+   }
+  },
+  "it9k": {
+   "6": {
+    "wins": 298,
+    "deals": 384,
+    "rate": 0.776,
+    "ci": [
+     0.7317,
+     0.8149
+    ]
+   },
+   "7": {
+    "wins": 262,
+    "deals": 384,
+    "rate": 0.6823,
+    "ci": [
+     0.6341,
+     0.7269
+    ]
+   }
+  },
+  "aa1": {
+   "6": {
+    "wins": 93,
+    "deals": 128,
+    "rate": 0.7266,
+    "ci": [
+     0.6436,
+     0.7963
+    ]
+   },
+   "7": {
+    "wins": 76,
+    "deals": 128,
+    "rate": 0.5938,
+    "ci": [
+     0.5071,
+     0.6749
+    ]
+   }
+  },
+  "aa2": {
+   "6": {
+    "wins": 102,
+    "deals": 128,
+    "rate": 0.7969,
+    "ci": [
+     0.719,
+     0.8574
+    ]
+   },
+   "7": {
+    "wins": 81,
+    "deals": 128,
+    "rate": 0.6328,
+    "ci": [
+     0.5466,
+     0.7113
+    ]
+   }
+  }
+ },
+ "provenance": {
+  "sw7": "b32/build/sw7",
+  "sw7_sha1": "f4ecd0aae30ea948",
+  "src_hash": "83a82c541b104ec7",
+  "git": "none",
+  "git_tree": "clean"
+ },
+ "arms": [
+  {
+   "arm": "it6k",
+   "verdict": "NULL",
+   "skipped": null,
+   "pooled": {
+    "deals": 768,
+    "base_wins": 530,
+    "arm_wins": 553,
+    "only_base": 66,
+    "only_arm": 89,
+    "discordant_rate": 0.2018,
+    "sign_p": 0.07688,
+    "z": 1.847,
+    "margin_diff": 0.626,
+    "margin_ci": [
+     0.139,
+     1.113
+    ],
+    "sign_p_holm": 0.08008
+   }
+  },
+  {
+   "arm": "it9k",
+   "verdict": "NULL",
+   "skipped": null,
+   "pooled": {
+    "deals": 768,
+    "base_wins": 530,
+    "arm_wins": 560,
+    "only_base": 85,
+    "only_arm": 115,
+    "discordant_rate": 0.2604,
+    "sign_p": 0.04004,
+    "z": 2.121,
+    "margin_diff": 0.991,
+    "margin_ci": [
+     0.45,
+     1.532
+    ],
+    "sign_p_holm": 0.08008
+   }
+  },
+  {
+   "arm": "aa1",
+   "verdict": "CONTROL",
+   "skipped": null,
+   "pooled": {
+    "deals": 256,
+    "base_wins": 180,
+    "arm_wins": 169,
+    "only_base": 45,
+    "only_arm": 34,
+    "discordant_rate": 0.3086,
+    "sign_p": 0.26043,
+    "z": -1.238,
+    "margin_diff": -0.195,
+    "margin_ci": [
+     -1.239,
+     0.849
+    ],
+    "sign_p_holm": 0.26043
+   }
+  },
+  {
+   "arm": "aa2",
+   "verdict": "CONTROL",
+   "skipped": null,
+   "pooled": {
+    "deals": 256,
+    "base_wins": 180,
+    "arm_wins": 183,
+    "only_base": 27,
+    "only_arm": 30,
+    "discordant_rate": 0.2227,
+    "sign_p": 0.79137,
+    "z": 0.397,
+    "margin_diff": 0.242,
+    "margin_ci": [
+     -0.69,
+     1.174
+    ],
+    "sign_p_holm": 0.79137
+   }
+  }
+ ]
+}

@@ -1,0 +1,130 @@
+{
+ "data": {
+  "path": "val/v3.bin",
+  "hash": "8fe8ef41c8003884",
+  "records": 2516564,
+  "format": 2,
+  "features": 943
+ },
+ "split": "by game: 3998 of 79968 games held out",
+ "seed": 1,
+ "hidden": [
+  512,
+  256
+ ],
+ "epochs": 10,
+ "history": [
+  {
+   "epoch": 0,
+   "holdout_loss": 0.40472,
+   "lr": 0.001
+  },
+  {
+   "epoch": 1,
+   "holdout_loss": 0.39994,
+   "lr": 0.001
+  },
+  {
+   "epoch": 2,
+   "holdout_loss": 0.39894,
+   "lr": 0.001
+  },
+  {
+   "epoch": 3,
+   "holdout_loss": 0.39705,
+   "lr": 0.001
+  },
+  {
+   "epoch": 4,
+   "holdout_loss": 0.39822,
+   "lr": 0.001
+  },
+  {
+   "epoch": 5,
+   "holdout_loss": 0.39809,
+   "lr": 0.001
+  },
+  {
+   "epoch": 6,
+   "holdout_loss": 0.39881,
+   "lr": 0.001
+  },
+  {
+   "epoch": 7,
+   "holdout_loss": 0.3998,
+   "lr": 0.0003
+  },
+  {
+   "epoch": 8,
+   "holdout_loss": 0.40034,
+   "lr": 0.0003
+  },
+  {
+   "epoch": 9,
+   "holdout_loss": 0.40167,
+   "lr": 0.0003
+  }
+ ],
+ "best_epoch": 3,
+ "best_holdout_loss": 0.39705,
+ "test": {
+  "path": "val/test64.bin",
+  "hash": "5f67135740f51bb9",
+  "records": 18691,
+  "loss": 0.40124,
+  "calibration": [
+   {
+    "pred": 0.05,
+    "n": 6829,
+    "actual": 0.0438
+   },
+   {
+    "pred": 0.15,
+    "n": 4880,
+    "actual": 0.1584
+   },
+   {
+    "pred": 0.25,
+    "n": 2996,
+    "actual": 0.2531
+   },
+   {
+    "pred": 0.35,
+    "n": 1625,
+    "actual": 0.347
+   },
+   {
+    "pred": 0.45,
+    "n": 907,
+    "actual": 0.4505
+   },
+   {
+    "pred": 0.55,
+    "n": 546,
+    "actual": 0.5403
+   },
+   {
+    "pred": 0.65,
+    "n": 364,
+    "actual": 0.6277
+   },
+   {
+    "pred": 0.75,
+    "n": 266,
+    "actual": 0.6935
+   },
+   {
+    "pred": 0.85,
+    "n": 176,
+    "actual": 0.7975
+   },
+   {
+    "pred": 0.95,
+    "n": 102,
+    "actual": 0.9258
+   }
+  ]
+ },
+ "note": "v3: v2 recipe, split by game, best epoch",
+ "seconds": 695
+}

@@ -1,0 +1,139 @@
+{
+ "name": "polOH",
+ "verdict": "NULL",
+ "why": "no cell worse, no significant gain",
+ "arm": "iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin policy=sp/f1oh.policy.bin puct=1 netcands=1",
+ "base": "iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin",
+ "set": "G-F1b",
+ "sizes": [
+  3,
+  5,
+  7
+ ],
+ "opps": [
+  "arch",
+  "tuned"
+ ],
+ "games": 128,
+ "cells": [
+  {
+   "deals": 128,
+   "base_wins": 128,
+   "arm_wins": 128,
+   "only_base": 0,
+   "only_arm": 0,
+   "sign_p": 1.0,
+   "margin_diff": 0.453,
+   "margin_ci": [
+    -0.669,
+    1.575
+   ],
+   "n": 3,
+   "opp": "arch",
+   "base_file": "gate/base/962409f350-G-F1b-n3-arch-128.jsonl",
+   "arm_file": "gate/polOH/arm-n3-arch.jsonl"
+  },
+  {
+   "deals": 128,
+   "base_wins": 109,
+   "arm_wins": 114,
+   "only_base": 9,
+   "only_arm": 14,
+   "sign_p": 0.4049,
+   "margin_diff": -0.047,
+   "margin_ci": [
+    -1.75,
+    1.656
+   ],
+   "n": 3,
+   "opp": "tuned",
+   "base_file": "gate/base/962409f350-G-F1b-n3-tuned-128.jsonl",
+   "arm_file": "gate/polOH/arm-n3-tuned.jsonl"
+  },
+  {
+   "deals": 128,
+   "base_wins": 117,
+   "arm_wins": 115,
+   "only_base": 10,
+   "only_arm": 8,
+   "sign_p": 0.8145,
+   "margin_diff": -0.078,
+   "margin_ci": [
+    -1.381,
+    1.224
+   ],
+   "n": 5,
+   "opp": "arch",
+   "base_file": "gate/base/962409f350-G-F1b-n5-arch-128.jsonl",
+   "arm_file": "gate/polOH/arm-n5-arch.jsonl"
+  },
+  {
+   "deals": 128,
+   "base_wins": 94,
+   "arm_wins": 92,
+   "only_base": 23,
+   "only_arm": 21,
+   "sign_p": 0.8804,
+   "margin_diff": -0.328,
+   "margin_ci": [
+    -1.774,
+    1.118
+   ],
+   "n": 5,
+   "opp": "tuned",
+   "base_file": "gate/base/962409f350-G-F1b-n5-tuned-128.jsonl",
+   "arm_file": "gate/polOH/arm-n5-tuned.jsonl"
+  },
+  {
+   "deals": 128,
+   "base_wins": 80,
+   "arm_wins": 90,
+   "only_base": 16,
+   "only_arm": 26,
+   "sign_p": 0.1641,
+   "margin_diff": 1.453,
+   "margin_ci": [
+    0.078,
+    2.828
+   ],
+   "n": 7,
+   "opp": "arch",
+   "base_file": "gate/base/962409f350-G-F1b-n7-arch-128.jsonl",
+   "arm_file": "gate/polOH/arm-n7-arch.jsonl"
+  },
+  {
+   "deals": 128,
+   "base_wins": 63,
+   "arm_wins": 74,
+   "only_base": 14,
+   "only_arm": 25,
+   "sign_p": 0.1081,
+   "margin_diff": -0.508,
+   "margin_ci": [
+    -2.164,
+    1.148
+   ],
+   "n": 7,
+   "opp": "tuned",
+   "base_file": "gate/base/962409f350-G-F1b-n7-tuned-128.jsonl",
+   "arm_file": "gate/polOH/arm-n7-tuned.jsonl"
+  }
+ ],
+ "pooled": {
+  "deals": 768,
+  "base_wins": 591,
+  "arm_wins": 613,
+  "only_base": 72,
+  "only_arm": 94,
+  "sign_p": 0.1028,
+  "margin_diff": 0.158,
+  "margin_ci": [
+   -0.433,
+   0.749
+  ]
+ },
+ "note": "F1 one-hot policy as PUCT prior",
+ "finished": "2026-12-05T13:21:34Z",
+ "hours": 1.15,
+ "sw7": "b28/build/sw7"
+}

@@ -6,7 +6,13 @@ import type { RsvpStatus } from "../../lib/calendar-rsvps";
 import { compactAddress } from "../../lib/compact-address.ts";
 import { formatDayKey } from "../../lib/date-format.ts";
 import { EXIT_CATALOG_SLUG } from "../../lib/exit-night";
-import { canManageNight, seatsLeft, viewerSeat, waitlistPosition } from "../../lib/night-access";
+import {
+  canManageNight,
+  hasSureSeat,
+  seatsLeft,
+  viewerSeat,
+  waitlistPosition,
+} from "../../lib/night-access";
 import { reportPageView } from "../../lib/page-views";
 import {
   CampaignIcon,
@@ -34,6 +40,8 @@ import CampaignNightPanel from "./CampaignNightPanel";
 import ExitNightPanel from "./ExitNightPanel";
 import GameCarousel3D from "./GameCarousel3D";
 import GameReactions from "./GameReactions";
+import { NyeTimeline } from "./NyeTimeline";
+import { isNyeNight } from "./new-years-eve";
 import PrivateNightManageSheet from "./PrivateNightManageSheet";
 import RankedGameList from "./RankedGameList";
 import { useRsvpAvailability } from "./useRsvpAvailability.ts";
@@ -78,6 +86,7 @@ export default function RsvpModal({ date, locks, onClose, onFindNextSession }: P
     kickMutation,
     resetVotesMutation,
     definiteCount,
+    extraGuests,
     tentativeCount,
     reactions,
     topSlugs,
@@ -149,6 +158,8 @@ export default function RsvpModal({ date, locks, onClose, onFindNextSession }: P
   // Likewise for EXIT — except the winner is a franchise, so the takeover is a
   // second-stage vote narrowing down which box to play (ExitNightPanel).
   const isExit = picksLocked && topSlugs[0] === EXIT_CATALOG_SLUG;
+  // New Year's Eve 2026 (new-years-eve.ts): an open night only, like its calendar cell.
+  const nye = isNyeNight(date) && !!lock && !isPrivate && !campaign;
   // The takeover hides the vote that put the game there. Admins may still
   // look behind it: a two-way switch in the row's free left slot, the
   // night's own panel or the vote as it stood (read-only — the night is
@@ -238,8 +249,9 @@ export default function RsvpModal({ date, locks, onClose, onFindNextSession }: P
     />
   ) : null;
   const headerExtra =
-    canManage || picksLockToggle ? (
+    canManage || picksLockToggle || nye ? (
       <div className="flex items-center gap-1.5">
+        {nye && <NyeTimeline start={lock?.eventTime ?? null} />}
         {canManage && (
           <IconButton
             tone="neutral"
@@ -264,11 +276,13 @@ export default function RsvpModal({ date, locks, onClose, onFindNextSession }: P
       <span>
         {campaign
           ? `${campaign.night} night`
-          : isExit
-            ? "EXIT night"
-            : isPrivate
-              ? "Private night"
-              : "Game night"}
+          : nye
+            ? "New Year's Eve"
+            : isExit
+              ? "EXIT night"
+              : isPrivate
+                ? "Private night"
+                : "Game night"}
       </span>
       {isPrivate && lock?.title && (
         <span className="max-w-56 truncate font-semibold tracking-normal normal-case text-fg-strong">
@@ -304,6 +318,14 @@ export default function RsvpModal({ date, locks, onClose, onFindNextSession }: P
             </span>
             <span className="font-bold text-emerald-300 tabular-nums">{definiteCount}</span>
             <span className="text-fg-secondary">going</span>
+            {extraGuests > 0 && (
+              <span
+                className="text-fg-muted"
+                title={`${extraGuests} of them are guests without an account, counted in but not named`}
+              >
+                (+{extraGuests} unnamed)
+              </span>
+            )}
             {tentativeCount > 0 && (
               <>
                 <span aria-hidden="true" className="text-fg-strong/30">
@@ -330,14 +352,18 @@ export default function RsvpModal({ date, locks, onClose, onFindNextSession }: P
         {isPrivate && seat === "invited" && (
           <span className="font-semibold text-accent-200">
             You're invited
-            {left !== null && (
-              <span className="font-normal text-fg-secondary">
-                {" "}
-                ·{" "}
-                {left === 0
-                  ? "the table is full — you'd join the waitlist"
-                  : `${left} ${left === 1 ? "seat" : "seats"} left`}
-              </span>
+            {hasSureSeat(lock, userId) ? (
+              <span className="font-normal text-fg-secondary"> · a seat is saved for you</span>
+            ) : (
+              left !== null && (
+                <span className="font-normal text-fg-secondary">
+                  {" "}
+                  ·{" "}
+                  {left === 0
+                    ? "the table is full — you'd join the waitlist"
+                    : `${left} ${left === 1 ? "seat" : "seats"} left`}
+                </span>
+              )
             )}
           </span>
         )}
@@ -381,6 +407,8 @@ export default function RsvpModal({ date, locks, onClose, onFindNextSession }: P
       size="full"
       density="compact"
       eyebrow={eyebrow}
+      eyebrowClassName={nye ? "nye-eyebrow" : undefined}
+      panelClassName={nye ? "nye-panel" : undefined}
       title={headingDate}
       titleClassName="text-xl font-bold tracking-tight text-fg-strong xs2:text-2xl sm:text-3xl"
       subheader={subheader}

@@ -9,8 +9,8 @@ import playersHandbookUrl from "./assets/players-handbook.pdf";
 // for a second device). The Singleplayer card is the solo game: an AI Dungeon
 // Master runs one of the preloaded adventures for you and your companions
 // (solo/adventure, `adventure/`; server lib/dnd-solo, rules engine in
-// core/games/dungeons-and-dragons). Multiplayer stays disabled until online
-// play exists. Neither uses a server-side game machine: runs are event-sourced
+// core/games/dungeons-and-dragons). Multiplayer is the same game for a party of
+// friends, formed in a lobby (solo/adventure/group). None uses a server-side game machine: runs are event-sourced
 // in the DB so a deploy never ends an adventure.
 // The three core rulebooks render as tabs in the shared RulesViewer and are
 // also listed on the in-game Sources screen.
@@ -25,7 +25,8 @@ export default {
   extraMode: "singleplayer",
   extraModePath: "solo/adventure",
   soloMode: "companion",
-  multiplayerComingSoon: true,
+  // Multiplayer = a party of friends with the AI Dungeon Master (the lobby), not a room.
+  multiplayerPath: "solo/adventure/group",
   rulesUrl: DND_RULEBOOKS,
   matchHistoryComponent: lazy(() => import("./DndMatchHistory")),
 } satisfies PlayableModule;

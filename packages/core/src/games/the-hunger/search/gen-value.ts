@@ -3,7 +3,7 @@
 // that seat's actual outcome. Forks workers; each writes its own shard.
 //
 //   pnpm --filter @boardgames/core exec tsx src/games/the-hunger/search/gen-value.ts \
-//     --games 100000 --out ../../scratch/hunger-value/gen0 [--workers 23] [--eps 0.05] [--p 0.04]
+//     --games 100000 --out ../../research/the-hunger/data/value/gen0 [--workers 23] [--eps 0.05] [--p 0.04]
 //     [--policy nosferatu|dracula]   (dracula = policy iteration on the current value net)
 //
 // Shard format (little-endian): rows of FEATURES float16 features followed by
@@ -13,6 +13,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { researchData } from "../../../lib/research";
 import { applyUnchecked, createInitialState } from "../game-engine";
 import { getActivePlayer, getLegalActions } from "../rules";
 import type { GameState } from "../types";
@@ -101,7 +102,7 @@ if (argv[0] === "--worker") {
   };
   const games = Number(flag("games", "20000"));
   const offset = Number(flag("offset", "0"));
-  const out = flag("out", "../../scratch/hunger-value/gen0");
+  const out = flag("out", researchData("the-hunger", "value", "gen0"));
   const workers = Number(flag("workers", String(Math.max(1, availableParallelism() - 1))));
   mkdirSync(out, { recursive: true });
   const self = fileURLToPath(import.meta.url);

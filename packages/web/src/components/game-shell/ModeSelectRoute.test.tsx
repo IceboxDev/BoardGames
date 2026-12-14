@@ -89,6 +89,8 @@ describe("mode picker — one contract for every game", () => {
     // the game has no rooms yet.
     expect(within(mp).getByText("Create a room and play online with friends")).toBeTruthy();
     expect(mp.disabled).toBe(def.multiplayerComingSoon === true);
+    // A game whose online play is not a room has a path of its own, and so is never "coming soon".
+    if (def.multiplayerPath) expect(def.multiplayerComingSoon).not.toBe(true);
     expect(screen.queryAllByText("Coming soon")).toHaveLength(
       (def.multiplayerComingSoon ? 1 : 0) + (wired ? 0 : 1),
     );
@@ -102,13 +104,13 @@ describe("mode picker — one contract for every game", () => {
     );
   });
 
-  // Games Board Game Arena hosts (its game list, 2026-10-14), chess and
-  // Decrypto aside: their extra card is the Companion that analyses a BGA game
-  // alongside it. Decrypto's is the Trainer (intercept drills) — a companion
-  // for it only duplicated the box's code cards, timer and tokens.
+  // Games Board Game Arena hosts (its game list, 2026-10-14; rechecked against
+  // BGA's game pages 2026-12-13), chess aside: their extra card is the
+  // Companion that analyses a BGA game alongside it.
   const ON_BGA = [
     "7-wonders",
     "connect-4",
+    "decrypto",
     "durak",
     "exploding-kittens",
     "go",
@@ -119,7 +121,7 @@ describe("mode picker — one contract for every game", () => {
     "sushi-go",
   ];
 
-  it("every game on BGA except chess and Decrypto offers the Companion", () => {
+  it("every game on BGA except chess offers the Companion", () => {
     expect(playable.filter((def) => ON_BGA.includes(def.slug)).map((def) => def.extraMode)).toEqual(
       ON_BGA.map(() => "companion"),
     );

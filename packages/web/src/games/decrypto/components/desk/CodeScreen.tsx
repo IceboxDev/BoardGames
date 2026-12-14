@@ -1,7 +1,12 @@
-import type { RevealedClueView, Team } from "@boardgames/core/games/decrypto/types";
+import type {
+  DecryptoLanguage,
+  RevealedClueView,
+  Team,
+} from "@boardgames/core/games/decrypto/types";
 import { MAX_NOTE_LENGTH } from "@boardgames/core/games/decrypto/types";
 import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Drawer } from "../../../../components/ui";
+import { DeckInput } from "./DeckInput";
 
 // A team's code screen: four numbered windows (the keywords behind red film,
 // or sealed for the enemy's) and, hanging under each window, its teletype
@@ -34,6 +39,8 @@ interface CodeScreenProps {
   notesLocked?: string | null;
   /** Nothing else to do (the AI is thinking): light the note fields up as an invitation. */
   invite?: boolean;
+  /** The game's deck language: the note fields suggest its words. */
+  language?: DecryptoLanguage;
 }
 
 /**
@@ -46,38 +53,54 @@ function NoteField({
   value,
   onNote,
   locked,
+  language,
 }: {
   digit: 1 | 2 | 3 | 4;
   value: string;
   onNote: (digit: 1 | 2 | 3 | 4, text: string) => void;
   locked: string | null;
+  language: DecryptoLanguage;
 }) {
   const [draft, setDraft] = useState(value);
   const [editing, setEditing] = useState(false);
+  // What blur commits: a deck word just taken lands here before its re-render.
+  const latest = useRef(value);
+  const ref = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    if (!editing) setDraft(value);
+    if (!editing) {
+      setDraft(value);
+      latest.current = value;
+    }
   }, [value, editing]);
+  const edit = (text: string) => {
+    latest.current = text;
+    setDraft(text);
+  };
   const commit = () => {
     setEditing(false);
-    const text = draft.trim().slice(0, MAX_NOTE);
+    const text = latest.current.trim().slice(0, MAX_NOTE);
     if (text !== value) onNote(digit, text);
   };
   return (
-    // biome-ignore lint/correctness/noRestrictedElements: a pencil note written on the sealed window, a game piece
-    <input
+    <DeckInput
+      inputRef={ref}
       className="dc-note"
+      placement="down"
+      language={language}
       value={draft}
+      onChange={edit}
+      // A deck word is a finished guess: write it down at once.
+      onTake={() => ref.current?.blur()}
       maxLength={MAX_NOTE}
       placeholder={locked ? "????" : "guess"}
       disabled={locked !== null}
       title={locked ?? `Your team's guess at their keyword #${digit} — only your team sees it`}
       aria-label={`Your team's guess at their keyword ${digit}`}
       onFocus={() => setEditing(true)}
-      onChange={(e) => setDraft(e.target.value)}
       onBlur={commit}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === "Escape") {
-          if (e.key === "Escape") setDraft(value);
+          if (e.key === "Escape") edit(value);
           e.currentTarget.blur();
         }
       }}
@@ -239,6 +262,7 @@ export function CodeScreen({
   onNote,
   notesLocked = null,
   invite = false,
+  language = "en",
 }: CodeScreenProps) {
   const [openTape, setOpenTape] = useState<number | null>(null);
   return (
@@ -269,6 +293,7 @@ export function CodeScreen({
                   value={notes?.[i] ?? ""}
                   onNote={onNote}
                   locked={notesLocked}
+                  language={language}
                 />
               ) : (
                 <span className="dc-kw">????</span>

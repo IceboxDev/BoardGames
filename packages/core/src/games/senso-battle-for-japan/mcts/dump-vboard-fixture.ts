@@ -2,13 +2,14 @@
 // self-contained like the other dumpers. Not bundled.
 //   tsx .../dump-vboard-fixture.ts <rounds.bin> <out.json> [rows=24]
 import { writeFileSync } from "node:fs";
+import { researchData } from "../../../lib/research";
 import { readSampleFile } from "./sample-file";
 import { VBOARD_FEATURES, vboardFeatures } from "./vboard-features";
 import { roundViewFromRow } from "./vround-features";
 
 const [
-  input = "scratch/value/smoke5.rounds.bin",
-  output = "scratch/value/vboard-fixture.json",
+  input = researchData("senso-battle-for-japan", "value", "smoke5.rounds.bin"),
+  output = researchData("senso-battle-for-japan", "value", "vboard-fixture.json"),
   rowsArg = "24",
 ] = process.argv.slice(2);
 const file = readSampleFile(input);

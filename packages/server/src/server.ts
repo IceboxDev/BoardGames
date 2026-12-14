@@ -54,6 +54,7 @@ import { chessTrainerRoutes } from "./auth-routes/chess-trainer.ts";
 import { codenamesScanRoutes } from "./auth-routes/codenames-scan.ts";
 import { collectionRoutes } from "./auth-routes/collection.ts";
 import { collectionVocabRoutes } from "./auth-routes/collection-vocab.ts";
+import { decryptoEncryptDrillRoutes } from "./auth-routes/decrypto-encrypt-drill.ts";
 import { dndCampaignRoutes } from "./auth-routes/dnd-campaigns.ts";
 import { dndSoloRoutes } from "./auth-routes/dnd-solo.ts";
 import { duetCampaignRoutes } from "./auth-routes/duet-campaigns.ts";
@@ -487,6 +488,23 @@ app.use(
   rateLimit({ name: "codenames-scan", windowMs: 60_000, max: 10 }),
 );
 app.route("/api/games/codenames/scan", codenamesScanRoutes);
+
+// Decrypto encrypt drills: each answer is two paid model reads, hence a tight
+// meter per member — a short burst and a daily ceiling (before the generic
+// /api/games block, whose limits are for result writes).
+app.use(
+  "/api/games/decrypto/encrypt-drill",
+  requireAuth,
+  rateLimit({ name: "decrypto-encrypt-drill", windowMs: 60_000, max: 6, skipSafeMethods: true }),
+  rateLimit({
+    name: "decrypto-encrypt-drill-day",
+    windowMs: 24 * 60 * 60_000,
+    max: 60,
+    skipSafeMethods: true,
+    message: "That's today's encrypt drills — come back tomorrow.",
+  }),
+);
+app.route("/api/games/decrypto/encrypt-drill", decryptoEncryptDrillRoutes);
 
 // Codenames: Duet campaigns (the mission map). Members of either mode: a
 // campaign is played online, against the AI or at the table and recorded.

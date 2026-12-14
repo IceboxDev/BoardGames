@@ -1,0 +1,70 @@
+{
+  "a": "greedy-rewards",
+  "b": "shogun",
+  "protocol": "3p",
+  "budgetMs": 200,
+  "mirror": true,
+  "cfg": null,
+  "tenka": null,
+  "node": "v25.9.0",
+  "git": "2f7b247",
+  "perTable": [
+    {
+      "players": 3,
+      "games": 600,
+      "a": {
+        "id": "greedy-rewards",
+        "wins": 231,
+        "rate": 0.385,
+        "ci": [
+          0.3469130438551025,
+          0.424550200810386
+        ],
+        "latency": {
+          "p50": 6.7475740000008955,
+          "p95": 152.18903399999908,
+          "n": 20000
+        },
+        "work": {
+          "n": 76473,
+          "iterations": 1176663
+        }
+      },
+      "b": {
+        "id": "shogun",
+        "wins": 324,
+        "rate": 0.54,
+        "ci": [
+          0.499991667540097,
+          0.5794993777936462
+        ],
+        "latency": {
+          "p50": 8.254119999997783,
+          "p95": 152.2684240000017,
+          "n": 20000
+        },
+        "work": {
+          "n": 76461,
+          "iterations": 1241703
+        }
+      },
+      "draws": 45,
+      "seatShareA": 0.49999999999999983,
+      "scoreDeltaA": -0.37083333333333335,
+      "parity": {
+        "evenRate": 0.52,
+        "oddRate": 0.25,
+        "gap": 0.27,
+        "sigma": 0.040824829046386304,
+        "flagged": false
+      },
+      "mirror": true,
+      "paired": {
+        "delta": -0.155,
+        "se": 0.03246514295743013,
+        "pairs": 300
+      },
+      "wallMs": 238925.20921899998
+    }
+  ]
+}

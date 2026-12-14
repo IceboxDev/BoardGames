@@ -2,11 +2,17 @@ import { assign, fromPromise, type SnapshotFrom, setup } from "xstate";
 import { playerActionValidator, safeApply } from "../../machines/action-validation";
 import { strategyGuard, typedSeatStrategies } from "../../machines/seats";
 import type { GameMachineSpec } from "../../machines/types";
-import { type AiOffload, getStrategy, HEAVY_STRATEGIES, pickAiAction } from "./ai-strategies";
+import { type AiOffload, isHeavyDecision, pickAiAction } from "./ai-strategies";
 import { type Connect4Config, connect4Manifest } from "./manifest";
 import { connect4Outcome } from "./outcome";
 import { buildReplayLog } from "./replay-log";
-import { applyActionPure, createInitialState, getLegalActions, isAi } from "./rules";
+import {
+  applyActionPure,
+  continueSeries,
+  createInitialState,
+  getLegalActions,
+  isAi,
+} from "./rules";
 import {
   type Action,
   AI_STRATEGY_LABELS,
@@ -23,6 +29,8 @@ import { buildPlayerView } from "./view";
 
 export interface Connect4Context {
   gameState: GameState;
+  /** AI decisions that failed in a row at this point; past `AI_RETRIES` Sentry plays. */
+  aiFailures: number;
 }
 
 export type Connect4Event =
@@ -37,6 +45,8 @@ export type Connect4Event =
 
 /** How long a finished game of a series stays on screen before the next one starts by itself. */
 export const BETWEEN_GAMES_MS = 8_000;
+/** An AI decision that throws is tried this often before Sentry, the simplest bot, plays instead. */
+export const AI_RETRIES = 3;
 
 // ---------------------------------------------------------------------------
 // AI
@@ -58,19 +68,30 @@ function decideInline(state: GameState): Action {
  */
 function aiActors(offload: AiOffload | null) {
   return {
-    computeAiMove: fromPromise(async ({ input }: { input: { state: GameState } }) => {
-      const { state } = input;
-      const id = state.strategies[state.currentPlayer];
-      if (offload && id && HEAVY_STRATEGIES.has(id)) {
-        try {
-          return await offload(state);
-        } catch {
+    computeAiMove: fromPromise(
+      async ({ input }: { input: { state: GameState; failures: number } }) => {
+        const { state } = input;
+        if (input.failures >= AI_RETRIES) {
           const legal = getLegalActions(state, state.currentPlayer);
-          return getStrategy("lookahead").pickAction(state, legal, state.currentPlayer);
+          return pickAiAction(
+            { ...state, strategies: state.strategies.map((s) => s && "blocker") },
+            legal,
+          );
         }
-      }
-      return decideInline(state);
-    }),
+        if (offload && isHeavyDecision(state)) {
+          try {
+            return await offload(state);
+          } catch {
+            const legal = getLegalActions(state, state.currentPlayer);
+            return pickAiAction(
+              { ...state, strategies: state.strategies.map((s) => s && "lookahead") },
+              legal,
+            );
+          }
+        }
+        return decideInline(state);
+      },
+    ),
   };
 }
 
@@ -104,6 +125,7 @@ export const connect4Machine = setup({
       if (event.type !== "START") return {};
       return safeApply("connect-4", () => ({
         gameState: createInitialState(event.strategies, event.config, event.seed),
+        aiFailures: 0,
       }));
     }),
 
@@ -119,21 +141,24 @@ export const connect4Machine = setup({
       const gs = context.gameState;
       return safeApply("connect-4", () => ({
         gameState: applyActionPure(gs, action, gs.currentPlayer),
+        aiFailures: 0,
       }));
     }),
 
-    autoContinue: assign(({ context }) => {
-      const gs = context.gameState;
-      const person = gs.strategies.indexOf(null);
-      return safeApply("connect-4", () => ({
-        gameState: applyActionPure(gs, { type: "continue" }, person),
-      }));
-    }),
+    countAiFailure: assign(({ context }) => ({ aiFailures: context.aiFailures + 1 })),
+
+    autoContinue: assign(({ context }) =>
+      safeApply("connect-4", () => {
+        const gameState = structuredClone(context.gameState);
+        continueSeries(gameState);
+        return { gameState };
+      }),
+    ),
   },
 }).createMachine({
   id: "connect4",
   initial: "idle",
-  context: { gameState: PLACEHOLDER },
+  context: { gameState: PLACEHOLDER, aiFailures: 0 },
 
   states: {
     idle: {
@@ -161,11 +186,14 @@ export const connect4Machine = setup({
           invoke: {
             id: "computeAiMove",
             src: "computeAiMove",
-            input: ({ context }) => ({ state: context.gameState }),
+            input: ({ context }) => ({
+              state: context.gameState,
+              failures: context.aiFailures,
+            }),
             onDone: { target: "aiDelay", actions: "applyAiAction" },
             // Back off before retrying — straight to `routing` would re-invoke
-            // a failing AI in a tight loop.
-            onError: { target: "aiDelay" },
+            // a failing AI in a tight loop — and give up on it after a few.
+            onError: { target: "aiDelay", actions: "countAiFailure" },
           },
         },
 

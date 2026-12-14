@@ -1,0 +1,145 @@
+{
+ "family": "GOAL1",
+ "set": "GOAL1",
+ "base": "iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sides=choose",
+ "base_ckey": "fdb1e031fa",
+ "finished": "2026-12-13T17:29:46Z",
+ "block": 256,
+ "aa_floor": null,
+ "aa_source": "none: no controls on this set and baseline, PROMOTE impossible",
+ "primary": [
+  "arch"
+ ],
+ "guards": [],
+ "goal": {
+  "base": {
+   "3": {
+    "wins": 1018,
+    "deals": 1024,
+    "rate": 0.9941,
+    "ci": [
+     0.9873,
+     0.9973
+    ]
+   },
+   "4": {
+    "wins": 988,
+    "deals": 1024,
+    "rate": 0.9648,
+    "ci": [
+     0.9517,
+     0.9745
+    ]
+   },
+   "5": {
+    "wins": 898,
+    "deals": 1024,
+    "rate": 0.877,
+    "ci": [
+     0.8554,
+     0.8957
+    ]
+   },
+   "6": {
+    "wins": 770,
+    "deals": 1024,
+    "rate": 0.752,
+    "ci": [
+     0.7246,
+     0.7774
+    ]
+   },
+   "7": {
+    "wins": 693,
+    "deals": 1024,
+    "rate": 0.6768,
+    "ci": [
+     0.6475,
+     0.7047
+    ]
+   }
+  },
+  "dealt": {
+   "3": {
+    "wins": 1018,
+    "deals": 1024,
+    "rate": 0.9941,
+    "ci": [
+     0.9873,
+     0.9973
+    ]
+   },
+   "4": {
+    "wins": 983,
+    "deals": 1024,
+    "rate": 0.96,
+    "ci": [
+     0.9461,
+     0.9704
+    ]
+   },
+   "5": {
+    "wins": 910,
+    "deals": 1024,
+    "rate": 0.8887,
+    "ci": [
+     0.8679,
+     0.9065
+    ]
+   },
+   "6": {
+    "wins": 824,
+    "deals": 1024,
+    "rate": 0.8047,
+    "ci": [
+     0.7793,
+     0.8278
+    ]
+   },
+   "7": {
+    "wins": 675,
+    "deals": 1024,
+    "rate": 0.6592,
+    "ci": [
+     0.6296,
+     0.6876
+    ]
+   }
+  }
+ },
+ "provenance": {
+  "sw7": "b42/build/sw7",
+  "sw7_sha1": "f421d6e200c2f47f",
+  "src_hash": "7c44e93a82a4ebd4",
+  "git": "156de5e3c2ac",
+  "git_tree": "dirty"
+ },
+ "arms": [
+  {
+   "arm": "dealt",
+   "verdict": "NULL",
+   "skipped": null,
+   "pooled": {
+    "deals": 5120,
+    "sec_per_game": [
+     34.05,
+     34.18
+    ],
+    "time_ratio": 1.004,
+    "base_wins": 4367,
+    "arm_wins": 4410,
+    "only_base": 425,
+    "only_arm": 468,
+    "discordant_rate": 0.1744,
+    "sign_p": 0.15984,
+    "z": 1.439,
+    "margin_diff": 0.074,
+    "margin_ci": [
+     -0.156,
+     0.305
+    ],
+    "sign_p_holm": 0.15984
+   }
+  }
+ ]
+}

@@ -661,16 +661,8 @@ describe("decrypto machine — the guess timer", () => {
 });
 
 describe("decrypto machine — the keyword tiebreak", () => {
-  it("level on points: each team names the rival's keywords, most named wins", async () => {
-    useAgent({
-      ...scriptedAgent,
-      // White names Black's keywords exactly; Black names nothing.
-      nameKeywords: async (input) =>
-        input.model === "smart" ? ["", "", "", ""] : ["", "", "", ""],
-    });
-    const actor = startActor({ humanPlayers: [0], aiModels: [null, "smart", "smart", "smart"] });
-    // Drive White's person to a points tie by playing perfectly alongside the AIs.
-    const keywordsOf = (team: 0 | 1) => actor.getSnapshot().context.teams[team].keywords ?? [];
+  /** Seat 0 (a person, White) plays perfectly beside the AIs until the points tiebreak. */
+  async function driveToTiebreak(actor: ReturnType<typeof startActor>) {
     while (
       !decryptoSpec.isGameOver(actor.getSnapshot()) &&
       phaseOf(actor.getSnapshot()) !== "tiebreak"
@@ -701,6 +693,17 @@ describe("decrypto machine — the keyword tiebreak", () => {
         send(actor, 0, { kind: "submit-guess", purpose, code: t.code });
       }
     }
+  }
+
+  it("level on points: each team names the rival's keywords, most named wins", async () => {
+    useAgent({
+      ...scriptedAgent,
+      // Black's AI names nothing.
+      nameKeywords: async () => ["", "", "", ""],
+    });
+    const actor = startActor({ humanPlayers: [0], aiModels: [null, "smart", "smart", "smart"] });
+    const keywordsOf = (team: 0 | 1) => actor.getSnapshot().context.teams[team].keywords ?? [];
+    await driveToTiebreak(actor);
     expect(phaseOf(actor.getSnapshot())).toBe("tiebreak");
     const view = decryptoSpec.getPlayerView(actor.getSnapshot(), 0);
     expect(view.myPending.nameKeywords).toBe(true);
@@ -716,6 +719,42 @@ describe("decrypto machine — the keyword tiebreak", () => {
     const result = decryptoSpec.getResult(actor.getSnapshot());
     expect(result).toMatchObject({ reason: "keywords", winner: 0 });
     expect(result?.tiebreak?.correct).toEqual([2, 0]);
+    actor.stop();
+  });
+
+  it("a person may ask the AI teammate to name them: team-only suggestions, never committed", async () => {
+    const asked: string[] = [];
+    useAgent({
+      ...scriptedAgent,
+      nameKeywords: async (input) => {
+        asked.push(input.model);
+        return ["Alpha", "beta", "", ""];
+      },
+    });
+    const actor = startActor({ humanPlayers: [0], aiModels: [null, "smart", "smart", "smart"] });
+    await driveToTiebreak(actor);
+    expect(phaseOf(actor.getSnapshot())).toBe("tiebreak");
+    const before = decryptoSpec.getPlayerView(actor.getSnapshot(), 0).tiebreak;
+    expect(before?.canAsk).toBe(true);
+    expect(before?.advice).toBeNull();
+    // Black is all AI: it has no one to ask, and its seats can't ask for White.
+    expect(send(actor, 2, { kind: "ask-tiebreak" }).ok).toBe(false);
+    expect(send(actor, 0, { kind: "ask-tiebreak" }).ok).toBe(true);
+    await waitFor(actor, (s) => (s.context.tiebreak?.advice[0]?.words ?? null) !== null);
+    const snap = actor.getSnapshot();
+    expect(snap.context.tiebreak?.advice[0]).toEqual({ by: 1, words: ["Alpha", "beta", "", ""] });
+    // Advice is a suggestion: White has not answered.
+    expect(snap.context.tiebreak?.guesses[0]).toBeNull();
+    const view = decryptoSpec.getPlayerView(snap, 0).tiebreak;
+    expect(view?.advice?.words).toEqual(["Alpha", "beta", "", ""]);
+    expect(view?.canAsk).toBe(false);
+    expect(decryptoSpec.getPlayerView(snap, 2).tiebreak?.advice).toBeNull();
+    // Once is enough.
+    expect(send(actor, 0, { kind: "ask-tiebreak" }).ok).toBe(false);
+    expect(send(actor, 0, { kind: "name-keywords", words: ["Alpha", "beta", "", ""] }).ok).toBe(
+      true,
+    );
+    await waitForGameOver(actor);
     actor.stop();
   });
 });

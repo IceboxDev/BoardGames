@@ -134,6 +134,45 @@ function whenOf(phase: PlayerView["phase"]): string {
   }
 }
 
+/** The nearest living player each way round the circle from `seat` (seating order = `town`'s). */
+export function livingNeighbours<T extends { seat: number; alive: boolean }>(
+  town: readonly T[],
+  seat: number,
+): T[] {
+  const at = town.findIndex((t) => t.seat === seat);
+  if (at < 0) return [];
+  const step = (dir: 1 | -1): T | undefined => {
+    for (let i = 1; i < town.length; i++) {
+      const t = town[(at + dir * i + town.length * i) % town.length];
+      if (t && t.seat !== seat && t.alive) return t;
+    }
+    return undefined;
+  };
+  const left = step(-1);
+  const right = step(1);
+  return [left, right].filter(
+    (t, i, all): t is T => t !== undefined && all.findIndex((u) => u?.seat === t.seat) === i,
+  );
+}
+
+/**
+ * A Minion's bluff ideas: three Townsfolk off the script, the same for this
+ * seat all game (from what it can see: never a hint of what's in play).
+ */
+function minionBluffs(view: PlayerView): string[] {
+  const townsfolk = sheetOrderOf(view.edition).filter((c) => CHARACTERS[c].type === "townsfolk");
+  let h = 2166136261;
+  for (const ch of `${view.you}:${view.names.join("|")}`) {
+    h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
+  }
+  const out: string[] = [];
+  for (let i = 0; out.length < 3 && i < townsfolk.length * 2; i++) {
+    const c = townsfolk[(h + i * 7) % townsfolk.length];
+    if (c && !out.includes(CHARACTERS[c].name)) out.push(CHARACTERS[c].name);
+  }
+  return out;
+}
+
 export function playerBrief(view: PlayerView, mind: BotMind): PlayerBrief {
   const names = view.names;
   const shown = view.me.shown;
@@ -163,6 +202,12 @@ export function playerBrief(view: PlayerView, mind: BotMind): PlayerBrief {
     }));
 
   const speaker = (seat: number) => (seat === view.you ? "you" : nameOf(names, seat));
+  const neighbours = livingNeighbours(town, view.you).map((t) => t.name);
+  const bluffIdeas = !evil
+    ? []
+    : evilTeam && evilTeam.bluffs.length > 0
+      ? evilTeam.bluffs
+      : minionBluffs(view);
   return {
     edition: EDITION_NAME[view.edition],
     editionId: view.edition,
@@ -180,6 +225,8 @@ export function playerBrief(view: PlayerView, mind: BotMind): PlayerBrief {
     when: whenOf(view.phase),
     dayPart: dayPartOf(view),
     town,
+    neighbours,
+    bluffIdeas,
     evilTeam,
     told: view.me.inbox
       .filter((d) => d.payload.kind !== "evil-team")

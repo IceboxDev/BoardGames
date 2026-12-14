@@ -1,11 +1,12 @@
 // The card photo archive in `packages/quiz-archive/` matches the bank: every
 // printed card in `./content/sources/` has exactly one manifest entry whose
-// photo exists, and every manifest entry is a real card. A stored photo is
-// hashed only when it is real bytes, not an LFS pointer (a checkout without
-// `git lfs pull`).
+// photo is in the assets bucket, and every manifest entry is a real card.
+// The photos are not in git (docs/assets.md): the archive's lockfile
+// (`assets.lock.json`, what the bucket holds) must list each one with the
+// manifest's sha256 and size. A photo present on this machine is hashed too.
 
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
@@ -39,15 +40,17 @@ interface Manifest {
 
 const readJson = (path: string): unknown => JSON.parse(readFileSync(path, "utf8"));
 
+/** The bucket's copy of the archive: path inside quiz-archive/ → sha256 + bytes. */
+const locked = (
+  readJson(`${ARCHIVE}assets.lock.json`) as {
+    files: Record<string, { sha256: string; bytes: number }>;
+  }
+).files;
+
 const sources = readdirSync(CONTENT)
   .filter((f) => f.endsWith(".json"))
   .sort()
   .map((f) => readJson(`${CONTENT}${f}`) as SourceFile);
-
-const isLfsPointer = (path: string): boolean => {
-  if (statSync(path).size > 1024) return false;
-  return readFileSync(path, "utf8").startsWith("version https://git-lfs");
-};
 
 describe("quiz card archive", () => {
   for (const source of sources) {
@@ -62,23 +65,22 @@ describe("quiz card archive", () => {
         for (const entry of manifest.cards) expect(entry.originalName).toBe(byId.get(entry.card));
       });
 
-      it("points every entry at an existing photo", () => {
+      it("points every entry at a photo in the bucket, with the manifest's bytes", () => {
         for (const entry of manifest.cards) {
           expect([0, 90, 180, 270]).toContain(entry.rotate);
+          expect(locked[entry.file]?.bytes, entry.file).toBe(entry.bytes);
           for (const f of [entry, ...entry.duplicates]) {
             expect(f.file.startsWith(`photos/${source.source}/${entry.card}.`), f.file).toBe(true);
-            expect(existsSync(`${ARCHIVE}${f.file}`), f.file).toBe(true);
+            expect(locked[f.file]?.sha256, f.file).toBe(f.sha256Stored);
           }
         }
       });
 
-      it("stores photos whose bytes match the manifest", () => {
+      it("holds photos here (when pulled) whose bytes match the manifest", () => {
         for (const entry of manifest.cards) {
-          const path = `${ARCHIVE}${entry.file}`;
-          if (!isLfsPointer(path)) expect(statSync(path).size, entry.file).toBe(entry.bytes);
           for (const f of [entry, ...entry.duplicates]) {
             const p = `${ARCHIVE}${f.file}`;
-            if (isLfsPointer(p)) continue;
+            if (!existsSync(p)) continue; // not pulled on this machine: `pnpm assets pull quiz-archive`
             const sha = createHash("sha256").update(readFileSync(p)).digest("hex");
             expect(sha, f.file).toBe(f.sha256Stored);
           }

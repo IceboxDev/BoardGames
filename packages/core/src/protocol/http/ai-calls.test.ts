@@ -45,7 +45,11 @@ describe("ai-calls protocol", () => {
     expect(AiCallsQuerySchema.parse({}).limit).toBe(50);
     expect(AiCallsQuerySchema.parse({ limit: "10" }).limit).toBe(10);
     expect(() => AiCallsQuerySchema.parse({ limit: "0" })).toThrow();
-    expect(() => AiCallsQuerySchema.parse({ limit: "1000" })).toThrow();
+    expect(AiCallsQuerySchema.parse({ limit: "1000", game: "3065800919" })).toMatchObject({
+      limit: 1000,
+      game: "3065800919",
+    });
+    expect(() => AiCallsQuerySchema.parse({ limit: "5000" })).toThrow();
   });
 
   it("rejects a summary missing its usage", () => {

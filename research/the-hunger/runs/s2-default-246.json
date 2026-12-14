@@ -1,0 +1,75 @@
+{
+  "args": {
+    "candidate": "strigoi",
+    "baseline": "heuristic-v1",
+    "tables": [
+      2,
+      4,
+      6
+    ],
+    "deals": 100,
+    "offset": 1000,
+    "mode": "elder",
+    "workers": 23,
+    "out": "../../scratch/bench/hunger/s2-default-246.json"
+  },
+  "results": [
+    {
+      "players": 2,
+      "deals": 100,
+      "winRate": 0.76,
+      "winCI": [
+        0.6676748127670786,
+        0.8330878873454004
+      ],
+      "baselineWinRate": 0.54,
+      "pairedWinDelta": 0.22,
+      "pairedWinSE": 0.06753973764841086,
+      "pairedScoreDelta": 10.41,
+      "pairedScoreSE": 1.9692122713656266,
+      "survival": 0.88,
+      "baselineSurvival": 0.95,
+      "msMean": 193.8996478956635,
+      "msP95": 569.4700269999958,
+      "decisions": 6249
+    },
+    {
+      "players": 4,
+      "deals": 100,
+      "winRate": 0.81,
+      "winCI": [
+        0.7222097592919214,
+        0.8748534600729574
+      ],
+      "baselineWinRate": 0.28,
+      "pairedWinDelta": 0.53,
+      "pairedWinSE": 0.059382342714502497,
+      "pairedScoreDelta": 20.5,
+      "pairedScoreSE": 1.927184579649911,
+      "survival": 0.95,
+      "baselineSurvival": 0.93,
+      "msMean": 468.4892171625938,
+      "msP95": 1359.7582490000004,
+      "decisions": 6753
+    },
+    {
+      "players": 6,
+      "deals": 100,
+      "winRate": 0.85,
+      "winCI": [
+        0.7671626666784216,
+        0.906940968088377
+      ],
+      "baselineWinRate": 0.13,
+      "pairedWinDelta": 0.72,
+      "pairedWinSE": 0.047311561360663563,
+      "pairedScoreDelta": 30.12,
+      "pairedScoreSE": 1.9030692912431555,
+      "survival": 0.97,
+      "baselineSurvival": 0.94,
+      "msMean": 827.6640326951546,
+      "msP95": 2337.5340929999948,
+      "decisions": 6997
+    }
+  ]
+}

@@ -1,11 +1,11 @@
-import type { MoveRecord, Seat } from "@boardgames/core/games/connect-4/types";
+import type { Colour, MoveRecord } from "@boardgames/core/games/connect-4/types";
 
 export interface PlacedDisc {
   /** Stable across pops: the index of the drop that placed it. */
   id: number;
   column: number;
   row: number;
-  player: Seat;
+  colour: Colour;
 }
 
 /**
@@ -18,7 +18,7 @@ export function placedDiscs(cols: number, moves: readonly MoveRecord[]): PlacedD
   moves.forEach((move, index) => {
     const col = columns[move.column];
     if (move.type === "drop") {
-      col.push({ id: index, column: move.column, row: col.length, player: move.player });
+      col.push({ id: index, column: move.column, row: col.length, colour: move.colour });
     } else {
       col.shift();
       col.forEach((d, row) => {

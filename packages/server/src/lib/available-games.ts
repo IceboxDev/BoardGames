@@ -157,7 +157,7 @@ export type AvailableGamesLockMeta = {
   isPrivate: boolean;
   title: string | null;
   pickMode: PickMode;
-  seats: { total: number; taken: number; waitlisted: number } | null;
+  seats: { total: number; taken: number; waitlisted: number; held: number } | null;
   /** Waitlisted user ids in queue order (private nights). */
   waitlistUserIds: string[];
 };
@@ -499,22 +499,26 @@ export async function computeAvailableGamesPayload(opts: {
       agg.viewer.push(r.reaction);
       if (r.reaction === "hype") viewerHyped = true;
     }
-    if (rosterVoters.has(r.user_id) && playableSlugs.has(r.game_slug)) {
+    if (!rosterVoters.has(r.user_id)) continue;
+    if (playableSlugs.has(r.game_slug)) {
       let v = votesByUser.get(r.user_id);
       if (!v) {
         v = { hype: 0, teach: 0, learn: 0 };
         votesByUser.set(r.user_id, v);
       }
       v[r.reaction] += 1;
-      if (viewerIsAdmin && r.headcount !== null && r.headcount !== headcount) {
-        let st = staleByUser.get(r.user_id);
-        if (!st) {
-          st = { count: 0, headcounts: new Set() };
-          staleByUser.set(r.user_id, st);
-        }
-        st.count += 1;
-        st.headcounts.add(r.headcount);
+    }
+    // Outdated: cast at another headcount — counted or not. A vote the new
+    // headcount knocked off the list (a 2–4 game once a fifth said yes) is
+    // the most outdated of all, though it no longer counts.
+    if (viewerIsAdmin && r.headcount !== null && r.headcount !== headcount) {
+      let st = staleByUser.get(r.user_id);
+      if (!st) {
+        st = { count: 0, headcounts: new Set() };
+        staleByUser.set(r.user_id, st);
       }
+      st.count += 1;
+      st.headcounts.add(r.headcount);
     }
   }
   // A night with its game set in advance has that one game, whatever was hyped.
@@ -702,7 +706,9 @@ export async function computeAvailableGamesPayload(opts: {
       isPrivate: lock.isPrivate,
       pickMode: lock.pickMode,
       seatCount: lock.isPrivate ? (participants.seats?.total ?? null) : null,
-      playerWindow: lock.isPrivate ? participants.window : null,
+      extraGuests: lock.isPrivate ? 0 : lock.extraGuests,
+      // Open nights send it only when unnamed guests move it off the counts.
+      playerWindow: lock.isPrivate || lock.extraGuests > 0 ? participants.window : null,
       viewerCanReact: !lock.fixedGameSlug && participants.canReact(viewerId, viewerIsAdmin),
     },
     viewer: {

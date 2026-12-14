@@ -91,6 +91,8 @@ const MORNING_MS = 3000;
 const NIGHT_DEADLINE_MS = 25_000;
 const VOTE_DEADLINE_MS = 20_000;
 const NOMINATE_DEADLINE_MS = 20_000;
+/** How long past a nomination's deadline the Storyteller still waits for it to be made. */
+const NOMINATE_GRACE_MS = 5000;
 const TALK_DEADLINE_MS = 30_000;
 const ST_DEADLINE_MS = 20_000;
 
@@ -398,6 +400,30 @@ function playerPlan(
 // the planner when it comes back); the deadline hands it the stand-in's.
 
 /** The nominees a seat could still put up today. */
+/**
+ * An AI player bot that may still nominate today: alive, hasn't nominated,
+ * and its answer is still being thought, or says a name not yet called.
+ */
+function nominationOwed(game: BotcOnline, seat: RoomSeat, brain: BotBrain): boolean {
+  if (seat === STORYTELLER_SEAT || !brain.tierOf(seat)) return false;
+  const view = playerView(game, seat);
+  if (view.stage === "over" || view.phase.kind !== "day") return false;
+  const me = view.town.find((t) => t.seat === seat);
+  if (!me?.alive || me.left || view.day.nominators.includes(seat)) return false;
+  const pool = nomineePool(view, seat);
+  if (pool.length === 0) return false;
+  const day = view.phase.number;
+  const current = view.day.nominees.length;
+  for (let round = current; round >= 0; round--) {
+    const s = brain.peek(`nominate:${day}:${round}:${seat}`);
+    if (s?.answer.kind !== "nominate") continue;
+    if (s.answer.nominee === null) return false;
+    // A name already called: asked again next round, unless this is that round.
+    return pool.includes(s.answer.nominee) || round < current;
+  }
+  return true;
+}
+
 function nomineePool(view: PlayerView, seat: RoomSeat): RoomSeat[] {
   return view.town
     .filter(
@@ -662,7 +688,7 @@ export function floorState(
     return [
       speakerFacts(game, seat, {
         people,
-        holdsInfo: view.me.inbox.some((d) => d.payload.kind !== "evil-team"),
+        infoAt: view.me.inbox.filter((d) => d.payload.kind !== "evil-team").at(-1)?.at ?? null,
         passed: passed(seat),
         cap,
       }),
@@ -1011,6 +1037,7 @@ function dayPlan(
   last: number,
   bots: readonly RoomSeat[],
   beat: (actions: BotMove[] | null, at?: number) => BotPlan | null,
+  brain?: BotBrain,
 ): BotPlan | null {
   const ruling = ruleOn(game, state);
   if (ruling) return beat(ruling);
@@ -1060,6 +1087,21 @@ function dayPlan(
   if (timer?.kind !== "nominations") return beat([time("nominations", NOMINATIONS_S)]);
   // Nominations are over: close them, execute whoever is on the block, then dusk.
   const executeFirst = state.day.aboutToDie && state.day.executed === undefined;
+  // Ready early, but a bot is still deciding whom to nominate (its answer takes
+  // seconds): wait for it, never past the decision's own deadline.
+  if (ready && brain && bots.some((seat) => nominationOwed(game, seat, brain))) {
+    const cap = timer.startedAt + NOMINATE_DEADLINE_MS + NOMINATE_GRACE_MS;
+    return beat(
+      [
+        { kind: "nominations", open: false },
+        ...(executeFirst
+          ? [{ kind: "execute" } as const]
+          : [{ kind: "announce", text: "Nobody is executed today." } as const]),
+        time("dusk", DUSK_S),
+      ],
+      Math.max(last + LAST_CALL_MS, cap),
+    );
+  }
   return beatAfter(
     [
       { kind: "nominations", open: false },
@@ -1108,7 +1150,7 @@ function storytellerPlan(
     return beat(actions, Math.max(last + ST_MS, hold));
   }
   if (state.phase.kind !== "day") return null;
-  return dayPlan(game, state, last, bots, beat);
+  return dayPlan(game, state, last, bots, beat, brain);
 }
 
 // ── The seam ────────────────────────────────────────────────────────────

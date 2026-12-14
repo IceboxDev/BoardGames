@@ -14,26 +14,28 @@ export const sevenWondersManifest = defineManifest({
   seats: { min: 3, max: 7 },
   strategies: [
     {
-      id: "random",
-      label: "Random",
-      description: "Picks a random legal move — trades, wonders and all.",
+      id: "tuned",
+      label: "Mason",
+      description: "Weighs every card by tuned rules of thumb: points, war, science and coins.",
       difficulty: "Easy",
     },
     {
-      id: "heuristic",
-      label: "Architect",
-      description:
-        "Weighs every card for points, war, science, the goods it saves buying, and what it denies the next city. Won all 300 of its tournament games against Random.",
+      id: "learned",
+      label: "Scholar",
+      description: "A neural network that taught itself the game over a million self-play games.",
       difficulty: "Medium",
     },
     {
       id: "search",
-      label: "Strategist",
-      description:
-        "Searches sampled deals for the strongest play at 5 players. Plays as Architect where the search engine can't.",
+      label: "Oracle",
+      description: "Plays out thousands of possible futures before every move. The strongest.",
       difficulty: "Hard",
     },
   ],
-  defaultStrategy: "heuristic",
+  retiredStrategies: [
+    { id: "random", label: "Random" },
+    { id: "heuristic", label: "Architect" },
+  ],
+  defaultStrategy: "learned",
   config: SevenWondersConfigSchema,
 });

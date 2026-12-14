@@ -1,10 +1,10 @@
-import { columnHeight } from "@boardgames/core/games/connect-4/rules";
+import { columnHeight, OPENING_DISCS, seatColoursAt } from "@boardgames/core/games/connect-4/rules";
 import {
   type PositionInput,
   searchReach,
   solverInReach,
 } from "@boardgames/core/games/connect-4/solver/analysis";
-import type { GameRecord, Seat } from "@boardgames/core/games/connect-4/types";
+import type { Colour, GameRecord, Seat } from "@boardgames/core/games/connect-4/types";
 import { type ReactNode, useCallback, useMemo, useState } from "react";
 import { type GameMenuItem, type MoveNav, PhoneBarDock } from "../../../../components/game-layout";
 import { useStepHotkeys } from "../../../../components/replay";
@@ -13,6 +13,8 @@ import { useMediaQuery, WIDE_BOARD_QUERY } from "../../../../hooks/useMediaQuery
 import { cn } from "../../../../lib/cn";
 import {
   bestOf,
+  decisionStory,
+  estimateLeader,
   keepsResult,
   keyMoments,
   moveStory,
@@ -25,7 +27,16 @@ import {
   timeline,
 } from "../../logic/analysis-model";
 import { solverClient } from "../../logic/solver-client";
-import { chipText, chipTitle, colourName, unsolvedText } from "../../logic/text";
+import {
+  chipText,
+  chipTitle,
+  colourName,
+  decisionText,
+  decisionVerdict,
+  namesByColour,
+  seatName,
+  unsolvedText,
+} from "../../logic/text";
 import { type BoardGame, derive, useAnalysisBoard } from "../../logic/useAnalysisBoard";
 import { useColumnVerdicts, useGameAnalysis } from "../../logic/useSolver";
 import Connect4Board, { type ColumnMark } from "../board/Connect4Board";
@@ -42,14 +53,21 @@ interface Props {
   cols: number;
   rows: number;
   popOut: boolean;
+  /** Names per seat (the board names each side by whoever held its colour). */
   names: readonly string[];
   /** Seats whose mistakes can be practised: the viewer's (both, in a replay). */
   practiceSeats: readonly Seat[];
+  /** The solver grades and explains the game (off when the table played without assists). */
+  analyse?: boolean;
+  /** Leading moves left ungraded on top of the opening rule's (a mirrored table's guessed order). */
+  ungraded?: number;
+  /** A game still being played (the BGA mirror): the board follows each new move unless stepped back. */
+  live?: boolean;
   /** The phone bar's ☰ items from the screen around it (game-over actions, back to history). */
   menu?: readonly GameMenuItem[];
 }
 
-const SEATS = [0, 1] as const satisfies readonly Seat[];
+const COLOURS = [0, 1] as const satisfies readonly Colour[];
 
 type PanelTab = "overview" | "moves";
 
@@ -69,12 +87,23 @@ export function AnalysisBoard({
   cols,
   rows,
   popOut,
-  names,
+  names: seatNames,
   practiceSeats,
+  analyse = true,
+  ungraded = 0,
+  live = false,
   menu = [],
 }: Props) {
   const wide = useMediaQuery(WIDE_BOARD_QUERY);
-  const solvable = !popOut && game.moves.every((m) => m.type === "drop");
+  // Everything below speaks of colours: a pie or swap choice can hand Red to the second seat.
+  const names = useMemo(
+    () => namesByColour(seatNames, game.seatColour),
+    [seatNames, game.seatColour],
+  );
+  const practiceColours = practiceSeats.map((s) => game.seatColour[s]);
+  /** The opening rule's placed discs: nobody's record (the opener places them for balance). */
+  const skip = Math.max(OPENING_DISCS[game.opening], ungraded);
+  const solvable = analyse && !popOut && game.moves.every((m) => m.type === "drop");
   const graded = useMemo(
     () => (solvable ? { cols, rows, moves: game.moves } : null),
     [solvable, cols, rows, game.moves],
@@ -84,11 +113,11 @@ export function AnalysisBoard({
     () => ({
       cols,
       rows,
-      firstPlayer: game.firstPlayer,
+      seatColour: game.seatColour,
       moves: game.moves,
       endedInFour: game.reason === "connect",
     }),
-    [cols, rows, game.firstPlayer, game.moves, game.reason],
+    [cols, rows, game.seatColour, game.moves, game.reason],
   );
   const { state, dispatch, shown } = useAnalysisBoard(boardGame);
   const [playing, setPlaying] = useState(false);
@@ -96,6 +125,12 @@ export function AnalysisBoard({
   const n = game.moves.length;
   const { ply, practice } = state;
   const inLine = state.line.length > 0;
+  // Live: a new move moves the board on, if it was showing the latest position.
+  const [lastN, setLastN] = useState(n);
+  if (n !== lastN) {
+    setLastN(n);
+    if (live && ply === lastN && !inLine && !practice) dispatch({ type: "go", ply: n });
+  }
 
   const points = useMemo(
     () =>
@@ -105,11 +140,26 @@ export function AnalysisBoard({
       ),
     [cols, rows, game.moves, game.winner, game.reason, analysis.grades],
   );
-  const moments = useMemo(() => keyMoments(analysis.grades), [analysis.grades]);
+  const moments = useMemo(() => keyMoments(analysis.grades, skip), [analysis.grades, skip]);
   const summaries = useMemo(
-    () => SEATS.map((seat) => playerSummary(game.moves, analysis.grades, seat)),
-    [game.moves, analysis.grades],
+    () => COLOURS.map((colour) => playerSummary(game.moves, analysis.grades, colour, skip)),
+    [game.moves, analysis.grades, skip],
   );
+  // The pie / swap choice, judged on the position it was made in.
+  const decision = game.decision
+    ? {
+        after: game.decision.after,
+        text: decisionText(game.decision, seatColoursAt(game, 0)[game.decision.seat], seatNames),
+        verdict: solvable
+          ? decisionVerdict(
+              decisionStory(
+                points[game.decision.after]?.outcome ?? { kind: "unknown" },
+                game.seatColour[game.decision.seat],
+              ),
+            )
+          : null,
+      }
+    : undefined;
 
   // Every column's outcome over the board: for the position on show — or,
   // practising, the task's position: only the columns already tried until
@@ -200,7 +250,7 @@ export function AnalysisBoard({
       return;
     }
     if (!practiceStory) return;
-    const result = keepsResult(columns[column], practiceStory.before, practiceStory.player);
+    const result = keepsResult(columns[column], practiceStory.before, practiceStory.colour);
     if (result !== "unknown") dispatch({ type: "answer", column, result });
   };
 
@@ -211,7 +261,13 @@ export function AnalysisBoard({
     }
     const outcome = outcomeOf(verdict, mover);
     const tone: ColumnMark["tone"] =
-      outcome.kind === "win" ? outcome.winner : outcome.kind === "draw" ? "draw" : "unknown";
+      outcome.kind === "win"
+        ? outcome.winner
+        : outcome.kind === "draw"
+          ? "draw"
+          : outcome.kind === "estimate"
+            ? (estimateLeader(outcome) ?? "draw")
+            : "unknown";
     return [
       {
         column,
@@ -238,7 +294,7 @@ export function AnalysisBoard({
       ? shownStory.best.map((column) => ({
           column,
           row: columnHeight(ghostBoard, column),
-          player: shownStory.player,
+          colour: shownStory.colour,
         }))
       : [];
   const lastMoveMark =
@@ -258,19 +314,21 @@ export function AnalysisBoard({
   // ── The card under it ──
   const lineOutcome: Outcome =
     shown.lineEnd?.kind === "four"
-      ? { kind: "over", winner: shown.moves[shown.moves.length - 1]?.player ?? null }
+      ? { kind: "over", winner: shown.moves[shown.moves.length - 1]?.colour ?? null }
       : shown.lineEnd?.kind === "full"
         ? { kind: "over", winner: null }
         : outcomeFromColumns(columns, mover);
   const answerColumn = practice?.last ?? undefined;
   const answerVerdict = answerColumn === undefined ? undefined : columns[answerColumn];
-  const unsolvedNote = popOut
-    ? unsolvedText("popout", { cols, rows }, 0)
-    : unsolvedText(
-        selected !== null && !solverInReach(cols, rows, selected) ? "too-early" : "budget",
-        { cols, rows },
-        searchReach(cols, rows),
-      );
+  const unsolvedNote = !analyse
+    ? "Played without assists — no grades."
+    : popOut
+      ? unsolvedText("popout", { cols, rows }, 0)
+      : unsolvedText(
+          selected !== null && !solverInReach(cols, rows, selected) ? "too-early" : "budget",
+          { cols, rows },
+          searchReach(cols, rows),
+        );
 
   let card: ReactNode;
   if (practice) {
@@ -311,6 +369,7 @@ export function AnalysisBoard({
         index={selected}
         story={solvable ? story : null}
         names={names}
+        mover={seatName(game.moves[selected].player, seatNames)}
         unsolvedNote={unsolvedNote}
       />
     );
@@ -320,7 +379,7 @@ export function AnalysisBoard({
     const chip = chipText(points[p]?.outcome ?? { kind: "unknown" });
     if (p === 0) return `Start · ${chip}`;
     const move = game.moves[p - 1];
-    return `Move ${p} · ${colourName(move.player)} column ${move.column + 1} · now ${chip}`;
+    return `Move ${p} · ${colourName(move.colour)} column ${move.column + 1} · now ${chip}`;
   };
   const gradedCount = Object.keys(analysis.grades).length;
   const ticks = Object.values(analysis.grades).flatMap((g) =>
@@ -349,13 +408,13 @@ export function AnalysisBoard({
     solvable && analysis.done && !practice
       ? summaries.flatMap((summary) => {
           const queue = practiceMoves(summary);
-          if (!practiceSeats.includes(summary.seat) || queue.length === 0) return [];
+          if (!practiceColours.includes(summary.colour) || queue.length === 0) return [];
           const what = queue.length === 1 ? "this mistake" : `${queue.length} mistakes`;
           return [
             {
-              id: `practise-${summary.seat}`,
+              id: `practise-${summary.colour}`,
               label: `Practise ${what}`,
-              hint: practiceSeats.length > 1 ? colourName(summary.seat) : undefined,
+              hint: practiceColours.length > 1 ? colourName(summary.colour) : undefined,
               group: "export" as const,
               onSelect: () => startPractice(queue),
             },
@@ -408,13 +467,13 @@ export function AnalysisBoard({
             <div className="grid grid-cols-2 gap-6">
               {summaries.map((summary) => (
                 <PlayerSummary
-                  key={summary.seat}
+                  key={summary.colour}
                   summary={summary}
                   names={names}
                   ply={ply}
                   onSelect={go}
                   onPractice={
-                    practiceSeats.includes(summary.seat) && analysis.done && !practice
+                    practiceColours.includes(summary.colour) && analysis.done && !practice
                       ? startPractice
                       : undefined
                   }
@@ -438,8 +497,10 @@ export function AnalysisBoard({
           </>
         ) : (
           <p className="text-sm text-fg-muted">
-            {unsolvedText("popout", { cols, rows }, 0)}, so its moves aren't graded. You can still
-            step through every one.
+            {analyse
+              ? `${unsolvedText("popout", { cols, rows }, 0)}, so its moves aren't graded.`
+              : "This game was played without assists, so its moves aren't graded."}{" "}
+            You can still step through every one.
           </p>
         )}
       </div>
@@ -457,6 +518,7 @@ export function AnalysisBoard({
             points={points}
             grades={analysis.grades}
             names={names}
+            decision={decision}
             ply={inLine || practice ? -1 : ply}
             onSelect={go}
           />

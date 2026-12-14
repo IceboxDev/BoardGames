@@ -12,6 +12,7 @@ import {
   type WrappedStory,
   WrappedStorySchema,
 } from "@boardgames/core/protocol";
+import { awardBlurb } from "@boardgames/core/wrapped/awards";
 import {
   composeWrapped,
   curatedIds,
@@ -401,6 +402,46 @@ const AdminRow = z.object({
 const AwardsSchema = z.array(
   z.object({ awardId: z.string(), name: z.string(), userId: z.string() }),
 );
+
+const PublishedAwardsRow = z.object({ year: z.number().int(), awards_json: z.string() });
+const WinnerSchema = z.object({
+  awardId: z.string(),
+  name: z.string(),
+  userId: z.string(),
+  valueLabel: z.string(),
+  top: z.boolean().optional(),
+});
+
+/**
+ * The awards a member won in every PUBLISHED edition, newest year first — the
+ * profile's trophies. Draft and retracted editions never show. The line under
+ * each is `awardBlurb`: "most" only for a winner who topped the field outright.
+ */
+export async function publishedAwardsFor(
+  db: Client,
+  userId: string,
+): Promise<{ year: number; awardId: string; name: string; valueLabel: string; blurb: string }[]> {
+  const res = await db.execute(
+    "SELECT year, awards_json FROM wrapped_editions WHERE status = 'published' ORDER BY year DESC",
+  );
+  const out: { year: number; awardId: string; name: string; valueLabel: string; blurb: string }[] =
+    [];
+  for (const row of parseRows(PublishedAwardsRow, res.rows, "wrapped_editions.awards")) {
+    const winners = z.array(WinnerSchema).safeParse(JSON.parse(row.awards_json));
+    if (!winners.success) continue;
+    for (const w of winners.data) {
+      if (w.userId !== userId) continue;
+      out.push({
+        year: row.year,
+        awardId: w.awardId,
+        name: w.name,
+        valueLabel: w.valueLabel,
+        blurb: awardBlurb(w.awardId, w.top) ?? "",
+      });
+    }
+  }
+  return out;
+}
 
 export async function adminMembers(db: Client, year: number) {
   const [stories, edition] = await Promise.all([

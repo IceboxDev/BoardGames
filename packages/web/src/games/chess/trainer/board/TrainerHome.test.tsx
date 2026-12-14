@@ -3,7 +3,7 @@ import { TRAINER_FOLDERS } from "@boardgames/core/games/chess/trainer/folders";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { flatten } from "./folder-tree";
-import { aboutTime, etaSeconds, suggestions } from "./home-plan";
+import { aboutTime, byFarmWait, farmWait, spanText, suggestions } from "./home-plan";
 import { TrainerHome } from "./TrainerHome";
 
 const placed = flatten(TRAINER_FOLDERS.w).filter((p) => p.parents.length > 0);
@@ -69,19 +69,101 @@ describe("trainer home", () => {
 });
 
 describe("back from the farm", () => {
-  it("waits for a folder's last position: running ends in half a job, queued after its place", () => {
+  const eta = (seconds: number) => ({ kind: "eta" as const, seconds });
+
+  it("waits for a folder's last position: running ends in what's left of a job, queued after its place", () => {
     const places = {
-      a: { status: "running" as const, ahead: 0 },
+      a: { status: "running" as const, ahead: 0, runningSeconds: 200 },
+      old: { status: "running" as const, ahead: 0 },
       b: { status: "queued" as const, ahead: 9 },
     };
-    // 10 lanes, 600 s a job: b is in the first round after the running one.
-    expect(etaSeconds([{ fen: "a" }], places, 10, 600)).toBe(300);
-    expect(etaSeconds([{ fen: "a" }, { fen: "b" }, { fen: "gone" }], places, 10, 600)).toBe(900);
-    expect(etaSeconds([{ fen: "b" }], places, 0, 600)).toBeNull();
-    expect(etaSeconds([{ fen: "gone" }], places, 10, 600)).toBeNull();
+    // 10 lanes, 600 s a job: a has 400 s left; b is in the first round.
+    expect(farmWait([{ fen: "a" }], places, 10, 0, 600)).toEqual(eta(400));
+    // A running search whose start is unknown (an older server): half a job.
+    expect(farmWait([{ fen: "old" }], places, 10, 0, 600)).toEqual(eta(300));
+    expect(farmWait([{ fen: "a" }, { fen: "b" }, { fen: "gone" }], places, 10, 0, 600)).toEqual(
+      eta(900),
+    );
+    expect(farmWait([{ fen: "b" }], places, 0, 0, 600)).toBeNull();
+    expect(farmWait([{ fen: "gone" }], places, 10, 0, 600)).toBeNull();
+  });
+
+  it("gives no estimate for a search already running past the average job", () => {
+    const days = (n: number) => n * 86_400;
+    const places = {
+      bongcloud: { status: "running" as const, ahead: 0, runningSeconds: days(35) },
+      kloosterboer: { status: "running" as const, ahead: 0, runningSeconds: days(36) },
+      q: { status: "queued" as const, ahead: 0 },
+    };
+    // Bongcloud's search has run 35 days against an 8 h average: not "about 4 h".
+    expect(farmWait([{ fen: "bongcloud" }, { fen: "q" }], places, 24, 2, 8 * 3600)).toEqual({
+      kind: "long",
+      searches: 1,
+      runningSeconds: days(35),
+    });
+    expect(
+      farmWait([{ fen: "bongcloud" }, { fen: "kloosterboer" }], places, 24, 2, 8 * 3600),
+    ).toEqual({ kind: "long", searches: 2, runningSeconds: days(36) });
+  });
+
+  it("moves the queue on the lanes that aren't held by long searches", () => {
+    const places = { q: { status: "queued" as const, ahead: 20 } };
+    // 24 lanes, 20 held: the 4 others take it in the sixth round.
+    expect(farmWait([{ fen: "q" }], places, 24, 20, 600)).toEqual(eta(300 + 6 * 600));
+    // Every lane held: one is still counted, so the queue never stops.
+    expect(farmWait([{ fen: "q" }], places, 4, 4, 600)).toEqual(eta(300 + 21 * 600));
+  });
+
+  it("names the timed folders first and the ones held by a long search after, with no estimate", () => {
+    if (!a || !b) throw new Error("not enough folders");
+    render(
+      <TrainerHome
+        color="w"
+        overview={null}
+        onDrill={() => {}}
+        onShowMap={() => {}}
+        onShowBoard={() => {}}
+        folders={[
+          { placed: a, l: l({ pending: 1 }), games: 50 },
+          { placed: b, l: l({ pending: 1 }), games: 40 },
+        ]}
+        waitingIn={
+          new Map([
+            [a.folder.id, [{ fen: "held", kind: "user" as const }]],
+            [b.folder.id, [{ fen: "soon", kind: "user" as const }]],
+          ])
+        }
+        farmQueue={{
+          places: {
+            held: { status: "running", ahead: 0, runningSeconds: 35 * 86_400 },
+            soon: { status: "running", ahead: 0, runningSeconds: 3600 },
+          },
+          lanes: 24,
+          longLanes: 1,
+          avgSeconds: 8 * 3600,
+        }}
+      />,
+    );
+    const line = screen.getByText(/Next back from the farm/).closest("p");
+    expect(line?.textContent).toMatch(/in about 7 h\. At the earliest/);
+    expect(line?.textContent).toMatch(
+      /Held up by a long search, no estimate: .+ \(a search running for 35 days\)\./,
+    );
+    expect(line?.textContent).not.toMatch(/about 4 h/);
+  });
+
+  it("orders estimates soonest first, then long searches, the shortest-running first", () => {
+    const waits = [
+      { kind: "long" as const, searches: 1, runningSeconds: 900_000 },
+      eta(7200),
+      { kind: "long" as const, searches: 1, runningSeconds: 100_000 },
+      eta(600),
+    ];
+    expect([...waits].sort(byFarmWait)).toEqual([waits[3], waits[1], waits[2], waits[0]]);
     expect(aboutTime(900)).toBe("about 15 min");
     expect(aboutTime(5 * 3600)).toBe("about 5 h");
     expect(aboutTime(4 * 86400)).toBe("about 4 days");
+    expect(spanText(35 * 86400)).toBe("35 days");
   });
 });
 

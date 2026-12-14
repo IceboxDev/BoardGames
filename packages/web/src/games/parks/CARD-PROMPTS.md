@@ -4,6 +4,8 @@
 
 These illustrations should feel like a coherent set of national-park screenprint posters: each one a single, confident image of the activity (not a literal scene-painting, not a photo, not realism). They will be shown large in the overlay and small as a tag on the player's panel for the rest of the game, so the silhouette and palette must read at both sizes.
 
+> **After generating:** save the PNG at the **File** path below, then run `pnpm --filter @boardgames/web game-images` (the board draws the webp it writes beside the PNG) and `pnpm assets push web` (the PNG is git-ignored; the assets bucket keeps it — docs/assets.md).
+
 ---
 
 ## Shared Card Art Style Directive

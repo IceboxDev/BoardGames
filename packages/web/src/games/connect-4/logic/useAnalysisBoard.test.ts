@@ -15,9 +15,9 @@ function game(columns: number[], endedInFour = false): BoardGame {
   const moves: MoveRecord[] = columns.map((column, i) => {
     const row = heights[column] ?? 0;
     heights[column] = row + 1;
-    return { type: "drop", column, row, player: (i % 2) as Seat };
+    return { type: "drop", column, row, player: (i % 2) as Seat, colour: (i % 2) as Seat };
   });
-  return { cols: 7, rows: 6, firstPlayer: 0, moves, endedInFour };
+  return { cols: 7, rows: 6, seatColour: [0, 1], moves, endedInFour };
 }
 
 const run = (g: BoardGame, actions: AnalysisAction[], from = initialAnalysis(g)): AnalysisState =>

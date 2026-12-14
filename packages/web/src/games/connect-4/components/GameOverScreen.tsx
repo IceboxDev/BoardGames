@@ -32,6 +32,7 @@ export default function GameOverScreen({ view, outcome, seat, names, actions }: 
       popOut={view.config.popOut}
       names={names}
       practiceSeats={practiceSeats}
+      analyse={view.config.assists}
     />
   );
 }

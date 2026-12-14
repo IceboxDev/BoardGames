@@ -10,6 +10,10 @@ export default defineRailway(() => {
       watchPatterns: [
         "packages/server/**",
         "packages/core/**",
+        "cpp/seven-wonders/**",
+        "scripts/build-sw7-agent.mjs",
+        "railpack.json",
+        ".dockerignore",
         "package.json",
         "pnpm-lock.yaml",
         "pnpm-workspace.yaml",

@@ -10,7 +10,7 @@ blocks are shared, the deck is coherent by construction. The prompts below gener
 
 Every block is a **PNG with a fully transparent background**. Drop the raw PNGs into
 `packages/web/art-src/senso-cards/<name>.png` (gitignored — the prompts here are the
-reproducible source, and `*.png` is LFS-tracked), then run
+reproducible source; `pnpm assets push art-src` backs them up in the assets bucket), then run
 
 ```bash
 pnpm --filter @boardgames/web card-art          # trims, shrinks, writes assets/cards/*.webp

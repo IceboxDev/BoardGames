@@ -274,6 +274,8 @@ export function nextTacticalCommand(w: World, unitId: string): BattleCommand {
   const b = w.battle;
   const u = w.units[unitId];
   if (!b || !u || b.turnState.unit !== unitId || !isActive(u)) return end;
+  // Bystanders take no part in the fight.
+  if (u.side === "neutral") return end;
   const ts = b.turnState;
   const actionFree = !ts.actionUsed || ts.extraActions > 0;
   const attacks = attacksOf(u);
@@ -305,6 +307,27 @@ export function nextTacticalCommand(w: World, unitId: string): BattleCommand {
   // Keep friends alive first.
   const heal = healingMove(w, u);
   if (heal) return heal;
+  // No healing to hand: a friend dying right beside us gets steadied (Medicine, DC 10) before
+  // the fight goes on — the party's only way back when its healer is the one who fell.
+  if (actionFree && u.side === "party" && !ts.actionUsed) {
+    const dying = Object.values(w.units)
+      .filter(
+        (o) =>
+          o.side === "party" &&
+          o.def.id !== u.def.id &&
+          o.st.hp <= 0 &&
+          !o.st.dead &&
+          !o.st.stable &&
+          o.def.level !== null &&
+          dist(u, o) <= 5,
+      )
+      .sort(
+        (a, b) =>
+          b.st.deathSaves.failures - a.st.deathSaves.failures || a.def.id.localeCompare(b.def.id),
+      );
+    const friend = dying[0];
+    if (friend) return { type: "stabilize", unit: unitId, target: friend.def.id };
+  }
 
   // A multiattack under way: spend its attacks.
   const owed = owedAttacks(w);

@@ -1,0 +1,25 @@
+2026-12-10 16:19:52 start H3O
+== look 1/3: deals 0..127 per cell; arms obs1
+base n=6 opp=arch
+  reuse gate/base/7f15273571-G-H2-n6-arch-b0x128.jsonl
+base n=7 opp=arch
+  reuse gate/base/7f15273571-G-H2-n7-arch-b0x128.jsonl
+arm obs1 n=6 opp=arch
+  b33/build/sw7 arena n=6 set=G-H2 games=128 threads=12 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin obs=1 [block 0: deals 0..127]
+  done in 487 s
+arm obs1 n=7 opp=arch
+  b33/build/sw7 arena n=7 set=G-H2 games=128 threads=12 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin obs=1 [block 0: deals 0..127]
+  done in 671 s
+  obs1 after 256 deals: only base 48, only arm 31, p 0.07116, z -1.91
+  obs1 stops: look 1: futility (z -1.91)
+A/A floor |z| 1.24 from 2 earlier control(s) on G-H2 (H3S)
+decision: primary arch
+goal vs arch: base: 6p 102/128 = 79.7% [71.9-85.7], 7p 78/128 = 60.9% [52.3-69.0]
+goal vs arch: obs1: 6p 93/128 = 72.7% [64.4-79.6], 7p 70/128 = 54.7% [46.1-63.0]
+obs1: NULL: no significant change in wins (Holm p 0.07116); stopped at look 1: futility (z -1.91)
+  pooled over 256 deals (1 look(s)): base 180, arm 163; only base 48, only arm 31, p 0.07116 (Holm 0.07116), z -1.91; discordant 31%; margin -1.65 [-2.65, -0.64]
+    n=6 arch: base 102 / arm 93 of 128; only base 24, only arm 15, p 0.19959; p95 ms 4656 -> 4783
+    n=7 arch: base 78 / arm 70 of 128; only base 24, only arm 16, p 0.26819; p95 ms 7197 -> 7055
+prediction (base) n=6 arch: arch: model 1.000 world 0.653 recall 0.702
+prediction (base) n=7 arch: arch: model 1.000 world 0.580 recall 0.638
+2026-12-10 16:39:11 done

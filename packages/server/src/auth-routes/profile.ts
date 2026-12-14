@@ -49,6 +49,7 @@ import {
 } from "../lib/next-night.ts";
 import { countNightsAttended } from "../lib/nights-attended.ts";
 import { safeAccent } from "../lib/user-refs.ts";
+import { publishedAwardsFor } from "../lib/wrapped/store.ts";
 import { fetchNameMap, MatchResultRowSchema, rowToMatchRecord } from "./match-history.ts";
 
 export const profileRoutes = authedApp();
@@ -360,6 +361,9 @@ profileRoutes.get("/:userId", async (c) => {
         ),
       ].sort()
     : [];
+  // Trophies from published Board Games Wrapped editions (public via the
+  // group's awards board already).
+  const wrappedAwards = await publishedAwardsFor(db, userId);
   // The per-user New frame: dated, unplayed copies still on the shelf.
   const newSlugs = library.length > 0 ? await fetchNewSlugs(db, userId, new Set(library)) : [];
 
@@ -509,7 +513,9 @@ profileRoutes.get("/:userId", async (c) => {
       address: view?.lock.address ?? null,
       hostName: view?.lock.hostName ?? null,
       status: nextRef.status,
-      attendeeCount: view ? view.wire.definiteCount + view.wire.tentativeCount : 0,
+      attendeeCount: view
+        ? view.wire.definiteCount + view.wire.extraGuests + view.wire.tentativeCount
+        : 0,
       isPrivate: view?.lock.isPrivate ?? false,
     };
   }
@@ -548,6 +554,7 @@ profileRoutes.get("/:userId", async (c) => {
       stats,
       recentMatches,
       nextNight,
+      wrappedAwards,
     }),
   );
 });

@@ -54,6 +54,7 @@ TEST_CASE("plans: the arch plan and the neutral plan terms are Architect bit for
   CHECK(sameWeights(*arch, ARCHITECT_WEIGHTS));
   CHECK_EQ(ARCHITECT_WEIGHTS.militaryScale, 1.0);
   CHECK_EQ(ARCHITECT_WEIGHTS.civilianBoost, 0.0);
+  CHECK_EQ(ARCHITECT_WEIGHTS.guildBoost, 0.0);
   CHECK(namedPlan("nope") == nullptr);
   for (int k = 0; k < NUM_PLANS; k++) CHECK(namedPlan(PLAN_NAMES[k]) != nullptr);
   CHECK(sameWeights(*namedPlan("sci3"), scienceArchitectWeights()));

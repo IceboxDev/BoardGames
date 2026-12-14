@@ -200,7 +200,16 @@ function findByToken(token: string): BgaSessionEntry | null {
 }
 
 export type IngestResult =
-  | { ok: true; accepted: number; nextSeq: number; sessionId: string }
+  | {
+      ok: true;
+      accepted: number;
+      nextSeq: number;
+      sessionId: string;
+      userId: string;
+      game: BgaGame;
+      /** The events this batch added, in order (a game's record hook reads them). */
+      added: BgaEvent[];
+    }
   | { ok: false; status: 401 | 413 | 429; error: string };
 
 /**
@@ -208,7 +217,12 @@ export type IngestResult =
  * gamedatas checkpoint, enforce rate/size caps, and fan accepted events out
  * to subscribers.
  */
-export function ingestBgaEvents(token: string, events: BgaEvent[]): IngestResult {
+export function ingestBgaEvents(
+  token: string,
+  events: BgaEvent[],
+  /** The server's own Play-on-BGA relay (lib/bga/live.ts): not rate limited. */
+  options: { trusted?: boolean } = {},
+): IngestResult {
   let entry = findByToken(token);
   if (!entry) {
     // Self-heal: a valid signed token whose session was wiped (restart) revives
@@ -220,13 +234,14 @@ export function ingestBgaEvents(token: string, events: BgaEvent[]): IngestResult
 
   const now = Date.now();
   entry.ingestWindow = entry.ingestWindow.filter((t) => now - t < RATE_LIMIT_WINDOW_MS);
-  if (entry.ingestWindow.length >= RATE_LIMIT_MAX_REQUESTS) {
+  if (!options.trusted && entry.ingestWindow.length >= RATE_LIMIT_MAX_REQUESTS) {
     return { ok: false, status: 429, error: "Rate limit exceeded" };
   }
   entry.ingestWindow.push(now);
   entry.lastIngestAt = now;
 
   let accepted = 0;
+  const added: BgaEvent[] = [];
   for (const event of [...events].sort((a, b) => a.seq - b.seq)) {
     if (event.kind === "gamedatas") {
       // A full-state checkpoint is a NEW anchor: reset the buffer and the
@@ -237,6 +252,7 @@ export function ingestBgaEvents(token: string, events: BgaEvent[]): IngestResult
       entry.events = [event];
       entry.lastSeq = event.seq;
       accepted++;
+      added.push(event);
       for (const send of entry.clients) send(event);
       continue;
     }
@@ -244,6 +260,7 @@ export function ingestBgaEvents(token: string, events: BgaEvent[]): IngestResult
     entry.events.push(event);
     entry.lastSeq = event.seq;
     accepted++;
+    added.push(event);
     for (const send of entry.clients) send(event);
   }
 
@@ -260,7 +277,15 @@ export function ingestBgaEvents(token: string, events: BgaEvent[]): IngestResult
     }
   }
 
-  return { ok: true, accepted, nextSeq: entry.lastSeq + 1, sessionId: entry.session.id };
+  return {
+    ok: true,
+    accepted,
+    nextSeq: entry.lastSeq + 1,
+    sessionId: entry.session.id,
+    userId: entry.userId,
+    game: entry.session.game,
+    added,
+  };
 }
 
 /**

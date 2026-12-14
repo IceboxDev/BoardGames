@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./assets/*": "./src/assets/*.ts",
     "./bgg": "./src/bgg/index.ts",
     "./bgg/*": "./src/bgg/*.ts",
     "./games/catalog": "./src/games/catalog.ts",
@@ -29,6 +30,8 @@
     "./games/connect-4/*": "./src/games/connect-4/*.ts",
     "./games/connect-4/solver/*": "./src/games/connect-4/solver/*.ts",
     "./games/connect-4/search/*": "./src/games/connect-4/search/*.ts",
+    "./games/connect-4/bga/*": "./src/games/connect-4/bga/*.ts",
+    "./bga/*": "./src/bga/*.ts",
     "./games/durak/*": "./src/games/durak/*.ts",
     "./games/dungeons-and-dragons/*": "./src/games/dungeons-and-dragons/*.ts",
     "./games/dungeons-and-dragons/engine/*": "./src/games/dungeons-and-dragons/engine/*.ts",

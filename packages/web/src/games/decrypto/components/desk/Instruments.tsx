@@ -1,6 +1,6 @@
 import type { DecryptoPlayerView, Team } from "@boardgames/core/games/decrypto/types";
 import { useEffect, useRef, useState } from "react";
-import { type LampState, teamName } from "../../logic/desk";
+import { type LampState, pointsOf, teamName } from "../../logic/desk";
 
 // The desk's small instruments: jewel lamps, the token trays and the round
 // counter's nixie tubes.
@@ -25,6 +25,32 @@ export function Nixie({ value, label, hot }: { value: number; label: string; hot
       <span className="dc-engr" aria-hidden>
         {label}
       </span>
+    </div>
+  );
+}
+
+/**
+ * The round counter, with what decides the end: "Last round" on the last one,
+ * and under it the points (interceptions minus misreads, White : Black) that
+ * settle the game when the rounds run out or both teams reach a threshold.
+ */
+export function RoundCounter({ view }: { view: DecryptoPlayerView }) {
+  const round = Math.max(view.round, 1);
+  const last = view.round >= view.maxRounds && view.phase !== "gameOver";
+  const points = pointsOf(view);
+  const level = points !== null && points[0] === points[1];
+  return (
+    <div className={`dc-roundbox${last ? " last" : ""}`}>
+      <Nixie value={round} label={last ? "Last round" : `Round · of ${view.maxRounds}`} />
+      {points && (
+        <span
+          className="dc-points"
+          title={`Points: interceptions minus misreads (${teamName(view, 0)} : ${teamName(view, 1)}). They decide the game when the last round ends — or both teams reach two tokens at once — and if they are level, each team names the other's keywords.`}
+        >
+          Points {points[0]} : {points[1]}
+          {last && level ? " · level" : ""}
+        </span>
+      )}
     </div>
   );
 }

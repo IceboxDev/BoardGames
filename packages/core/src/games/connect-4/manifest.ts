@@ -7,9 +7,17 @@ import {
   type AIStrategyId,
 } from "./strategy-info";
 
-/** The board sizes on offer, `<columns>x<rows>`. Every one fits the 64-bit search bitboard. */
-export const BOARD_SIZES = ["7x6", "6x5", "8x7"] as const;
+/**
+ * The board sizes on offer, `<columns>x<rows>`. 7×6 is the classic frame; 9×8,
+ * 8×9, 9×9 and 10×10 are Board Game Arena's bigger boards (BGA names them
+ * rows × columns: its "8x9" is our 9×8). 6×5, 7×6 and 8×7 fit the exact
+ * solver's 64-bit bitboard; the bigger ones are searched (`solver/big-engine.ts`).
+ */
+export const BOARD_SIZES = ["7x6", "6x5", "8x7", "9x8", "8x9", "9x9", "10x10"] as const;
 export type BoardSize = (typeof BOARD_SIZES)[number];
+
+/** How a game opens: plainly, or with the pie or swap rule (RULES.md). */
+export const OPENING_RULES = ["none", "pie", "swap"] as const;
 
 /** Series lengths on offer: a single game, best of three, best of five. */
 export const BEST_OF = [1, 3, 5] as const;
@@ -27,6 +35,8 @@ export const Connect4ConfigSchema = z.object({
   bestOf: z.literal(BEST_OF).default(1),
   /** Who opens game 1. */
   firstPlayer: z.enum(FIRST_PLAYER_CHOICES).default("seat0"),
+  /** The pie or swap rule against the opener's advantage. */
+  opening: z.enum(OPENING_RULES).default("none"),
   /** Hints, the evaluation bar and post-game analysis are shown at this table. */
   assists: z.boolean().default(true),
 });

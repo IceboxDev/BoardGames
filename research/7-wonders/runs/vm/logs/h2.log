@@ -1,0 +1,366 @@
+2026-12-09 10:55:18 start H2
+== look 1/3: deals 0..127 per cell; arms om1, om2, om3, aa1, aa2, aa3
+base n=6 opp=arch
+  b31/build/sw7 arena n=6 set=G-H2 games=128 threads=12 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 0: deals 0..127]
+  done in 526 s
+base n=6 opp=tuned
+  b31/build/sw7 arena n=6 set=G-H2 games=128 threads=12 opp=tuned ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 0: deals 0..127]
+  done in 304 s
+base n=6 opp=tunedx
+  b31/build/sw7 arena n=6 set=G-H2 games=128 threads=12 opp=tunedx ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 0: deals 0..127]
+  done in 309 s
+base n=7 opp=arch
+  b31/build/sw7 arena n=7 set=G-H2 games=128 threads=12 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 0: deals 0..127]
+  done in 706 s
+base n=7 opp=tuned
+  b31/build/sw7 arena n=7 set=G-H2 games=128 threads=12 opp=tuned ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 0: deals 0..127]
+  done in 367 s
+base n=7 opp=tunedx
+  b31/build/sw7 arena n=7 set=G-H2 games=128 threads=12 opp=tunedx ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 0: deals 0..127]
+  done in 361 s
+arm om1 n=6 opp=arch
+  b31/build/sw7 arena n=6 set=G-H2 games=128 threads=12 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin oppmodel=1 [block 0: deals 0..127]
+  done in 525 s
+arm om1 n=6 opp=tuned
+  b31/build/sw7 arena n=6 set=G-H2 games=128 threads=12 opp=tuned ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin oppmodel=1 [block 0: deals 0..127]
+  done in 1316 s
+arm om1 n=6 opp=tunedx
+  b31/build/sw7 arena n=6 set=G-H2 games=128 threads=12 opp=tunedx ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin oppmodel=1 [block 0: deals 0..127]
+  done in 1278 s
+arm om1 n=7 opp=arch
+  b31/build/sw7 arena n=7 set=G-H2 games=128 threads=12 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin oppmodel=1 [block 0: deals 0..127]
+  done in 709 s
+arm om1 n=7 opp=tuned
+  b31/build/sw7 arena n=7 set=G-H2 games=128 threads=12 opp=tuned ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin oppmodel=1 [block 0: deals 0..127]
+  done in 1522 s
+arm om1 n=7 opp=tunedx
+  b31/build/sw7 arena n=7 set=G-H2 games=128 threads=12 opp=tunedx ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin oppmodel=1 [block 0: deals 0..127]
+  done in 1510 s
+  om1 after 768 deals: only base 78, only arm 95, p 0.2237, z +1.29
+arm om2 n=6 opp=arch
+  b31/build/sw7 arena n=6 set=G-H2 games=128 threads=12 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin oppmodel=2 [block 0: deals 0..127]
+  done in 525 s
+arm om2 n=6 opp=tuned
+  b31/build/sw7 arena n=6 set=G-H2 games=128 threads=12 opp=tuned ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin oppmodel=2 [block 0: deals 0..127]
+  done in 6895 s
+arm om2 n=6 opp=tunedx
+  b31/build/sw7 arena n=6 set=G-H2 games=128 threads=12 opp=tunedx ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin oppmodel=2 [block 0: deals 0..127]
+  done in 7190 s
+arm om2 n=7 opp=arch
+  b31/build/sw7 arena n=7 set=G-H2 games=128 threads=12 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin oppmodel=2 [block 0: deals 0..127]
+  done in 706 s
+arm om2 n=7 opp=tuned
+  b31/build/sw7 arena n=7 set=G-H2 games=128 threads=12 opp=tuned ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin oppmodel=2 [block 0: deals 0..127]
+  done in 9097 s
+arm om2 n=7 opp=tunedx
+  b31/build/sw7 arena n=7 set=G-H2 games=128 threads=12 opp=tunedx ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin oppmodel=2 [block 0: deals 0..127]
+  done in 8862 s
+  om2 after 768 deals: only base 99, only arm 74, p 0.06774, z -1.90
+  om2 stops: look 1: futility (z -1.90)
+arm om3 n=6 opp=arch
+  b31/build/sw7 arena n=6 set=G-H2 games=128 threads=12 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin oppmodel=3 policy=sp/r2p4.policy.bin [block 0: deals 0..127]
+  done in 516 s
+arm om3 n=6 opp=tuned
+  b31/build/sw7 arena n=6 set=G-H2 games=128 threads=12 opp=tuned ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin oppmodel=3 policy=sp/r2p4.policy.bin [block 0: deals 0..127]
+  done in 1559 s
+arm om3 n=6 opp=tunedx
+  b31/build/sw7 arena n=6 set=G-H2 games=128 threads=12 opp=tunedx ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin oppmodel=3 policy=sp/r2p4.policy.bin [block 0: deals 0..127]
+  done in 1569 s
+arm om3 n=7 opp=arch
+  b31/build/sw7 arena n=7 set=G-H2 games=128 threads=12 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin oppmodel=3 policy=sp/r2p4.policy.bin [block 0: deals 0..127]
+  done in 692 s
+arm om3 n=7 opp=tuned
+  b31/build/sw7 arena n=7 set=G-H2 games=128 threads=12 opp=tuned ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin oppmodel=3 policy=sp/r2p4.policy.bin [block 0: deals 0..127]
+  done in 1923 s
+arm om3 n=7 opp=tunedx
+  b31/build/sw7 arena n=7 set=G-H2 games=128 threads=12 opp=tunedx ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin oppmodel=3 policy=sp/r2p4.policy.bin [block 0: deals 0..127]
+  done in 1937 s
+  om3 after 768 deals: only base 111, only arm 68, p 0.00162, z -3.21
+  om3 stops: look 1: futility (z -3.21)
+arm aa1 n=6 opp=arch
+  b31/build/sw7 arena n=6 set=G-H2 games=128 threads=12 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sseed=1 [block 0: deals 0..127]
+  done in 528 s
+arm aa1 n=6 opp=tuned
+  b31/build/sw7 arena n=6 set=G-H2 games=128 threads=12 opp=tuned ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sseed=1 [block 0: deals 0..127]
+  done in 300 s
+arm aa1 n=6 opp=tunedx
+  b31/build/sw7 arena n=6 set=G-H2 games=128 threads=12 opp=tunedx ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sseed=1 [block 0: deals 0..127]
+  done in 301 s
+arm aa1 n=7 opp=arch
+  b31/build/sw7 arena n=7 set=G-H2 games=128 threads=12 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sseed=1 [block 0: deals 0..127]
+  done in 692 s
+arm aa1 n=7 opp=tuned
+  b31/build/sw7 arena n=7 set=G-H2 games=128 threads=12 opp=tuned ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sseed=1 [block 0: deals 0..127]
+  done in 357 s
+arm aa1 n=7 opp=tunedx
+  b31/build/sw7 arena n=7 set=G-H2 games=128 threads=12 opp=tunedx ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sseed=1 [block 0: deals 0..127]
+  done in 353 s
+  aa1 after 768 deals: only base 117, only arm 114, p 0.89535, z -0.20
+arm aa2 n=6 opp=arch
+  b31/build/sw7 arena n=6 set=G-H2 games=128 threads=12 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sseed=2 [block 0: deals 0..127]
+  done in 509 s
+arm aa2 n=6 opp=tuned
+  b31/build/sw7 arena n=6 set=G-H2 games=128 threads=12 opp=tuned ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sseed=2 [block 0: deals 0..127]
+  done in 298 s
+arm aa2 n=6 opp=tunedx
+  b31/build/sw7 arena n=6 set=G-H2 games=128 threads=12 opp=tunedx ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sseed=2 [block 0: deals 0..127]
+  done in 305 s
+arm aa2 n=7 opp=arch
+  b31/build/sw7 arena n=7 set=G-H2 games=128 threads=12 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sseed=2 [block 0: deals 0..127]
+  done in 692 s
+arm aa2 n=7 opp=tuned
+  b31/build/sw7 arena n=7 set=G-H2 games=128 threads=12 opp=tuned ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sseed=2 [block 0: deals 0..127]
+  done in 353 s
+arm aa2 n=7 opp=tunedx
+  b31/build/sw7 arena n=7 set=G-H2 games=128 threads=12 opp=tunedx ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sseed=2 [block 0: deals 0..127]
+  done in 351 s
+  aa2 after 768 deals: only base 104, only arm 102, p 0.94448, z -0.14
+arm aa3 n=6 opp=arch
+  b31/build/sw7 arena n=6 set=G-H2 games=128 threads=12 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sseed=3 [block 0: deals 0..127]
+  done in 522 s
+arm aa3 n=6 opp=tuned
+  b31/build/sw7 arena n=6 set=G-H2 games=128 threads=12 opp=tuned ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sseed=3 [block 0: deals 0..127]
+  done in 299 s
+arm aa3 n=6 opp=tunedx
+  b31/build/sw7 arena n=6 set=G-H2 games=128 threads=12 opp=tunedx ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sseed=3 [block 0: deals 0..127]
+  done in 305 s
+arm aa3 n=7 opp=arch
+  b31/build/sw7 arena n=7 set=G-H2 games=128 threads=12 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sseed=3 [block 0: deals 0..127]
+  done in 691 s
+arm aa3 n=7 opp=tuned
+  b31/build/sw7 arena n=7 set=G-H2 games=128 threads=12 opp=tuned ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sseed=3 [block 0: deals 0..127]
+  done in 359 s
+arm aa3 n=7 opp=tunedx
+  b31/build/sw7 arena n=7 set=G-H2 games=128 threads=12 opp=tunedx ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sseed=3 [block 0: deals 0..127]
+  done in 350 s
+  aa3 after 768 deals: only base 113, only arm 112, p 1.0, z -0.07
+== look 2/3: deals 128..255 per cell; arms om1
+base n=6 opp=arch
+  b31/build/sw7 arena n=6 set=G-H2 games=128 threads=12 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 1: deals 128..255]
+  done in 526 s
+base n=6 opp=tuned
+  b31/build/sw7 arena n=6 set=G-H2 games=128 threads=12 opp=tuned ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 1: deals 128..255]
+  done in 303 s
+base n=6 opp=tunedx
+  b31/build/sw7 arena n=6 set=G-H2 games=128 threads=12 opp=tunedx ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 1: deals 128..255]
+  done in 302 s
+base n=7 opp=arch
+  b31/build/sw7 arena n=7 set=G-H2 games=128 threads=12 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 1: deals 128..255]
+  done in 695 s
+base n=7 opp=tuned
+  b31/build/sw7 arena n=7 set=G-H2 games=128 threads=12 opp=tuned ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 1: deals 128..255]
+  done in 357 s
+base n=7 opp=tunedx
+  b31/build/sw7 arena n=7 set=G-H2 games=128 threads=12 opp=tunedx ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 1: deals 128..255]
+  done in 354 s
+arm om1 n=6 opp=arch
+  b31/build/sw7 arena n=6 set=G-H2 games=128 threads=12 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin oppmodel=1 [block 1: deals 128..255]
+  done in 521 s
+arm om1 n=6 opp=tuned
+  b31/build/sw7 arena n=6 set=G-H2 games=128 threads=12 opp=tuned ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin oppmodel=1 [block 1: deals 128..255]
+  done in 1285 s
+arm om1 n=6 opp=tunedx
+  b31/build/sw7 arena n=6 set=G-H2 games=128 threads=12 opp=tunedx ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin oppmodel=1 [block 1: deals 128..255]
+  done in 1272 s
+arm om1 n=7 opp=arch
+  b31/build/sw7 arena n=7 set=G-H2 games=128 threads=12 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin oppmodel=1 [block 1: deals 128..255]
+  done in 697 s
+arm om1 n=7 opp=tuned
+  b31/build/sw7 arena n=7 set=G-H2 games=128 threads=12 opp=tuned ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin oppmodel=1 [block 1: deals 128..255]
+  done in 1504 s
+arm om1 n=7 opp=tunedx
+  b31/build/sw7 arena n=7 set=G-H2 games=128 threads=12 opp=tunedx ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin oppmodel=1 [block 1: deals 128..255]
+  done in 1500 s
+  om1 after 1536 deals: only base 151, only arm 187, p 0.05678, z +1.96
+== look 3/3: deals 256..383 per cell; arms om1
+base n=6 opp=arch
+  b31/build/sw7 arena n=6 set=G-H2 games=128 threads=12 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 2: deals 256..383]
+  done in 530 s
+base n=6 opp=tuned
+  b31/build/sw7 arena n=6 set=G-H2 games=128 threads=12 opp=tuned ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 2: deals 256..383]
+  done in 302 s
+base n=6 opp=tunedx
+  b31/build/sw7 arena n=6 set=G-H2 games=128 threads=12 opp=tunedx ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 2: deals 256..383]
+  done in 307 s
+base n=7 opp=arch
+  b31/build/sw7 arena n=7 set=G-H2 games=128 threads=12 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 2: deals 256..383]
+  done in 700 s
+base n=7 opp=tuned
+  b31/build/sw7 arena n=7 set=G-H2 games=128 threads=12 opp=tuned ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 2: deals 256..383]
+  done in 360 s
+base n=7 opp=tunedx
+  b31/build/sw7 arena n=7 set=G-H2 games=128 threads=12 opp=tunedx ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 2: deals 256..383]
+  done in 356 s
+arm om1 n=6 opp=arch
+  b31/build/sw7 arena n=6 set=G-H2 games=128 threads=12 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin oppmodel=1 [block 2: deals 256..383]
+  done in 534 s
+arm om1 n=6 opp=tuned
+  b31/build/sw7 arena n=6 set=G-H2 games=128 threads=12 opp=tuned ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin oppmodel=1 [block 2: deals 256..383]
+  done in 1252 s
+arm om1 n=6 opp=tunedx
+  b31/build/sw7 arena n=6 set=G-H2 games=128 threads=12 opp=tunedx ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin oppmodel=1 [block 2: deals 256..383]
+  done in 1270 s
+arm om1 n=7 opp=arch
+  b31/build/sw7 arena n=7 set=G-H2 games=128 threads=12 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin oppmodel=1 [block 2: deals 256..383]
+  done in 710 s
+arm om1 n=7 opp=tuned
+  b31/build/sw7 arena n=7 set=G-H2 games=128 threads=12 opp=tuned ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin oppmodel=1 [block 2: deals 256..383]
+  done in 1511 s
+arm om1 n=7 opp=tunedx
+  b31/build/sw7 arena n=7 set=G-H2 games=128 threads=12 opp=tunedx ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin oppmodel=1 [block 2: deals 256..383]
+  done in 1513 s
+  om1 after 2304 deals: only base 257, only arm 269, p 0.63154, z +0.52
+A/A floor: largest |z| among 3 control(s) = 0.20
+om1: NULL: no significant change in wins (Holm p 0.6315)
+  pooled over 2304 deals (3 look(s)): base 1353, arm 1365; only base 257, only arm 269, p 0.63154 (Holm 0.63154), z +0.52; discordant 23%; margin +0.04 [-0.27, +0.34]
+    n=6 arch: base 293 / arm 293 of 384; only base 0, only arm 0, p 1.0; p95 ms 4844 -> 4836
+    n=6 tuned: base 224 / arm 217 of 384; only base 66, only arm 59, p 0.59168; p95 ms 3883 -> 47913
+    n=6 tunedx: base 216 / arm 237 of 384; only base 60, only arm 81, p 0.09177; p95 ms 3861 -> 47795
+    n=7 arch: base 237 / arm 237 of 384; only base 0, only arm 0, p 1.0; p95 ms 6949 -> 7000
+    n=7 tuned: base 188 / arm 196 of 384; only base 62, only arm 70, p 0.54251; p95 ms 3920 -> 56579
+    n=7 tunedx: base 195 / arm 185 of 384; only base 69, only arm 59, p 0.42644; p95 ms 3897 -> 56440
+om2: NULL: no significant change in wins (Holm p 0.1355); stopped at look 1: futility (z -1.90)
+  pooled over 768 deals (1 look(s)): base 456, arm 431; only base 99, only arm 74, p 0.06774 (Holm 0.13548), z -1.90; discordant 23%; margin -0.35 [-0.88, +0.18]
+    n=6 arch: base 102 / arm 102 of 128; only base 0, only arm 0, p 1.0; p95 ms 4656 -> 4612
+    n=6 tuned: base 76 / arm 67 of 128; only base 25, only arm 16, p 0.21102; p95 ms 3925 -> 58616
+    n=6 tunedx: base 71 / arm 74 of 128; only base 19, only arm 22, p 0.75523; p95 ms 3879 -> 60880
+    n=7 arch: base 78 / arm 78 of 128; only base 0, only arm 0, p 1.0; p95 ms 7197 -> 7215
+    n=7 tuned: base 64 / arm 59 of 128; only base 25, only arm 20, p 0.55148; p95 ms 4049 -> 78872
+    n=7 tunedx: base 65 / arm 51 of 128; only base 30, only arm 16, p 0.05408; p95 ms 3980 -> 75837
+om3: REJECT: pooled baseline ahead; stopped at look 1: futility (z -3.21)
+  pooled over 768 deals (1 look(s)): base 456, arm 413; only base 111, only arm 68, p 0.00162 (Holm 0.00486), z -3.21; discordant 23%; margin -1.14 [-1.69, -0.58]
+    n=6 arch: base 102 / arm 102 of 128; only base 0, only arm 0, p 1.0; p95 ms 4656 -> 4602
+    n=6 tuned: base 76 / arm 57 of 128; only base 30, only arm 11, p 0.00432; p95 ms 3925 -> 12163
+    n=6 tunedx: base 71 / arm 55 of 128; only base 31, only arm 15, p 0.0259; p95 ms 3879 -> 12216
+    n=7 arch: base 78 / arm 78 of 128; only base 0, only arm 0, p 1.0; p95 ms 7197 -> 7069
+    n=7 tuned: base 64 / arm 63 of 128; only base 24, only arm 23, p 1.0; p95 ms 4049 -> 14936
+    n=7 tunedx: base 65 / arm 58 of 128; only base 26, only arm 19, p 0.3713; p95 ms 3980 -> 14940
+aa1: CONTROL: A/A: only base 117, only arm 114, z -0.20
+  pooled over 768 deals (1 look(s)): base 456, arm 453; only base 117, only arm 114, p 0.89535 (Holm 0.89535), z -0.20; discordant 30%; margin -0.03 [-0.62, +0.56]
+    n=6 arch: base 102 / arm 93 of 128; only base 25, only arm 16, p 0.21102; p95 ms 4656 -> 5224
+    n=6 tuned: base 76 / arm 70 of 128; only base 18, only arm 12, p 0.36159; p95 ms 3925 -> 3858
+    n=6 tunedx: base 71 / arm 75 of 128; only base 15, only arm 19, p 0.60759; p95 ms 3879 -> 3784
+    n=7 arch: base 78 / arm 76 of 128; only base 20, only arm 18, p 0.87141; p95 ms 7197 -> 7249
+    n=7 tuned: base 64 / arm 62 of 128; only base 24, only arm 22, p 0.883; p95 ms 4049 -> 3916
+    n=7 tunedx: base 65 / arm 77 of 128; only base 15, only arm 27, p 0.08843; p95 ms 3980 -> 3914
+  confirmation sets ['G-H2']: only base 117, only arm 114, p 0.89535 -> not confirmed (1 legacy row(s) matched by settings text)
+aa2: CONTROL: A/A: only base 104, only arm 102, z -0.14
+  pooled over 768 deals (1 look(s)): base 456, arm 454; only base 104, only arm 102, p 0.94448 (Holm 0.94448), z -0.14; discordant 27%; margin -0.18 [-0.73, +0.37]
+    n=6 arch: base 102 / arm 102 of 128; only base 13, only arm 13, p 1.0; p95 ms 4656 -> 4654
+    n=6 tuned: base 76 / arm 69 of 128; only base 20, only arm 13, p 0.29621; p95 ms 3925 -> 3803
+    n=6 tunedx: base 71 / arm 66 of 128; only base 19, only arm 14, p 0.48685; p95 ms 3879 -> 3871
+    n=7 arch: base 78 / arm 81 of 128; only base 14, only arm 17, p 0.7201; p95 ms 7197 -> 6891
+    n=7 tuned: base 64 / arm 66 of 128; only base 22, only arm 24, p 0.883; p95 ms 4049 -> 3882
+    n=7 tunedx: base 65 / arm 70 of 128; only base 16, only arm 21, p 0.51138; p95 ms 3980 -> 3902
+aa3: CONTROL: A/A: only base 113, only arm 112, z -0.07
+  pooled over 768 deals (1 look(s)): base 456, arm 455; only base 113, only arm 112, p 1.0 (Holm 1.0), z -0.07; discordant 29%; margin -0.23 [-0.80, +0.33]
+    n=6 arch: base 102 / arm 97 of 128; only base 21, only arm 16, p 0.51138; p95 ms 4656 -> 4923
+    n=6 tuned: base 76 / arm 72 of 128; only base 20, only arm 16, p 0.61772; p95 ms 3925 -> 3848
+    n=6 tunedx: base 71 / arm 69 of 128; only base 18, only arm 16, p 0.86417; p95 ms 3879 -> 3814
+    n=7 arch: base 78 / arm 86 of 128; only base 14, only arm 22, p 0.24298; p95 ms 7197 -> 7060
+    n=7 tuned: base 64 / arm 62 of 128; only base 24, only arm 22, p 0.883; p95 ms 4049 -> 3989
+    n=7 tunedx: base 65 / arm 69 of 128; only base 16, only arm 20, p 0.61772; p95 ms 3980 -> 3923
+prediction (base) n=6 arch: arch: model 1.000 world 0.652 recall 0.703
+prediction (base) n=6 tuned: tuned: model 0.755 world 0.443 recall 0.651
+prediction (base) n=6 tunedx: tunedx: model 0.747 world 0.449 recall 0.660
+prediction (base) n=7 arch: arch: model 1.000 world 0.579 recall 0.636
+prediction (base) n=7 tuned: tuned: model 0.725 world 0.375 recall 0.582
+prediction (base) n=7 tunedx: tunedx: model 0.789 world 0.409 recall 0.581
+2026-12-10 08:20:50 start H2P
+== look 1/3: deals 0..127 per cell; arms H2P
+base n=6 opp=arch
+  reuse gate/base/7f15273571-G-H2-n6-arch-b0x128.jsonl
+base n=6 opp=tuned
+  reuse gate/base/7f15273571-G-H2-n6-tuned-b0x128.jsonl
+base n=6 opp=tunedx
+  reuse gate/base/7f15273571-G-H2-n6-tunedx-b0x128.jsonl
+base n=7 opp=arch
+  reuse gate/base/7f15273571-G-H2-n7-arch-b0x128.jsonl
+base n=7 opp=tuned
+  reuse gate/base/7f15273571-G-H2-n7-tuned-b0x128.jsonl
+base n=7 opp=tunedx
+  reuse gate/base/7f15273571-G-H2-n7-tunedx-b0x128.jsonl
+arm H2P n=6 opp=arch
+  b31/build/sw7 arena n=6 set=G-H2 games=128 threads=12 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin peek=3 [block 0: deals 0..127]
+  done in 454 s
+arm H2P n=6 opp=tuned
+  b31/build/sw7 arena n=6 set=G-H2 games=128 threads=12 opp=tuned ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin peek=3 [block 0: deals 0..127]
+  done in 247 s
+arm H2P n=6 opp=tunedx
+  b31/build/sw7 arena n=6 set=G-H2 games=128 threads=12 opp=tunedx ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin peek=3 [block 0: deals 0..127]
+  done in 248 s
+arm H2P n=7 opp=arch
+  b31/build/sw7 arena n=7 set=G-H2 games=128 threads=12 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin peek=3 [block 0: deals 0..127]
+  done in 652 s
+arm H2P n=7 opp=tuned
+  b31/build/sw7 arena n=7 set=G-H2 games=128 threads=12 opp=tuned ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin peek=3 [block 0: deals 0..127]
+  done in 306 s
+arm H2P n=7 opp=tunedx
+  b31/build/sw7 arena n=7 set=G-H2 games=128 threads=12 opp=tunedx ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin peek=3 [block 0: deals 0..127]
+  done in 307 s
+  H2P after 768 deals: only base 124, only arm 116, p 0.65147, z -0.52
+== look 2/3: deals 128..255 per cell; arms H2P
+base n=6 opp=arch
+  reuse gate/base/7f15273571-G-H2-n6-arch-b1x128.jsonl
+base n=6 opp=tuned
+  reuse gate/base/7f15273571-G-H2-n6-tuned-b1x128.jsonl
+base n=6 opp=tunedx
+  reuse gate/base/7f15273571-G-H2-n6-tunedx-b1x128.jsonl
+base n=7 opp=arch
+  reuse gate/base/7f15273571-G-H2-n7-arch-b1x128.jsonl
+base n=7 opp=tuned
+  reuse gate/base/7f15273571-G-H2-n7-tuned-b1x128.jsonl
+base n=7 opp=tunedx
+  reuse gate/base/7f15273571-G-H2-n7-tunedx-b1x128.jsonl
+arm H2P n=6 opp=arch
+  b31/build/sw7 arena n=6 set=G-H2 games=128 threads=12 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin peek=3 [block 1: deals 128..255]
+  done in 468 s
+arm H2P n=6 opp=tuned
+  b31/build/sw7 arena n=6 set=G-H2 games=128 threads=12 opp=tuned ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin peek=3 [block 1: deals 128..255]
+  done in 250 s
+arm H2P n=6 opp=tunedx
+  b31/build/sw7 arena n=6 set=G-H2 games=128 threads=12 opp=tunedx ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin peek=3 [block 1: deals 128..255]
+  done in 245 s
+arm H2P n=7 opp=arch
+  b31/build/sw7 arena n=7 set=G-H2 games=128 threads=12 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin peek=3 [block 1: deals 128..255]
+  done in 649 s
+arm H2P n=7 opp=tuned
+  b31/build/sw7 arena n=7 set=G-H2 games=128 threads=12 opp=tuned ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin peek=3 [block 1: deals 128..255]
+  done in 310 s
+arm H2P n=7 opp=tunedx
+  b31/build/sw7 arena n=7 set=G-H2 games=128 threads=12 opp=tunedx ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin peek=3 [block 1: deals 128..255]
+  done in 305 s
+  H2P after 1536 deals: only base 250, only arm 230, p 0.38584, z -0.91
+  H2P stops: look 2: futility (z -0.91)
+A/A floor: largest |z| among 0 control(s) = 0.00
+H2P: NULL: no significant change in wins (Holm p 0.3858); stopped at look 2: futility (z -0.91)
+  pooled over 1536 deals (2 look(s)): base 899, arm 879; only base 250, only arm 230, p 0.38584 (Holm 0.38584), z -0.91; discordant 31%; margin -0.32 [-0.78, +0.14]
+    n=6 arch: base 198 / arm 194 of 256; only base 35, only arm 31, p 0.71223; p95 ms 4769 -> 4857
+    n=6 tuned: base 148 / arm 138 of 256; only base 51, only arm 41, p 0.34814; p95 ms 3893 -> 3951
+    n=6 tunedx: base 142 / arm 133 of 256; only base 45, only arm 36, p 0.37417; p95 ms 3861 -> 3910
+    n=7 arch: base 157 / arm 166 of 256; only base 30, only arm 39, p 0.33556; p95 ms 7001 -> 6978
+    n=7 tuned: base 128 / arm 127 of 256; only base 46, only arm 45, p 1.0; p95 ms 3952 -> 3893
+    n=7 tunedx: base 126 / arm 121 of 256; only base 43, only arm 38, p 0.65699; p95 ms 3908 -> 3919
+prediction (base) n=6 arch: arch: model 1.000 world 0.652 recall 0.702
+prediction (base) n=6 tuned: tuned: model 0.755 world 0.442 recall 0.651
+prediction (base) n=6 tunedx: tunedx: model 0.744 world 0.448 recall 0.660
+prediction (base) n=7 arch: arch: model 1.000 world 0.579 recall 0.636
+prediction (base) n=7 tuned: tuned: model 0.725 world 0.376 recall 0.582
+prediction (base) n=7 tunedx: tunedx: model 0.792 world 0.412 recall 0.582
+2026-12-10 09:34:51 start mixed-table base
+n=6 set=G-H2M opp=arch,tuned: 166/256 wins (64.8%, 95% CI 58.8-70.4%), 807 s -> arena/h2/mix-n6.jsonl
+n=7 set=G-H2M opp=arch,tuned: 127/256 wins (49.6%, 95% CI 43.5-55.7%), 993 s -> arena/h2/mix-n7.jsonl
+2026-12-10 10:04:51 start deployment selfplay
+100 games, 1800 records, 0.09 h, 1137 games/h
+150 games, 2700 records, 0.13 h, 1140 games/h
+200 games, 3600 records, 0.17 h, 1161 games/h
+stopped: done
+3600 records from 200 self-play games in 0.17 h (iters 3000 worlds 1000 explore 0.7 net val/net4.bin policy ) -> sp/d6.bin
+  n=6: 3600 decisions, root value 0.330, won 0.645 (bias -0.315); tree 3593 endgame 7 flat 0; explored 0
+    0 tuned seat(s): 7 games, recorded seat won 0.857
+    1 tuned seat(s): 27 games, recorded seat won 0.778
+    2 tuned seat(s): 61 games, recorded seat won 0.623
+    3 tuned seat(s): 68 games, recorded seat won 0.603
+    4 tuned seat(s): 31 games, recorded seat won 0.645
+    5 tuned seat(s): 6 games, recorded seat won 0.500
+2026-12-10 10:15:12 done

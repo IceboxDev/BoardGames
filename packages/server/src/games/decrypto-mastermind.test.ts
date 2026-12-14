@@ -1,22 +1,31 @@
 import type { EncryptInput } from "@boardgames/core/games/decrypto/ai/agent";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  adjudicateOrRetry,
+  armModelsOf,
+  asArm,
   type Candidate,
   codeChance,
   columnLines,
   coverLine,
   guessNote,
+  leakingPositions,
   legalCandidate,
   likeliestCode,
   meanRow,
   nameability,
   normalizeRow,
   poolCandidates,
+  REFINE_AT,
   rankTriples,
   readersFor,
+  refineLensText,
   searchNote,
+  shouldRefine,
   tokenCosts,
   tripleValue,
+  unknownFlags,
+  variantOf,
 } from "./decrypto-mastermind";
 
 const INPUT: EncryptInput = {
@@ -163,7 +172,14 @@ describe("debrief notes", () => {
       ranked[0] as (typeof ranked)[number],
       pools,
       ranked,
-      [{ ...(ranked[0] as (typeof ranked)[number]), decodeHits: "2/2", interceptHits: "0/2" }],
+      [
+        {
+          ...(ranked[0] as (typeof ranked)[number]),
+          estimate: { decode: 0.7, intercept: 0.3 },
+          decodeHits: "2/2",
+          interceptHits: "0/2",
+        },
+      ],
       new Map([["salt", "ocean → sea salt"]]),
     );
     expect(note.clues[0]?.link).toBe("ocean → sea salt");
@@ -219,5 +235,137 @@ describe("debrief notes", () => {
     ]);
     expect(note.picks[0]?.chances?.[1]).toBeCloseTo(0.75, 1);
     expect(note.verdict).toBe("column 2 fits salt");
+  });
+});
+
+describe("bench arms", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("reads no flags at all outside benches", () => {
+    vi.stubEnv("DECRYPTO_BENCH_VARIANTS", "");
+    expect(armModelsOf("decrypto-expert:fable")).toEqual({});
+    expect(variantOf("decrypto-expert:cal+refine").calibrate).toBe(false);
+    expect(unknownFlags("decrypto-expert:nonsense")).toEqual([]);
+  });
+
+  it("pins models per arm and parses the new switches", () => {
+    vi.stubEnv("DECRYPTO_BENCH_VARIANTS", "1");
+    expect(armModelsOf("decrypto-hard:fable")).toEqual({ smart: "anthropic:claude-fable-5-2" });
+    expect(armModelsOf("decrypto-expert:smart-opus+balanced-fable")).toEqual({
+      smart: "anthropic:claude-opus-5-5",
+      balanced: "anthropic:claude-fable-5-2",
+    });
+    const v = variantOf("decrypto-expert:fable+cal+readmed+refine+prism+ana1");
+    expect(v).toMatchObject({ calibrate: true, readEffort: "medium", refine: true });
+    // Model and guess flags are not lenses.
+    expect(v.lenses).toEqual(["prism"]);
+  });
+
+  it("names the flags it does not know (benches refuse them)", () => {
+    vi.stubEnv("DECRYPTO_BENCH_VARIANTS", "1");
+    expect(unknownFlags("decrypto-expert:fable+cal+joint+verify+gpt9")).toEqual(["verify", "gpt9"]);
+    expect(unknownFlags("decrypto-expert:smart-fable+tables+deep")).toEqual([]);
+  });
+
+  it("carries an arm's models through async work", async () => {
+    vi.stubEnv("DECRYPTO_BENCH_VARIANTS", "1");
+    const seen = await asArm("decrypto-expert:fable", async () => {
+      await Promise.resolve();
+      return asArm("decrypto-hard", () => armModelsOf("decrypto-hard"));
+    });
+    expect(seen).toEqual({});
+  });
+});
+
+describe("refine", () => {
+  const costs = tokenCosts(INPUT);
+  const cand = (clue: string, digit: number): Candidate => ({
+    clue,
+    decode: sure(digit),
+    intercept: sure(digit),
+    exposure: 0,
+  });
+
+  it("runs only with interception at stake, a likely interception and time left", () => {
+    expect(shouldRefine(REFINE_AT, costs, 60_000)).toBe(true);
+    expect(shouldRefine(REFINE_AT - 0.01, costs, 60_000)).toBe(false);
+    expect(shouldRefine(0.9, costs, 10_000)).toBe(false);
+    expect(shouldRefine(0.9, tokenCosts({ ...INPUT, round: 1 }), 60_000)).toBe(false);
+  });
+
+  it("finds the clues the rival's reader files under their true column, worst first", () => {
+    // code 3-1-4: "wax" is read as column 3 (true), "rails" as 2 (false), "stripes" as 4 (true).
+    const pools = [[cand("wax", 3)], [cand("rails", 2)], [cand("stripes", 4)]];
+    const top = {
+      clues: ["wax", "rails", "stripes"] as [string, string, string],
+      decode: 0.9,
+      intercept: 0.7,
+      exposure: 0,
+      value: 0,
+    };
+    const leaks = leakingPositions(INPUT, pools, top);
+    expect(leaks.map((l) => l.pos).sort()).toEqual([0, 2]);
+    expect(leaks[0]?.truth).toBeGreaterThan(0.9);
+  });
+
+  it("always names at least the worst position, and words the lens with the reading", () => {
+    const pools = [[cand("a", 1)], [cand("b", 3)], [cand("c", 2)]];
+    const top = {
+      clues: ["a", "b", "c"] as [string, string, string],
+      decode: 0.9,
+      intercept: 0.4,
+      exposure: 0,
+      value: 0,
+    };
+    const leaks = leakingPositions(INPUT, pools, top);
+    expect(leaks).toHaveLength(1);
+    const text = refineLensText(INPUT, ["1: sea\n2: rail"], leaks);
+    expect(text).toContain("1: sea");
+    expect(text).toContain(`position ${(leaks[0]?.pos ?? 0) + 1}`);
+  });
+});
+
+describe("adjudicateOrRetry", () => {
+  const verdict = { code: [1, 2, 3], review: "ok", reasons: [] };
+
+  it("answers at high effort when that works", async () => {
+    const efforts: string[] = [];
+    const v = await adjudicateOrRetry(
+      async (e) => {
+        efforts.push(e);
+        return verdict;
+      },
+      100_000,
+      () => 0,
+    );
+    expect(v).toBe(verdict);
+    expect(efforts).toEqual(["high"]);
+  });
+
+  it("retries an unreadable answer once at medium effort while time allows", async () => {
+    const efforts: string[] = [];
+    const v = await adjudicateOrRetry(
+      async (e) => {
+        efforts.push(e);
+        if (e === "high") throw new Error("No object generated");
+        return verdict;
+      },
+      100_000,
+      () => 0,
+    );
+    expect(v).toBe(verdict);
+    expect(efforts).toEqual(["high", "medium"]);
+  });
+
+  it("gives up without a retry when the deadline is near", async () => {
+    await expect(
+      adjudicateOrRetry(
+        async () => {
+          throw new Error("No object generated");
+        },
+        5_000,
+        () => 0,
+      ),
+    ).rejects.toThrow(/No object/);
   });
 });

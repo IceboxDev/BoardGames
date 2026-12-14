@@ -1,6 +1,7 @@
+import { MAX_EXTRA_GUESTS } from "@boardgames/core/protocol";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
-import { adminSetNightGuest } from "../../lib/admin";
+import { adminSetNightExtraGuests, adminSetNightGuest } from "../../lib/admin";
 import { fetchAvailableGames } from "../../lib/calendar-games";
 import { fetchCalendarLocks } from "../../lib/calendar-locks";
 import { formatDayKey } from "../../lib/date-format";
@@ -11,6 +12,7 @@ import { Button } from "../ui/Button";
 import { ErrorAlert } from "../ui/ErrorAlert";
 import { Field } from "../ui/Field";
 import { IconButton } from "../ui/IconButton";
+import { Input } from "../ui/Input";
 import { QueryBoundary } from "../ui/QueryBoundary";
 import { Select } from "../ui/Select";
 import type { AdminUser } from "./types";
@@ -70,8 +72,7 @@ export function NightGuestsPanel({ guests }: Props) {
   });
 
   const addableGuests = guests.filter((g) => !attendingIds.has(g.id));
-
-  if (guests.length === 0) return null;
+  const lock = date === "" ? undefined : locksQuery.data?.[date];
 
   return (
     <div className="border-t border-line pt-3">
@@ -123,9 +124,11 @@ export function NightGuestsPanel({ guests }: Props) {
               disabled={date === "" || addableGuests.length === 0}
             >
               <option value="">
-                {addableGuests.length === 0 && guests.length > 0
-                  ? "All guests already added"
-                  : "Pick a guest…"}
+                {guests.length === 0
+                  ? "No guest players yet"
+                  : addableGuests.length === 0
+                    ? "All guests already added"
+                    : "Pick a guest…"}
               </option>
               {addableGuests.map((g) => (
                 <option key={g.id} value={g.id}>
@@ -144,6 +147,16 @@ export function NightGuestsPanel({ guests }: Props) {
             Add to night
           </Button>
         </div>
+
+        {lock && (
+          <ExtraGuestsRow
+            key={`${date}:${lock.extraGuests}`}
+            date={date}
+            saved={lock.extraGuests}
+            isPrivate={lock.isPrivate}
+            definite={lock.attendance.definite - lock.extraGuests}
+          />
+        )}
 
         {date !== "" && (
           <div className="pt-1">
@@ -180,6 +193,94 @@ export function NightGuestsPanel({ guests }: Props) {
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+/**
+ * "+N" people with no account, counted into an open night's headcount
+ * without naming them — for big nights, where naming tens of guests would be
+ * busywork. The games up for voting then fit the real group.
+ */
+function ExtraGuestsRow({
+  date,
+  saved,
+  isPrivate,
+  definite,
+}: {
+  date: string;
+  saved: number;
+  isPrivate: boolean;
+  /** Coming for sure, unnamed guests aside. */
+  definite: number;
+}) {
+  const inputId = useId();
+  const queryClient = useQueryClient();
+  const [draft, setDraft] = useState(String(saved));
+  const parsed = draft.trim() === "" ? 0 : Number(draft);
+  const valid = Number.isInteger(parsed) && parsed >= 0 && parsed <= MAX_EXTRA_GUESTS;
+
+  const mutation = useMutation({
+    mutationFn: (count: number) => adminSetNightExtraGuests(date, count),
+    onSuccess: () => {
+      // The headcount moves: the playable games, the counts and the cell.
+      void queryClient.invalidateQueries({ queryKey: qk.availableGames(date) });
+      void queryClient.invalidateQueries({ queryKey: qk.calendarLocks() });
+    },
+  });
+
+  if (isPrivate) {
+    return (
+      <p className="text-xs text-fg-muted">
+        A private night plans for its table size — raise its seats to fit more people.
+      </p>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      {mutation.error && (
+        <ErrorAlert
+          message={
+            mutation.error instanceof Error
+              ? mutation.error.message
+              : "Failed to save the unnamed guests"
+          }
+        />
+      )}
+      <div className="flex flex-wrap items-end gap-2">
+        <Field label="Unnamed guests" htmlFor={inputId}>
+          <div className="flex items-center gap-1.5">
+            <span className="text-sm font-semibold text-fg-secondary">+</span>
+            <Input
+              id={inputId}
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={MAX_EXTRA_GUESTS}
+              width="auto"
+              value={draft}
+              invalid={!valid}
+              onChange={(e) => setDraft(e.target.value)}
+              className="w-20 text-center"
+            />
+          </div>
+        </Field>
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={!valid || parsed === saved || mutation.isPending}
+          loading={mutation.isPending}
+          onClick={() => mutation.mutate(parsed)}
+        >
+          Save
+        </Button>
+      </div>
+      <p className="text-xs text-fg-muted">
+        People coming without an account, counted in but not named. The games up for voting fit{" "}
+        {definite + (valid ? parsed : saved)} players
+        {saved > 0 && parsed === saved ? ` (${definite} named + ${saved})` : ""}.
+      </p>
     </div>
   );
 }

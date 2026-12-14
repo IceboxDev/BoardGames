@@ -246,7 +246,7 @@ const OUTSIDER_SHIFTS: Record<string, readonly number[]> = {
 /**
  * What is wrong with a fully assigned roster's character counts, as one
  * sentence each — empty when it matches the setup sheet, when a role is
- * missing or unknown, or when the resident count is outside 5–15.
+ * missing or unknown, or when the resident count is outside 5–16.
  */
 export function clocktowerSetupProblems(roles: ReadonlyArray<string | undefined>): string[] {
   const chars = roles.map(findClocktowerCharacter);

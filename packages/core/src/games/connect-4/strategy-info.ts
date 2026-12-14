@@ -15,5 +15,5 @@ export const AI_STRATEGY_DESCRIPTIONS: Record<AIStrategyId, string> = {
   lookahead: "Searches six moves ahead and builds threats.",
   deep: "A much deeper search that sets traps several moves out.",
   perfect:
-    "Never misplays, yet varies its play from game to game: an exact solver with an opening book that picks at random among moves within a disc of the best. In PopOut, and on 8×7 before the middle game, it plays a deep search instead.",
+    "Never misplays where the board can be solved — 6×5 and 7×6 from the first disc, the bigger boards in the endgame — and varies its play from game to game. Before that (and in PopOut) it plays the deepest search.",
 };

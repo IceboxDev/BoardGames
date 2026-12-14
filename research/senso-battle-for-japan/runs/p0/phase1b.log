@@ -1,0 +1,21 @@
+=== 01:17:29 tenka shogun --protocol 5p --budget-ms 200 --workers 12 --games 240 --tenka {"maxNodes":1,"leaf":"tier","playout":"daimyo","playoutHonest":true,"solvePlies":0,"rootSolvePlies":0,"rewardsSearch":false,"inference":0,"epsilon":0,"strengthTiebreak":4e-6} ===
+5p 240 games: tenka 47.1% [40.9%, 53.4%] · shogun 52.9% [46.6%, 59.1%] · draws 0 · Δscore A−B -0.22 · A seat-share 50.0% → win-share 47.1%
+    latency ms p50/p95: tenka 200.0/203.9 · shogun 6.8/97.2 · parity gap 14.2% · 563 s wall
+wrote /home/mantas/Documents/Projects/Personal/BoardGames/scratch/bench/2026-09-12T23-26-52-640Z-tenka-vs-shogun.json
+=== 01:26:52 tenka tenka-prev --protocol 5p --budget-ms 200 --workers 12 --games 240 --tenka {"strengthTiebreak":4e-6} ===
+5p 240 games: tenka 46.3% [40.1%, 52.6%] · tenka-prev 53.8% [47.4%, 59.9%] · draws 0 · Δscore A−B 0.00 · A seat-share 50.0% → win-share 46.3%
+    latency ms p50/p95: tenka 200.1/205.6 · tenka-prev 200.1/205.4 · parity gap 27.5% · 876 s wall
+wrote /home/mantas/Documents/Projects/Personal/BoardGames/scratch/bench/2026-09-12T23-41-29-694Z-tenka-vs-tenka-prev.json
+=== 01:41:29 tenka tenka-prev --protocol 2p --budget-ms 200 --workers 12 --games 400 --tenka {"strengthTiebreak":4e-6} ===
+2p 400 games: tenka 47.0% [42.2%, 51.9%] · tenka-prev 52.3% [47.4%, 57.1%] · draws 3 · Δscore A−B -0.35
+    latency ms p50/p95: tenka 200.1/205.5 · tenka-prev 200.1/206.0 · parity gap 0.0% · 784 s wall
+wrote /home/mantas/Documents/Projects/Personal/BoardGames/scratch/bench/2026-09-12T23-54-33-943Z-tenka-vs-tenka-prev.json
+=== 01:54:33 tenka tenka-prev --protocol 5p --budget-ms 200 --workers 12 --games 240 --tenka {"leaf":"exact"} ===
+5p 240 games: tenka 40.8% [34.8%, 47.1%] · tenka-prev 59.2% [52.9%, 65.2%] · draws 0 · Δscore A−B -0.36 · A seat-share 50.0% → win-share 40.8%
+    latency ms p50/p95: tenka 200.1/213.3 · tenka-prev 200.1/210.4 · parity gap 18.3% · 897 s wall
+wrote /home/mantas/Documents/Projects/Personal/BoardGames/scratch/bench/2026-09-13T00-09-31-959Z-tenka-vs-tenka-prev.json
+=== 02:09:32 tenka tenka-prev --protocol 3p --budget-ms 200 --workers 12 --games 200 --tenka {"strengthTiebreak":4e-6} ===
+3p 200 games: tenka 45.5% [38.7%, 52.4%] · tenka-prev 43.5% [36.8%, 50.4%] · draws 22 · Δscore A−B 0.10 · A seat-share 50.0% → win-share 45.5%
+    latency ms p50/p95: tenka 200.1/206.4 · tenka-prev 200.1/206.5 · parity gap 33.0% · 549 s wall
+wrote /home/mantas/Documents/Projects/Personal/BoardGames/scratch/bench/2026-09-13T00-18-43-125Z-tenka-vs-tenka-prev.json
+PHASE1B-DONE 02:18:43

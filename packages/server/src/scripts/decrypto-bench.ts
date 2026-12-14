@@ -6,23 +6,26 @@
 //   cd packages/server
 //   pnpm exec tsx src/scripts/decrypto-bench.ts --yes --pairs=4 --a=decrypto-expert --b=decrypto-hard --label=m1
 //
-// Flags: --pairs (seeds), --parallel (games at once, default 4), --seed0, --label.
-// Per-game lines append to scratch/bench/decrypto/games.jsonl; a summary prints.
+// Flags: --pairs (seeds), --parallel (games at once, default 4), --seed0, --label, --people.
+// Tiers may carry bench flags ("decrypto-expert:fable+cal", DECRYPTO_BENCH_VARIANTS=1).
+// Per-game lines append to research/decrypto/data/games.jsonl with the run meta and
+// each tier's config hash; a game any stand-in played is written `void` and left out
+// of the summary (calibration and the item sets skip it too). A summary prints.
 
 import "../env.ts";
 import { appendFileSync, mkdirSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { resolve } from "node:path";
 import type { DecryptoAiAgent } from "@boardgames/core/games/decrypto/ai/agent";
 import { decryptoSpec, withDecryptoAgent } from "@boardgames/core/games/decrypto/machine";
 import type { DecryptoContext, Transmission } from "@boardgames/core/games/decrypto/types";
+import { researchData } from "@boardgames/core/lib/research";
 import { createActor } from "xstate";
 import { guessWithModel, openAiDecryptoAgent } from "../games/decrypto-agent.ts";
 import { mastermindTraceFor, peopleModels } from "../games/decrypto-mastermind.ts";
 import { aiAvailable, aiSpendTotals } from "../lib/ai";
+import { parseArms, runMeta, standInTransmission } from "./decrypto-bench-lib.ts";
 
-const HERE = dirname(fileURLToPath(import.meta.url));
-const OUT_DIR = resolve(HERE, "../../../../scratch/bench/decrypto");
+const OUT_DIR = researchData("decrypto");
 const args = process.argv.slice(2);
 const flag = (name: string) => args.find((a) => a.startsWith(`--${name}=`))?.split("=")[1];
 const pairs = Number(flag("pairs") ?? 2);
@@ -45,6 +48,13 @@ if (!aiAvailable()) {
   console.error("No AI key for the active AI_PROFILE.");
   process.exit(1);
 }
+/** Both tiers checked up front (unknown flags refused) and hashed with what changes play. */
+const [armA, armB] = parseArms([tierA, tierB], { people });
+/** Where and how these rows were made (git sha + dirty, models, DECRYPTO_* env). */
+const META = runMeta();
+console.log(
+  `${label}: ${tierA} = ${armA?.hash}, ${tierB} = ${armB?.hash}${people ? " (people decode)" : ""}`,
+);
 
 /** Time every decision by tier and purpose. */
 const timings: Record<string, number[]> = {};
@@ -77,6 +87,15 @@ const agent: DecryptoAiAgent = {
       return await openAiDecryptoAgent.guess(input);
     } finally {
       timed(`${input.model}:${input.purpose}`, Date.now() - t);
+    }
+  },
+  // Without this the machine settles every level game with its fallback (the column reads).
+  async nameKeywords(input) {
+    const t = Date.now();
+    try {
+      return await openAiDecryptoAgent.nameKeywords(input);
+    } finally {
+      timed(`${input.model}:keywords`, Date.now() - t);
     }
   },
 };
@@ -118,6 +137,18 @@ function teamLines(ctx: DecryptoContext, tiers: [string, string]): [TeamLine, Te
     }
   }
   return lines;
+}
+
+/** The round of each team's first interception OF THE RIVAL (null = never). */
+function firstInterceptionRound(ctx: DecryptoContext): [number | null, number | null] {
+  const out: [number | null, number | null] = [null, null];
+  for (const r of ctx.history) {
+    for (const tx of r.transmissions) {
+      const by = (1 - tx.team) as 0 | 1;
+      if (tx.resolved?.intercepted && out[by] === null) out[by] = r.round;
+    }
+  }
+  return out;
 }
 
 function play(seed: number, tiers: [string, string]): Promise<DecryptoContext> {
@@ -164,6 +195,9 @@ const tally = {
   a: { wins: 0, sent: 0, decoded: 0, intercepted: 0, skipped: 0, intercepts: 0, chances: 0 },
   b: { wins: 0, sent: 0, decoded: 0, intercepted: 0, skipped: 0, intercepts: 0, chances: 0 },
   shared: 0,
+  /** Level games the keyword tiebreak decided or left shared. */
+  tiebreaks: 0,
+  void: 0,
   games: 0,
   rounds: 0,
 };
@@ -176,15 +210,34 @@ async function runJob(job: { seed: number; tiers: [string, string] }) {
     const lines = teamLines(ctx, job.tiers);
     const winner = ctx.result?.winner;
     const winnerTier = winner === undefined ? null : job.tiers[winner];
+    const transmissions = ctx.history.flatMap((r) => r.transmissions);
+    // A stand-in anywhere (the keyless fallback answered a clue or a guess) voids the game:
+    // it measured the outage, not the tiers. Kept for the record, left out of the tallies.
+    const standIns = transmissions.filter(
+      (tx) =>
+        standInTransmission(tx) ||
+        tx.encryptNote?.standIn === true ||
+        tx.decodeNote?.standIn === true ||
+        tx.interceptNote?.standIn === true,
+    ).length;
     const line = {
+      v: 2,
       label,
       at: new Date().toISOString(),
       seed: job.seed,
       white: job.tiers[0],
       black: job.tiers[1],
+      hashes: job.tiers.map((t) => (t === tierA ? armA?.hash : armB?.hash)),
+      people,
+      void: standIns > 0,
+      standIns,
       winnerTier,
       reason: ctx.result?.reason,
       rounds: ctx.result?.rounds,
+      // The keyword tiebreak of a level game: each team's four names for the rival's
+      // keywords and how many were right (null = the game wasn't level).
+      tiebreak: ctx.result?.tiebreak ?? null,
+      firstInterception: firstInterceptionRound(ctx),
       teams: lines,
       keywords: ctx.teams.map((team) => team.keywords),
       transcript: ctx.history.flatMap((r) =>
@@ -204,6 +257,20 @@ async function runJob(job: { seed: number; tiers: [string, string] }) {
                     decode: +trace.picked.decode.toFixed(2),
                     intercept: +trace.picked.intercept.toFixed(2),
                     exposure: +trace.picked.exposure.toFixed(2),
+                    // The picked triple's chances before its play-out (what calibration fits).
+                    estimate: (() => {
+                      const p = trace.played.find(
+                        (x) => x.clues.join("|") === trace.picked.clues.join("|"),
+                      );
+                      const e = p?.estimate ?? trace.picked;
+                      return { decode: +e.decode.toFixed(3), intercept: +e.intercept.toFixed(3) };
+                    })(),
+                    firstTop: {
+                      decode: +trace.firstTop.decode.toFixed(3),
+                      intercept: +trace.firstTop.intercept.toFixed(3),
+                    },
+                    refined: trace.refined,
+                    switches: trace.switches,
                     candidates: trace.candidates,
                     played: trace.played.map(
                       (p) => `${p.clues.join("/")} d${p.decodeHits} i${p.interceptHits}`,
@@ -217,7 +284,14 @@ async function runJob(job: { seed: number; tiers: [string, string] }) {
       ),
       ms: Date.now() - t,
     };
-    appendFileSync(resolve(OUT_DIR, "games.jsonl"), `${JSON.stringify(line)}\n`);
+    appendFileSync(resolve(OUT_DIR, "games.jsonl"), `${JSON.stringify({ ...line, meta: META })}\n`);
+    if (line.void) {
+      tally.void++;
+      console.log(
+        `seed ${job.seed} ${job.tiers.join(" v ")}: VOID (${standIns} stand-in transmissions)`,
+      );
+      return;
+    }
     for (const t of line.transcript) {
       if (!t.tier.startsWith("decrypto-expert") || !t.clues) continue;
       const s = searches[t.tier] ?? { traced: 0, fallback: 0 };
@@ -228,6 +302,7 @@ async function runJob(job: { seed: number; tiers: [string, string] }) {
     tally.games++;
     tally.rounds += ctx.result?.rounds ?? 0;
     if (winnerTier === null) tally.shared++;
+    if (ctx.result?.tiebreak) tally.tiebreaks++;
     for (const l of lines) {
       const side = l.tier === tierA ? tally.a : tally.b;
       if (winnerTier === l.tier) side.wins++;
@@ -269,7 +344,7 @@ const p95 = (xs: number[]) => {
   return s.length === 0 ? 0 : (s[Math.min(s.length - 1, Math.floor(s.length * 0.95))] as number);
 };
 console.log(
-  `\n${label}: ${tally.games} games, ${tally.rounds} rounds, ${tally.shared} shared, ${Math.round((Date.now() - started) / 60000)} min`,
+  `\n${label}: ${tally.games} games (+${tally.void} void, left out), ${tally.rounds} rounds, ${tally.shared} shared, ${tally.tiebreaks} keyword tiebreaks, ${Math.round((Date.now() - started) / 60000)} min`,
 );
 for (const [name, side] of [
   [tierA, tally.a],

@@ -22,14 +22,17 @@ import { MiniBoard } from "../../components/board/MiniBoard";
 import type { Placed } from "./folder-tree";
 import {
   aboutTime,
+  byFarmWait,
   displayName,
-  etaSeconds,
+  type FarmWait,
   type FolderState,
+  farmWait,
   type HomeFolder,
   lineOf,
   placeOf,
   settled,
   shelves,
+  spanText,
   stateOf,
   suggestions,
 } from "./home-plan";
@@ -277,8 +280,10 @@ function Hero({
 const BACK_NAMES = 3;
 
 /**
- * Which folders the farm finishes next, and roughly when: each folder's wait is
- * its last waiting position's (`etaSeconds`), so the guess is a lower bound.
+ * Which folders the farm finishes next, and roughly when (`farmWait`): first
+ * the ones with an estimate, soonest first (a lower bound — the farm adds
+ * positions as it goes), then the ones held by a search already running longer
+ * than an average job, which get no estimate, only how long it has run.
  */
 function BackFromFarm({
   folders,
@@ -303,40 +308,78 @@ function BackFromFarm({
       </p>
     );
   }
-  const next = waitingFolders
+  const shown = waitingFolders
     .flatMap((f) => {
-      const t = etaSeconds(
+      const wait = farmWait(
         waitingIn?.get(f.placed.folder.id) ?? [],
         farmQueue.places,
         farmQueue.lanes,
+        farmQueue.longLanes ?? 0,
         farmQueue.avgSeconds,
       );
-      return t === null ? [] : [{ f, t }];
+      return wait === null ? [] : [{ f, wait }];
     })
-    .sort((a, b) => a.t - b.t)
+    .sort((a, b) => byFarmWait(a.wait, b.wait))
     .slice(0, BACK_NAMES);
-  const [first, ...then] = next;
-  if (!first) return null;
+  const timed = shown.flatMap(({ f, wait }) =>
+    wait.kind === "eta" ? [{ f, seconds: wait.seconds }] : [],
+  );
+  const held = shown.flatMap(({ f, wait }) => (wait.kind === "long" ? [{ f, wait }] : []));
+  if (shown.length === 0) return null;
+  const name = (f: HomeFolder) => (
+    <b className="font-semibold text-fg-strong">{displayName(f.placed, color)}</b>
+  );
+  const [first, ...then] = timed;
   return (
     <p className="m-0 text-fg-secondary text-sm">
-      Next back from the farm:{" "}
-      <b className="font-semibold text-fg-strong">{displayName(first.f.placed, color)}</b>, in{" "}
-      {aboutTime(first.t)}
-      {then.length > 0 && (
+      {first && (
         <>
-          {". Then "}
-          {then.map((x, i) => (
-            <span key={x.f.placed.folder.id}>
-              {i > 0 && (i === then.length - 1 ? " and " : ", ")}
-              <b className="font-semibold text-fg-strong">{displayName(x.f.placed, color)}</b> (
-              {aboutTime(x.t)})
-            </span>
-          ))}
+          Next back from the farm: {name(first.f)}, in {aboutTime(first.seconds)}
+          {then.length > 0 && (
+            <>
+              {". Then "}
+              {then.map((x, i) => (
+                <span key={x.f.placed.folder.id}>
+                  {joiner(i, then.length)}
+                  {name(x.f)} ({aboutTime(x.seconds)})
+                </span>
+              ))}
+            </>
+          )}
+          .{" "}
+          <span className="text-fg-muted">
+            At the earliest: the farm adds positions as it goes.
+          </span>
+          {held.length > 0 && " "}
         </>
       )}
-      . <span className="text-fg-muted">At the earliest: the farm adds positions as it goes.</span>
+      {held.length > 0 && (
+        <>
+          {first
+            ? "Held up by a long search, no estimate: "
+            : "Waiting on long searches, no estimate: "}
+          {held.map((x, i) => (
+            <span key={x.f.placed.folder.id}>
+              {joiner(i, held.length)}
+              {name(x.f)} ({longText(x.wait)})
+            </span>
+          ))}
+          .
+        </>
+      )}
     </p>
   );
+}
+
+/** ", " between names and " and " before the last. */
+const joiner = (i: number, count: number) => (i === 0 ? "" : i === count - 1 ? " and " : ", ");
+
+/** "a search running for 35 days" / "2 searches, the oldest running for 36 days". */
+function longText(wait: Extract<FarmWait, { kind: "long" }>): string {
+  const span = spanText(wait.runningSeconds);
+  return wait.searches === 1
+    ? `a search running for ${span}`
+    : `${wait.searches} searches, the oldest running for ${span}`;
 }
 
 /** The Home's shape while it loads: a board-sized hero and shelves of board thumbnails. */

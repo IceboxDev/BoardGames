@@ -1,0 +1,367 @@
+{
+ "name": "H2P",
+ "family": null,
+ "verdict": "NULL",
+ "why": "no significant change in wins (Holm p 0.3858); stopped at look 2: futility (z -0.91)",
+ "arm": "iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin peek=3",
+ "arm_canon": "endgame=3 hybrid=1 iters=3000 net=sha1:906d9f964f6107f1 peek=3 worlds=1000",
+ "base": "iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin",
+ "set": "G-H2",
+ "sizes": [
+  6,
+  7
+ ],
+ "opps": [
+  "arch",
+  "tuned",
+  "tunedx"
+ ],
+ "games": 384,
+ "block": 128,
+ "looks": 2,
+ "stopped": "look 2: futility (z -0.91)",
+ "aa_floor": 0.0,
+ "cells": [
+  {
+   "deals": 256,
+   "base_wins": 198,
+   "arm_wins": 194,
+   "only_base": 35,
+   "only_arm": 31,
+   "discordant_rate": 0.2578,
+   "sign_p": 0.71223,
+   "margin_diff": -0.262,
+   "margin_ci": [
+    -1.282,
+    0.759
+   ],
+   "ms_per_decision": [
+    2507,
+    2207
+   ],
+   "ms_p50": [
+    2190,
+    1857
+   ],
+   "ms_p95": [
+    4769,
+    4857
+   ],
+   "close_share": [
+    0.6423,
+    0.5509
+   ],
+   "pred": [
+    {
+     "arch": {
+      "turns": 23040,
+      "model": 1.0,
+      "world": 0.6525,
+      "recall": 0.7022
+     }
+    },
+    {
+     "arch": {
+      "turns": 23040,
+      "model": 1.0,
+      "world": 0.6524,
+      "recall": 0.7026
+     }
+    }
+   ],
+   "n": 6,
+   "opp": "arch"
+  },
+  {
+   "deals": 256,
+   "base_wins": 148,
+   "arm_wins": 138,
+   "only_base": 51,
+   "only_arm": 41,
+   "discordant_rate": 0.3594,
+   "sign_p": 0.34814,
+   "margin_diff": -0.539,
+   "margin_ci": [
+    -1.635,
+    0.557
+   ],
+   "ms_per_decision": [
+    1487,
+    1223
+   ],
+   "ms_p50": [
+    1510,
+    971
+   ],
+   "ms_p95": [
+    3893,
+    3951
+   ],
+   "close_share": [
+    0.6236,
+    0.5854
+   ],
+   "pred": [
+    {
+     "tuned": {
+      "turns": 23040,
+      "model": 0.7547,
+      "world": 0.4416,
+      "recall": 0.6506
+     }
+    },
+    {
+     "tuned": {
+      "turns": 23040,
+      "model": 0.754,
+      "world": 0.4439,
+      "recall": 0.6517
+     }
+    }
+   ],
+   "n": 6,
+   "opp": "tuned"
+  },
+  {
+   "deals": 256,
+   "base_wins": 142,
+   "arm_wins": 133,
+   "only_base": 45,
+   "only_arm": 36,
+   "discordant_rate": 0.3164,
+   "sign_p": 0.37417,
+   "margin_diff": -0.625,
+   "margin_ci": [
+    -1.768,
+    0.518
+   ],
+   "ms_per_decision": [
+    1498,
+    1210
+   ],
+   "ms_p50": [
+    1554,
+    930
+   ],
+   "ms_p95": [
+    3861,
+    3910
+   ],
+   "close_share": [
+    0.6399,
+    0.5746
+   ],
+   "pred": [
+    {
+     "tunedx": {
+      "turns": 23040,
+      "model": 0.744,
+      "world": 0.4477,
+      "recall": 0.6605
+     }
+    },
+    {
+     "tunedx": {
+      "turns": 23040,
+      "model": 0.7465,
+      "world": 0.4484,
+      "recall": 0.6603
+     }
+    }
+   ],
+   "n": 6,
+   "opp": "tunedx"
+  },
+  {
+   "deals": 256,
+   "base_wins": 157,
+   "arm_wins": 166,
+   "only_base": 30,
+   "only_arm": 39,
+   "discordant_rate": 0.2695,
+   "sign_p": 0.33556,
+   "margin_diff": 0.68,
+   "margin_ci": [
+    -0.47,
+    1.83
+   ],
+   "ms_per_decision": [
+    3376,
+    3127
+   ],
+   "ms_p50": [
+    2849,
+    2608
+   ],
+   "ms_p95": [
+    7001,
+    6978
+   ],
+   "close_share": [
+    0.6454,
+    0.5839
+   ],
+   "pred": [
+    {
+     "arch": {
+      "turns": 27648,
+      "model": 1.0,
+      "world": 0.5789,
+      "recall": 0.6364
+     }
+    },
+    {
+     "arch": {
+      "turns": 27648,
+      "model": 1.0,
+      "world": 0.579,
+      "recall": 0.6361
+     }
+    }
+   ],
+   "n": 7,
+   "opp": "arch"
+  },
+  {
+   "deals": 256,
+   "base_wins": 128,
+   "arm_wins": 127,
+   "only_base": 46,
+   "only_arm": 45,
+   "discordant_rate": 0.3555,
+   "sign_p": 1.0,
+   "margin_diff": -0.887,
+   "margin_ci": [
+    -2.075,
+    0.302
+   ],
+   "ms_per_decision": [
+    1770,
+    1507
+   ],
+   "ms_p50": [
+    1861,
+    1330
+   ],
+   "ms_p95": [
+    3952,
+    3893
+   ],
+   "close_share": [
+    0.6472,
+    0.6076
+   ],
+   "pred": [
+    {
+     "tuned": {
+      "turns": 27648,
+      "model": 0.7253,
+      "world": 0.3762,
+      "recall": 0.5819
+     }
+    },
+    {
+     "tuned": {
+      "turns": 27648,
+      "model": 0.729,
+      "world": 0.3786,
+      "recall": 0.5815
+     }
+    }
+   ],
+   "n": 7,
+   "opp": "tuned"
+  },
+  {
+   "deals": 256,
+   "base_wins": 126,
+   "arm_wins": 121,
+   "only_base": 43,
+   "only_arm": 38,
+   "discordant_rate": 0.3164,
+   "sign_p": 0.65699,
+   "margin_diff": -0.285,
+   "margin_ci": [
+    -1.479,
+    0.908
+   ],
+   "ms_per_decision": [
+    1743,
+    1493
+   ],
+   "ms_p50": [
+    1818,
+    1315
+   ],
+   "ms_p95": [
+    3908,
+    3919
+   ],
+   "close_share": [
+    0.6437,
+    0.6101
+   ],
+   "pred": [
+    {
+     "tunedx": {
+      "turns": 27648,
+      "model": 0.792,
+      "world": 0.4119,
+      "recall": 0.5819
+     }
+    },
+    {
+     "tunedx": {
+      "turns": 27648,
+      "model": 0.789,
+      "world": 0.4096,
+      "recall": 0.5823
+     }
+    }
+   ],
+   "n": 7,
+   "opp": "tunedx"
+  }
+ ],
+ "pooled": {
+  "deals": 1536,
+  "base_wins": 899,
+  "arm_wins": 879,
+  "only_base": 250,
+  "only_arm": 230,
+  "discordant_rate": 0.3125,
+  "sign_p": 0.38584,
+  "z": -0.913,
+  "margin_diff": -0.32,
+  "margin_ci": [
+   -0.782,
+   0.143
+  ],
+  "sign_p_holm": 0.38584
+ },
+ "evidence": {
+  "discovery_set": "G-H2",
+  "all": {
+   "sets": [
+    "G-H2"
+   ],
+   "deals": 1536,
+   "only_base": 250,
+   "only_arm": 230,
+   "sign_p": 0.38584,
+   "margin_diff": -0.32,
+   "margin_ci": [
+    -0.782,
+    0.143
+   ]
+  },
+  "legacy_rows": 0,
+  "confirmed": false
+ },
+ "latency": null,
+ "note": "peek=3 (true deck2/3) diagnostic, not deployable",
+ "finished": "2026-12-10T09:34:51Z",
+ "hours": 1.23,
+ "sw7": "b31/build/sw7",
+ "arms_in_family": 1
+}

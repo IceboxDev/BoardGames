@@ -1,0 +1,38 @@
+cell n=3 opp=arch
+  b28/build/sw7 arena n=3 set=G-R2d games=128 threads=12 opp=arch iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin out=gate/base/962409f350-G-R2d-n3-arch-128.jsonl
+  done in 126 s
+  b28/build/sw7 arena n=3 set=G-R2d games=128 threads=12 opp=arch iters=3000 worlds=1000 hybrid=1 endgame=3 net=sp/r2ft.value.bin policy=sp/r2p4.policy.bin puct=1 netcands=1 out=gate/bothR2d/arm-n3-arch.jsonl
+  done in 215 s
+  n=3 arch: base 128, arm 128 of 128; only base 0, only arm 0, p 1.0; margin -1.08 [-2.48, +0.33]
+cell n=3 opp=tuned
+  b28/build/sw7 arena n=3 set=G-R2d games=128 threads=12 opp=tuned iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin out=gate/base/962409f350-G-R2d-n3-tuned-128.jsonl
+  done in 112 s
+  b28/build/sw7 arena n=3 set=G-R2d games=128 threads=12 opp=tuned iters=3000 worlds=1000 hybrid=1 endgame=3 net=sp/r2ft.value.bin policy=sp/r2p4.policy.bin puct=1 netcands=1 out=gate/bothR2d/arm-n3-tuned.jsonl
+  done in 204 s
+  n=3 tuned: base 98, arm 101 of 128; only base 17, only arm 20, p 0.7428; margin -1.32 [-3.10, +0.45]
+cell n=4 opp=arch
+  b28/build/sw7 arena n=4 set=G-R2d games=128 threads=12 opp=arch iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin out=gate/base/962409f350-G-R2d-n4-arch-128.jsonl
+  done in 210 s
+  b28/build/sw7 arena n=4 set=G-R2d games=128 threads=12 opp=arch iters=3000 worlds=1000 hybrid=1 endgame=3 net=sp/r2ft.value.bin policy=sp/r2p4.policy.bin puct=1 netcands=1 out=gate/bothR2d/arm-n4-arch.jsonl
+  done in 310 s
+  n=4 arch: base 122, arm 124 of 128; only base 4, only arm 6, p 0.7539; margin +0.67 [-0.67, +2.02]
+cell n=4 opp=tuned
+  b28/build/sw7 arena n=4 set=G-R2d games=128 threads=12 opp=tuned iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin out=gate/base/962409f350-G-R2d-n4-tuned-128.jsonl
+  done in 180 s
+  b28/build/sw7 arena n=4 set=G-R2d games=128 threads=12 opp=tuned iters=3000 worlds=1000 hybrid=1 endgame=3 net=sp/r2ft.value.bin policy=sp/r2p4.policy.bin puct=1 netcands=1 out=gate/bothR2d/arm-n4-tuned.jsonl
+  done in 283 s
+  n=4 tuned: base 93, arm 102 of 128; only base 18, only arm 27, p 0.2327; margin +0.40 [-1.38, +2.18]
+cell n=5 opp=arch
+  b28/build/sw7 arena n=5 set=G-R2d games=128 threads=12 opp=arch iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin out=gate/base/962409f350-G-R2d-n5-arch-128.jsonl
+  done in 324 s
+  b28/build/sw7 arena n=5 set=G-R2d games=128 threads=12 opp=arch iters=3000 worlds=1000 hybrid=1 endgame=3 net=sp/r2ft.value.bin policy=sp/r2p4.policy.bin puct=1 netcands=1 out=gate/bothR2d/arm-n5-arch.jsonl
+  done in 444 s
+  n=5 arch: base 115, arm 107 of 128; only base 17, only arm 9, p 0.1686; margin -0.45 [-2.04, +1.13]
+cell n=5 opp=tuned
+  b28/build/sw7 arena n=5 set=G-R2d games=128 threads=12 opp=tuned iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin out=gate/base/962409f350-G-R2d-n5-tuned-128.jsonl
+  done in 224 s
+  b28/build/sw7 arena n=5 set=G-R2d games=128 threads=12 opp=tuned iters=3000 worlds=1000 hybrid=1 endgame=3 net=sp/r2ft.value.bin policy=sp/r2p4.policy.bin puct=1 netcands=1 out=gate/bothR2d/arm-n5-tuned.jsonl
+  done in 341 s
+  n=5 tuned: base 89, arm 98 of 128; only base 12, only arm 21, p 0.1628; margin +0.23 [-1.18, +1.65]
+NULL: no cell worse, no significant gain
+pooled over 768 deals: base 645, arm 660; only base 68, only arm 83, p 0.2545; margin -0.26 [-0.90, +0.38]

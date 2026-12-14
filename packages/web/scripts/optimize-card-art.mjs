@@ -15,10 +15,12 @@
 //   pnpm --filter @boardgames/web card-art --game=blood-on-the-clocktower   # BotC's town square
 //   pnpm --filter @boardgames/web card-art --game=quiz-domains   # quiz trainer section icons
 //   pnpm --filter @boardgames/web card-art --game=quiz-sources   # quiz question source marks
+//   pnpm --filter @boardgames/web card-art --game=dnd-covers     # D&D adventure covers
+//   pnpm --filter @boardgames/web card-art --game=exit-covers    # EXIT box paintings
 //
 // Why: the raw PNGs are 1–3 MB each and never enter git (`packages/web/art-src`
-// is gitignored; *.png is LFS-tracked and LFS bandwidth has already blocked a
-// deploy). Each block is trimmed to its alpha bounds so the layout can rely on
+// is gitignored and backed up in the assets bucket — `pnpm assets push art-src`,
+// docs/assets.md). Each block is trimmed to its alpha bounds so the layout can rely on
 // the art filling its box, shrunk to the manifest's `maxPx` (2× DPR at its
 // largest on-screen use: a figure is 85 px wide in the fan and 170 px in the
 // preview, a ribbon kanji 29 px, a back at most 160 px) and encoded lossy —
@@ -86,6 +88,17 @@ const GAMES = {
   // Pieces are drawn at most ~160 px (320 covers 2× DPR), the box cover
   // 1600 px for the 1080 px share card. Loaded only by the story.
   wrapped: { src: "wrapped", outDir: "assets/wrapped", budgetKb: 6 * 1024 },
+  // Campaign covers for the campaign gallery (components/setup/CampaignGallery):
+  // one 16:9 painting per D&D adventure and per EXIT box (each game's
+  // ART-PROMPTS.md). A tile is at most ~460 px wide (2× DPR → 920), and the
+  // same image heads the campaign's own screen, so 1280 px wide. Lazy-loaded.
+  "dnd-covers": {
+    src: "dungeons-and-dragons",
+    out: "dungeons-and-dragons",
+    dir: "campaigns",
+    budgetKb: 3 * 1024,
+  },
+  "exit-covers": { src: "exit", out: "exit", dir: "campaigns", budgetKb: 8 * 1024 },
 };
 
 const args = process.argv.slice(2);

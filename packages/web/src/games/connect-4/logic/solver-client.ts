@@ -8,8 +8,8 @@
  * that prefix: the ones worked out in the background while a game is played
  * (`prefetchGame`) are the very ones its game-over analysis asks for.
  *
- * Jobs run one at a time, smallest first: one position or one move each, so
- * nothing waits long. By priority —
+ * Jobs run one at a time, smallest first: one position or one move each —
+ * and background columns one column each — so nothing waits long. By priority —
  *   0. what the viewer is looking at (an evaluation, a board's columns): a
  *      newer one replaces any older one still waiting (the board moved on);
  *   1. the grades of an analysis on screen;
@@ -92,7 +92,8 @@ type Priority = 0 | 1 | 2 | 3;
 
 type Job = { priority: Priority } & (
   | { kind: "evaluate"; key: string; input: PositionInput }
-  | { kind: "columns"; key: string; input: PositionInput }
+  /** A position's columns; `column` alone for background work (split, so it never holds up the screen). */
+  | { kind: "columns"; key: string; input: PositionInput; column?: number }
   /** One move's grade; `game` is the game up to and including it. */
   | { kind: "grade"; key: string; game: GradedGame; index: number }
 );
@@ -115,6 +116,8 @@ export class SolverClient {
   private nextId = 1;
   private readonly evaluations = new Map<string, EvaluationState>();
   private readonly columnStates = new Map<string, ColumnsState>();
+  /** A split columns job's parts still to finish, by position key. */
+  private readonly columnParts = new Map<string, number>();
   /** Grades by move key; a failed move is `null`. */
   private readonly grades = new Map<string, MoveGrade | null>();
   /** The analyses being shown, by game key: their game and their latest snapshot. */
@@ -154,11 +157,11 @@ export class SolverClient {
   /** Every column's outcome for the position on screen, ahead of anything else waiting. */
   requestColumns(input: PositionInput): void {
     const key = positionKey(input);
-    const queued = this.findQueued("columns", key);
-    if (queued) {
+    const queued = this.queuedParts(key);
+    if (queued.length > 0) {
       // Asked for ahead of time and still waiting: it's wanted now.
       this.dropWaiting("columns");
-      this.reprioritise(queued, 0);
+      this.reprioritiseAll(queued, 0);
       return;
     }
     const known = this.columnStates.get(key);
@@ -172,10 +175,20 @@ export class SolverClient {
   /** Column outcomes the viewer is likely to want soon, behind the analysis on screen. */
   prefetchColumns(inputs: readonly PositionInput[]): void {
     for (const input of inputs) this.queueColumns(input, 2);
-    const waiting = this.queue.filter((job) => job.kind === "columns" && job.priority === 2);
+    const waiting = [
+      ...new Set(
+        this.queue.flatMap((job) =>
+          job.kind === "columns" && job.priority === 2 ? [job.key] : [],
+        ),
+      ),
+    ];
+    // The newest few positions stay; the rest give way (a running part finishes on its own).
     for (const stale of waiting.slice(0, Math.max(0, waiting.length - MAX_PREFETCHES))) {
-      this.queue.splice(this.queue.indexOf(stale), 1);
-      this.columnStates.delete(stale.key);
+      this.queue = this.queue.filter((job) => !(job.kind === "columns" && job.key === stale));
+      if (!(this.running?.kind === "columns" && this.running.key === stale)) {
+        this.columnStates.delete(stale);
+        this.columnParts.delete(stale);
+      }
     }
     this.pump();
   }
@@ -227,15 +240,36 @@ export class SolverClient {
 
   private queueColumns(input: PositionInput, priority: Priority): void {
     const key = positionKey(input);
-    const queued = this.findQueued("columns", key);
-    if (queued) {
-      if (queued.priority > priority) this.reprioritise(queued, priority);
+    const queued = this.queuedParts(key);
+    if (queued.length > 0) {
+      if (queued.some((job) => job.priority > priority)) this.reprioritiseAll(queued, priority);
       return;
     }
     const known = this.columnStates.get(key);
     if (known && !known.error) return;
-    this.enqueue({ kind: "columns", key, input, priority });
+    if (priority >= 2) {
+      // Background work: one job per column, so anything urgent waits one column at most.
+      for (let column = 0; column < input.cols; column++) {
+        this.enqueue({ kind: "columns", key, input, column, priority });
+      }
+      this.columnParts.set(key, input.cols);
+    } else {
+      this.enqueue({ kind: "columns", key, input, priority });
+    }
     this.setColumns(key, NO_COLUMNS);
+  }
+
+  /** A position's waiting columns jobs (one, or a split job's parts), in queue order. */
+  private queuedParts(key: string): Job[] {
+    return this.queue.filter((job) => job.kind === "columns" && job.key === key);
+  }
+
+  private reprioritiseAll(jobs: readonly Job[], priority: Priority): void {
+    this.queue = this.queue.filter((job) => !jobs.includes(job));
+    // Enqueued last first: a viewer's request goes to the front, so this keeps their order.
+    const ordered = priority === 0 ? [...jobs].reverse() : jobs;
+    for (const job of ordered) this.enqueue({ ...job, priority });
+    this.pump();
   }
 
   /** Behind every job of its priority or more urgent; a viewer's request goes first of all. */
@@ -261,7 +295,10 @@ export class SolverClient {
     this.queue = this.queue.filter((job) => {
       if (job.kind !== kind || job.priority !== 0) return true;
       if (job.kind === "evaluate") this.evaluations.delete(job.key);
-      else this.columnStates.delete(job.key);
+      else {
+        this.columnStates.delete(job.key);
+        this.columnParts.delete(job.key);
+      }
       return false;
     });
   }
@@ -321,7 +358,13 @@ export class SolverClient {
       case "evaluate":
         return { id, kind: "evaluate", input: job.input, nodeBudget: EVAL_NODES };
       case "columns":
-        return { id, kind: "columns", input: job.input, nodeBudget: COLUMN_NODES };
+        return {
+          id,
+          kind: "columns",
+          input: job.input,
+          nodeBudget: COLUMN_NODES,
+          only: job.column === undefined ? undefined : [job.column],
+        };
       case "grade":
         return {
           id,
@@ -376,7 +419,7 @@ export class SolverClient {
         if (job.kind === "grade") this.settleGrade(job.key, job.index, reply.grade);
         return;
       case "done":
-        if (job.kind === "columns") {
+        if (job.kind === "columns" && this.lastPart(job)) {
           this.setColumns(job.key, {
             ...(this.columnStates.get(job.key) ?? NO_COLUMNS),
             done: true,
@@ -391,6 +434,18 @@ export class SolverClient {
     }
   }
 
+  /** A columns job finished: was it the position's last (a whole job, or a split job's last part)? */
+  private lastPart(job: Job): boolean {
+    if (job.kind !== "columns" || job.column === undefined) return true;
+    const left = (this.columnParts.get(job.key) ?? 1) - 1;
+    if (left > 0 && this.queuedParts(job.key).length > 0) {
+      this.columnParts.set(job.key, left);
+      return false;
+    }
+    this.columnParts.delete(job.key);
+    return true;
+  }
+
   private finish(): void {
     this.running = null;
     this.pump();
@@ -402,6 +457,9 @@ export class SolverClient {
         this.setEvaluation(job.key, { status: "error" });
         return;
       case "columns":
+        // One failed part fails the position (its other parts would only answer nobody).
+        this.queue = this.queue.filter((q) => !(q.kind === "columns" && q.key === job.key));
+        this.columnParts.delete(job.key);
         this.setColumns(job.key, {
           ...(this.columnStates.get(job.key) ?? NO_COLUMNS),
           done: true,

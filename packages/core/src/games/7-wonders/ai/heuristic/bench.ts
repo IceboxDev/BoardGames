@@ -4,7 +4,7 @@
  * took.
  *
  *   pnpm --filter @boardgames/core exec tsx src/games/7-wonders/ai/heuristic/bench.ts \
- *     [--a heuristic] [--b random|greedy|heuristic] [--players 3] [--games 50] [--edifice] \
+ *     [--a heuristic|tuned] [--b random|greedy|heuristic|tuned] [--players 3] [--games 50] [--edifice] \
  *     [--seed 1] [--w key=value;...]
  *
  * `a` sits in every other seat, `b` in the rest; each deal is played twice

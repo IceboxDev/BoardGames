@@ -16,12 +16,11 @@
 //
 // Flags: --tier, --per (positions per category, default 6), --samples (calls
 // per position, default 2), --players (default 8), --only=<category,…>,
-// --label. One line per category appends to scratch/bench/botc/positions.jsonl.
+// --label. One line per category appends to research/blood-on-the-clocktower/data/positions.jsonl.
 
 import "../env.ts";
 import { appendFileSync, mkdirSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { resolve } from "node:path";
 import { BotcConfigSchema } from "@boardgames/core/games/blood-on-the-clocktower/manifest";
 import { quoted } from "@boardgames/core/games/blood-on-the-clocktower/online/ai/brief";
 import { driveGame } from "@boardgames/core/games/blood-on-the-clocktower/online/ai/driver";
@@ -33,12 +32,15 @@ import {
 } from "@boardgames/core/games/blood-on-the-clocktower/online/ai/types";
 import { BOT_NAMES } from "@boardgames/core/games/blood-on-the-clocktower/online/bots";
 import { createOnlineGame } from "@boardgames/core/games/blood-on-the-clocktower/online/create";
+import { gitStamp, researchData } from "@boardgames/core/lib/research";
 import { llmBotcAgent } from "../games/botc-agent.ts";
 import { BOTC_PROMPT_VERSION } from "../games/botc-prompts.ts";
 import { aiAvailable } from "../lib/ai";
 
-const HERE = dirname(fileURLToPath(import.meta.url));
-const OUT_DIR = resolve(HERE, "../../../../scratch/bench/botc");
+/** The code these rows were made with (sha, +dirty). */
+const GIT = gitStamp();
+
+const OUT_DIR = researchData("blood-on-the-clocktower");
 const args = process.argv.slice(2);
 const flag = (name: string) => args.find((a) => a.startsWith(`--${name}=`))?.split("=")[1];
 const tier = flag("tier") ?? "botc-regular";
@@ -278,7 +280,7 @@ async function main() {
     );
     appendFileSync(
       resolve(OUT_DIR, "positions.jsonl"),
-      `${JSON.stringify({ label, tier, prompt: BOTC_PROMPT_VERSION, category: c.id, rate: c.rate === true, positions: list.length, samples, n, pass, refused, failed, usd, at: new Date().toISOString() })}\n`,
+      `${JSON.stringify({ git: GIT, label, tier, prompt: BOTC_PROMPT_VERSION, category: c.id, rate: c.rate === true, positions: list.length, samples, n, pass, refused, failed, usd, at: new Date().toISOString() })}\n`,
     );
   }
   console.log(`\n${label}: $${totalUsd.toFixed(2)} in all`);

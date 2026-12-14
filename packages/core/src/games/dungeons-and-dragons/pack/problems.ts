@@ -3,6 +3,8 @@
  * Adventure desk shows it, and publishing is refused while any `error`
  * remains (warnings are the curator's call).
  */
+import { buildCharacter } from "../engine/character";
+import { creatureFromMonster } from "../engine/creature";
 import { reachable, terrainAt, walkable } from "../engine/grid";
 import { backgroundById, classById, monsterById, speciesById } from "../srd";
 import type { AdventurePack } from "./schema";
@@ -11,6 +13,8 @@ export interface PackProblem {
   readonly severity: "error" | "warning";
   readonly where: string;
   readonly message: string;
+  /** The compile pass to re-run for it (set by packProblems). */
+  readonly pass?: PackPass;
 }
 
 /** 2024 DMG XP budget per character, by level: [low, moderate, high]. */
@@ -58,10 +62,16 @@ export function encounterDifficulty(
   encounterId: string,
   level: number,
   partySize: number,
+  /** Count creatures as play does: groups scale to the party (run/commands.ts startEncounter). */
+  scaled = false,
 ): { xp: number; difficulty: Difficulty } {
   const enc = pack.encounters.find((e) => e.id === encounterId);
   if (!enc) return { xp: 0, difficulty: "trivial" };
-  const xp = enc.creatures.reduce((s, c) => s + (creatureXp(pack, c.ref) ?? 0) * c.count, 0);
+  const count = (n: number) =>
+    scaled && n >= 2 ? Math.max(1, Math.round((n * partySize) / 4)) : n;
+  const xp = enc.creatures
+    .filter((c) => (c.side ?? "enemy") === "enemy")
+    .reduce((s, c) => s + (creatureXp(pack, c.ref) ?? 0) * count(c.count), 0);
   const b = encounterBudget(level, partySize);
   const difficulty: Difficulty =
     xp > b.high * 1.5
@@ -172,19 +182,24 @@ export function packProblems(pack: AdventurePack, partySize = 4): PackProblem[] 
       for (const p of [...l.spawn.party, ...l.spawn.enemies]) {
         if (!walkable(terrainAt(m, p))) err(w, `spawn square ${p.x},${p.y} is not walkable`);
       }
-      const from = l.spawn.party[0];
+      // Every party start square must have a way to the enemy (doors and obstacles allowed).
       const to = l.spawn.enemies[0];
-      if (from && to) {
-        const r = reachable(
-          { map: m, size: "medium", blocked: new Set(), passable: new Set() },
-          from,
-          2000,
-        );
-        const near = [...r.values()].some((v) => {
-          const e = v.path[v.path.length - 1];
-          return e !== undefined && Math.max(Math.abs(e.x - to.x), Math.abs(e.y - to.y)) <= 1;
-        });
-        if (!near) warn(w, "the party spawn can't reach the enemy spawn on foot");
+      if (to) {
+        for (const from of l.spawn.party) {
+          const r = reachable(
+            { map: m, size: "medium", blocked: new Set(), passable: new Set() },
+            from,
+            2000,
+          );
+          const near = [...r.values()].some((v) => {
+            const e = v.path[v.path.length - 1];
+            return e !== undefined && Math.max(Math.abs(e.x - to.x), Math.abs(e.y - to.y)) <= 1;
+          });
+          if (!near) {
+            warn(w, `map: party square ${from.x},${from.y} can't reach the enemy spawn on foot`);
+            break;
+          }
+        }
       }
     } else if (
       l.encounters.some((e) => pack.encounters.find((x) => x.id === e)?.kind === "combat")
@@ -277,8 +292,64 @@ export function packProblems(pack: AdventurePack, partySize = 4): PackProblem[] 
     if (!classById(p.builder.classId)) err(w, `unknown class "${p.builder.classId}"`);
     if (!backgroundById(p.builder.backgroundId))
       err(w, `unknown background "${p.builder.backgroundId}"`);
+    if (!speciesById(p.builder.speciesId) || !classById(p.builder.classId)) continue;
+    try {
+      const def = buildCharacter({ id: p.id, ...p.builder, level: pack.meta.startLevel });
+      if (!def.actions.some((a) => a.attackAction && a.id !== "unarmed-strike")) {
+        warn(w, "has no weapon attack (only an unarmed strike)");
+      }
+    } catch (e) {
+      err(w, `can't be built: ${e instanceof Error ? e.message : String(e)}`);
+    }
   }
-  return out;
+
+  for (const m of pack.customMonsters) {
+    try {
+      const def = creatureFromMonster(m, m.id);
+      if (def.actions.length === 0) warn(`npc ${m.id}`, "custom stat block has no actions");
+    } catch (e) {
+      err(
+        `npc ${m.id}`,
+        `custom stat block can't be used: ${e instanceof Error ? e.message : String(e)}`,
+      );
+    }
+  }
+  return out.map((p) => ({ ...p, pass: blamedPass(p) }));
+}
+
+/** The compile pass that produced what a problem is about — the one the fix stage re-runs. */
+export const PACK_PASSES = [
+  "structure",
+  "people",
+  "encounters",
+  "clues",
+  "rewards",
+  "maps",
+  "premades",
+] as const;
+export type PackPass = (typeof PACK_PASSES)[number];
+
+export function blamedPass(p: Pick<PackProblem, "where" | "message">): PackPass {
+  const kind = p.where.split(" ")[0] ?? "";
+  if (kind === "location" && /^map|spawn|map rows/.test(p.message)) return "maps";
+  if (/spawn square|map rows|battle map/.test(p.message)) return "maps";
+  switch (kind) {
+    case "npc":
+      return "people";
+    case "encounter":
+    case "flag":
+      return "encounters";
+    case "clue":
+      return "clues";
+    case "treasure":
+    case "quest":
+    case "ending":
+      return "rewards";
+    case "premade":
+      return "premades";
+    default:
+      return "structure";
+  }
 }
 
 export function publishable(problems: readonly PackProblem[]): boolean {

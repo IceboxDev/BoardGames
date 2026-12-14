@@ -1,0 +1,162 @@
+{
+ "name": "valR3",
+ "family": "R3",
+ "verdict": "NULL",
+ "why": "no significant change in wins (Holm p 1)",
+ "arm": "iters=3000 worlds=1000 hybrid=1 endgame=3 net=sp/r3ft.value.bin",
+ "base": "iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin",
+ "set": "G-R3",
+ "sizes": [
+  6,
+  7
+ ],
+ "opps": [
+  "arch",
+  "tuned"
+ ],
+ "games": 256,
+ "cells": [
+  {
+   "deals": 256,
+   "base_wins": 198,
+   "arm_wins": 198,
+   "only_base": 0,
+   "only_arm": 0,
+   "discordant_rate": 0.0,
+   "sign_p": 1.0,
+   "margin_diff": 0.0,
+   "margin_ci": [
+    0.0,
+    0.0
+   ],
+   "ms_per_decision": [
+    2568,
+    2532
+   ],
+   "close_share": [
+    0.6332,
+    0.6332
+   ],
+   "n": 6,
+   "opp": "arch",
+   "base_file": "gate/base/962409f350-G-R3-n6-arch-256.jsonl",
+   "arm_file": "gate/valR3/arm-n6-arch.jsonl"
+  },
+  {
+   "deals": 256,
+   "base_wins": 153,
+   "arm_wins": 153,
+   "only_base": 0,
+   "only_arm": 0,
+   "discordant_rate": 0.0,
+   "sign_p": 1.0,
+   "margin_diff": 0.0,
+   "margin_ci": [
+    0.0,
+    0.0
+   ],
+   "ms_per_decision": [
+    1531,
+    1525
+   ],
+   "close_share": [
+    0.6394,
+    0.6394
+   ],
+   "n": 6,
+   "opp": "tuned",
+   "base_file": "gate/base/962409f350-G-R3-n6-tuned-256.jsonl",
+   "arm_file": "gate/valR3/arm-n6-tuned.jsonl"
+  },
+  {
+   "deals": 256,
+   "base_wins": 175,
+   "arm_wins": 175,
+   "only_base": 0,
+   "only_arm": 0,
+   "discordant_rate": 0.0,
+   "sign_p": 1.0,
+   "margin_diff": 0.0,
+   "margin_ci": [
+    0.0,
+    0.0
+   ],
+   "ms_per_decision": [
+    3455,
+    3432
+   ],
+   "close_share": [
+    0.6489,
+    0.6489
+   ],
+   "n": 7,
+   "opp": "arch",
+   "base_file": "gate/base/962409f350-G-R3-n7-arch-256.jsonl",
+   "arm_file": "gate/valR3/arm-n7-arch.jsonl"
+  },
+  {
+   "deals": 256,
+   "base_wins": 141,
+   "arm_wins": 141,
+   "only_base": 0,
+   "only_arm": 0,
+   "discordant_rate": 0.0,
+   "sign_p": 1.0,
+   "margin_diff": 0.0,
+   "margin_ci": [
+    0.0,
+    0.0
+   ],
+   "ms_per_decision": [
+    1789,
+    1800
+   ],
+   "close_share": [
+    0.6469,
+    0.6469
+   ],
+   "n": 7,
+   "opp": "tuned",
+   "base_file": "gate/base/962409f350-G-R3-n7-tuned-256.jsonl",
+   "arm_file": "gate/valR3/arm-n7-tuned.jsonl"
+  }
+ ],
+ "pooled": {
+  "deals": 1024,
+  "base_wins": 667,
+  "arm_wins": 667,
+  "only_base": 0,
+  "only_arm": 0,
+  "discordant_rate": 0.0,
+  "sign_p": 1.0,
+  "margin_diff": 0.0,
+  "margin_ci": [
+   0.0,
+   0.0
+  ],
+  "sign_p_holm": 1.0
+ },
+ "evidence": {
+  "discovery_set": "G-R3",
+  "all": {
+   "sets": [
+    "G-R3"
+   ],
+   "deals": 1024,
+   "only_base": 0,
+   "only_arm": 0,
+   "sign_p": 1.0,
+   "margin_diff": 0.0,
+   "margin_ci": [
+    0.0,
+    0.0
+   ]
+  },
+  "confirmed": false
+ },
+ "note": "R3: bot-game value net, R2+R3 policy, R2 policy third set",
+ "finished": "2026-12-08T13:33:52Z",
+ "hours": 5.96,
+ "sw7": "b29/build/sw7",
+ "arms_in_family": 4
+}

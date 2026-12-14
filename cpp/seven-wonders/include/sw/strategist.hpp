@@ -67,6 +67,18 @@ struct StrategistConfig {
   // value net rates best for them (needs `net`); 3 = the policy net's move
   // (needs `policy`).
   int oppModel = 0;
+  // Weights a seat NOT known to be Architect plays by in this search's rollouts
+  // and predictions (null = default Architect, every run before b43). Known
+  // Architects stay exact. `oppw=tuned` points it at tunedWeights(n): unknown
+  // opponents (a person, another AI) are modelled as the strongest heuristic.
+  const ArchitectWeights* oppWeights = nullptr;
+  // A self-play policy (rl.hpp, `sw7 rlgen` / train/rl_train.py) playing the
+  // rollouts' selections greedily (b43, arena rollpol=): for my own seat when
+  // rolloutPolicyMe, for every seat not known to be Architect when
+  // rolloutPolicyOpp (known Architects stay exact; pending decisions stay
+  // Architect's). Null = Architect everywhere, as before.
+  const struct PolicyNet* rolloutPolicy = nullptr;
+  bool rolloutPolicyMe = true, rolloutPolicyOpp = true;
   // Rank this seat's candidates by the policy net (or, without one, the value
   // net) instead of Architect.
   bool netCands = false;
@@ -106,6 +118,19 @@ struct PlanReport {
 // `me` started in `searchAge` (fast settings as in StrategistConfig).
 ArchitectWeights rolloutWeightsAt(int seat, int me, const ArchitectWeights* self, int age, bool fastLater,
                                   int fastLevel, int searchAge);
+
+// What the no-net search's own play-out gives `me` from `st`, every other seat
+// playing Architect: reward = win + cfg.marginWeight * margin (`win` / `margin`
+// filled when given). `searchAge` is the Age of the search that reached `st`
+// (fast weights from searchAge + 1, as cfg says). A hybrid leaf (an Age just
+// finished) has searchAge = st.age - 1: this is the number its net stands in
+// for, so it labels the leaf data (`sw7 leafdata`) and judges nets (`sw7 leafbench`).
+double rolloutReward(const GameState& st, int me, const StrategistConfig& cfg, int searchAge,
+                     double* win = nullptr, int* margin = nullptr);
+
+// For tests: the search's candidate list for `me` (Architect's favourites first,
+// one payment per card use, never paying for a card Olympia builds free).
+void searchCandidates(const GameState& st, int me, int k, std::vector<Move>& out);
 
 // The weight set tuned for Strategist's own seat at each table size (null = none).
 const ArchitectWeights* strategistSelfWeights(int n);

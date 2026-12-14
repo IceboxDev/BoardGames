@@ -1,0 +1,48 @@
+== look 1/1: deals 0..1999 per cell; arms H5a
+base n=3 opp=arch
+  b38/build/sw7 arena n=3 set=G-H5a games=2000 threads=8 opp=arch ... me=arch [block 0: deals 0..1999]
+  done in 20 s
+base n=4 opp=arch
+  b38/build/sw7 arena n=4 set=G-H5a games=2000 threads=8 opp=arch ... me=arch [block 0: deals 0..1999]
+  done in 42 s
+base n=5 opp=arch
+  b38/build/sw7 arena n=5 set=G-H5a games=2000 threads=8 opp=arch ... me=arch [block 0: deals 0..1999]
+  done in 76 s
+base n=6 opp=arch
+  b38/build/sw7 arena n=6 set=G-H5a games=2000 threads=8 opp=arch ... me=arch [block 0: deals 0..1999]
+  done in 110 s
+base n=7 opp=arch
+  b38/build/sw7 arena n=7 set=G-H5a games=2000 threads=8 opp=arch ... me=arch [block 0: deals 0..1999]
+  done in 185 s
+arm H5a n=3 opp=arch
+  b38/build/sw7 arena n=3 set=G-H5a games=2000 threads=8 opp=arch ... me=arch sides=me [block 0: deals 0..1999]
+  done in 18 s
+arm H5a n=4 opp=arch
+  b38/build/sw7 arena n=4 set=G-H5a games=2000 threads=8 opp=arch ... me=arch sides=me [block 0: deals 0..1999]
+  done in 40 s
+arm H5a n=5 opp=arch
+  b38/build/sw7 arena n=5 set=G-H5a games=2000 threads=8 opp=arch ... me=arch sides=me [block 0: deals 0..1999]
+  done in 76 s
+arm H5a n=6 opp=arch
+  b38/build/sw7 arena n=6 set=G-H5a games=2000 threads=8 opp=arch ... me=arch sides=me [block 0: deals 0..1999]
+  done in 130 s
+arm H5a n=7 opp=arch
+  b38/build/sw7 arena n=7 set=G-H5a games=2000 threads=8 opp=arch ... me=arch sides=me [block 0: deals 0..1999]
+  done in 195 s
+  H5a after 10000 deals: only base 456, only arm 617, p 0.0, z +4.92
+A/A floor |z| n/a from none: no controls on this set and baseline, PROMOTE impossible
+decision: primary arch
+goal vs arch: base: 3p 684/2000 = 34.2% [32.1-36.3], 4p 495/2000 = 24.8% [22.9-26.7], 5p 369/2000 = 18.4% [16.8-20.2], 6p 361/2000 = 18.1% [16.4-19.8], 7p 277/2000 = 13.9% [12.4-15.4]
+goal vs arch: H5a: 3p 717/2000 = 35.9% [33.8-38.0], 4p 533/2000 = 26.7% [24.8-28.6], 5p 408/2000 = 20.4% [18.7-22.2], 6p 382/2000 = 19.1% [17.4-20.9], 7p 307/2000 = 15.3% [13.8-17.0]
+H5a: NULL: Holm p 0, but no A/A floor to beat (none: no controls on this set and baseline, PROMOTE impossible)
+  pooled over 10000 deals (1 look(s)): base 2186, arm 2347; only base 456, only arm 617, p 0.0 (Holm 0.0), z +4.92; discordant 11%; margin +0.52 [+0.39, +0.65]
+    n=3 arch: base 684 / arm 717 of 2000; only base 100, only arm 133, p 0.03582; p95 ms 0 -> 0
+    n=4 arch: base 495 / arm 533 of 2000; only base 127, only arm 165, p 0.03019; p95 ms 0 -> 0
+    n=5 arch: base 369 / arm 408 of 2000; only base 69, only arm 108, p 0.00416; p95 ms 0 -> 0
+    n=6 arch: base 361 / arm 382 of 2000; only base 101, only arm 122, p 0.18034; p95 ms 0 -> 0
+    n=7 arch: base 277 / arm 307 of 2000; only base 59, only arm 89, p 0.01684; p95 ms 0 -> 0
+prediction (base) n=3 arch: arch: model 1.000 world 0.878 recall 0.907
+prediction (base) n=4 arch: arch: model 1.000 world 0.799 recall 0.837
+prediction (base) n=5 arch: arch: model 1.000 world 0.726 recall 0.770
+prediction (base) n=6 arch: arch: model 1.000 world 0.654 recall 0.703
+prediction (base) n=7 arch: arch: model 1.000 world 0.582 recall 0.637

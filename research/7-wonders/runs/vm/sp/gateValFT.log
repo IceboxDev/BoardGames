@@ -1,0 +1,32 @@
+cell n=3 opp=arch
+  reuse gate/base/962409f350-G-F1b-n3-arch-128.jsonl
+  b28/build/sw7 arena n=3 set=G-F1b games=128 threads=12 opp=arch iters=3000 worlds=1000 hybrid=1 endgame=3 net=sp/f1ft.value.bin out=gate/valFT/arm-n3-arch.jsonl
+  done in 124 s
+  n=3 arch: base 128, arm 127 of 128; only base 1, only arm 0, p 1.0; margin -0.59 [-1.72, +0.55]
+cell n=3 opp=tuned
+  reuse gate/base/962409f350-G-F1b-n3-tuned-128.jsonl
+  b28/build/sw7 arena n=3 set=G-F1b games=128 threads=12 opp=tuned iters=3000 worlds=1000 hybrid=1 endgame=3 net=sp/f1ft.value.bin out=gate/valFT/arm-n3-tuned.jsonl
+  done in 110 s
+  n=3 tuned: base 109, arm 101 of 128; only base 20, only arm 12, p 0.2153; margin -0.10 [-1.67, +1.47]
+cell n=5 opp=arch
+  reuse gate/base/962409f350-G-F1b-n5-arch-128.jsonl
+  b28/build/sw7 arena n=5 set=G-F1b games=128 threads=12 opp=arch iters=3000 worlds=1000 hybrid=1 endgame=3 net=sp/f1ft.value.bin out=gate/valFT/arm-n5-arch.jsonl
+  done in 311 s
+  n=5 arch: base 117, arm 117 of 128; only base 9, only arm 9, p 1.0; margin -0.58 [-1.80, +0.65]
+cell n=5 opp=tuned
+  reuse gate/base/962409f350-G-F1b-n5-tuned-128.jsonl
+  b28/build/sw7 arena n=5 set=G-F1b games=128 threads=12 opp=tuned iters=3000 worlds=1000 hybrid=1 endgame=3 net=sp/f1ft.value.bin out=gate/valFT/arm-n5-tuned.jsonl
+  done in 223 s
+  n=5 tuned: base 94, arm 97 of 128; only base 16, only arm 19, p 0.7359; margin +0.35 [-1.02, +1.72]
+cell n=7 opp=arch
+  reuse gate/base/962409f350-G-F1b-n7-arch-128.jsonl
+  b28/build/sw7 arena n=7 set=G-F1b games=128 threads=12 opp=arch iters=3000 worlds=1000 hybrid=1 endgame=3 net=sp/f1ft.value.bin out=gate/valFT/arm-n7-arch.jsonl
+  done in 648 s
+  n=7 arch: base 80, arm 85 of 128; only base 13, only arm 18, p 0.4731; margin +0.02 [-1.20, +1.23]
+cell n=7 opp=tuned
+  reuse gate/base/962409f350-G-F1b-n7-tuned-128.jsonl
+  b28/build/sw7 arena n=7 set=G-F1b games=128 threads=12 opp=tuned iters=3000 worlds=1000 hybrid=1 endgame=3 net=sp/f1ft.value.bin out=gate/valFT/arm-n7-tuned.jsonl
+  done in 337 s
+  n=7 tuned: base 63, arm 68 of 128; only base 14, only arm 19, p 0.4869; margin -0.17 [-1.80, +1.45]
+NULL: no cell worse, no significant gain
+pooled over 768 deals: base 591, arm 595; only base 73, only arm 77, p 0.8066; margin -0.18 [-0.74, +0.38]

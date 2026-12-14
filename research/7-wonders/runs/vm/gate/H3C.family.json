@@ -1,0 +1,127 @@
+{
+ "family": "H3C",
+ "set": "G-H2",
+ "base": "iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin",
+ "base_ckey": "7f15273571",
+ "finished": "2026-12-10T12:49:17Z",
+ "block": 128,
+ "aa_floor": null,
+ "aa_source": "none: no controls on this set and baseline, PROMOTE impossible",
+ "primary": [
+  "arch"
+ ],
+ "guards": [],
+ "goal": {
+  "base": {
+   "6": {
+    "wins": 293,
+    "deals": 384,
+    "rate": 0.763,
+    "ci": [
+     0.718,
+     0.8028
+    ]
+   },
+   "7": {
+    "wins": 237,
+    "deals": 384,
+    "rate": 0.6172,
+    "ci": [
+     0.5676,
+     0.6644
+    ]
+   }
+  },
+  "peek1": {
+   "6": {
+    "wins": 364,
+    "deals": 384,
+    "rate": 0.9479,
+    "ci": [
+     0.9209,
+     0.966
+    ]
+   },
+   "7": {
+    "wins": 352,
+    "deals": 384,
+    "rate": 0.9167,
+    "ci": [
+     0.8847,
+     0.9404
+    ]
+   }
+  },
+  "peek2": {
+   "6": {
+    "wins": 365,
+    "deals": 384,
+    "rate": 0.9505,
+    "ci": [
+     0.924,
+     0.9681
+    ]
+   },
+   "7": {
+    "wins": 349,
+    "deals": 384,
+    "rate": 0.9089,
+    "ci": [
+     0.8759,
+     0.9337
+    ]
+   }
+  }
+ },
+ "provenance": {
+  "sw7": "b32/build/sw7",
+  "sw7_sha1": "f4ecd0aae30ea948",
+  "src_hash": "83a82c541b104ec7",
+  "git": "none",
+  "git_tree": "clean"
+ },
+ "arms": [
+  {
+   "arm": "peek1",
+   "verdict": "NULL",
+   "skipped": null,
+   "pooled": {
+    "deals": 768,
+    "base_wins": 530,
+    "arm_wins": 716,
+    "only_base": 24,
+    "only_arm": 210,
+    "discordant_rate": 0.3047,
+    "sign_p": 0.0,
+    "z": 12.159,
+    "margin_diff": 4.654,
+    "margin_ci": [
+     4.009,
+     5.298
+    ],
+    "sign_p_holm": 0.0
+   }
+  },
+  {
+   "arm": "peek2",
+   "verdict": "NULL",
+   "skipped": null,
+   "pooled": {
+    "deals": 768,
+    "base_wins": 530,
+    "arm_wins": 714,
+    "only_base": 27,
+    "only_arm": 211,
+    "discordant_rate": 0.3099,
+    "sign_p": 0.0,
+    "z": 11.927,
+    "margin_diff": 4.552,
+    "margin_ci": [
+     3.938,
+     5.166
+    ],
+    "sign_p_holm": 0.0
+   }
+  }
+ ]
+}

@@ -77,6 +77,8 @@ export const RunStartSchema = z.object({
   seed: z.number().int(),
   party: z.array(PartyMemberSchema).min(1).max(4),
   options: RunOptionsSchema,
+  /** Multiplayer: which member plays each person-played hero (unit id → user id). */
+  controllers: z.record(z.string(), z.string()).default({}),
 });
 export type RunStart = z.infer<typeof RunStartSchema>;
 
@@ -92,11 +94,21 @@ export const InventoryItemSchema = z.object({
 
 export const RunStateSchema = z.object({
   format: z.literal(RUN_FORMAT),
+  /**
+   * Fights are trimmed to the party's XP budget (level and size) unless the difficulty is
+   * "deadly". Runs from before 2026-12-14 have it off, so their logs replay as they were played.
+   */
+  balance: z.boolean().default(false),
   packId: z.string(),
   packVersion: z.number().int(),
   options: RunOptionsSchema,
   world: WorldSchema,
+  /** The host's hero (the only one in a solo run). */
   hero: z.string(),
+  /** Every hero a person plays, in seat order (Multiplayer). Empty in runs made before it = [hero]. */
+  heroes: z.array(z.string()).default([]),
+  /** Who plays each person-played hero: unit id → user id (Multiplayer). Empty in a solo run. */
+  controllers: z.record(z.string(), z.string()).default({}),
   party: z.array(z.string()),
   /** How each builder-made party member was built (level-ups rebuild from it). */
   builds: z.record(z.string(), PartyMemberSchema),
@@ -153,7 +165,10 @@ export function memberDef(m: PartyMember, level: number) {
 }
 
 /** A fresh run at the pack's start. */
-export function createRun(pack: AdventurePack, start: RunStart): RunState {
+export function createRun(
+  pack: AdventurePack,
+  start: Omit<RunStart, "controllers"> & { controllers?: RunStart["controllers"] },
+): RunState {
   const units: Record<string, Unit> = {};
   const builds: Record<string, PartyMember> = {};
   const xp: Record<string, number> = {};
@@ -169,6 +184,7 @@ export function createRun(pack: AdventurePack, start: RunStart): RunState {
     if (m.control === "player" && hero === "") hero = m.id;
   }
   if (hero === "") hero = start.party[0]?.id ?? "";
+  const heroes = start.party.filter((m) => m.control === "player").map((m) => m.id);
   const startLoc = pack.locations.find((l) => l.id === pack.start);
   const quests: RunState["quests"] = {};
   for (const q of pack.quests)
@@ -177,11 +193,14 @@ export function createRun(pack: AdventurePack, start: RunStart): RunState {
   for (const n of pack.npcs) attitudes[n.id] = n.attitude;
   return {
     format: RUN_FORMAT,
+    balance: true,
     packId: pack.meta.id,
     packVersion: start.packVersion,
     options: start.options,
     world: { units, battle: null, rngState: rngStateFromSeed(start.seed) },
     hero,
+    heroes: heroes.length > 0 ? heroes : [hero],
+    controllers: { ...(start.controllers ?? {}) },
     party: start.party.map((m) => m.id),
     builds,
     chapter: startLoc?.chapter ?? pack.chapters[0]?.id ?? "",
@@ -206,4 +225,14 @@ export function createRun(pack: AdventurePack, start: RunStart): RunState {
     seq: 0,
     lastRest: { short: -1, long: -1 },
   };
+}
+
+/** Every hero a person plays (a run from before Multiplayer has only `hero`). */
+export function heroesOf(s: Pick<RunState, "hero" | "heroes">): string[] {
+  return s.heroes.length > 0 ? s.heroes : [s.hero];
+}
+
+/** Who plays a unit (null = the run's owner in a solo run, or an AI). */
+export function controllerOf(s: Pick<RunState, "controllers">, unitId: string): string | null {
+  return s.controllers[unitId] ?? null;
 }

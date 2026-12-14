@@ -202,7 +202,7 @@ describe("online setup", () => {
     });
   });
 
-  it("refuses a bag outside 5–15 residents, and the deal with it", () => {
+  it("refuses a bag outside 5–16 residents, and the deal with it", () => {
     const t = new Table(5);
     t.st({
       kind: "setup-traveller",
@@ -418,8 +418,9 @@ describe("Bad Moon Rising online", () => {
 
 describe("payload budget", () => {
   it("keeps a full table's player view small after a long evening's talk", () => {
+    // 16 residents + 4 Travellers: the largest table.
     const t = new Table(20, { seed: 4 });
-    for (const seat of [16, 17, 18, 19, 20]) {
+    for (const seat of [17, 18, 19, 20]) {
       t.st({
         kind: "setup-traveller",
         roomSeat: seat,

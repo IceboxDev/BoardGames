@@ -23,7 +23,13 @@ export const PremadeSummarySchema = z.object({
   speciesId: z.string(),
   role: z.string(),
   persona: z.string(),
+  portrait: z.string().nullable().default(null),
 });
+
+/** Where a published adventure's art file is served (to every member with online access). */
+export function adventureArtUrl(fileId: string | null | undefined): string | null {
+  return fileId && !fileId.startsWith("local:") ? `/api/dnd/solo/art/${fileId}` : null;
+}
 
 export const AdventureSummarySchema = z.object({
   id: z.string(),
@@ -59,22 +65,22 @@ export const RunSummarySchema = z.object({
   chapterTitle: z.string(),
   updatedAt: z.string(),
   createdAt: z.string(),
+  /** Multiplayer: the other people in this run (first names); empty for a solo run. */
+  with: z.array(z.string()).default([]),
 });
 export type RunSummary = z.infer<typeof RunSummarySchema>;
 
 export const ListRunsResponseSchema = z.object({ runs: z.array(RunSummarySchema) });
 
-/** A party member as the client sends it: a builder hero, a premade, or one of the group's sheets. */
+/**
+ * A party member as the client sends it: a builder hero, a quick hero, or one of the
+ * adventure's premades. Solo play never takes the group's tabletop sheets (the DM tool's).
+ */
 export const NewPartyMemberSchema = z.discriminatedUnion("kind", [
   PartyMemberSchema.options[0],
   z.object({
     kind: z.literal("premade"),
     premadeId: z.string(),
-    control: z.enum(["player", "companion"]),
-  }),
-  z.object({
-    kind: z.literal("sheet"),
-    characterId: z.string(),
     control: z.enum(["player", "companion"]),
   }),
   /** Built server-side by core run/quick-hero.ts from four choices. */
@@ -97,6 +103,59 @@ export const CreateRunRequestSchema = z.object({
 export type CreateRunRequest = z.input<typeof CreateRunRequestSchema>;
 
 export const CreateRunResponseSchema = z.object({ runId: z.string() });
+
+/* ------------------------------------------------------- Multiplayer lobby */
+
+export const MAX_GROUP_PLAYERS = 5;
+
+/** A hero a member brings to the lobby: one of the adventure's premades or a quick hero. */
+export const LobbyHeroSchema = z.discriminatedUnion("kind", [
+  NewPartyMemberSchema.options[1].omit({ control: true }),
+  NewPartyMemberSchema.options[2].omit({ control: true }),
+]);
+export type LobbyHero = z.infer<typeof LobbyHeroSchema>;
+
+export const LobbySeatViewSchema = z.object({
+  userId: z.string(),
+  name: z.string(),
+  picture: z.string().nullable(),
+  hero: LobbyHeroSchema.nullable(),
+  /** The hero's display line ("Brannoc — dwarf fighter"), null until picked. */
+  heroLabel: z.string().nullable(),
+});
+
+export const LobbyViewSchema = z.object({
+  id: z.string(),
+  code: z.string().regex(/^[A-HJ-NP-Z2-9]{6}$/),
+  packId: z.string(),
+  adventureTitle: z.string(),
+  hostId: z.string(),
+  you: z.string(),
+  seats: z.array(LobbySeatViewSchema).max(MAX_GROUP_PLAYERS),
+  /** Premade ids the host added as AI companions (party of at most 5 in all). */
+  companions: z.array(z.string()),
+  options: RunOptionsSchema,
+  status: z.enum(["open", "started", "closed"]),
+  runId: z.string().nullable(),
+});
+export type LobbyView = z.infer<typeof LobbyViewSchema>;
+
+export const CreateLobbyRequestSchema = z.object({ packId: z.string(), options: RunOptionsSchema });
+export const JoinLobbyRequestSchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-HJ-NP-Z2-9]{6}$/, "A code is 6 letters and digits."),
+});
+export const LobbySeatRequestSchema = z.object({ hero: LobbyHeroSchema });
+export const LobbyCompanionsRequestSchema = z.object({
+  companions: z.array(z.string()).max(MAX_GROUP_PLAYERS - 1),
+});
+export const LobbyOptionsRequestSchema = z.object({ options: RunOptionsSchema });
+export const LobbyResponseSchema = z.object({ lobby: LobbyViewSchema });
+export const ListLobbiesResponseSchema = z.object({ lobbies: z.array(LobbyViewSchema) });
+export const StartLobbyResponseSchema = z.object({ runId: z.string() });
 export const AbandonRunResponseSchema = z.object({ ok: z.boolean() });
 
 /* ------------------------------------------------------------ player view */
@@ -123,6 +182,8 @@ export const PartyUnitViewSchema = z.object({
   xp: z.number().int(),
   nextLevelXp: z.number().int().nullable(),
   levelUp: z.boolean(),
+  /** Multiplayer: the person playing this hero (null for an AI companion, or in a solo run). */
+  player: z.string().nullable().default(null),
 });
 export type PartyUnitView = z.infer<typeof PartyUnitViewSchema>;
 
@@ -130,7 +191,7 @@ export type PartyUnitView = z.infer<typeof PartyUnitViewSchema>;
 export const OtherUnitViewSchema = z.object({
   id: z.string(),
   name: z.string(),
-  side: z.enum(["enemy", "neutral"]),
+  side: z.enum(["enemy", "ally", "neutral"]),
   size: z.string(),
   type: z.string(),
   wound: WoundSchema,
@@ -191,7 +252,10 @@ export const RunViewSchema = z.object({
   status: RunStatusSchema,
   seq: z.number().int(),
   options: RunOptionsSchema,
+  /** The viewer's own hero. */
   hero: z.string(),
+  /** Every person-played hero (more than one in Multiplayer). */
+  heroes: z.array(z.string()).default([]),
   party: z.array(PartyUnitViewSchema),
   others: z.array(OtherUnitViewSchema),
   battle: BattleViewSchema.nullable(),
@@ -283,7 +347,14 @@ export const PostTurnRequestSchema = z.object({
   /** Spoken to someone in particular (an NPC or companion id) — or to the DM. */
   to: z.string().max(60).nullable().default(null),
 });
-export const PostTurnResponseSchema = z.object({ turn: TurnViewSchema });
+/**
+ * `turn` = the DM turn this line started. In Multiplayer, a line sent while the DM is still
+ * speaking is queued instead (`turn` null, `queued` true) and answered in the DM's next turn.
+ */
+export const PostTurnResponseSchema = z.object({
+  turn: TurnViewSchema.nullable(),
+  queued: z.boolean().default(false),
+});
 
 export const PostRollResponseSchema = z.object({ turn: TurnViewSchema });
 

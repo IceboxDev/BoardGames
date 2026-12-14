@@ -445,6 +445,8 @@ async function main() {
       console.log(`    1. Add a thumbnail prompt to PROMPTS.md (mirror a sibling; share a`);
       console.log(`       family's style block if it belongs to one), generate the 16:9 art,`);
       console.log(`       and replace assets/thumbnail.png (the BGG box photo is a placeholder).`);
+      console.log(`       Then: pnpm --filter @boardgames/web thumbnails (commit the webp) and`);
+      console.log(`       pnpm assets push web (the PNG lives in the assets bucket — docs/assets.md).`);
       console.log(`    2. pnpm gen-descriptions --slug ${e.slug}`);
       console.log(`    3. Sanity-check the AI-generated \`skills\` vector in catalog.json`);
       console.log(`       (auto-filled above; if generation failed, run: pnpm gen-skills --slug ${e.slug}).`);

@@ -1,0 +1,104 @@
+{
+ "name": "polR2c",
+ "verdict": "NULL",
+ "why": "no cell worse, no significant gain",
+ "arm": "iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin policy=sp/r2p4.policy.bin puct=1 netcands=1",
+ "base": "iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin",
+ "set": "G-R2c",
+ "sizes": [
+  6,
+  7
+ ],
+ "opps": [
+  "arch",
+  "tuned"
+ ],
+ "games": 256,
+ "cells": [
+  {
+   "deals": 256,
+   "base_wins": 201,
+   "arm_wins": 199,
+   "only_base": 36,
+   "only_arm": 34,
+   "sign_p": 0.905,
+   "margin_diff": 0.297,
+   "margin_ci": [
+    -0.749,
+    1.343
+   ],
+   "n": 6,
+   "opp": "arch",
+   "base_file": "gate/base/962409f350-G-R2c-n6-arch-256.jsonl",
+   "arm_file": "gate/polR2c/arm-n6-arch.jsonl"
+  },
+  {
+   "deals": 256,
+   "base_wins": 149,
+   "arm_wins": 164,
+   "only_base": 30,
+   "only_arm": 45,
+   "sign_p": 0.1053,
+   "margin_diff": 0.562,
+   "margin_ci": [
+    -0.471,
+    1.596
+   ],
+   "n": 6,
+   "opp": "tuned",
+   "base_file": "gate/base/962409f350-G-R2c-n6-tuned-256.jsonl",
+   "arm_file": "gate/polR2c/arm-n6-tuned.jsonl"
+  },
+  {
+   "deals": 256,
+   "base_wins": 169,
+   "arm_wins": 173,
+   "only_base": 31,
+   "only_arm": 35,
+   "sign_p": 0.7122,
+   "margin_diff": -0.762,
+   "margin_ci": [
+    -1.834,
+    0.311
+   ],
+   "n": 7,
+   "opp": "arch",
+   "base_file": "gate/base/962409f350-G-R2c-n7-arch-256.jsonl",
+   "arm_file": "gate/polR2c/arm-n7-arch.jsonl"
+  },
+  {
+   "deals": 256,
+   "base_wins": 114,
+   "arm_wins": 130,
+   "only_base": 35,
+   "only_arm": 51,
+   "sign_p": 0.1052,
+   "margin_diff": 0.281,
+   "margin_ci": [
+    -0.977,
+    1.54
+   ],
+   "n": 7,
+   "opp": "tuned",
+   "base_file": "gate/base/962409f350-G-R2c-n7-tuned-256.jsonl",
+   "arm_file": "gate/polR2c/arm-n7-tuned.jsonl"
+  }
+ ],
+ "pooled": {
+  "deals": 1024,
+  "base_wins": 633,
+  "arm_wins": 666,
+  "only_base": 132,
+  "only_arm": 165,
+  "sign_p": 0.0632,
+  "margin_diff": 0.095,
+  "margin_ci": [
+   -0.459,
+   0.648
+  ]
+ },
+ "note": "confirm R2 policy",
+ "finished": "2026-12-07T10:12:35Z",
+ "hours": 2.16,
+ "sw7": "b28/build/sw7"
+}

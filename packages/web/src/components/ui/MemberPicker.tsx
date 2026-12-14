@@ -11,7 +11,9 @@ import { SearchInput } from "./SearchInput";
 // row visible and reads the selection back as a count. Members marked
 // `suggested` are listed first with a hint (e.g. "Free that day") so the
 // obvious names are one glance away; `lockedIds` are shown but cannot be
-// toggled (the host on their own night).
+// toggled (the host on their own night). `renderAside` puts a control
+// beside a row — outside its label, so pressing it never toggles the row
+// (a private night's "sure seat" switch).
 
 export type MemberPickerMember = {
   id: string;
@@ -34,6 +36,8 @@ type MemberPickerProps = {
   /** Word for one selected member, for the count line ("invited"). */
   selectedNoun?: string;
   disabled?: boolean;
+  /** A control beside a row, outside its checkbox label. */
+  renderAside?: (member: MemberPickerMember, selected: boolean) => ReactNode;
   /** List height cap; the list scrolls past it. */
   className?: string;
 };
@@ -48,6 +52,7 @@ export function MemberPicker({
   searchLabel = "Search members",
   selectedNoun = "selected",
   disabled = false,
+  renderAside,
   className,
 }: MemberPickerProps) {
   const [search, setSearch] = useState("");
@@ -81,9 +86,11 @@ export function MemberPicker({
         {ordered.map((m) => {
           const locked = lockedIds?.has(m.id) ?? false;
           const suggested = suggestedIds?.has(m.id) ?? false;
+          const aside = renderAside?.(m, selectedIds.has(m.id));
           return (
-            <li key={m.id}>
+            <li key={m.id} className={aside ? "flex items-center gap-1.5" : undefined}>
               <CheckRow
+                className={aside ? "min-w-0 flex-1" : undefined}
                 padding="sm"
                 checked={selectedIds.has(m.id)}
                 onChange={() => onToggle(m.id)}
@@ -100,6 +107,7 @@ export function MemberPicker({
                 title={m.name}
                 description={locked ? "Host" : suggested ? suggestionHint : undefined}
               />
+              {aside}
             </li>
           );
         })}

@@ -1,0 +1,104 @@
+{
+ "name": "valR2",
+ "verdict": "PROMOTE",
+ "why": "pooled: only arm 160 vs only base 140 (p 0.2726), margin +0.68",
+ "arm": "iters=3000 worlds=1000 hybrid=1 endgame=3 net=sp/r2ft.value.bin",
+ "base": "iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin",
+ "set": "G-R2",
+ "sizes": [
+  6,
+  7
+ ],
+ "opps": [
+  "arch",
+  "tuned"
+ ],
+ "games": 256,
+ "cells": [
+  {
+   "deals": 256,
+   "base_wins": 192,
+   "arm_wins": 193,
+   "only_base": 29,
+   "only_arm": 30,
+   "sign_p": 1.0,
+   "margin_diff": 0.602,
+   "margin_ci": [
+    -0.298,
+    1.501
+   ],
+   "n": 6,
+   "opp": "arch",
+   "base_file": "gate/base/962409f350-G-R2-n6-arch-256.jsonl",
+   "arm_file": "gate/valR2/arm-n6-arch.jsonl"
+  },
+  {
+   "deals": 256,
+   "base_wins": 138,
+   "arm_wins": 155,
+   "only_base": 37,
+   "only_arm": 54,
+   "sign_p": 0.0929,
+   "margin_diff": 1.445,
+   "margin_ci": [
+    0.305,
+    2.586
+   ],
+   "n": 6,
+   "opp": "tuned",
+   "base_file": "gate/base/962409f350-G-R2-n6-tuned-256.jsonl",
+   "arm_file": "gate/valR2/arm-n6-tuned.jsonl"
+  },
+  {
+   "deals": 256,
+   "base_wins": 172,
+   "arm_wins": 174,
+   "only_base": 36,
+   "only_arm": 38,
+   "sign_p": 0.9076,
+   "margin_diff": -0.102,
+   "margin_ci": [
+    -1.177,
+    0.974
+   ],
+   "n": 7,
+   "opp": "arch",
+   "base_file": "gate/base/962409f350-G-R2-n7-arch-256.jsonl",
+   "arm_file": "gate/valR2/arm-n7-arch.jsonl"
+  },
+  {
+   "deals": 256,
+   "base_wins": 125,
+   "arm_wins": 125,
+   "only_base": 38,
+   "only_arm": 38,
+   "sign_p": 1.0,
+   "margin_diff": 0.777,
+   "margin_ci": [
+    -0.224,
+    1.779
+   ],
+   "n": 7,
+   "opp": "tuned",
+   "base_file": "gate/base/962409f350-G-R2-n7-tuned-256.jsonl",
+   "arm_file": "gate/valR2/arm-n7-tuned.jsonl"
+  }
+ ],
+ "pooled": {
+  "deals": 1024,
+  "base_wins": 627,
+  "arm_wins": 647,
+  "only_base": 140,
+  "only_arm": 160,
+  "sign_p": 0.2726,
+  "margin_diff": 0.681,
+  "margin_ci": [
+   0.164,
+   1.198
+  ]
+ },
+ "note": "net4 fine-tuned on R2 6-7p self-play",
+ "finished": "2026-12-07T05:08:33Z",
+ "hours": 1.87,
+ "sw7": "b28/build/sw7"
+}

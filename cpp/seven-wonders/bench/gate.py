@@ -11,7 +11,15 @@ usage: gate.py NAME --arm "net=sp/x.value.bin ..."            one arm
   The deal set defaults to "G-<NAME>", fresh for each gate (`--set` replays one).
   An opponent "a+b" is a table whose other seats are drawn from a and b (arena
   `opp=a,b`). The baseline's cells are played before the arms', block by block.
-- The decision is on WINS only — the goal is a win rate, and a margin interval
+- --decide margin (b43, the train-review's Fix 1): the decision statistic is the paired SCORE
+  MARGIN (my score minus the best other seat's), a paired z-test pooled over the primary cells;
+  wins become a guard (REJECT when the baseline wins significantly more, pooled or in any cell at
+  p < 0.01). The A/A floor, the Holm adjustment, the interim stop and futility then all use the
+  margin z. Margin carries several times the information of win/loss per game at 6-7 seats
+  (H1 it9k, H6 nonet: margin CI clear of 0, wins NULL). Not for arms that change the reward
+  toward margin itself (mw=): the script warns.
+- Every report also gives each side's mean finishing rank (1 = first) per cell and pooled.
+- The decision is on WINS by default (--decide wins) — the goal is a win rate, and a margin interval
   promoted two arms (valR2, polP4) that did not replicate. Per arm, over all its
   cells pooled: exact sign test on the deals only one side won. The p-values are
   Holm-adjusted across the arms (controls and skipped arms excluded).
@@ -65,6 +73,17 @@ usage: gate.py NAME --arm "net=sp/x.value.bin ..."            one arm
   and the cell is marked "identical" (H2: every opponent-model arm vs Architect,
   where oppmodel cannot act, replayed the baseline to the last point). An arm whose
   every primary cell is identical stops after that look: it cannot move the goal.
+- Guards against a gate that measured nothing: a cell with 0 deals is an error, and an
+  arm whose primary cells have 0 discordant deals (every deal won or lost by both)
+  is NULL with that said, never "no significant change" (H6-era runs read a broken
+  arm as a null).
+- Time: every cell and the pooled result report seconds per game and the arm's time
+  ratio (its total decision time / the baseline's). An arm that wins by thinking
+  longer is a different claim from one that wins at equal time; the ratio is in
+  every report and changelog line so the two are never confused.
+- Frozen goal sets (names starting "GOAL"): reserved for reporting the goal, never
+  for choosing between arms. Gating on one needs --goal-report, which also turns off
+  early stopping (a goal number is an absolute rate over every deal).
 - The A/A floor comes from this run's controls, or, when it has none, from earlier
   controls in the evidence on the same deal set and baseline (H2P printed a floor of
   0.00 from 0 controls). With neither, PROMOTE is not possible.
@@ -109,12 +128,18 @@ p.add_argument("--same-min", type=int, default=128, help="deals a cell must repr
 p.add_argument("--latency-budget", type=float, default=6000,
                help="p95 ms per decision allowed alone (default 6000, under the server's 8000 ms timeout; 0: no check)")
 p.add_argument("--latency-games", type=int, default=2)
+p.add_argument("--goal-report", action="store_true",
+               help="allow a frozen GOAL* deal set (reporting only; implies --no-stop)")
 p.add_argument("--set")
 p.add_argument("--threads", type=int, default=12)
 p.add_argument("--sw7", default="./build/sw7")
 p.add_argument("--dir", default="gate")
 p.add_argument("--changelog", default="sp/CHANGELOG.md")
 p.add_argument("--note", default="")
+p.add_argument("--allow-confound", action="append", default=[], metavar="ARM",
+               help="accept ARM differing from --base in compute (iters/worlds/roots/piters) AND other settings")
+p.add_argument("--decide", choices=("wins", "margin"), default="wins",
+               help="decision statistic: paired wins (sign test, default) or paired margin (z-test; wins guard)")
 args = p.parse_args()
 if bool(args.arm) == bool(args.add):
     p.error("give either --arm (one candidate) or --add (several), not both and not neither")
@@ -127,6 +152,35 @@ block = args.block or args.games
 if block <= 0 or block > args.games:
     p.error("--block must be 1..--games")
 looks = math.ceil(args.games / block)
+if args.decide == "margin" and any("mw=" in s_ for _, s_ in arms):
+    print("WARNING: --decide margin with an arm that sets mw= (a margin-weighted reward): its margin gain is "
+          "partly built in; read its wins", flush=True)
+
+# Fix 5 guards (/train-review 2026-12-14): L2's roll6 ran iters=600 against live's 3000 and lost
+# -65 points — compute, not the idea. An arm that changes compute AND anything else is refused.
+def _sdict(st):
+    return dict(t.partition("=")[::2] for t in shlex.split(st))
+
+
+_COMPUTE = {"iters", "worlds", "roots", "piters"}
+_OPP_MODEL = {"oppw", "oppmodel", "rollpol", "rollwho", "policy"}
+_base = _sdict(args.base)
+gate_warnings = []
+for _name, _st in arms:
+    _d = {k for k in set(_sdict(_st)) | set(_base) if _sdict(_st).get(k) != _base.get(k)}
+    if _d & _COMPUTE and _d - _COMPUTE and _name not in args.allow_confound:
+        p.error(f"arm {_name} differs from the base in compute ({', '.join(sorted(_d & _COMPUTE))}) AND in "
+                f"{', '.join(sorted(_d - _COMPUTE))}: match the compute or pass --allow-confound {_name}")
+    if _d & _OPP_MODEL and all(o.split("+")[0] in ("arch", "tuned", "tunedx", "noisy", "mix") and
+                               all(x in ("arch", "tuned", "tunedx", "noisy", "mix") for x in o.split("+"))
+                               for o in args.opps.split(",")):
+        gate_warnings.append(f"arm {_name} changes the opponent model ({', '.join(sorted(_d & _OPP_MODEL))}) but "
+                             f"every opponent is Architect-family, where Architect modelling is exact: use "
+                             f"league.py --learned/--copies")
+if args.games < 512 and not args.goal_report:
+    gate_warnings.append(f"--games {args.games} < 512 deals per cell: underpowered for effects under ~1 point")
+for _w in gate_warnings:
+    print(f"WARNING: {_w}", flush=True)
 
 try:
     with open("/proc/self/oom_score_adj", "w") as f:
@@ -136,6 +190,10 @@ except OSError:
     pass
 
 deal_set = args.set or f"G-{args.name}"
+if deal_set.upper().startswith("GOAL") and not args.goal_report:
+    p.error(f"set {deal_set} is a frozen goal set: only --goal-report runs use it (never to choose an arm)")
+if args.goal_report:
+    args.no_stop = True
 sizes = [int(x) for x in args.sizes.split(",")]
 opps = args.opps.split(",")
 cells_spec = [(n, o) for n in sizes for o in opps]
@@ -237,6 +295,26 @@ def margin_ci(n, s, ss):
     return mean, [mean - half, mean + half]
 
 
+def margin_test(n, s, ss):
+    """Paired margin difference: (z, two-sided normal p)."""
+    if n < 2:
+        return 0.0, 1.0
+    mean = s / n
+    var = max(0.0, (ss - n * mean * mean) / (n - 1))
+    if var == 0:
+        return 0.0, 1.0
+    z = mean / math.sqrt(var / n)
+    return z, math.erfc(abs(z) / math.sqrt(2))
+
+
+def rank_of(g):
+    """The measured seat's finishing rank by score (1 = first; ties share the better rank)."""
+    sc = g.get("scores")
+    if not sc:
+        return None
+    return 1 + sum(1 for i, v in enumerate(sc) if i != g["seat"] and v > sc[g["seat"]])
+
+
 def pct(xs, q):
     if not xs:
         return None
@@ -247,6 +325,8 @@ def pct(xs, q):
 def paired(ga, gb, expect):
     """Arm (b) against baseline (a) on their shared deals; `expect` deals or an error."""
     keys = sorted(set(ga) & set(gb))
+    if expect == 0:
+        raise SystemExit("a cell with 0 deals: the arena wrote no games (check its .log)")
     if len(keys) != expect:
         raise SystemExit(f"paired {len(keys)} deals, expected {expect}: base and arm files do not cover the same deals")
     only_a = sum(1 for k in keys if ga[k]["win"] and not gb[k]["win"])
@@ -261,12 +341,22 @@ def paired(ga, gb, expect):
     each_a = [x for k in keys for x in ga[k].get("ms", [])]
     each_b = [x for k in keys for x in gb[k].get("ms", [])]
     mean, ci = margin_ci(len(diffs), sum(diffs), sum(d * d for d in diffs))
+    ra = [rank_of(ga[k]) for k in keys]
+    rb = [rank_of(gb[k]) for k in keys]
     out = {"deals": len(keys), "base_wins": sum(ga[k]["win"] for k in keys),
            "arm_wins": sum(gb[k]["win"] for k in keys), "only_base": only_a, "only_arm": only_b,
            "discordant_rate": round((only_a + only_b) / max(1, len(keys)), 4),
            "sign_p": round(sign_test(only_a, only_b), 5), "margin_diff": round(mean, 3),
            "margin_ci": [round(ci[0], 3), round(ci[1], 3)], "ms_per_decision": [round(ms_a), round(ms_b)],
            "margin_n": len(diffs), "margin_sum": sum(diffs), "margin_sumsq": sum(d * d for d in diffs)}
+    if None not in ra and None not in rb:
+        out["rank_sum"] = [sum(ra), sum(rb)]
+        out["mean_rank"] = [round(sum(ra) / len(keys), 3), round(sum(rb) / len(keys), 3)]
+    tot_a = sum(ga[k]["ms_total"] for k in keys) / 1000
+    tot_b = sum(gb[k]["ms_total"] for k in keys) / 1000
+    out["sec_per_game"] = [round(tot_a / len(keys), 2), round(tot_b / len(keys), 2)]
+    out["time_ratio"] = round(tot_b / tot_a, 3) if tot_a > 0 else None
+    out["sec_total"] = [tot_a, tot_b]
     if each_a and each_b:
         out["ms_p50"] = [pct(each_a, 0.5), pct(each_b, 0.5)]
         out["ms_p95"] = [pct(each_a, 0.95), pct(each_b, 0.95)]
@@ -380,11 +470,25 @@ def pool_cells(cells):
     mn, ms, mss = (sum(c[k] for c in cells) for k in ("margin_n", "margin_sum", "margin_sumsq"))
     mean, ci = margin_ci(mn, ms, mss)
     deals = sum(c["deals"] for c in cells)
-    return {"deals": deals, "base_wins": sum(c["base_wins"] for c in cells),
+    ta = sum(c["sec_total"][0] for c in cells)
+    tb = sum(c["sec_total"][1] for c in cells)
+    return {"deals": deals, "sec_per_game": [round(ta / max(1, deals), 2), round(tb / max(1, deals), 2)],
+            "time_ratio": round(tb / ta, 3) if ta > 0 else None, "base_wins": sum(c["base_wins"] for c in cells),
             "arm_wins": sum(c["arm_wins"] for c in cells), "only_base": ob, "only_arm": oa,
             "discordant_rate": round((ob + oa) / max(1, deals), 4), "sign_p": round(sign_test(ob, oa), 5),
             "z": round(zscore(ob, oa), 3), "margin_diff": round(mean, 3),
-            "margin_ci": [round(ci[0], 3), round(ci[1], 3)], "margin_n": mn, "margin_sum": ms, "margin_sumsq": mss}
+            "margin_ci": [round(ci[0], 3), round(ci[1], 3)], "margin_n": mn, "margin_sum": ms, "margin_sumsq": mss,
+            "margin_z": round(margin_test(mn, ms, mss)[0], 3), "margin_p": round(margin_test(mn, ms, mss)[1], 5),
+            **({"mean_rank": [round(sum(c["rank_sum"][0] for c in cells) / max(1, deals), 3),
+                              round(sum(c["rank_sum"][1] for c in cells) / max(1, deals), 3)]}
+               if all("rank_sum" in c for c in cells) else {})}
+
+
+def stat(pl):
+    """The decision statistic of a pooled result: (p, z), z > 0 = the arm ahead."""
+    if args.decide == "margin":
+        return pl["margin_p"], pl["margin_z"]
+    return pl["sign_p"], pl["z"]
 
 
 def same_games(ga, gb, keys):
@@ -495,43 +599,74 @@ for b in range(looks):
         a["all"] = pool_cells(cells)
         pl = a["pooled"]
         print(f"  {a['arm']} after {pl['deals']} deals: only base {pl['only_base']}, only arm {pl['only_arm']}, "
-              f"p {pl['sign_p']}, z {pl['z']:+.2f}", flush=True)
+              f"p {pl['sign_p']}, z {pl['z']:+.2f}; margin {pl['margin_diff']:+.2f} (z {pl['margin_z']:+.2f})", flush=True)
         if not a["control"] and b < looks - 1 and all((n, o) in a["identical"] for n, o in cells_spec if o in primary):
             a["stopped"] = f"look {b + 1}: every primary cell reproduces the baseline exactly (no effect on the goal)"
             print(f"  {a['arm']} stops: {a['stopped']}", flush=True)
             continue
         if a["control"] or b == looks - 1 or args.no_stop:
             continue
-        if pl["sign_p"] < INTERIM_P:
-            a["stopped"] = f"look {b + 1}: p {pl['sign_p']} < {INTERIM_P} ({'arm' if pl['z'] > 0 else 'base'} ahead)"
-        elif (b == 0 and pl["z"] <= -1) or (b > 0 and pl["z"] <= 0):
-            a["stopped"] = f"look {b + 1}: futility (z {pl['z']:+.2f})"
+        sp_, sz_ = stat(pl)
+        if sp_ < INTERIM_P:
+            a["stopped"] = f"look {b + 1}: {args.decide} p {sp_} < {INTERIM_P} ({'arm' if sz_ > 0 else 'base'} ahead)"
+        elif (b == 0 and sz_ <= -1) or (b > 0 and sz_ <= 0):
+            a["stopped"] = f"look {b + 1}: futility ({args.decide} z {sz_:+.2f})"
         if a["stopped"]:
             print(f"  {a['arm']} stops: {a['stopped']}", flush=True)
 
 # ---------------------------------------------------------------- verdicts
 ctrl = [a for a in active if a["control"]]
-aa_floor = max((abs(a["pooled"]["z"]) for a in ctrl), default=None)
+aa_floor = max((abs(stat(a["pooled"])[1]) for a in ctrl), default=None)
 aa_source = f"{len(ctrl)} control(s) in this run" if ctrl else None
 if aa_floor is None:
     old = [e for e in read_evidence() if e.get("control") and e.get("set") == deal_set
            and e.get("base_ckey") == base_ck and e.get("deals") and sorted(e["sizes"]) == sorted(sizes)
            and sorted(e.get("primary") or e.get("opps", [])) == sorted(primary)]
     if old:
-        aa_floor = max(abs(zscore(e["only_base"], e["only_arm"])) for e in old)
+        aa_floor = max(abs(margin_test(e["margin_n"], e["margin_sum"], e["margin_sumsq"])[0]
+                           if args.decide == "margin" else zscore(e["only_base"], e["only_arm"])) for e in old)
         aa_source = f"{len(old)} earlier control(s) on {deal_set} ({', '.join(sorted({e['gate'] for e in old}))})"
 if aa_floor is None:
     aa_source = "none: no controls on this set and baseline, PROMOTE impossible"
 judged = [a for a in active if not a["control"]]
-adj = holm([a["pooled"]["sign_p"] for a in judged])
+adj = holm([stat(a["pooled"])[0] for a in judged])
 finished = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 for a, pa in zip(judged, adj):
     pl = a["pooled"]
     pl["sign_p_holm"] = round(pa, 5)
+    sp_, sz_ = stat(pl)
+    ahead = sz_ > 0
+    wins_worse = pl["sign_p"] < 0.05 and pl["only_base"] > pl["only_arm"]
     worse = [c for c in a["cells"] if c["sign_p"] < 0.01 and c["only_base"] > c["only_arm"]]
     gd = a["guard"]
     guard_fail = gd is not None and gd["sign_p"] < 0.05 and gd["only_base"] > gd["only_arm"]
-    if (pl["sign_p"] < 0.05 and pl["only_base"] > pl["only_arm"]) or worse or guard_fail:
+    if args.decide == "margin" and pl["margin_n"] and pl["margin_sumsq"] == 0:
+        a["verdict"] = "NULL"
+        a["why"] = f"every one of {pl['deals']} deals has the same margin as the baseline: identical play"
+    elif args.decide == "margin" and ((sp_ < 0.05 and not ahead) or wins_worse or worse or guard_fail):
+        a["verdict"] = "REJECT"
+        a["why"] = (f"primary margin: baseline ahead (z {sz_:+.2f})" if sp_ < 0.05 and not ahead else
+                    f"wins guard: baseline ahead, p {pl['sign_p']}" if wins_worse else
+                    f"guard ({','.join(guards)}): baseline ahead, p {gd['sign_p']}" if guard_fail else
+                    "wins worse at " + ", ".join(f"n={c['n']} {c['opp']}" for c in worse))
+    elif args.decide == "margin":
+        if aa_floor is None and pa < 0.05 and ahead:
+            a["verdict"], a["why"] = "NULL", f"margin Holm p {pa:.4g}, but no A/A floor to beat ({aa_source})"
+        elif pa < 0.05 and ahead and sz_ > aa_floor:
+            a["verdict"] = "PROMOTE"
+            a["why"] = (f"pooled margin {pl['margin_diff']:+.2f} [{pl['margin_ci'][0]:+.2f}, {pl['margin_ci'][1]:+.2f}], "
+                        f"z {sz_:+.2f} (Holm p {pa:.4g}) beats the A/A floor {aa_floor:.2f}; wins "
+                        f"{pl['only_base']}/{pl['only_arm']} (guard passed)")
+        elif pa < 0.05 and ahead:
+            a["verdict"], a["why"] = "NULL", f"margin Holm p {pa:.4g} but z {sz_:+.2f} does not beat the A/A floor {aa_floor:.2f}"
+        else:
+            a["verdict"], a["why"] = "NULL", f"no significant change in margin (Holm p {pa:.4g}, z {sz_:+.2f})"
+    elif pl["only_base"] + pl["only_arm"] == 0:
+        a["verdict"] = "NULL"
+        a["why"] = (f"0 discordant deals in {pl['deals']}: every deal won or lost by both — the arm measured "
+                    "nothing on wins (identical play, or a broken arm: check its logs)")
+        print(f"WARNING: {a['arm']}: 0 discordant deals", flush=True)
+    elif (pl["sign_p"] < 0.05 and pl["only_base"] > pl["only_arm"]) or worse or guard_fail:
         a["verdict"] = "REJECT"
         a["why"] = ("primary: baseline ahead" if pl["only_base"] > pl["only_arm"] and pl["sign_p"] < 0.05 else
                     f"guard ({','.join(guards)}): baseline ahead, p {gd['sign_p']}" if guard_fail else
@@ -555,7 +690,8 @@ for a in ctrl:
     pl = a["pooled"]
     pl["sign_p_holm"] = pl["sign_p"]
     a["verdict"] = "CONTROL"
-    a["why"] = f"A/A: only base {pl['only_base']}, only arm {pl['only_arm']}, z {pl['z']:+.2f}"
+    a["why"] = (f"A/A: only base {pl['only_base']}, only arm {pl['only_arm']}, z {pl['z']:+.2f}; "
+                f"margin z {pl['margin_z']:+.2f}")
 
 # Latency: only for arms about to be promoted.
 if args.latency_budget > 0:
@@ -588,7 +724,7 @@ for a in judged + ctrl:
           "settings": a["settings"], "base": args.base, "set": deal_set, "sizes": sizes, "opps": opps,
           "games": args.games, "block": block, "looks": a["looks"], "stopped": a["stopped"], "control": a["control"],
           "primary": primary, "identical_cells": sorted(f"n{n}-{o}" for n, o in a["identical"]),
-          "verdict": a["verdict"],
+          "verdict": a["verdict"], "decide": args.decide,
           **{k: pl[k] for k in ("deals", "only_base", "only_arm", "sign_p", "margin_n", "margin_sum", "margin_sumsq")}}
     with open(evidence_path, "a") as f:
         f.write(json.dumps(ev) + "\n")
@@ -598,7 +734,7 @@ for a in judged + ctrl:
         a["verdict"] = "PROMOTE (provisional)"
         a["why"] += "; not yet confirmed on a later set"
     for c in a["cells"]:
-        for k in ("margin_n", "margin_sum", "margin_sumsq"):
+        for k in ("margin_n", "margin_sum", "margin_sumsq", "sec_total"):
             c.pop(k, None)
     for k in ("margin_n", "margin_sum", "margin_sumsq"):
         pl.pop(k, None)
@@ -608,7 +744,7 @@ for a in judged + ctrl:
            "stopped": a["stopped"], "aa_floor": aa_floor, "aa_source": aa_source, "primary": primary,
            "guards": guards, "guard": a.get("guard"), "all_cells": a.get("all"), "goal": goal.get(a["arm"]),
            "goal_base": goal["base"], "provenance": prov, "cells": a["cells"], "pooled": pl,
-           "evidence": a["evidence"], "latency": a.get("latency"), "note": args.note, "finished": finished,
+           "evidence": a["evidence"], "latency": a.get("latency"), "note": args.note, "warnings": gate_warnings, "finished": finished,
            "hours": round((time.time() - t_start) / 3600, 2), "sw7": args.sw7, "arms_in_family": len(judged)}
     with open(os.path.join(args.dir, a["arm"], "gate.json"), "w") as f:
         json.dump(out, f, indent=1)
@@ -624,11 +760,16 @@ for a in judged + ctrl:
     print(f"  pooled over {pl['deals']} deals ({a['looks']} look(s)): base {pl['base_wins']}, arm {pl['arm_wins']}; "
           f"only base {pl['only_base']}, only arm {pl['only_arm']}, p {pl['sign_p']} (Holm {pl['sign_p_holm']}), "
           f"z {pl['z']:+.2f}; discordant {pl['discordant_rate']:.0%}; margin {pl['margin_diff']:+.2f} "
-          f"[{pl['margin_ci'][0]:+.2f}, {pl['margin_ci'][1]:+.2f}]")
+          f"[{pl['margin_ci'][0]:+.2f}, {pl['margin_ci'][1]:+.2f}] (z {pl['margin_z']:+.2f})"
+          + (f"; mean rank {pl['mean_rank'][0]} -> {pl['mean_rank'][1]}" if "mean_rank" in pl else "")
+          + f"; s/game {pl['sec_per_game'][0]} -> "
+          f"{pl['sec_per_game'][1]} (time x{pl['time_ratio']})")
     for c in a["cells"]:
         lat = f"; p95 ms {c['ms_p95'][0]} -> {c['ms_p95'][1]}" if "ms_p95" in c else ""
         print(f"    n={c['n']} {c['opp']}: base {c['base_wins']} / arm {c['arm_wins']} of {c['deals']}; only base "
-              f"{c['only_base']}, only arm {c['only_arm']}, p {c['sign_p']}{lat}")
+              f"{c['only_base']}, only arm {c['only_arm']}, p {c['sign_p']}; margin {c['margin_diff']:+.2f} "
+              f"[{c['margin_ci'][0]:+.2f}, {c['margin_ci'][1]:+.2f}]"
+              + (f"; rank {c['mean_rank'][0]} -> {c['mean_rank'][1]}" if "mean_rank" in c else "") + lat)
     if "confirmation" in e:
         c = e["confirmation"]
         print(f"  confirmation sets {c['sets']}: only base {c['only_base']}, only arm {c['only_arm']}, "
@@ -657,7 +798,7 @@ if args.changelog:
     title = ", ".join(f"{a['arm']} {a.get('verdict', 'SKIPPED')}" for a in all_arms if not a["control"])
     lines = [f"## {finished} gate {args.name}: {title}", "", f"**Note:** {args.note or '-'}", "",
              f"- base: `{args.base}`", f"- deals: set {deal_set}, up to {args.games} per cell in blocks of {block}, "
-             f"sizes {args.sizes}, opponents {args.opps}; decision on wins (Holm across {len(judged)} arm(s)); "
+             f"sizes {args.sizes}, opponents {args.opps}; decision on {args.decide} (Holm across {len(judged)} arm(s)); "
              f"A/A floor |z| {floor_txt} from {aa_source}"
              + (f"; primary {','.join(primary)}, guards {','.join(guards)}" if guards else ""),
              f"- provenance: sw7 sha1 {prov.get('sw7_sha1')}, src_hash {prov.get('src_hash')}, git {prov.get('git')} "
@@ -670,8 +811,11 @@ if args.changelog:
         pl = a["pooled"]
         lines.append(f"- **{a['arm']}** `{a['settings']}`: {a['verdict']} — base {pl['base_wins']} / arm "
                      f"{pl['arm_wins']} of {pl['deals']}; only base {pl['only_base']}, only arm {pl['only_arm']}, "
-                     f"p {pl['sign_p']} (Holm {pl['sign_p_holm']}), z {pl['z']:+.2f}; discordant "
-                     f"{pl['discordant_rate']:.0%}" + (f"; stopped {a['stopped']}" if a["stopped"] else ""))
+                     f"p {pl['sign_p']}, z {pl['z']:+.2f}; margin {pl['margin_diff']:+.2f} "
+                     f"[{pl['margin_ci'][0]:+.2f}, {pl['margin_ci'][1]:+.2f}] (z {pl['margin_z']:+.2f}); "
+                     f"Holm {pl['sign_p_holm']} on {args.decide}; discordant "
+                     f"{pl['discordant_rate']:.0%}; time x{pl['time_ratio']} ({pl['sec_per_game'][0]} -> "
+                     f"{pl['sec_per_game'][1]} s/game)" + (f"; stopped {a['stopped']}" if a["stopped"] else ""))
         for c in a["cells"]:
             lines.append(f"  - n={c['n']} {c['opp']}: base {c['base_wins']} / arm {c['arm_wins']} of {c['deals']}; "
                          f"p {c['sign_p']}; ms/decision {c['ms_per_decision'][0]} -> {c['ms_per_decision'][1]}"

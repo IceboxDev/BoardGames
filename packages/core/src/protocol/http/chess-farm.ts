@@ -123,10 +123,20 @@ export const EvalQueueResponseSchema = z.object({
    */
   places: z.record(
     z.string(),
-    z.object({ status: z.enum(["queued", "running"]), ahead: z.number().int().nonnegative() }),
+    z.object({
+      status: z.enum(["queued", "running"]),
+      ahead: z.number().int().nonnegative(),
+      /** A running search: seconds since a lane took it. */
+      runningSeconds: z.number().nonnegative().optional(),
+    }),
   ),
   /** Searches running at once (busy lanes). */
   lanes: z.number().int().nonnegative(),
+  /**
+   * Of those, the searches already running longer than `avgSeconds`: they hold
+   * their lane for an unknown time, so the queue moves on the others.
+   */
+  longLanes: z.number().int().nonnegative().optional(),
   /** Mean seconds per finished job over the last day, if any. */
   avgSeconds: z.number().nonnegative().nullable(),
 });

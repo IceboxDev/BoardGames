@@ -1,0 +1,104 @@
+{
+ "name": "bothR2c",
+ "verdict": "PROMOTE",
+ "why": "pooled: only arm 194 vs only base 146 (p 0.0107), margin +0.03",
+ "arm": "iters=3000 worlds=1000 hybrid=1 endgame=3 net=sp/r2ft.value.bin policy=sp/r2p4.policy.bin puct=1 netcands=1",
+ "base": "iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin",
+ "set": "G-R2c",
+ "sizes": [
+  6,
+  7
+ ],
+ "opps": [
+  "arch",
+  "tuned"
+ ],
+ "games": 256,
+ "cells": [
+  {
+   "deals": 256,
+   "base_wins": 201,
+   "arm_wins": 202,
+   "only_base": 39,
+   "only_arm": 40,
+   "sign_p": 1.0,
+   "margin_diff": -0.043,
+   "margin_ci": [
+    -1.113,
+    1.027
+   ],
+   "n": 6,
+   "opp": "arch",
+   "base_file": "gate/base/962409f350-G-R2c-n6-arch-256.jsonl",
+   "arm_file": "gate/bothR2c/arm-n6-arch.jsonl"
+  },
+  {
+   "deals": 256,
+   "base_wins": 149,
+   "arm_wins": 173,
+   "only_base": 41,
+   "only_arm": 65,
+   "sign_p": 0.025,
+   "margin_diff": 1.113,
+   "margin_ci": [
+    -0.05,
+    2.276
+   ],
+   "n": 6,
+   "opp": "tuned",
+   "base_file": "gate/base/962409f350-G-R2c-n6-tuned-256.jsonl",
+   "arm_file": "gate/bothR2c/arm-n6-tuned.jsonl"
+  },
+  {
+   "deals": 256,
+   "base_wins": 169,
+   "arm_wins": 174,
+   "only_base": 30,
+   "only_arm": 35,
+   "sign_p": 0.6201,
+   "margin_diff": -1.082,
+   "margin_ci": [
+    -2.196,
+    0.032
+   ],
+   "n": 7,
+   "opp": "arch",
+   "base_file": "gate/base/962409f350-G-R2c-n7-arch-256.jsonl",
+   "arm_file": "gate/bothR2c/arm-n7-arch.jsonl"
+  },
+  {
+   "deals": 256,
+   "base_wins": 114,
+   "arm_wins": 132,
+   "only_base": 36,
+   "only_arm": 54,
+   "sign_p": 0.0725,
+   "margin_diff": 0.129,
+   "margin_ci": [
+    -1.134,
+    1.392
+   ],
+   "n": 7,
+   "opp": "tuned",
+   "base_file": "gate/base/962409f350-G-R2c-n7-tuned-256.jsonl",
+   "arm_file": "gate/bothR2c/arm-n7-tuned.jsonl"
+  }
+ ],
+ "pooled": {
+  "deals": 1024,
+  "base_wins": 633,
+  "arm_wins": 681,
+  "only_base": 146,
+  "only_arm": 194,
+  "sign_p": 0.0107,
+  "margin_diff": 0.029,
+  "margin_ci": [
+   -0.549,
+   0.608
+  ]
+ },
+ "note": "R2 policy + R2 value",
+ "finished": "2026-12-07T11:28:11Z",
+ "hours": 1.26,
+ "sw7": "b28/build/sw7"
+}

@@ -26,8 +26,6 @@
 
 import "../env.ts";
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { fallbackGuess } from "@boardgames/core/games/codenames/ai/fallback";
 import type { CodenamesAiModel } from "@boardgames/core/games/codenames/ai/models";
 import {
@@ -45,6 +43,7 @@ import {
   guesserOf,
 } from "@boardgames/core/games/codenames-duet/rules";
 import type { DuetState } from "@boardgames/core/games/codenames-duet/types";
+import { researchData } from "@boardgames/core/lib/research";
 import { guessWith, llmCodenamesAgent } from "../games/codenames-agent.ts";
 import {
   type ArmConfig,
@@ -57,9 +56,8 @@ import {
 } from "./codenames-duet-arms.ts";
 
 quietPipe();
-const HERE = dirname(fileURLToPath(import.meta.url));
-const GAMES = resolve(HERE, "../../../../scratch/bench/codenames/duet-games.jsonl");
-const OUT = resolve(HERE, "../../../../scratch/bench/codenames/duet-sd.jsonl");
+const GAMES = researchData("codenames", "duet-games.jsonl");
+const OUT = researchData("codenames", "duet-sd.jsonl");
 const args = process.argv.slice(2);
 const flag = (name: string) => args.find((a) => a.startsWith(`--${name}=`))?.split("=")[1];
 const ENDGAME = args.includes("--endgame");

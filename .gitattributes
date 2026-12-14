@@ -1,7 +1,10 @@
-*.png filter=lfs diff=lfs merge=lfs -text
-*.jpg filter=lfs diff=lfs merge=lfs -text
-*.jpeg filter=lfs diff=lfs merge=lfs -text
-*.pdf filter=lfs diff=lfs merge=lfs -text
-*.webp filter=lfs diff=lfs merge=lfs -text
-packages/quiz-archive/photos/** filter=lfs diff=lfs merge=lfs -text
-packages/quiz-archive/snapshots/** filter=lfs diff=lfs merge=lfs -text
+# Large files live in the assets bucket, not in git: rulebook PDFs, art
+# originals, the quiz archive's photos and snapshots (docs/assets.md,
+# `pnpm assets`). Git keeps their lockfiles; small shipped art (webp) is plain
+# git. Nothing new goes to LFS.
+#
+# The one LFS exception: research-report PDFs. The quiz evidence ledger cites
+# each by its GitHub LFS media URL (scripts/quiz/lib/research-report-io.ts),
+# and that endpoint serves LFS objects only — they are mirrored in the bucket
+# too, but stay here so those URLs keep working.
+packages/quiz-archive/research-reports/*.pdf filter=lfs diff=lfs merge=lfs -text

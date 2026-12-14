@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { MatchOutcome } from "../protocol/http/history.ts";
 import { WrappedStorySchema } from "../protocol/http/wrapped.ts";
-import { assignAwards, MAX_AWARDS_PER_MEMBER } from "./awards.ts";
+import { AWARDS, assignAwards, awardBlurb, MAX_AWARDS_PER_MEMBER } from "./awards.ts";
 import { awardPageSizes, composeWrapped, withVerdict } from "./compose.ts";
 import type { WrappedInputs, WrappedMatchInput, WrappedNightInput } from "./inputs.ts";
 import { computeMetrics } from "./metrics.ts";
@@ -260,6 +260,29 @@ describe("assignAwards", () => {
     for (const w of winners) counts.set(w.userId, (counts.get(w.userId) ?? 0) + 1);
     for (const n of counts.values()) expect(n).toBeLessThanOrEqual(MAX_AWARDS_PER_MEMBER);
     expect(new Set(winners.map((w) => w.awardId)).size).toBe(winners.length);
+  });
+
+  it("says 'most' only for a winner alone at the top", () => {
+    const { members } = computeMetrics(fixture());
+    const list = Object.values(members);
+    for (const w of assignAwards(list)) {
+      const def = AWARDS.find((a) => a.id === w.awardId);
+      if (!def) throw new Error(w.awardId);
+      const better = (x: number, y: number) => (def.higherIsBetter === false ? x < y : x > y);
+      const mine = def.value(members[w.userId]);
+      const rivals = list.filter((m) => m.userId !== w.userId).map((m) => def.value(m));
+      const alone = rivals.every((v) => v === null || (mine !== null && better(mine, v)));
+      expect(w.top).toBe(alone);
+    }
+  });
+
+  it("keeps the runner line free of superlatives", () => {
+    for (const a of AWARDS) {
+      expect(a.runnerBlurb).not.toMatch(/\b(most|best|first|longest|than anyone|fastest)\b/i);
+    }
+    expect(awardBlurb("host", true)).toBe(AWARDS.find((a) => a.id === "host")?.blurb);
+    expect(awardBlurb("host", false)).toBe("Kept their home open to the table.");
+    expect(awardBlurb("host", undefined)).toBe("Kept their home open to the table.");
   });
 });
 

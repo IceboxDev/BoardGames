@@ -87,6 +87,8 @@ export interface Snapshot {
   /** The picture round is the round after round `pictureAfter`: between rounds, its own screen. */
   pictureAfter: number;
   pictureScreen: boolean;
+  /** Quiz screen: the round about to start is the music round (the round after round `musicAfter`). */
+  musicNext: boolean;
   log: string[];
 }
 
@@ -198,12 +200,22 @@ export class CaptureEngine {
     readonly mode: CaptureMode,
     slotsPerRound: number,
     readonly pictureAfter = 3,
+    /** The question rounds before the music round (6 at our pub): round musicAfter + 1 is the music round. */
+    readonly musicAfter = 6,
   ) {
     this.N = slotsPerRound;
     this.key = `quiz-capture-${mode}`;
-    this.round = { n: 1, start: Date.now(), slots: Array(this.N).fill(null), done: false };
+    // A music round is numbered in the night's sequence (round 7 after six question rounds).
+    const firstRound = mode === "music" ? musicAfter + 1 : 1;
+    this.round = { n: firstRound, start: Date.now(), slots: Array(this.N).fill(null), done: false };
     try {
-      const saved = JSON.parse(localStorage.getItem(`${this.key}-round`) ?? "null") as Round | null;
+      let saved = JSON.parse(localStorage.getItem(`${this.key}-round`) ?? "null") as Round | null;
+      // A new night starts clean: last week's round number, pause and "running" flag stay with last week
+      // (2026-12-14: the phone would have opened at round 7, the number after last week's last round).
+      if (saved && nightOf(saved.start) !== nightOf(Date.now())) {
+        saved = null;
+        for (const k of ["round", "paused", "running"]) localStorage.removeItem(`${this.key}-${k}`);
+      }
       const lastAt =
         saved?.slots?.length === this.N
           ? Math.max(0, ...saved.slots.filter(Boolean).map((x) => (x as Slot).at))
@@ -211,7 +223,8 @@ export class CaptureEngine {
       // Resume a round touched in the last 10 minutes (a reload keeps what is on screen).
       if (saved && lastAt && Date.now() - lastAt < 10 * 60_000)
         this.round = { ...saved, done: false };
-      else if (saved) this.round.n = saved.done ? saved.n + 1 : saved.n;
+      else if (saved && !(mode === "music" && saved.done))
+        this.round.n = Math.max(firstRound, saved.done ? saved.n + 1 : saved.n);
       this.paused = Boolean(localStorage.getItem(`${this.key}-paused`));
     } catch {
       /* private mode: start fresh */
@@ -286,6 +299,11 @@ export class CaptureEngine {
           (!this.pictures.doneTonight &&
             this.round.n === this.pictureAfter + 1 &&
             !this.round.slots.some(Boolean))),
+      musicNext:
+        this.mode === "quiz" &&
+        this.tracks.length === 0 &&
+        this.round.n === this.musicAfter + 1 &&
+        !this.round.slots.some(Boolean),
       log: [...this.logLines],
     };
   }
@@ -710,6 +728,25 @@ export class CaptureEngine {
       );
       const r = await captureApi.musicListen({ round: forRound.n, wav, seconds });
       if (forRound !== this.round) return;
+      // The host's opening words: the round's title and what to name for each clip ("the film each song
+      // is from"). Kept with the round, so the reveal answers that question even after a reload.
+      if (r.category && !forRound.category) {
+        forRound.category = r.category;
+        forRound.categorySource = "host";
+        this.note(`category heard: ${r.category}`);
+      }
+      if (r.task && !this.music.task) {
+        this.music = { ...this.music, task: r.task };
+        try {
+          localStorage.setItem(
+            `${this.key}-task`,
+            JSON.stringify({ night: nightOf(forRound.start), round: forRound.n, task: r.task }),
+          );
+        } catch {
+          /* storage blocked */
+        }
+        this.note(`task heard: ${r.task}`);
+      }
       for (const s of r.starts) {
         const at = sentAt - (seconds - s.at) * 1000;
         if (!this.songStarts.some((x) => Math.abs(x - at) < 12000)) this.songStarts.push(at);
@@ -766,9 +803,12 @@ export class CaptureEngine {
         recover: this.music.recover,
       };
     }
-    // A fresh round's clock starts now, so talk from before the round never counts.
-    // (The last round stays on screen until this one's first question arrives.)
-    if (!this.round.slots.some(Boolean)) this.round.start = Date.now();
+    // A fresh round's clock starts now, so talk from before the round never counts, and the last round
+    // leaves the screen (owner, 2026-12-14: Listen for round 2 clears round 1).
+    if (!this.round.slots.some(Boolean)) {
+      this.round.start = Date.now();
+      this.shownPrev = null;
+    }
     this.note(`listening (${this.mode} round ${this.round.n})`);
     await this.start();
   }
@@ -1192,10 +1232,19 @@ export class CaptureEngine {
   private async checkRecoverable(): Promise<void> {
     try {
       // A round already recorded and cut on this phone keeps its "Reveal answers" after a reload.
-      const done = await latestMusic();
+      // Only tonight's: last week's recording stays on the phone but is never offered again.
+      const tonight = nightOf(Date.now());
+      const last = await latestMusic();
+      const done = last?.night === tonight ? last : null;
       if (done?.seg && this.music.phase === "idle")
-        this.setMusic({ phase: "ready", text: "", round: done.round });
-      const u = await unfinishedMusic();
+        this.setMusic({
+          phase: "ready",
+          text: "",
+          round: done.round,
+          task: this.liveTask(done.night, done.round),
+        });
+      const pieces = await unfinishedMusic();
+      const u = pieces && parseMusicKey(pieces.key)?.night === tonight ? pieces : null;
       // Pieces saved under a round that already has its finished recording are a stray restart after the
       // round ended (2026-12-07: a reload resumed listening for 15 s) — never offer them: recovering would
       // replace the real recording.
@@ -1310,7 +1359,8 @@ export class CaptureEngine {
   }
   /** The reveal runs as a job on the server (a few minutes); the phone polls, so a dark screen loses nothing. */
   async reveal(): Promise<void> {
-    const stored = await latestMusic();
+    const latest = await latestMusic();
+    const stored = latest?.night === nightOf(Date.now()) ? latest : null;
     if (!stored) {
       this.setMusic({ phase: "failed", text: "no music round recorded on this phone" });
       return;
@@ -1333,14 +1383,19 @@ export class CaptureEngine {
         await saveMusic({ ...stored, seg });
       }
       const segId = seg;
+      const task = this.liveTask(stored.night, stored.round);
       let job = await this.withRecording(stored, (upload) =>
-        captureApi.reveal({ seg: segId, upload }),
+        captureApi.reveal({ seg: segId, upload, task }),
       );
       while (job.status === "running") {
         const p = job.progress;
         this.setMusic({ text: `${p.stage}${p.total ? ` · ${p.done}/${p.total}` : ""}…` });
         await new Promise((res) => setTimeout(res, 3000));
-        job = await captureApi.job(job.id).catch(() => job);
+        job = await captureApi.job(job.id).catch((e: { status?: number }) => {
+          // The server restarted (a deploy) and forgot the job: say so instead of waiting forever.
+          if (e.status === 404) throw new Error("the server restarted during the reveal");
+          return job;
+        });
       }
       if (job.status !== "done" || !job.answers) throw new Error(job.error ?? job.status);
       const view = this.shownPrev ?? this.round;
@@ -1365,7 +1420,7 @@ export class CaptureEngine {
         round: stored.round,
         unsure: job.answers.filter((a) => a.confidence < 0.6).length,
         memory: job.answers.filter((a) => a.title !== "?" && !a.searchedVotes).length,
-        task: job.task ?? null,
+        task: job.task ?? this.music.task,
       });
       this.lastMusicNight = stored.night;
     } catch (e) {
@@ -1373,6 +1428,19 @@ export class CaptureEngine {
     }
   }
   private lastMusicNight: string | null = null;
+  /** What the host asked for in this music round, as heard live (null: not heard). */
+  private liveTask(night: string, round: number): string | null {
+    try {
+      const t = JSON.parse(localStorage.getItem(`${this.key}-task`) ?? "null") as {
+        night: string;
+        round: number;
+        task: string;
+      } | null;
+      return t && t.night === night && t.round === round ? t.task : null;
+    } catch {
+      return null;
+    }
+  }
   async accept(): Promise<void> {
     const { run, round } = this.music;
     if (!run || round == null || !this.lastMusicNight) return;
@@ -1471,6 +1539,8 @@ export class CaptureEngine {
   }
   /** "Continue to round N": the picture round is over for tonight. */
   closePictures(): void {
+    // Round 3 doesn't come back after the picture grid: the screen waits empty for round 4.
+    this.shownPrev = null;
     this.setPictures({ phase: "idle", text: "", result: null, doneTonight: true });
   }
   /** No picture round tonight (or it was handed in unanswered): don't offer it again. */

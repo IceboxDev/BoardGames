@@ -1,0 +1,56 @@
+{
+  "args": {
+    "candidate": "dracula",
+    "baseline": "strigoi",
+    "tables": [
+      2,
+      4
+    ],
+    "deals": 69,
+    "offset": 0,
+    "mode": "elder",
+    "layout": "1vN",
+    "workers": 23,
+    "out": "../../scratch/bench/hunger/d1-dracV1-vs-strigoi96.json"
+  },
+  "results": [
+    {
+      "players": 2,
+      "layout": "1vN",
+      "deals": 69,
+      "focusWinRate": 0.15942028985507245,
+      "focusWinCI": [
+        0.09141730642401869,
+        0.26334700407986916
+      ],
+      "sameChairBaseline": 0.5507246376811594,
+      "pairedWinDelta": -0.391304347826087,
+      "pairedWinSE": 0.07506005354835514,
+      "pairedScoreDelta": -22.014492753623188,
+      "pairedScoreSE": 2.967534817964662,
+      "survival": 0.8260869565217391,
+      "baselineSurvival": 0.855072463768116,
+      "msMean": 3.9838294631147986,
+      "msP95": 14.045829000002414
+    },
+    {
+      "players": 4,
+      "layout": "1vN",
+      "deals": 69,
+      "focusWinRate": 0.043478260869565216,
+      "focusWinCI": [
+        0.014895633850267168,
+        0.1202139738464336
+      ],
+      "sameChairBaseline": 0.15942028985507245,
+      "pairedWinDelta": -0.11594202898550725,
+      "pairedWinSE": 0.052783686851504315,
+      "pairedScoreDelta": -28.318840579710145,
+      "pairedScoreSE": 2.545200316677116,
+      "survival": 0.7971014492753623,
+      "baselineSurvival": 0.7971014492753623,
+      "msMean": 5.10328824052803,
+      "msP95": 16.560104999996838
+    }
+  ]
+}

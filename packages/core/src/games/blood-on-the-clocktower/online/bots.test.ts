@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BotcConfigSchema } from "../manifest.ts";
+import type { BotBrain } from "./ai/brain.ts";
 import { applyOnline, tickVote } from "./apply.ts";
 import { nextBotPlan, runBotPlan } from "./bots.ts";
 import { createOnlineGame } from "./create.ts";
@@ -216,6 +217,44 @@ describe("stand-in bots", () => {
     const early = nextBotPlan(ready.game, bots, players);
     expect(early?.actions[0]).toMatchObject({ kind: "nominations", open: true });
     expect(early?.at).toBeLessThan(timer.endsAt);
+  });
+
+  it("ready early, the Storyteller still waits for a bot deciding whom to nominate", () => {
+    const everyone = [0, 1, 2, 3, 4, 5, 6, 7];
+    const nominating = (g: BotcOnline) =>
+      g.day.timer?.kind === "nominations" && g.day.nominationsOpen && g.day.nominees.length === 0;
+    const { game } = run(table(7, "trouble-brewing", 4), everyone, 5000, nominating);
+    expect(nominating(game)).toBe(true);
+    const timer = game.day.timer;
+    if (!timer) throw new Error("no timer");
+    const bots = everyone.filter((s) => s !== 3);
+    const players = new Set(bots.filter((s) => s !== 0));
+    const thinker = bots.find((s) => s !== 0 && game.publicLife[s] !== false) ?? 1;
+    const ready = applyOnline(game, 3, { kind: "ready", ready: true }, timer.startedAt + 2000);
+    if (!ready.ok) throw new Error(ready.reason);
+    const brain = (answered: boolean): BotBrain => ({
+      tierOf: (s) => (s === thinker ? "botc-regular" : null),
+      peek: (key) =>
+        answered && key.startsWith("nominate:")
+          ? {
+              seat: thinker,
+              answer: { kind: "nominate", nominee: null },
+              at: timer.startedAt + 3000,
+              standIn: false,
+            }
+          : undefined,
+      ask: () => undefined,
+      claims: () => ({}),
+      floorCalled: () => null,
+    });
+    // Its answer is still on the way: the close waits (never past the decision's deadline)…
+    const waiting = nextBotPlan(ready.game, bots, players, brain(false));
+    expect(waiting?.actions[0]).toMatchObject({ kind: "nominations", open: false });
+    expect(waiting?.at).toBe(timer.startedAt + 25_000);
+    // …and once it has answered (here: nobody), the last call comes at once.
+    const answered = nextBotPlan(ready.game, bots, players, brain(true));
+    expect(answered?.actions[0]).toMatchObject({ kind: "nominations", open: false });
+    expect(answered?.at).toBeLessThan(timer.startedAt + 10_000);
   });
 
   describe("Singleplayer (timers off): nothing moves on because time ran out", () => {

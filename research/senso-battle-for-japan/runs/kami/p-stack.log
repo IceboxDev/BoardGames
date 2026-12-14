@@ -1,0 +1,13 @@
+=== 23:07:55 tenka tenka-prev --protocol 5p --budget-ms 200 --workers 20 --games 800 --mirror --offset 5000 --tenka {"rewardsSearch":true,"rewardWidth":8,"rewardTimeMs":300,"leaf":"vround","playoutTemperature":1,"epsilon":0} --tenka-prev {"rewardsSearch":true,"rewardWidth":8,"rewardTimeMs":300} ===
+5p 800 games: tenka 50.2% [46.8%, 53.7%] · tenka-prev 49.8% [46.3%, 53.2%] · draws 0 · Δscore A−B 0.02 · A seat-share 50.0% → win-share 50.2% · paired A−B 0.5 ± 6.0 pts (400 pairs)
+    latency ms p50/p95: tenka 200.1/200.8 · tenka-prev 200.1/200.6 · parity gap 25.5% · 1892 s wall
+wrote /home/mantas/Documents/Projects/Personal/BoardGames/scratch/bench/2026-09-14T21-39-27-509Z-tenka-vs-tenka-prev.json
+=== 23:39:27 tenka tenka-prev --protocol 3p --budget-ms 200 --workers 20 --games 600 --mirror --offset 5000 --tenka {"rewardsSearch":true,"rewardWidth":8,"rewardTimeMs":300,"leaf":"vround","playoutTemperature":1,"epsilon":0} --tenka-prev {"rewardsSearch":true,"rewardWidth":8,"rewardTimeMs":300} ===
+3p 600 games: tenka 47.0% [43.0%, 51.0%] · tenka-prev 45.3% [41.4%, 49.3%] · draws 46 · Δscore A−B -0.03 · A seat-share 50.0% → win-share 47.0% · paired A−B 1.7 ± 5.6 pts (300 pairs)
+    latency ms p50/p95: tenka 200.1/200.6 · tenka-prev 200.1/200.5 · parity gap 29.3% · 991 s wall
+wrote /home/mantas/Documents/Projects/Personal/BoardGames/scratch/bench/2026-09-14T21-55-58-977Z-tenka-vs-tenka-prev.json
+=== 23:55:58 tenka tenka-prev --protocol 2p --budget-ms 200 --workers 20 --games 400 --mirror --offset 5000 --tenka {"rewardsSearch":true,"rewardWidth":8,"rewardTimeMs":300,"leaf":"vround","playoutTemperature":1,"epsilon":0} --tenka-prev {"rewardsSearch":true,"rewardWidth":8,"rewardTimeMs":300} ===
+2p 400 games: tenka 47.5% [42.7%, 52.4%] · tenka-prev 50.2% [45.4%, 55.1%] · draws 9 · Δscore A−B -0.28 · paired A−B -2.8 ± 5.6 pts (200 pairs)
+    latency ms p50/p95: tenka 200.1/200.5 · tenka-prev 200.1/200.4 · parity gap 5.0% · 470 s wall
+wrote /home/mantas/Documents/Projects/Personal/BoardGames/scratch/bench/2026-09-14T22-03-49-158Z-tenka-vs-tenka-prev.json
+PSTACK-DONE 00:03:49

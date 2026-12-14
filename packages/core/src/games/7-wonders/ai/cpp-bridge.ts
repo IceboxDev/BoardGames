@@ -56,6 +56,29 @@ export function serializePosition(
   ].join(" ");
 }
 
+/**
+ * The public setup `sw7 side` reads on stdin while sides are chosen: player
+ * count, Edifice, the seat, every wonder (C++ ids), every dealt side and the
+ * Edifice projects. No cards: a side is picked before any is seen.
+ */
+export function serializeSideSetup(gs: GameState, seat: number): string {
+  const eds = gs.edifices ?? [];
+  return [
+    gs.playerCount,
+    eds.length > 0 ? 1 : 0,
+    seat,
+    ...gs.players.map((p) => WONDER_IDS.indexOf(p.wonderId)),
+    ...gs.players.map((p) => (p.side === "A" ? 0 : 1)),
+    ...eds.map((e) => EDIFICES.findIndex((x) => x.name === e.card)),
+  ].join(" ");
+}
+
+/** `sw7 side`'s answer ("A" or "B" on the first line), or null. */
+export function parseSideAnswer(out: string): "A" | "B" | null {
+  const first = out.trim().split(/\s+/)[0];
+  return first === "A" || first === "B" ? first : null;
+}
+
 function positionInts(gs: GameState, seat: number): number[] {
   const out: number[] = [];
   out.push(

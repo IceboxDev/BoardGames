@@ -13,8 +13,8 @@
 // The switches the agent reads (`games/codenames-agent.ts`):
 // CODENAMES_MASTER_SLOTS / _SECOND_CALL / _MATCHED_READ ("0" = off),
 // CODENAMES_CLUE_REASONING_EFFORT, CODENAMES_GUESS_REASONING_EFFORT.
-// Results append to scratch/bench/codenames/results.jsonl; notes go in
-// scratch/bench/codenames/NOTES.md.
+// Results append to research/codenames/data/results.jsonl; notes go in
+// research/codenames/NOTES.md.
 //
 // Positions: 12 seeded boards (8 English, 4 German) at three stages — the
 // opening, the middle (each team three agents in) and the endgame race (two
@@ -41,6 +41,7 @@ import {
   createGame,
 } from "@boardgames/core/games/codenames/rules";
 import type { CodenamesState, KeyEntry, Team } from "@boardgames/core/games/codenames/types";
+import { gitStamp, researchData } from "@boardgames/core/lib/research";
 import {
   type GuessProfile,
   guessWith,
@@ -49,8 +50,11 @@ import {
   profileOf,
 } from "../games/codenames-agent.ts";
 
+/** The code these rows were made with (sha, +dirty). */
+const GIT = gitStamp();
+
 const HERE = dirname(fileURLToPath(import.meta.url));
-const OUT_DIR = resolve(HERE, "../../../../scratch/bench/codenames");
+const OUT_DIR = researchData("codenames");
 const RESULTS = resolve(OUT_DIR, "results.jsonl");
 
 const args = process.argv.slice(2);
@@ -238,7 +242,7 @@ async function bench(p: Position) {
   console.log(
     `${p.id.padEnd(16)} ${row.clue.padEnd(18)} found ${row.found.toFixed(2)}  ${row.ends.join("/").padEnd(26)} ${(ms / 1000).toFixed(1)}s $${row.clueUsd.toFixed(3)}`,
   );
-  appendFileSync(RESULTS, `${JSON.stringify(row)}\n`);
+  appendFileSync(RESULTS, `${JSON.stringify({ ...row, git: GIT })}\n`);
   return row;
 }
 

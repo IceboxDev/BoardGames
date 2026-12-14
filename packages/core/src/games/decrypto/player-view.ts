@@ -1,5 +1,6 @@
 import {
   canAskTeammate,
+  canAskTiebreak,
   chatAllowed,
   currentTransmission,
   eligibleSeats,
@@ -251,6 +252,8 @@ export function buildPlayerView(
             mine: isMember ? ctx.tiebreak.guesses[team] : null,
             answered: [ctx.tiebreak.guesses[0] !== null, ctx.tiebreak.guesses[1] !== null],
             deadlineTs: ctx.tiebreak.deadlineTs,
+            advice: isMember ? (ctx.tiebreak.advice[team] ?? null) : null,
+            canAsk: canAskTiebreak(ctx, seat),
           }
         : null,
     result:

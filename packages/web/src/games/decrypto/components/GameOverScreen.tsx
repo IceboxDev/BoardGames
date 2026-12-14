@@ -231,6 +231,12 @@ export default function GameOverScreen({
           ? "Your team wins"
           : "Your team loses";
   const tiebreak = result.tiebreak;
+  // The viewer's own team had a code intercepted (the interceptor has none to leak).
+  const leaked =
+    !soloInterceptor &&
+    view.roundSummaries.some((r) =>
+      r.transmissions.some((t) => t.team === view.team && t.intercepted),
+    );
 
   return (
     <>
@@ -315,9 +321,16 @@ export default function GameOverScreen({
                   {a.label}
                 </Button>
               ))}
-              <Link className="dc-ps-drills" to="/play/decrypto/solo/drills">
-                Practise intercepting →
-              </Link>
+              {/* Point at the skill this game showed up: a leaked code → encrypting. */}
+              {leaked ? (
+                <Link className="dc-ps-drills" to="/play/decrypto/solo/drills?kind=encrypt">
+                  Practise encrypting →
+                </Link>
+              ) : (
+                <Link className="dc-ps-drills" to="/play/decrypto/solo/drills">
+                  Practise intercepting →
+                </Link>
+              )}
             </div>
           </section>
 

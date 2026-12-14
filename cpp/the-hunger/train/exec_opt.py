@@ -2,7 +2,7 @@
 (src/exec.cpp), scored by its win share as one seat among cheap Draculas.
 
   uv run --with numpy --with cma python cpp/the-hunger/train/exec_opt.py --players 5 \
-      --out scratch/hunger-lilith/exec/p5 [--deals 120] [--iters 30] [--popsize 10]
+      --out research/the-hunger/data/lilith/exec/p5 [--deals 120] [--iters 30] [--popsize 10]
 
 Every candidate plays the same deals (paired against the cached all-Dracula
 games), so candidates differ by play, not luck. The best vector is written as

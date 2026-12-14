@@ -1,0 +1,41 @@
+=== 00:48:01 tenka tenka-prev --protocol 3p --budget-ms 200 --workers 12 --games 200 --tenka {"sampler":"mcmc"} ===
+3p 200 games: tenka 46.0% [39.2%, 52.9%] · tenka-prev 45.0% [38.3%, 51.9%] · draws 18 · Δscore A−B -0.07 · A seat-share 50.0% → win-share 46.0%
+    latency ms p50/p95: tenka 200.1/200.7 · tenka-prev 200.1/200.6 · parity gap 48.0% · 545 s wall
+wrote /home/mantas/Documents/Projects/Personal/BoardGames/scratch/bench/2026-09-12T22-57-06-842Z-tenka-vs-tenka-prev.json
+=== 00:57:06 tenka tenka-prev --protocol 3p --budget-ms 200 --workers 12 --games 200 --tenka {"sampler":"mcmc","inference":1,"inferenceFloor":0.02} ===
+3p 200 games: tenka 44.0% [37.3%, 50.9%] · tenka-prev 49.5% [42.6%, 56.4%] · draws 13 · Δscore A−B -0.29 · A seat-share 50.0% → win-share 44.0%
+    latency ms p50/p95: tenka 200.1/201.4 · tenka-prev 200.1/201.1 · parity gap 34.0% · 540 s wall
+wrote /home/mantas/Documents/Projects/Personal/BoardGames/scratch/bench/2026-09-12T23-06-06-926Z-tenka-vs-tenka-prev.json
+=== 01:06:06 tenka tenka-prev --protocol 3p --budget-ms 200 --workers 12 --games 200 --tenka {"sampler":"weighted","inference":1,"inferenceFloor":0.02} ===
+3p 200 games: tenka 39.5% [33.0%, 46.4%] · tenka-prev 52.5% [45.6%, 59.3%] · draws 16 · Δscore A−B -0.41 · A seat-share 50.0% → win-share 39.5%
+    latency ms p50/p95: tenka 200.1/201.6 · tenka-prev 200.1/201.8 · parity gap 39.0% · 543 s wall
+wrote /home/mantas/Documents/Projects/Personal/BoardGames/scratch/bench/2026-09-12T23-15-10-033Z-tenka-vs-tenka-prev.json
+=== 01:15:10 tenka tenka-prev --protocol 3p --budget-ms 200 --workers 12 --games 200 --tenka {"sampler":"mcmc","inference":1.5,"inferenceFloor":0.05} ===
+3p 200 games: tenka 40.0% [33.5%, 46.9%] · tenka-prev 49.5% [42.6%, 56.4%] · draws 21 · Δscore A−B -0.23 · A seat-share 50.0% → win-share 40.0%
+    latency ms p50/p95: tenka 200.1/203.4 · tenka-prev 200.1/203.4 · parity gap 32.0% · 545 s wall
+wrote /home/mantas/Documents/Projects/Personal/BoardGames/scratch/bench/2026-09-12T23-24-15-500Z-tenka-vs-tenka-prev.json
+=== 01:24:15 tenka tenka-prev --protocol 5p --budget-ms 200 --workers 12 --games 240 --tenka {"sampler":"mcmc"} ===
+5p 240 games: tenka 52.5% [46.2%, 58.7%] · tenka-prev 47.5% [41.3%, 53.8%] · draws 0 · Δscore A−B 0.10 · A seat-share 50.0% → win-share 52.5%
+    latency ms p50/p95: tenka 200.1/203.6 · tenka-prev 200.1/203.7 · parity gap 25.0% · 876 s wall
+wrote /home/mantas/Documents/Projects/Personal/BoardGames/scratch/bench/2026-09-12T23-38-52-260Z-tenka-vs-tenka-prev.json
+=== 01:38:52 tenka tenka-prev --protocol 5p --budget-ms 200 --workers 12 --games 240 --tenka {"sampler":"mcmc","inference":1,"inferenceFloor":0.02} ===
+5p 240 games: tenka 46.7% [40.5%, 53.0%] · tenka-prev 53.3% [47.0%, 59.5%] · draws 0 · Δscore A−B -0.23 · A seat-share 50.0% → win-share 46.7%
+    latency ms p50/p95: tenka 200.1/206.1 · tenka-prev 200.1/206.1 · parity gap 16.7% · 877 s wall
+wrote /home/mantas/Documents/Projects/Personal/BoardGames/scratch/bench/2026-09-12T23-53-30-329Z-tenka-vs-tenka-prev.json
+=== 01:53:30 tenka tenka-prev --protocol 5p --budget-ms 200 --workers 12 --games 240 --tenka {"sampler":"weighted","inference":1,"inferenceFloor":0.02} ===
+5p 240 games: tenka 42.5% [36.4%, 48.8%] · tenka-prev 57.5% [51.2%, 63.6%] · draws 0 · Δscore A−B -0.43 · A seat-share 50.0% → win-share 42.5%
+    latency ms p50/p95: tenka 200.1/208.5 · tenka-prev 200.1/209.0 · parity gap 25.0% · 886 s wall
+wrote /home/mantas/Documents/Projects/Personal/BoardGames/scratch/bench/2026-09-13T00-08-16-414Z-tenka-vs-tenka-prev.json
+=== 02:08:16 tenka tenka-prev --protocol 5p --budget-ms 200 --workers 12 --games 240 --tenka {"sampler":"mcmc","inference":1.5,"inferenceFloor":0.05} ===
+5p 240 games: tenka 44.2% [38.0%, 50.5%] · tenka-prev 55.8% [49.5%, 62.0%] · draws 0 · Δscore A−B -0.23 · A seat-share 50.0% → win-share 44.2%
+    latency ms p50/p95: tenka 200.1/208.7 · tenka-prev 200.1/208.2 · parity gap 21.7% · 885 s wall
+wrote /home/mantas/Documents/Projects/Personal/BoardGames/scratch/bench/2026-09-13T00-23-03-708Z-tenka-vs-tenka-prev.json
+=== 02:23:03 tenka tenka-prev --protocol 2p --budget-ms 200 --workers 12 --games 400 --tenka {"sampler":"mcmc","samplerMinPlayers":2} ===
+2p 400 games: tenka 49.0% [44.1%, 53.9%] · tenka-prev 48.3% [43.4%, 53.1%] · draws 11 · Δscore A−B 0.26
+    latency ms p50/p95: tenka 200.2/206.8 · tenka-prev 200.1/206.7 · parity gap 1.0% · 794 s wall
+wrote /home/mantas/Documents/Projects/Personal/BoardGames/scratch/bench/2026-09-13T00-36-18-919Z-tenka-vs-tenka-prev.json
+=== 02:36:19 tenka tenka-prev --protocol 2p --budget-ms 200 --workers 12 --games 400 --tenka {"sampler":"mcmc","samplerMinPlayers":2,"inference":1,"inferenceFloor":0.02} ===
+2p 400 games: tenka 50.5% [45.6%, 55.4%] · tenka-prev 48.0% [43.1%, 52.9%] · draws 6 · Δscore A−B 0.14
+    latency ms p50/p95: tenka 200.2/206.9 · tenka-prev 200.1/206.8 · parity gap 6.0% · 792 s wall
+wrote /home/mantas/Documents/Projects/Personal/BoardGames/scratch/bench/2026-09-13T00-49-32-027Z-tenka-vs-tenka-prev.json
+PHASE1-DONE 02:49:32

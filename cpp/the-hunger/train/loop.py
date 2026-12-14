@@ -1,7 +1,7 @@
 """Lilith expert iteration: self-play → train → gate, generation after generation.
 
   uv run --with torch --with numpy python cpp/the-hunger/train/loop.py \
-      --run scratch/hunger-lilith/runs/<name> --boot scratch/hunger-lilith/data/boot0 \
+      --run research/the-hunger/data/lilith/runs/<name> --boot research/the-hunger/data/lilith/data/boot0 \
       --init <weights.bin> --gens 10 --games 6000
 
 Each generation g:

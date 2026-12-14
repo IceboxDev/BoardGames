@@ -419,9 +419,38 @@ describe("chess analysis farm", () => {
       ],
     });
     const body = EvalQueueResponseSchema.parse(await res.json());
-    expect(body.places[AFTER_D4]).toEqual({ status: "running", ahead: 0 });
+    // A running search says how long it has run (it was just claimed).
+    expect(body.places[AFTER_D4]).toMatchObject({ status: "running", ahead: 0 });
+    expect(body.places[AFTER_D4]?.runningSeconds).toBeGreaterThanOrEqual(0);
+    expect(body.places[AFTER_D4]?.runningSeconds).toBeLessThan(600);
     expect(body.places[START_FEN]).toEqual({ status: "queued", ahead: 0 });
     expect(body.places[AFTER_E4]).toEqual({ status: "queued", ahead: 1 });
     expect(body.lanes).toBe(1);
+    // No job has finished yet, so no average to be past.
+    expect(body.longLanes).toBe(0);
+  });
+
+  it("tells a search running past the average job apart, with how long it has run", async () => {
+    await ask([
+      { fen: AFTER_D4, kind: "user", reach: 40 },
+      { fen: START_FEN, kind: "user", reach: 9 },
+    ]);
+    const [job] = await claim("ws21", 1);
+    // One job finished in the last day took 10 min; this one has run 30 days.
+    await client.execute({
+      sql: "UPDATE chess_eval_jobs SET status = 'done', seconds = 600, updated_at = datetime('now') WHERE fen = ?",
+      args: [START_FEN],
+    });
+    await client.execute({
+      sql: "UPDATE chess_eval_jobs SET claimed_at_ms = ? WHERE id = ?",
+      args: [Date.now() - 30 * 86_400_000, job?.id ?? 0],
+    });
+    const res = await post("/api/trainers/chess/evals/queue", {
+      items: [{ fen: AFTER_D4, kind: "user" }],
+    });
+    const body = EvalQueueResponseSchema.parse(await res.json());
+    expect(body.avgSeconds).toBe(600);
+    expect(body.places[AFTER_D4]?.runningSeconds).toBeGreaterThan(29 * 86_400);
+    expect(body.longLanes).toBe(1);
   });
 });

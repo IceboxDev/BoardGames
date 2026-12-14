@@ -5,7 +5,7 @@
  * `sw7 move` (position + history on stdin → canonical move) asynchronously, so
  * a search never blocks the event loop, and maps the result back to a legal
  * action. Any table size 3–7. On any failure it declines (null) and the seat
- * plays as Architect (see core ai/agent.ts). Server-only so core stays free of
+ * plays as Scholar (see core ai/agent.ts). Server-only so core stays free of
  * subprocess dependencies.
  *
  * `sw7 move` plays the benchmarked search by default (`profile=live`: the gate
@@ -25,7 +25,12 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
 import type { SeatStrategies, SevenWondersAgent } from "@boardgames/core/games/7-wonders/ai/agent";
-import { matchCanon, serializePosition } from "@boardgames/core/games/7-wonders/ai/cpp-bridge";
+import {
+  matchCanon,
+  parseSideAnswer,
+  serializePosition,
+  serializeSideSetup,
+} from "@boardgames/core/games/7-wonders/ai/cpp-bridge";
 import type { GameState, SevenWondersAction } from "@boardgames/core/games/7-wonders/types";
 
 // Default to the in-repo build (works in dev); prod should set SW7_BIN explicitly.
@@ -35,18 +40,32 @@ const DEFAULT_BIN = resolve(
 );
 const SW7 = process.env.SW7_BIN ?? DEFAULT_BIN;
 const ARGS = (process.env.SW7_ARGS ?? "").split(/\s+/).filter(Boolean);
-/** How long one search may think before the seat plays as Architect instead. */
-const TIMEOUT_MS = Number(process.env.SW7_TIMEOUT_MS ?? 8000);
+/**
+ * How long one search may think before the seat plays as Scholar instead. The live profile
+ * is the benchmarked search (3000 passes), which needs up to ~13 s for a 7-player opening
+ * pick (p95 on the research VM) — a shorter cap would quietly swap the Hard AI for Scholar.
+ */
+const TIMEOUT_MS = Number(process.env.SW7_TIMEOUT_MS ?? 30000);
 
 const execFileAsync = promisify(execFile);
 
-/** Runs `sw7 move` with the position on stdin; resolves to its stdout. */
-function runSw7(position: string): Promise<string> {
-  const child = execFileAsync(SW7, ["move", ...ARGS], {
+/**
+ * Options for `sw7 side` (Strategist's wonder side): the time box sits well
+ * inside TIMEOUT_MS; SW7_SIDE_ARGS adds or overrides keys (threads=, budget=…).
+ */
+const SIDE_ARGS = [
+  "threads=4",
+  "budget=4000",
+  ...(process.env.SW7_SIDE_ARGS ?? "").split(/\s+/),
+].filter(Boolean);
+
+/** Runs `sw7 <command>` with `input` on stdin; resolves to its stdout. */
+function runSw7(input: string, command = "move", args = ARGS): Promise<string> {
+  const child = execFileAsync(SW7, [command, ...args], {
     timeout: TIMEOUT_MS,
     maxBuffer: 1 << 20,
   });
-  child.child.stdin?.end(position);
+  child.child.stdin?.end(input);
   return child.then(({ stdout }) => stdout);
 }
 
@@ -56,6 +75,14 @@ async function chooseCppMove(
   strategies?: SeatStrategies,
 ): Promise<SevenWondersAction | null> {
   try {
+    if (gs.phase === "choosing-sides") {
+      if (gs.sideChoices?.[seat] !== null) return null;
+      const out = await runSw7(serializeSideSetup(gs, seat), "side", SIDE_ARGS);
+      const side = parseSideAnswer(out);
+      const detail = out.trim().split("\n")[1] ?? "";
+      console.log(`[7w] Strategist seat ${seat} picks side ${side ?? "?"} ${detail}`);
+      return side ? { type: "choose-side", side } : null;
+    }
     const out = (await runSw7(serializePosition(gs, seat, strategies))).trim();
     const canon = out.split(/\s+/).map(Number);
     if (canon.length !== 5 || canon.some(Number.isNaN)) return null;
@@ -77,7 +104,7 @@ export function sevenWondersSearchAgent(): SevenWondersAgent | null {
     resolved = null;
   } else if (!existsSync(SW7)) {
     if (process.env.SW7_ENABLE === "1") {
-      console.warn(`[7w] SW7_ENABLE=1 but no binary at ${SW7} — search seats play as Architect`);
+      console.warn(`[7w] SW7_ENABLE=1 but no binary at ${SW7} — search seats play as Scholar`);
     }
     resolved = null;
   } else {

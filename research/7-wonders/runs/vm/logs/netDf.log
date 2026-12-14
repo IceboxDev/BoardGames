@@ -1,0 +1,23 @@
+2824306 records, 943 features, base win rate 0.154; holdout by game: 4962 of 99259 games held out
+leafbench leaf/bench.bin: 113002 leaves
+epoch -1 (init val/net4.bin): holdout loss 0.3425  | 6-7p leaf brier 0.0825 (const 0.0958), corr I 0.2259 II 0.3674, regret I 0.2026 II 0.0897
+epoch 0: holdout loss 0.3302  | 6-7p leaf brier 0.0811 (const 0.0958), corr I 0.2255 II 0.3667, regret I 0.1960 II 0.0869  (best)
+epoch 1: holdout loss 0.3321  | 6-7p leaf brier 0.0825 (const 0.0958), corr I 0.2228 II 0.3654, regret I 0.1983 II 0.0872
+epoch 2: holdout loss 0.3378  | 6-7p leaf brier 0.0843 (const 0.0958), corr I 0.216 II 0.3631, regret I 0.1994 II 0.0869
+epoch 3: holdout loss 0.3446  | 6-7p leaf brier 0.0860 (const 0.0958), corr I 0.211 II 0.3593, regret I 0.2017 II 0.0849
+epoch 4: holdout loss 0.3493  | 6-7p leaf brier 0.0889 (const 0.0958), corr I 0.2025 II 0.3527, regret I 0.2092 II 0.0879
+epoch 5: holdout loss 0.3533  | 6-7p leaf brier 0.0926 (const 0.0958), corr I 0.2016 II 0.3501, regret I 0.2090 II 0.0892
+epoch 6: holdout loss 0.3597  | 6-7p leaf brier 0.0924 (const 0.0958), corr I 0.1996 II 0.3514, regret I 0.2096 II 0.0868
+epoch 7: holdout loss 0.3623  | 6-7p leaf brier 0.0938 (const 0.0958), corr I 0.197 II 0.3457, regret I 0.2083 II 0.0872
+test val/test64.bin: loss 0.4329 on 18691 records
+  predicted ~0.05: actual 0.052 (6431)
+  predicted ~0.15: actual 0.160 (3379)
+  predicted ~0.25: actual 0.220 (2828)
+  predicted ~0.35: actual 0.262 (2328)
+  predicted ~0.45: actual 0.333 (1708)
+  predicted ~0.55: actual 0.411 (944)
+  predicted ~0.65: actual 0.534 (433)
+  predicted ~0.75: actual 0.639 (288)
+  predicted ~0.85: actual 0.725 (234)
+  predicted ~0.95: actual 0.846 (118)
+wrote val/netDf.bin (epoch 0, holdout 0.3302) and val/netDf.bin.json

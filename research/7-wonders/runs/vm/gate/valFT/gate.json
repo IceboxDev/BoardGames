@@ -1,0 +1,139 @@
+{
+ "name": "valFT",
+ "verdict": "NULL",
+ "why": "no cell worse, no significant gain",
+ "arm": "iters=3000 worlds=1000 hybrid=1 endgame=3 net=sp/f1ft.value.bin",
+ "base": "iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin",
+ "set": "G-F1b",
+ "sizes": [
+  3,
+  5,
+  7
+ ],
+ "opps": [
+  "arch",
+  "tuned"
+ ],
+ "games": 128,
+ "cells": [
+  {
+   "deals": 128,
+   "base_wins": 128,
+   "arm_wins": 127,
+   "only_base": 1,
+   "only_arm": 0,
+   "sign_p": 1.0,
+   "margin_diff": -0.586,
+   "margin_ci": [
+    -1.722,
+    0.55
+   ],
+   "n": 3,
+   "opp": "arch",
+   "base_file": "gate/base/962409f350-G-F1b-n3-arch-128.jsonl",
+   "arm_file": "gate/valFT/arm-n3-arch.jsonl"
+  },
+  {
+   "deals": 128,
+   "base_wins": 109,
+   "arm_wins": 101,
+   "only_base": 20,
+   "only_arm": 12,
+   "sign_p": 0.2153,
+   "margin_diff": -0.102,
+   "margin_ci": [
+    -1.674,
+    1.47
+   ],
+   "n": 3,
+   "opp": "tuned",
+   "base_file": "gate/base/962409f350-G-F1b-n3-tuned-128.jsonl",
+   "arm_file": "gate/valFT/arm-n3-tuned.jsonl"
+  },
+  {
+   "deals": 128,
+   "base_wins": 117,
+   "arm_wins": 117,
+   "only_base": 9,
+   "only_arm": 9,
+   "sign_p": 1.0,
+   "margin_diff": -0.578,
+   "margin_ci": [
+    -1.801,
+    0.645
+   ],
+   "n": 5,
+   "opp": "arch",
+   "base_file": "gate/base/962409f350-G-F1b-n5-arch-128.jsonl",
+   "arm_file": "gate/valFT/arm-n5-arch.jsonl"
+  },
+  {
+   "deals": 128,
+   "base_wins": 94,
+   "arm_wins": 97,
+   "only_base": 16,
+   "only_arm": 19,
+   "sign_p": 0.7359,
+   "margin_diff": 0.352,
+   "margin_ci": [
+    -1.018,
+    1.721
+   ],
+   "n": 5,
+   "opp": "tuned",
+   "base_file": "gate/base/962409f350-G-F1b-n5-tuned-128.jsonl",
+   "arm_file": "gate/valFT/arm-n5-tuned.jsonl"
+  },
+  {
+   "deals": 128,
+   "base_wins": 80,
+   "arm_wins": 85,
+   "only_base": 13,
+   "only_arm": 18,
+   "sign_p": 0.4731,
+   "margin_diff": 0.016,
+   "margin_ci": [
+    -1.199,
+    1.23
+   ],
+   "n": 7,
+   "opp": "arch",
+   "base_file": "gate/base/962409f350-G-F1b-n7-arch-128.jsonl",
+   "arm_file": "gate/valFT/arm-n7-arch.jsonl"
+  },
+  {
+   "deals": 128,
+   "base_wins": 63,
+   "arm_wins": 68,
+   "only_base": 14,
+   "only_arm": 19,
+   "sign_p": 0.4869,
+   "margin_diff": -0.172,
+   "margin_ci": [
+    -1.796,
+    1.452
+   ],
+   "n": 7,
+   "opp": "tuned",
+   "base_file": "gate/base/962409f350-G-F1b-n7-tuned-128.jsonl",
+   "arm_file": "gate/valFT/arm-n7-tuned.jsonl"
+  }
+ ],
+ "pooled": {
+  "deals": 768,
+  "base_wins": 591,
+  "arm_wins": 595,
+  "only_base": 73,
+  "only_arm": 77,
+  "sign_p": 0.8066,
+  "margin_diff": -0.178,
+  "margin_ci": [
+   -0.736,
+   0.379
+  ]
+ },
+ "note": "net4 fine-tuned on F1 outcomes",
+ "finished": "2026-12-05T13:50:48Z",
+ "hours": 0.49,
+ "sw7": "b28/build/sw7"
+}

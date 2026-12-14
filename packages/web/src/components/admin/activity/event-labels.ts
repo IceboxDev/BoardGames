@@ -119,6 +119,16 @@ export const EVENT_LABELS: EventLabels = {
         : `Added guest ${guest} to ${when}`;
     },
   },
+  "night-extra-guests": {
+    tone: "rsvp",
+    describe: ({ date, count, from }) => {
+      const when = day(date) ?? "a night";
+      if (count === undefined) return `Changed the unnamed guests on ${when}`;
+      return count === 0
+        ? `Removed the unnamed guests from ${when}${from ? ` (was +${from})` : ""}`
+        : `Set ${when} to +${count} unnamed guest${count === 1 ? "" : "s"}${from ? ` (was +${from})` : ""}`;
+    },
+  },
   "game-vote": {
     tone: "vote",
     describe: ({ date, slug, reaction, on, stage }, ctx) => {

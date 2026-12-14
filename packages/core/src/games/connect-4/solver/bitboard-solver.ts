@@ -11,7 +11,7 @@
  * disc; `0` a draw; negative the mirror image.
  */
 
-import type { Board, Seat } from "../types";
+import type { Board, Colour } from "../types";
 import type { SearchEngine } from "./wasm-engine";
 
 export class BudgetExceeded extends Error {
@@ -137,7 +137,7 @@ export class BitSolver {
   moves = 0;
 
   /** Load a board with `toMove` to play. */
-  setBoard(board: Board, toMove: Seat): void {
+  setBoard(board: Board, toMove: Colour): void {
     this.posLo = 0;
     this.posHi = 0;
     this.maskLo = 0;

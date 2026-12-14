@@ -8,11 +8,12 @@ import { z } from "zod";
  * `gamedatas` snapshot plus every notification — to a token-gated ingest
  * route. The server is a dumb relay: payloads stay `z.unknown()` at the
  * envelope (per-game-payload convention) and are normalized client-side by
- * `@boardgames/core/games/7-wonders/bga` so format drift never breaks the
- * wire.
+ * each game's adapter (`games/<slug>/bga/adapter.ts`) so format drift never
+ * breaks the wire. Connect 4's is also folded by the server, once, to save a
+ * finished table to the owner's Match History.
  */
 
-export const BGA_SUPPORTED_GAMES = ["7-wonders"] as const;
+export const BGA_SUPPORTED_GAMES = ["7-wonders", "connect-4"] as const;
 export const BgaGameSchema = z.enum(BGA_SUPPORTED_GAMES);
 export type BgaGame = z.infer<typeof BgaGameSchema>;
 

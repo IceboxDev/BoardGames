@@ -1,0 +1,26 @@
+2824306 records, 943 features, base win rate 0.154; holdout by game: 4962 of 99259 games held out
+leafbench leaf/bench.bin: 113002 leaves
+epoch 0: holdout loss 0.3348  | 6-7p leaf brier 0.0816 (const 0.0958), corr I 0.2266 II 0.3447, regret I 0.1974 II 0.0874  (best)
+epoch 1: holdout loss 0.3383  | 6-7p leaf brier 0.0838 (const 0.0958), corr I 0.2203 II 0.3469, regret I 0.1990 II 0.0851
+epoch 2: holdout loss 0.3434  | 6-7p leaf brier 0.0843 (const 0.0958), corr I 0.2161 II 0.3426, regret I 0.2060 II 0.0909
+epoch 3: holdout loss 0.3539  | 6-7p leaf brier 0.0861 (const 0.0958), corr I 0.2201 II 0.3458, regret I 0.2079 II 0.0922
+epoch 4: holdout loss 0.3565  | 6-7p leaf brier 0.0876 (const 0.0958), corr I 0.2187 II 0.3371, regret I 0.2036 II 0.0922
+epoch 5: holdout loss 0.3599  | 6-7p leaf brier 0.0915 (const 0.0958), corr I 0.2166 II 0.3352, regret I 0.2023 II 0.0920
+epoch 6: holdout loss 0.3689  | 6-7p leaf brier 0.0892 (const 0.0958), corr I 0.2162 II 0.3372, regret I 0.2041 II 0.0905
+epoch 7: holdout loss 0.3673  | 6-7p leaf brier 0.0906 (const 0.0958), corr I 0.211 II 0.3318, regret I 0.2062 II 0.0956
+epoch 8: holdout loss 0.3722  | 6-7p leaf brier 0.0925 (const 0.0958), corr I 0.204 II 0.3342, regret I 0.2061 II 0.0879
+epoch 9: holdout loss 0.3780  | 6-7p leaf brier 0.0938 (const 0.0958), corr I 0.2083 II 0.3265, regret I 0.2102 II 0.0914
+epoch 10: holdout loss 0.3899  | 6-7p leaf brier 0.0957 (const 0.0958), corr I 0.2087 II 0.3297, regret I 0.2050 II 0.0924
+epoch 11: holdout loss 0.3947  | 6-7p leaf brier 0.0962 (const 0.0958), corr I 0.2056 II 0.3227, regret I 0.2088 II 0.0944
+test val/test64.bin: loss 0.4643 on 18691 records
+  predicted ~0.05: actual 0.041 (4481)
+  predicted ~0.15: actual 0.134 (2622)
+  predicted ~0.25: actual 0.180 (2881)
+  predicted ~0.35: actual 0.224 (3816)
+  predicted ~0.45: actual 0.268 (2439)
+  predicted ~0.55: actual 0.379 (1049)
+  predicted ~0.65: actual 0.486 (613)
+  predicted ~0.75: actual 0.560 (485)
+  predicted ~0.85: actual 0.685 (279)
+  predicted ~0.95: actual 0.830 (26)
+wrote val/netD.bin (epoch 0, holdout 0.3348) and val/netD.bin.json

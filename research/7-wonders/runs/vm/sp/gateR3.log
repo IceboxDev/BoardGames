@@ -1,0 +1,81 @@
+base n=6 opp=arch
+  b29/build/sw7 arena n=6 set=G-R3 games=256 threads=12 opp=arch iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin out=gate/base/962409f350-G-R3-n6-arch-256.jsonl
+  done in 1035 s
+base n=6 opp=tuned
+  b29/build/sw7 arena n=6 set=G-R3 games=256 threads=12 opp=tuned iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin out=gate/base/962409f350-G-R3-n6-tuned-256.jsonl
+  done in 618 s
+base n=7 opp=arch
+  b29/build/sw7 arena n=7 set=G-R3 games=256 threads=12 opp=arch iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin out=gate/base/962409f350-G-R3-n7-arch-256.jsonl
+  done in 1399 s
+base n=7 opp=tuned
+  b29/build/sw7 arena n=7 set=G-R3 games=256 threads=12 opp=tuned iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin out=gate/base/962409f350-G-R3-n7-tuned-256.jsonl
+  done in 722 s
+arm polR2 n=6 opp=arch
+  reuse gate/polR2/arm-n6-arch.jsonl
+  polR2 n=6 arch: base 0, arm 0 of 0; only base 0, only arm 0, p 1.0; discordant 0%; margin +0.00 [-inf, +inf]; ms/decision 0 -> 0
+arm polR2 n=6 opp=tuned
+  reuse gate/polR2/arm-n6-tuned.jsonl
+  polR2 n=6 tuned: base 0, arm 0 of 0; only base 0, only arm 0, p 1.0; discordant 0%; margin +0.00 [-inf, +inf]; ms/decision 0 -> 0
+arm polR2 n=7 opp=arch
+  reuse gate/polR2/arm-n7-arch.jsonl
+  polR2 n=7 arch: base 0, arm 0 of 0; only base 0, only arm 0, p 1.0; discordant 0%; margin +0.00 [-inf, +inf]; ms/decision 0 -> 0
+arm polR2 n=7 opp=tuned
+  reuse gate/polR2/arm-n7-tuned.jsonl
+  polR2 n=7 tuned: base 0, arm 0 of 0; only base 0, only arm 0, p 1.0; discordant 0%; margin +0.00 [-inf, +inf]; ms/decision 0 -> 0
+arm valR3 n=6 opp=arch
+  b29/build/sw7 arena n=6 set=G-R3 games=256 threads=12 opp=arch iters=3000 worlds=1000 hybrid=1 endgame=3 net=sp/r3ft.value.bin out=gate/valR3/arm-n6-arch.jsonl
+  done in 1022 s
+  valR3 n=6 arch: base 198, arm 198 of 256; only base 0, only arm 0, p 1.0; discordant 0%; margin +0.00 [+0.00, +0.00]; ms/decision 2568 -> 2532
+arm valR3 n=6 opp=tuned
+  b29/build/sw7 arena n=6 set=G-R3 games=256 threads=12 opp=tuned iters=3000 worlds=1000 hybrid=1 endgame=3 net=sp/r3ft.value.bin out=gate/valR3/arm-n6-tuned.jsonl
+  done in 617 s
+  valR3 n=6 tuned: base 153, arm 153 of 256; only base 0, only arm 0, p 1.0; discordant 0%; margin +0.00 [+0.00, +0.00]; ms/decision 1531 -> 1525
+arm valR3 n=7 opp=arch
+  b29/build/sw7 arena n=7 set=G-R3 games=256 threads=12 opp=arch iters=3000 worlds=1000 hybrid=1 endgame=3 net=sp/r3ft.value.bin out=gate/valR3/arm-n7-arch.jsonl
+  done in 1388 s
+  valR3 n=7 arch: base 175, arm 175 of 256; only base 0, only arm 0, p 1.0; discordant 0%; margin +0.00 [+0.00, +0.00]; ms/decision 3455 -> 3432
+arm valR3 n=7 opp=tuned
+  b29/build/sw7 arena n=7 set=G-R3 games=256 threads=12 opp=tuned iters=3000 worlds=1000 hybrid=1 endgame=3 net=sp/r3ft.value.bin out=gate/valR3/arm-n7-tuned.jsonl
+  done in 728 s
+  valR3 n=7 tuned: base 141, arm 141 of 256; only base 0, only arm 0, p 1.0; discordant 0%; margin +0.00 [+0.00, +0.00]; ms/decision 1789 -> 1800
+arm polR3 n=6 opp=arch
+  b29/build/sw7 arena n=6 set=G-R3 games=256 threads=12 opp=arch iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin policy=sp/r3p4.policy.bin puct=1 netcands=1 out=gate/polR3/arm-n6-arch.jsonl
+  done in 1870 s
+  polR3 n=6 arch: base 198, arm 209 of 256; only base 25, only arm 36, p 0.20003; discordant 24%; margin +0.27 [-0.65, +1.19]; ms/decision 2568 -> 4612
+arm polR3 n=6 opp=tuned
+  b29/build/sw7 arena n=6 set=G-R3 games=256 threads=12 opp=tuned iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin policy=sp/r3p4.policy.bin puct=1 netcands=1 out=gate/polR3/arm-n6-tuned.jsonl
+  done in 1408 s
+  polR3 n=6 tuned: base 153, arm 153 of 256; only base 41, only arm 41, p 1.0; discordant 32%; margin -0.46 [-1.57, +0.65]; ms/decision 1531 -> 3502
+arm polR3 n=7 opp=arch
+  b29/build/sw7 arena n=7 set=G-R3 games=256 threads=12 opp=arch iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin policy=sp/r3p4.policy.bin puct=1 netcands=1 out=gate/polR3/arm-n7-arch.jsonl
+  done in 2195 s
+  polR3 n=7 arch: base 175, arm 171 of 256; only base 39, only arm 35, p 0.72755; discordant 29%; margin +0.01 [-1.03, +1.04]; ms/decision 3455 -> 5466
+arm polR3 n=7 opp=tuned
+  b29/build/sw7 arena n=7 set=G-R3 games=256 threads=12 opp=tuned iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin policy=sp/r3p4.policy.bin puct=1 netcands=1 out=gate/polR3/arm-n7-tuned.jsonl
+  done in 1487 s
+  polR3 n=7 tuned: base 141, arm 144 of 256; only base 50, only arm 53, p 0.8439; discordant 40%; margin -0.02 [-1.19, +1.15]; ms/decision 1789 -> 3704
+arm bothR3 n=6 opp=arch
+  b29/build/sw7 arena n=6 set=G-R3 games=256 threads=12 opp=arch iters=3000 worlds=1000 hybrid=1 endgame=3 net=sp/r3ft.value.bin policy=sp/r3p4.policy.bin puct=1 netcands=1 out=gate/bothR3/arm-n6-arch.jsonl
+  done in 1859 s
+  bothR3 n=6 arch: base 198, arm 209 of 256; only base 25, only arm 36, p 0.20003; discordant 24%; margin +0.27 [-0.65, +1.19]; ms/decision 2568 -> 4594
+arm bothR3 n=6 opp=tuned
+  b29/build/sw7 arena n=6 set=G-R3 games=256 threads=12 opp=tuned iters=3000 worlds=1000 hybrid=1 endgame=3 net=sp/r3ft.value.bin policy=sp/r3p4.policy.bin puct=1 netcands=1 out=gate/bothR3/arm-n6-tuned.jsonl
+  done in 1391 s
+  bothR3 n=6 tuned: base 153, arm 153 of 256; only base 41, only arm 41, p 1.0; discordant 32%; margin -0.46 [-1.57, +0.65]; ms/decision 1531 -> 3455
+arm bothR3 n=7 opp=arch
+  b29/build/sw7 arena n=7 set=G-R3 games=256 threads=12 opp=arch iters=3000 worlds=1000 hybrid=1 endgame=3 net=sp/r3ft.value.bin policy=sp/r3p4.policy.bin puct=1 netcands=1 out=gate/bothR3/arm-n7-arch.jsonl
+  done in 2223 s
+  bothR3 n=7 arch: base 175, arm 171 of 256; only base 39, only arm 35, p 0.72755; discordant 29%; margin +0.01 [-1.03, +1.04]; ms/decision 3455 -> 5530
+arm bothR3 n=7 opp=tuned
+  b29/build/sw7 arena n=7 set=G-R3 games=256 threads=12 opp=tuned iters=3000 worlds=1000 hybrid=1 endgame=3 net=sp/r3ft.value.bin policy=sp/r3p4.policy.bin puct=1 netcands=1 out=gate/bothR3/arm-n7-tuned.jsonl
+  done in 1499 s
+  bothR3 n=7 tuned: base 141, arm 144 of 256; only base 50, only arm 53, p 0.8439; discordant 40%; margin -0.02 [-1.19, +1.15]; ms/decision 1789 -> 3737
+polR2: NULL: no significant change in wins (Holm p 1)
+  pooled over 0 deals: base 0, arm 0; only base 0, only arm 0, p 1.0 (Holm 1.0); discordant 0%; margin +0.00 [-inf, +inf]
+  confirmation sets ['G-R2c', 'G-R3']: only base 132, only arm 165, p 0.06315 -> not confirmed
+valR3: NULL: no significant change in wins (Holm p 1)
+  pooled over 1024 deals: base 667, arm 667; only base 0, only arm 0, p 1.0 (Holm 1.0); discordant 0%; margin +0.00 [+0.00, +0.00]
+polR3: NULL: no significant change in wins (Holm p 1)
+  pooled over 1024 deals: base 667, arm 677; only base 155, only arm 165, p 0.61495 (Holm 1.0); discordant 31%; margin -0.05 [-0.58, +0.48]
+bothR3: NULL: no significant change in wins (Holm p 1)
+  pooled over 1024 deals: base 667, arm 677; only base 155, only arm 165, p 0.61495 (Holm 1.0); discordant 31%; margin -0.05 [-0.58, +0.48]

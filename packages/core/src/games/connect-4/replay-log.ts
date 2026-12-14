@@ -1,14 +1,19 @@
 import { z } from "zod";
 import { Connect4ConfigSchema } from "./manifest";
+import {
+  CellSchema,
+  Connect4GameRecordSchema,
+  END_REASONS,
+  MoveV1Schema,
+  SeatSchema,
+} from "./record-schema";
 import { applyAction, createInitialState } from "./rules";
 import { AI_STRATEGY_IDS } from "./strategy-info";
 import type { Connect4PlayerView, GameState, MoveRecord, Seat } from "./types";
 import { buildPlayerView } from "./view";
 
-const SeatSchema = z.union([z.literal(0), z.literal(1)]);
-const CellSchema = z.object({ column: z.number().int().min(0), row: z.number().int().min(0) });
-
-export const Connect4ReplayLogSchema = z.object({
+/** Version 1 (before colours were split from seats): seat 0 always played Red. */
+const ReplayLogV1Schema = z.object({
   formatVersion: z.literal(1),
   seed: z.number().int(),
   config: Connect4ConfigSchema,
@@ -16,16 +21,9 @@ export const Connect4ReplayLogSchema = z.object({
   games: z.array(
     z.object({
       firstPlayer: SeatSchema,
-      moves: z.array(
-        z.object({
-          type: z.enum(["drop", "pop"]),
-          column: z.number().int().min(0),
-          row: z.number().int().min(0),
-          player: SeatSchema,
-        }),
-      ),
+      moves: z.array(MoveV1Schema),
       winner: SeatSchema.nullable(),
-      reason: z.enum(["connect", "full", "repetition", "resign", "stalemate"]),
+      reason: z.enum(END_REASONS),
       resigned: SeatSchema.optional(),
       winningCells: z.array(CellSchema),
     }),
@@ -33,11 +31,45 @@ export const Connect4ReplayLogSchema = z.object({
   wins: z.tuple([z.number().int(), z.number().int()]),
   seriesWinner: SeatSchema.nullable(),
 });
-export type Connect4ReplayLog = z.infer<typeof Connect4ReplayLogSchema>;
+
+const ReplayLogV2Schema = z.object({
+  formatVersion: z.literal(2),
+  seed: z.number().int(),
+  config: Connect4ConfigSchema,
+  strategies: z.array(z.enum(AI_STRATEGY_IDS).nullable()).length(2),
+  games: z.array(Connect4GameRecordSchema),
+  wins: z.tuple([z.number().int(), z.number().int()]),
+  seriesWinner: SeatSchema.nullable(),
+});
+
+/**
+ * A finished series' log. Version 1 logs are read as version 2: the opener
+ * held Red (the colour that moves first), so each disc's colour follows from
+ * who placed it — a v1 game opened by seat 1 shows seat 1 as Red.
+ */
+export const Connect4ReplayLogSchema = z.union([
+  ReplayLogV2Schema,
+  ReplayLogV1Schema.transform(
+    (v1): z.infer<typeof ReplayLogV2Schema> => ({
+      ...v1,
+      formatVersion: 2,
+      games: v1.games.map((game) => {
+        const seatColour: [Seat, Seat] = game.firstPlayer === 0 ? [0, 1] : [1, 0];
+        return {
+          ...game,
+          moves: game.moves.map((move) => ({ ...move, colour: seatColour[move.player] })),
+          opening: "none" as const,
+          seatColour,
+        };
+      }),
+    }),
+  ),
+]);
+export type Connect4ReplayLog = z.output<typeof Connect4ReplayLogSchema>;
 
 export function buildReplayLog(state: GameState): Connect4ReplayLog {
   return {
-    formatVersion: 1,
+    formatVersion: 2,
     seed: state.seed,
     config: state.config,
     strategies: [...state.strategies],
@@ -88,6 +120,12 @@ export function replayPositions(log: Connect4ReplayLog): ReplayPosition[] {
       );
     }
     const resigned = game.reason === "resign" ? (game.resigned ?? null) : null;
+    const decide = (before: number) => {
+      const decision = game.decision;
+      if (decision?.after === before) {
+        applyAction(state, { type: decision.switched ? "switch" : "keep" }, decision.seat);
+      }
+    };
     if (game.moves.length === 0 && resigned !== null) {
       applyAction(state, { type: "resign" }, resigned);
       record(g, 0, null, resigned);
@@ -95,13 +133,18 @@ export function replayPositions(log: Connect4ReplayLog): ReplayPosition[] {
     }
     record(g, 0, null, null);
     game.moves.forEach((move, i) => {
+      decide(i);
       const action =
         move.type === "drop"
           ? { type: "drop" as const, column: move.column }
           : { type: "pop" as const, column: move.column };
       applyAction(state, action, move.player);
       const last = i === game.moves.length - 1;
-      if (last && resigned !== null) applyAction(state, { type: "resign" }, resigned);
+      if (last && resigned !== null) {
+        // A colour chosen and then resigned at once: the choice comes first.
+        decide(i + 1);
+        applyAction(state, { type: "resign" }, resigned);
+      }
       record(g, i + 1, move, last ? resigned : null);
     });
   });

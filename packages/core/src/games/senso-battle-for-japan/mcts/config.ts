@@ -72,7 +72,7 @@ export interface TenkaConfig {
    * candidate ranking). 0.02 = the engine's `evalPosition` tie-break; a
    * logistic fit of P(win) on 500 5p games (2026-09-13) weighed a cube edge
    * ~6× a point of score, i.e. cubes are future scoring the myopic objective
-   * ignores. Measured as a knob; see NOTES in scratch/bench/kami.
+   * ignores. Measured as a knob; see research/senso-battle-for-japan/NOTES.md.
    */
   rewardsCubeWeight: number;
   /**
@@ -193,7 +193,7 @@ export interface TenkaConfig {
 
 /**
  * Live defaults = the configuration that won the 2026-09-07 ladder (see the
- * project memory / scratch/bench): paired PIMC at the root (`maxNodes 1` — the
+ * research/senso-battle-for-japan/NOTES.md): paired PIMC at the root (`maxNodes 1` — the
  * tree, the exact endgame and the rewards max^n all measured ≤ 0), playouts by
  * the net distilled from Shōgun's play with ε-noise, deals weighted by the
  * population opponent model, and the same 200 ms at every table size (more
@@ -259,7 +259,7 @@ export function configureTenka(patch: Partial<TenkaConfig>): TenkaConfig {
  * latency p95 200.6 ms. Everything else the plan tried on top was null or
  * worse against this baseline (learned tier cells +0.5 stacked, sampled
  * playouts, cube credit, the expected-tier net −4..−7, the board value net
- * unlearnable) — see scratch/bench/kami/NOTES.md. `configureTenka` does not
+ * unlearnable) — see research/senso-battle-for-japan/NOTES.md. `configureTenka` does not
  * touch this object.
  */
 export const DEFAULT_KAMI: TenkaConfig = {

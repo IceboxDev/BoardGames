@@ -1,6 +1,7 @@
 // Self-play positions for the learned board evaluator. Not bundled.
 //   tsx .../collect-board.ts <strategy> <players> <games> <seedOffset> <outFile>
 import { appendFileSync, writeFileSync } from "node:fs";
+import { researchData } from "../../../lib/research";
 import { pickAiAction } from "../ai-strategies";
 import { applyAction, createInitialState, settleTrick } from "../game-engine";
 import { getActivePlayer } from "../rules";
@@ -13,7 +14,7 @@ const [
   playersArg = "2",
   gamesArg = "20",
   offsetArg = "0",
-  out = "scratch/policy/board.jsonl",
+  out = researchData("senso-battle-for-japan", "policy", "board.jsonl"),
 ] = process.argv.slice(2);
 const players = Number(playersArg);
 const games = Number(gamesArg);

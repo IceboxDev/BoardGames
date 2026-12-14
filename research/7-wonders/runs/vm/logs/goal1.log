@@ -1,0 +1,145 @@
+== look 1/4: deals 0..255 per cell; arms dealt
+base n=3 opp=arch
+  b42/build/sw7 arena n=3 set=GOAL1 games=256 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sides=choose [block 0: deals 0..255]
+  done in 248 s
+base n=4 opp=arch
+  b42/build/sw7 arena n=4 set=GOAL1 games=256 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sides=choose [block 0: deals 0..255]
+  done in 419 s
+base n=5 opp=arch
+  b42/build/sw7 arena n=5 set=GOAL1 games=256 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sides=choose [block 0: deals 0..255]
+  done in 613 s
+base n=6 opp=arch
+  b42/build/sw7 arena n=6 set=GOAL1 games=256 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sides=choose [block 0: deals 0..255]
+  done in 924 s
+base n=7 opp=arch
+  b42/build/sw7 arena n=7 set=GOAL1 games=256 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sides=choose [block 0: deals 0..255]
+  done in 1255 s
+arm dealt n=3 opp=arch
+  b42/build/sw7 arena n=3 set=GOAL1 games=256 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 0: deals 0..255]
+  done in 226 s
+arm dealt n=4 opp=arch
+  b42/build/sw7 arena n=4 set=GOAL1 games=256 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 0: deals 0..255]
+  done in 387 s
+arm dealt n=5 opp=arch
+  b42/build/sw7 arena n=5 set=GOAL1 games=256 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 0: deals 0..255]
+  done in 576 s
+arm dealt n=6 opp=arch
+  b42/build/sw7 arena n=6 set=GOAL1 games=256 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 0: deals 0..255]
+  done in 878 s
+arm dealt n=7 opp=arch
+  b42/build/sw7 arena n=7 set=GOAL1 games=256 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 0: deals 0..255]
+  done in 1213 s
+  dealt after 1280 deals: only base 103, only arm 111, p 0.63239, z +0.55
+== look 2/4: deals 256..511 per cell; arms dealt
+base n=3 opp=arch
+  b42/build/sw7 arena n=3 set=GOAL1 games=256 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sides=choose [block 1: deals 256..511]
+  done in 248 s
+base n=4 opp=arch
+  b42/build/sw7 arena n=4 set=GOAL1 games=256 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sides=choose [block 1: deals 256..511]
+  done in 408 s
+base n=5 opp=arch
+  b42/build/sw7 arena n=5 set=GOAL1 games=256 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sides=choose [block 1: deals 256..511]
+  done in 618 s
+base n=6 opp=arch
+  b42/build/sw7 arena n=6 set=GOAL1 games=256 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sides=choose [block 1: deals 256..511]
+  done in 900 s
+base n=7 opp=arch
+  b42/build/sw7 arena n=7 set=GOAL1 games=256 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sides=choose [block 1: deals 256..511]
+  done in 1237 s
+arm dealt n=3 opp=arch
+  b42/build/sw7 arena n=3 set=GOAL1 games=256 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 1: deals 256..511]
+  done in 225 s
+arm dealt n=4 opp=arch
+  b42/build/sw7 arena n=4 set=GOAL1 games=256 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 1: deals 256..511]
+  done in 368 s
+arm dealt n=5 opp=arch
+  b42/build/sw7 arena n=5 set=GOAL1 games=256 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 1: deals 256..511]
+  done in 566 s
+arm dealt n=6 opp=arch
+  b42/build/sw7 arena n=6 set=GOAL1 games=256 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 1: deals 256..511]
+  done in 890 s
+arm dealt n=7 opp=arch
+  b42/build/sw7 arena n=7 set=GOAL1 games=256 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 1: deals 256..511]
+  done in 1183 s
+  dealt after 2560 deals: only base 213, only arm 233, p 0.36831, z +0.95
+== look 3/4: deals 512..767 per cell; arms dealt
+base n=3 opp=arch
+  b42/build/sw7 arena n=3 set=GOAL1 games=256 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sides=choose [block 2: deals 512..767]
+  done in 247 s
+base n=4 opp=arch
+  b42/build/sw7 arena n=4 set=GOAL1 games=256 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sides=choose [block 2: deals 512..767]
+  done in 397 s
+base n=5 opp=arch
+  b42/build/sw7 arena n=5 set=GOAL1 games=256 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sides=choose [block 2: deals 512..767]
+  done in 606 s
+base n=6 opp=arch
+  b42/build/sw7 arena n=6 set=GOAL1 games=256 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sides=choose [block 2: deals 512..767]
+  done in 931 s
+base n=7 opp=arch
+  b42/build/sw7 arena n=7 set=GOAL1 games=256 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sides=choose [block 2: deals 512..767]
+  done in 1223 s
+arm dealt n=3 opp=arch
+  b42/build/sw7 arena n=3 set=GOAL1 games=256 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 2: deals 512..767]
+  done in 225 s
+arm dealt n=4 opp=arch
+  b42/build/sw7 arena n=4 set=GOAL1 games=256 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 2: deals 512..767]
+  done in 371 s
+arm dealt n=5 opp=arch
+  b42/build/sw7 arena n=5 set=GOAL1 games=256 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 2: deals 512..767]
+  done in 573 s
+arm dealt n=6 opp=arch
+  b42/build/sw7 arena n=6 set=GOAL1 games=256 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 2: deals 512..767]
+  done in 870 s
+arm dealt n=7 opp=arch
+  b42/build/sw7 arena n=7 set=GOAL1 games=256 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 2: deals 512..767]
+  done in 1205 s
+  dealt after 3840 deals: only base 314, only arm 343, p 0.27465, z +1.13
+== look 4/4: deals 768..1023 per cell; arms dealt
+base n=3 opp=arch
+  b42/build/sw7 arena n=3 set=GOAL1 games=256 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sides=choose [block 3: deals 768..1023]
+  done in 248 s
+base n=4 opp=arch
+  b42/build/sw7 arena n=4 set=GOAL1 games=256 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sides=choose [block 3: deals 768..1023]
+  done in 407 s
+base n=5 opp=arch
+  b42/build/sw7 arena n=5 set=GOAL1 games=256 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sides=choose [block 3: deals 768..1023]
+  done in 610 s
+base n=6 opp=arch
+  b42/build/sw7 arena n=6 set=GOAL1 games=256 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sides=choose [block 3: deals 768..1023]
+  done in 948 s
+base n=7 opp=arch
+  b42/build/sw7 arena n=7 set=GOAL1 games=256 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sides=choose [block 3: deals 768..1023]
+  done in 1266 s
+arm dealt n=3 opp=arch
+  b42/build/sw7 arena n=3 set=GOAL1 games=256 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 3: deals 768..1023]
+  done in 224 s
+arm dealt n=4 opp=arch
+  b42/build/sw7 arena n=4 set=GOAL1 games=256 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 3: deals 768..1023]
+  done in 374 s
+arm dealt n=5 opp=arch
+  b42/build/sw7 arena n=5 set=GOAL1 games=256 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 3: deals 768..1023]
+  done in 579 s
+arm dealt n=6 opp=arch
+  b42/build/sw7 arena n=6 set=GOAL1 games=256 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 3: deals 768..1023]
+  done in 873 s
+arm dealt n=7 opp=arch
+  b42/build/sw7 arena n=7 set=GOAL1 games=256 threads=14 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 3: deals 768..1023]
+  done in 1196 s
+  dealt after 5120 deals: only base 425, only arm 468, p 0.15984, z +1.44
+A/A floor |z| n/a from none: no controls on this set and baseline, PROMOTE impossible
+decision: primary arch
+goal vs arch: base: 3p 1018/1024 = 99.4% [98.7-99.7], 4p 988/1024 = 96.5% [95.2-97.5], 5p 898/1024 = 87.7% [85.5-89.6], 6p 770/1024 = 75.2% [72.5-77.7], 7p 693/1024 = 67.7% [64.8-70.5]
+goal vs arch: dealt: 3p 1018/1024 = 99.4% [98.7-99.7], 4p 983/1024 = 96.0% [94.6-97.0], 5p 910/1024 = 88.9% [86.8-90.6], 6p 824/1024 = 80.5% [77.9-82.8], 7p 675/1024 = 65.9% [63.0-68.8]
+dealt: NULL: no significant change in wins (Holm p 0.1598)
+  pooled over 5120 deals (4 look(s)): base 4367, arm 4410; only base 425, only arm 468, p 0.15984 (Holm 0.15984), z +1.44; discordant 17%; margin +0.07 [-0.16, +0.30]; s/game 34.05 -> 34.18 (time x1.004)
+    n=3 arch: base 1018 / arm 1018 of 1024; only base 5, only arm 5, p 1.0; p95 ms 1124 -> 1151
+    n=4 arch: base 988 / arm 983 of 1024; only base 35, only arm 30, p 0.62014; p95 ms 2075 -> 2117
+    n=5 arch: base 898 / arm 910 of 1024; only base 73, only arm 85, p 0.38157; p95 ms 3019 -> 3060
+    n=6 arch: base 770 / arm 824 of 1024; only base 131, only arm 185, p 0.00281; p95 ms 4933 -> 5002
+    n=7 arch: base 693 / arm 675 of 1024; only base 181, only arm 163, p 0.35938; p95 ms 7219 -> 7348
+prediction (base) n=3 arch: arch: model 1.000 world 0.878 recall 0.907
+prediction (base) n=4 arch: arch: model 1.000 world 0.798 recall 0.837
+prediction (base) n=5 arch: arch: model 1.000 world 0.725 recall 0.770
+prediction (base) n=6 arch: arch: model 1.000 world 0.654 recall 0.704
+prediction (base) n=7 arch: arch: model 1.000 world 0.580 recall 0.637
+2026-12-13 17:29:46 done

@@ -129,6 +129,7 @@ export function ViewReplay({
       isConnected: true,
       isAiThinking: false,
       error: null,
+      clearError: () => {},
       connectionError: null,
       resuming: false,
       resumedStart: null,

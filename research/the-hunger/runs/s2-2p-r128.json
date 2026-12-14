@@ -1,0 +1,38 @@
+{
+  "args": {
+    "candidate": "strigoi",
+    "baseline": "heuristic-v1",
+    "tables": [
+      2
+    ],
+    "deals": 120,
+    "offset": 0,
+    "mode": "elder",
+    "workers": 23,
+    "strigoi": {
+      "rollouts": 128
+    },
+    "out": "../../scratch/bench/hunger/s2-2p-r128.json"
+  },
+  "results": [
+    {
+      "players": 2,
+      "deals": 120,
+      "winRate": 0.725,
+      "winCI": [
+        0.6390686764395932,
+        0.7969722015852385
+      ],
+      "baselineWinRate": 0.5333333333333333,
+      "pairedWinDelta": 0.19166666666666668,
+      "pairedWinSE": 0.061829975295196966,
+      "pairedScoreDelta": 8.858333333333333,
+      "pairedScoreSE": 1.9185186217880514,
+      "survival": 0.9333333333333333,
+      "baselineSurvival": 0.9,
+      "msMean": 885.57309384869,
+      "msP95": 2594.6751430000004,
+      "decisions": 7184
+    }
+  ]
+}

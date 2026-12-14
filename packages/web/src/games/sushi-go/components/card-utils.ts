@@ -1,11 +1,11 @@
 import type { CardType } from "@boardgames/core/games/sushi-go/types";
 
-const cardImages = import.meta.glob<{ default: string }>("../assets/cards/*.png", {
+const cardImages = import.meta.glob<{ default: string }>("../assets/cards/*.webp", {
   eager: true,
 });
 
 export function getCardImageUrl(type: CardType): string {
-  const key = `../assets/cards/${type}.png`;
+  const key = `../assets/cards/${type}.webp`;
   return cardImages[key]?.default ?? "";
 }
 

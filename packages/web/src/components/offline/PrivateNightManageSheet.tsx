@@ -29,7 +29,8 @@ import {
   Stepper,
   useConfirm,
 } from "../ui";
-import { inviteText, PICK_MODE_OPTIONS, pickModeHint } from "./private-night-copy";
+import { guestListHint, inviteText, PICK_MODE_OPTIONS, pickModeHint } from "./private-night-copy";
+import { SureSeatChip } from "./SureSeatChip";
 
 export default function PrivateNightManageSheet({
   date,
@@ -53,6 +54,10 @@ export default function PrivateNightManageSheet({
   const [pickMode, setPickMode] = useState<PickMode>(lock.pickMode);
   const [title, setTitle] = useState(lock.title ?? "");
   const [selected, setSelected] = useState<ReadonlySet<string>>(invitedNow);
+  // Invitees with a sure seat; the rest share what's left, first come.
+  const [reserved, setReserved] = useState<ReadonlySet<string>>(
+    () => new Set(lock.reservedUserIds),
+  );
   const [copied, setCopied] = useState(false);
 
   const playersQuery = useQuery({
@@ -74,6 +79,11 @@ export default function PrivateNightManageSheet({
       ? `${taken} already seated — kick someone before going lower`
       : `${taken} seated${waiting > 0 ? ` · ${waiting} waiting` : ""} · host included`;
 
+  const reservedIds = [...reserved].filter((id) => selected.has(id));
+  const reservedChanged =
+    reservedIds.length !== lock.reservedUserIds.length ||
+    reservedIds.some((id) => !lock.reservedUserIds.includes(id));
+  const canReserveMore = reservedIds.length < seatCount - 1;
   const additions = [...selected].filter((id) => !invitedNow.has(id));
   const removals = [...invitedNow].filter((id) => !selected.has(id));
   const patch: Omit<PrivateNightUpdateBody, "date"> = {
@@ -82,6 +92,7 @@ export default function PrivateNightManageSheet({
     ...((title.trim() || null) !== lock.title ? { title: title.trim() || null } : {}),
     ...(additions.length > 0 ? { addInviteeIds: additions } : {}),
     ...(removals.length > 0 ? { removeInviteeIds: removals } : {}),
+    ...(reservedChanged ? { reservedIds } : {}),
   };
   const dirty = Object.keys(patch).length > 0;
 
@@ -174,6 +185,7 @@ export default function PrivateNightManageSheet({
 
         <FieldGroup
           label="Guest list"
+          hint={guestListHint(selected.size, reservedIds.length, seatCount)}
           action={
             <Button variant="ghost" size="xs" onClick={copyInvite}>
               {copied ? "Copied!" : "Copy invite text"}
@@ -193,6 +205,24 @@ export default function PrivateNightManageSheet({
             }
             selectedNoun="invited"
             disabled={saveMutation.isPending || playersQuery.isPending}
+            renderAside={(m, isSelected) =>
+              isSelected ? (
+                <SureSeatChip
+                  name={m.name}
+                  sure={reserved.has(m.id)}
+                  canAdd={canReserveMore}
+                  disabled={saveMutation.isPending}
+                  onToggle={() =>
+                    setReserved((prev) => {
+                      const next = new Set(prev);
+                      if (next.has(m.id)) next.delete(m.id);
+                      else next.add(m.id);
+                      return next;
+                    })
+                  }
+                />
+              ) : null
+            }
           />
         </FieldGroup>
 

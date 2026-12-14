@@ -1,5 +1,6 @@
 #include "helpers.hpp"
 #include "sw/rules.hpp"
+#include "sw/strategist.hpp"
 #include "tinytest.hpp"
 
 using namespace sw;
@@ -86,6 +87,25 @@ TEST_CASE("rules: Olympia A builds the first card of each colour free") {
   st.players[0].stagesBuilt = 1;
   legalActions(st, 0, b);
   CHECK_EQ(countFor(b, 0, MoveKind::PlayCard, PayKind::FreeBuild), 0);
+}
+
+TEST_CASE("rules: the search never pays for a card Olympia builds free") {
+  GameState st = blankState(Olympia, 0);
+  st.players[0].stagesBuilt = 2;
+  give(st, 0, "Quarry");     // 2 stone
+  give(st, 0, "Stone Pit");  // + 1: Aqueduct is payable as well as free
+  setHand(st, 0, {"Aqueduct", "Altar"});
+  MoveBuffer b;
+  legalActions(st, 0, b);
+  CHECK(countFor(b, 0, MoveKind::PlayCard, PayKind::Resources) >= 1);  // still legal
+  CHECK_EQ(countFor(b, 0, MoveKind::PlayCard, PayKind::FreeBuild), 1);
+  std::vector<Move> cands;
+  searchCandidates(st, 0, 99, cands);
+  int paid = 0, free = 0;
+  for (const Move& m : cands)
+    if (m.card == 0 && m.kind == MoveKind::PlayCard) (m.pay == PayKind::FreeBuild ? free : paid)++;
+  CHECK_EQ(free, 1);
+  CHECK_EQ(paid, 0);
 }
 
 TEST_CASE("rules: Olympia B builds the first and the last card of each age free") {

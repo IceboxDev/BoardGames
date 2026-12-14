@@ -1,0 +1,13 @@
+grep: scratch/bench/ab10.log: No such file or directory
+grep: scratch/bench/ab10.log: No such file or directory
+grep: scratch/bench/ab10.log: No such file or directory
+grep: scratch/bench/ab10.log: No such file or directory
+grep: scratch/bench/ab10.log: No such file or directory
+grep: scratch/bench/ab10.log: No such file or directory
+=== tenka shogun --protocol 2p --budget-ms 100 --workers 12 --tenka {"maxNodes":1,"leaf":"learned","rewardsSearch":false,"inference":2} ===
+2p 400 games: tenka 51.5% [46.6%, 56.4%] · shogun 46.0% [41.2%, 50.9%] · draws 10 · Δscore A−B -0.12
+    latency ms p50/p95: tenka 2.1/100.1 · shogun 1.6/26.9 · parity gap 6.0% · 144 s wall
+=== tenka shogun --protocol 2p --budget-ms 100 --workers 12 --tenka {"maxNodes":1,"leaf":"learned","rewardsSearch":false} ===
+2p 400 games: tenka 50.2% [45.4%, 55.1%] · shogun 47.8% [42.9%, 52.6%] · draws 8 · Δscore A−B -0.23
+    latency ms p50/p95: tenka 2.1/100.1 · shogun 1.6/26.5 · parity gap 4.5% · 144 s wall
+ALL-DONE

@@ -1,0 +1,240 @@
+{
+ "name": "obs1",
+ "family": "H3O",
+ "verdict": "NULL",
+ "why": "no significant change in wins (Holm p 0.07116); stopped at look 1: futility (z -1.91)",
+ "arm": "iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin obs=1",
+ "arm_canon": "endgame=3 hybrid=1 iters=3000 net=sha1:906d9f964f6107f1 obs=1 worlds=1000",
+ "base": "iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin",
+ "set": "G-H2",
+ "sizes": [
+  6,
+  7
+ ],
+ "opps": [
+  "arch"
+ ],
+ "games": 384,
+ "block": 128,
+ "looks": 1,
+ "stopped": "look 1: futility (z -1.91)",
+ "aa_floor": 1.2375966910186262,
+ "aa_source": "2 earlier control(s) on G-H2 (H3S)",
+ "primary": [
+  "arch"
+ ],
+ "guards": [],
+ "guard": null,
+ "all_cells": {
+  "deals": 256,
+  "base_wins": 180,
+  "arm_wins": 163,
+  "only_base": 48,
+  "only_arm": 31,
+  "discordant_rate": 0.3086,
+  "sign_p": 0.07116,
+  "z": -1.913,
+  "margin_diff": -1.645,
+  "margin_ci": [
+   -2.652,
+   -0.637
+  ],
+  "margin_n": 256,
+  "margin_sum": -421,
+  "margin_sumsq": 17937
+ },
+ "goal": {
+  "6": {
+   "wins": 93,
+   "deals": 128,
+   "rate": 0.7266,
+   "ci": [
+    0.6436,
+    0.7963
+   ]
+  },
+  "7": {
+   "wins": 70,
+   "deals": 128,
+   "rate": 0.5469,
+   "ci": [
+    0.4605,
+    0.6305
+   ]
+  }
+ },
+ "goal_base": {
+  "6": {
+   "wins": 102,
+   "deals": 128,
+   "rate": 0.7969,
+   "ci": [
+    0.719,
+    0.8574
+   ]
+  },
+  "7": {
+   "wins": 78,
+   "deals": 128,
+   "rate": 0.6094,
+   "ci": [
+    0.5228,
+    0.6895
+   ]
+  }
+ },
+ "provenance": {
+  "sw7": "b33/build/sw7",
+  "sw7_sha1": "fb153b9561fcb9fd",
+  "src_hash": "83a82c541b104ec7",
+  "git": "none",
+  "git_tree": "clean"
+ },
+ "cells": [
+  {
+   "deals": 128,
+   "base_wins": 102,
+   "arm_wins": 93,
+   "only_base": 24,
+   "only_arm": 15,
+   "discordant_rate": 0.3047,
+   "sign_p": 0.19959,
+   "margin_diff": -2.031,
+   "margin_ci": [
+    -3.491,
+    -0.571
+   ],
+   "ms_per_decision": [
+    2511,
+    2315
+   ],
+   "ms_p50": [
+    2217,
+    1996
+   ],
+   "ms_p95": [
+    4656,
+    4783
+   ],
+   "close_share": [
+    0.6576,
+    0.6206
+   ],
+   "pred": [
+    {
+     "arch": {
+      "turns": 11520,
+      "model": 1.0,
+      "world": 0.6528,
+      "recall": 0.7021
+     }
+    },
+    {
+     "arch": {
+      "turns": 11520,
+      "model": 1.0,
+      "world": 0.6533,
+      "recall": 0.703
+     }
+    }
+   ],
+   "n": 6,
+   "opp": "arch",
+   "identical": false,
+   "role": "primary"
+  },
+  {
+   "deals": 128,
+   "base_wins": 78,
+   "arm_wins": 70,
+   "only_base": 24,
+   "only_arm": 16,
+   "discordant_rate": 0.3125,
+   "sign_p": 0.26819,
+   "margin_diff": -1.258,
+   "margin_ci": [
+    -2.649,
+    0.133
+   ],
+   "ms_per_decision": [
+    3433,
+    3142
+   ],
+   "ms_p50": [
+    2888,
+    2583
+   ],
+   "ms_p95": [
+    7197,
+    7055
+   ],
+   "close_share": [
+    0.6453,
+    0.6294
+   ],
+   "pred": [
+    {
+     "arch": {
+      "turns": 13824,
+      "model": 1.0,
+      "world": 0.58,
+      "recall": 0.6383
+     }
+    },
+    {
+     "arch": {
+      "turns": 13824,
+      "model": 1.0,
+      "world": 0.5784,
+      "recall": 0.6365
+     }
+    }
+   ],
+   "n": 7,
+   "opp": "arch",
+   "identical": false,
+   "role": "primary"
+  }
+ ],
+ "pooled": {
+  "deals": 256,
+  "base_wins": 180,
+  "arm_wins": 163,
+  "only_base": 48,
+  "only_arm": 31,
+  "discordant_rate": 0.3086,
+  "sign_p": 0.07116,
+  "z": -1.913,
+  "margin_diff": -1.645,
+  "margin_ci": [
+   -2.652,
+   -0.637
+  ],
+  "sign_p_holm": 0.07116
+ },
+ "evidence": {
+  "discovery_set": "G-H2",
+  "all": {
+   "sets": [
+    "G-H2"
+   ],
+   "deals": 256,
+   "only_base": 48,
+   "only_arm": 31,
+   "sign_p": 0.07116,
+   "margin_diff": -1.645,
+   "margin_ci": [
+    -2.652,
+    -0.637
+   ]
+  },
+  "legacy_rows": 0,
+  "confirmed": false
+ },
+ "latency": null,
+ "note": "strategy fusion: obs=1 branches on the next hand passed (inference already at the posterior, inferbench)",
+ "finished": "2026-12-10T16:39:11Z",
+ "hours": 0.32,
+ "sw7": "b33/build/sw7",
+ "arms_in_family": 1
+}

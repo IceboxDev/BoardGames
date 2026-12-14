@@ -1,7 +1,7 @@
 import { cn } from "../../../../lib/cn";
 import { FLAWS, practiceMoves, type PlayerSummary as Summary } from "../../logic/analysis-model";
 import { flawCount, seatName } from "../../logic/text";
-import { DISC_COLORS, seatInk } from "../board/palette";
+import { colourInk, DISC_COLORS } from "../board/palette";
 import { DiscGlyph } from "./EvalChip";
 import { GRADES } from "./grades";
 
@@ -30,10 +30,10 @@ export function PlayerSummary({ summary, names, ply, onSelect, onPractice, gradi
     <div className="flex min-w-0 flex-col gap-1.5">
       <p
         className="flex min-w-0 items-center gap-1.5 text-xs font-medium"
-        style={{ color: seatInk(summary.seat) }}
+        style={{ color: colourInk(summary.colour) }}
       >
-        <DiscGlyph seat={summary.seat} />
-        <span className="truncate">{seatName(summary.seat, names)}</span>
+        <DiscGlyph colour={summary.colour} />
+        <span className="truncate">{seatName(summary.colour, names)}</span>
       </p>
       <p className="flex items-baseline gap-0.5">
         <span
@@ -51,7 +51,7 @@ export function PlayerSummary({ summary, names, ply, onSelect, onPractice, gradi
           className="h-full rounded-full transition-[width] duration-700"
           style={{
             width: `${(accuracy ?? 0) * 100}%`,
-            background: DISC_COLORS[summary.seat].fill,
+            background: DISC_COLORS[summary.colour].fill,
           }}
         />
       </div>

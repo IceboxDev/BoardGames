@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Phase 0.2 / 0.3 diagnostics on collect-value.ts round samples.
 
-    uv run --with numpy scripts/senso-train/analyze_rounds.py scratch/value/*.rounds.bin
+    uv run --with numpy scripts/senso-train/analyze_rounds.py research/senso-battle-for-japan/data/value/*.rounds.bin
 
 0.2  Leaf fidelity: R² of the tier table's prediction (Σ_p table[s][p][tier_p]) against the
      realized post-rewards standing change, on the rounds as played (variant 0) and on the

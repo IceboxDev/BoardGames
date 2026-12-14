@@ -1,0 +1,104 @@
+{
+ "name": "valR2c",
+ "verdict": "NULL",
+ "why": "no cell worse, no significant gain",
+ "arm": "iters=3000 worlds=1000 hybrid=1 endgame=3 net=sp/r2ft.value.bin",
+ "base": "iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin",
+ "set": "G-R2c",
+ "sizes": [
+  6,
+  7
+ ],
+ "opps": [
+  "arch",
+  "tuned"
+ ],
+ "games": 256,
+ "cells": [
+  {
+   "deals": 256,
+   "base_wins": 201,
+   "arm_wins": 204,
+   "only_base": 33,
+   "only_arm": 36,
+   "sign_p": 0.8099,
+   "margin_diff": 0.547,
+   "margin_ci": [
+    -0.495,
+    1.589
+   ],
+   "n": 6,
+   "opp": "arch",
+   "base_file": "gate/base/962409f350-G-R2c-n6-arch-256.jsonl",
+   "arm_file": "gate/valR2c/arm-n6-arch.jsonl"
+  },
+  {
+   "deals": 256,
+   "base_wins": 149,
+   "arm_wins": 148,
+   "only_base": 41,
+   "only_arm": 40,
+   "sign_p": 1.0,
+   "margin_diff": -0.336,
+   "margin_ci": [
+    -1.463,
+    0.791
+   ],
+   "n": 6,
+   "opp": "tuned",
+   "base_file": "gate/base/962409f350-G-R2c-n6-tuned-256.jsonl",
+   "arm_file": "gate/valR2c/arm-n6-tuned.jsonl"
+  },
+  {
+   "deals": 256,
+   "base_wins": 169,
+   "arm_wins": 161,
+   "only_base": 37,
+   "only_arm": 29,
+   "sign_p": 0.3891,
+   "margin_diff": -0.891,
+   "margin_ci": [
+    -1.915,
+    0.134
+   ],
+   "n": 7,
+   "opp": "arch",
+   "base_file": "gate/base/962409f350-G-R2c-n7-arch-256.jsonl",
+   "arm_file": "gate/valR2c/arm-n7-arch.jsonl"
+  },
+  {
+   "deals": 256,
+   "base_wins": 114,
+   "arm_wins": 129,
+   "only_base": 34,
+   "only_arm": 49,
+   "sign_p": 0.1239,
+   "margin_diff": 0.77,
+   "margin_ci": [
+    -0.34,
+    1.879
+   ],
+   "n": 7,
+   "opp": "tuned",
+   "base_file": "gate/base/962409f350-G-R2c-n7-tuned-256.jsonl",
+   "arm_file": "gate/valR2c/arm-n7-tuned.jsonl"
+  }
+ ],
+ "pooled": {
+  "deals": 1024,
+  "base_wins": 633,
+  "arm_wins": 642,
+  "only_base": 145,
+  "only_arm": 154,
+  "sign_p": 0.6437,
+  "margin_diff": 0.022,
+  "margin_ci": [
+   -0.517,
+   0.562
+  ]
+ },
+ "note": "confirm R2 value net",
+ "finished": "2026-12-07T12:30:47Z",
+ "hours": 1.04,
+ "sw7": "b28/build/sw7"
+}

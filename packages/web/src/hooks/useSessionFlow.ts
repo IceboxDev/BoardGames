@@ -54,6 +54,8 @@ export interface SessionFlow<TView, TAction, TResult, TSetup> {
   readonly isMyTurn: boolean;
   readonly isAiThinking: boolean;
   readonly error: string | null;
+  /** Forget the last rule-rejection, so the next one shows even if worded the same. */
+  readonly clearError: () => void;
   /**
    * Who sits at each seat: people by their room name (or "You" in a solo
    * game), AI seats by their strategy's label. Follows the room's seat order,
@@ -354,6 +356,7 @@ export function useSessionFlow<TView, TAction, TResult, TSetup = never>(
     isMyTurn: lookingBack ? false : active.isMyTurn,
     isAiThinking: active.isAiThinking,
     error: active.error,
+    clearError: active.clearError,
     seats,
     seatNames,
     start,

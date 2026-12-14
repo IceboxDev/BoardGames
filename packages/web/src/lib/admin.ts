@@ -7,6 +7,7 @@ import {
   type AdminMemberNote,
   AdminMemberNoteResponseSchema,
   AdminMemberNotesResponseSchema,
+  AdminNightExtraGuestsBodySchema,
   AdminNightGuestBodySchema,
   type AdminOutstandingResponse,
   AdminOutstandingResponseSchema,
@@ -69,6 +70,19 @@ export async function adminSetNightGuest(date: string, guestUserId: string, on: 
     method: "POST",
     body: { date, guestUserId, on },
     request: AdminNightGuestBodySchema,
+    response: OkResponseSchema,
+  });
+}
+
+/**
+ * Set how many unnamed guests (no account, not named) an open night counts
+ * into its headcount. 0 clears them.
+ */
+export async function adminSetNightExtraGuests(date: string, count: number) {
+  await apiFetch("/api/admin/calendar/night-extra-guests", {
+    method: "POST",
+    body: { date, count },
+    request: AdminNightExtraGuestsBodySchema,
     response: OkResponseSchema,
   });
 }

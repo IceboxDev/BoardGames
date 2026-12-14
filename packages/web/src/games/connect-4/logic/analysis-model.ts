@@ -6,6 +6,9 @@
  *
  * Conventions: ply `p` is the position after `p` moves (0 = the empty board);
  * move `i` (0-based, into `game.moves`) is the move that made ply `i + 1`.
+ * Sides are colours (Red / Yellow): who holds a colour is the caller's
+ * business (`names` are given per colour), since the pie and swap rules can
+ * hand a colour to the other seat.
  */
 
 import {
@@ -14,40 +17,57 @@ import {
   SURE_DISCS,
   type Verdict,
 } from "@boardgames/core/games/connect-4/solver/analysis";
-import type { EndReason, MoveRecord, Seat } from "@boardgames/core/games/connect-4/types";
+import type { Colour, EndReason, MoveRecord } from "@boardgames/core/games/connect-4/types";
 
 /** A position's outcome told absolutely: who wins and how soon, a draw, or a finished game. */
 export type Outcome =
   /** `winner` places the winning disc as their `discs`-th from now (0: not counted). */
-  | { kind: "win"; winner: Seat; discs: number }
+  | { kind: "win"; winner: Colour; discs: number }
   | { kind: "draw" }
   /** The game is over on this position (four in a row, or a full board). */
-  | { kind: "over"; winner: Seat | null }
+  | { kind: "over"; winner: Colour | null }
+  /**
+   * Not solved, but searched (the big boards before their endgame, PopOut):
+   * Red's lead, -1 (Yellow is winning) … +1 (Red is winning).
+   */
+  | { kind: "estimate"; lead: number }
   | { kind: "unknown" };
 
 /** A side's result class: what best play from here gets them. */
 export type ResultClass = "win" | "draw" | "loss";
 
-const otherSeat = (seat: Seat): Seat => (seat === 0 ? 1 : 0);
+const otherColour = (seat: Colour): Colour => (seat === 0 ? 1 : 0);
 
 /** A verdict (told from `side`'s view, as the solver gives it) as an outcome. */
-export function outcomeOf(verdict: Verdict, side: Seat): Outcome {
+export function outcomeOf(verdict: Verdict, side: Colour): Outcome {
   switch (verdict.kind) {
     case "win":
       return { kind: "win", winner: side, discs: verdict.discs };
     case "loss":
-      return { kind: "win", winner: otherSeat(side), discs: verdict.discs };
+      return { kind: "win", winner: otherColour(side), discs: verdict.discs };
     case "draw":
       return { kind: "draw" };
+    case "estimate":
+      return { kind: "estimate", lead: side === 0 ? verdict.advantage : -verdict.advantage };
     case "unknown":
       return { kind: "unknown" };
   }
 }
 
+/** The side an estimate favours, or null when it is about even. */
+export function estimateLeader(outcome: { lead: number }): Colour | null {
+  if (Math.abs(outcome.lead) < EVEN_LEAD) return null;
+  return outcome.lead > 0 ? 0 : 1;
+}
+
+/** An estimate this close to zero reads as even. */
+export const EVEN_LEAD = 0.08;
+
 /** Where an outcome leaves `seat`, or null when unknown. */
-export function classFor(outcome: Outcome, seat: Seat): ResultClass | null {
+export function classFor(outcome: Outcome, seat: Colour): ResultClass | null {
   switch (outcome.kind) {
     case "unknown":
+    case "estimate":
       return null;
     case "draw":
       return "draw";
@@ -72,6 +92,9 @@ export function graphValue(outcome: Outcome, cells: number): number | null {
   switch (outcome.kind) {
     case "unknown":
       return null;
+    case "estimate":
+      // Inside the solved results' band: an estimate never looks like a proven win.
+      return outcome.lead * 0.3;
     case "draw":
       return 0;
     case "over":
@@ -89,7 +112,7 @@ export interface AnalysedGame {
   cols: number;
   rows: number;
   moves: readonly MoveRecord[];
-  winner: Seat | null;
+  winner: Colour | null;
   reason: EndReason;
 }
 
@@ -98,7 +121,7 @@ function finalOutcome(game: AnalysedGame, grades: Readonly<Record<number, MoveGr
   if (game.reason === "connect") return { kind: "over", winner: game.winner };
   if (game.moves.length >= game.cols * game.rows) return { kind: "over", winner: null };
   const last = grades[game.moves.length - 1];
-  return last ? outcomeOf(last.after, last.player) : { kind: "unknown" };
+  return last ? outcomeOf(last.after, last.colour) : { kind: "unknown" };
 }
 
 /** Every position's outcome, ply 0 to the end (unknown until graded). */
@@ -113,7 +136,7 @@ export function timeline(
     if (ply === game.moves.length) outcome = finalOutcome(game, grades);
     else {
       const grade = grades[ply];
-      outcome = grade ? outcomeOf(grade.before, grade.player) : { kind: "unknown" };
+      outcome = grade ? outcomeOf(grade.before, grade.colour) : { kind: "unknown" };
     }
     points.push({ ply, outcome, value: graphValue(outcome, cells) });
   }
@@ -134,11 +157,14 @@ export type Change =
   | "win-to-draw"
   | "draw-to-loss"
   | "win-to-loss"
+  /** Graded on the search's estimates (not solved): only the grade says how it did. */
+  | "estimated"
   | "unknown";
 
 export interface MoveStory {
   index: number;
-  player: Seat;
+  /** The mover's colour. */
+  colour: Colour;
   column: number;
   grade: Grade;
   /** The position's outcome before the move (what the best move keeps) and after it. */
@@ -161,8 +187,9 @@ function countOf(verdict: Verdict): number {
 }
 
 function changeOf(grade: MoveGrade): { change: Change; discsLost: number } {
-  const before = classFor(outcomeOf(grade.before, grade.player), grade.player);
-  const after = classFor(outcomeOf(grade.after, grade.player), grade.player);
+  if (grade.estimated && grade.grade !== "unknown") return { change: "estimated", discsLost: 0 };
+  const before = classFor(outcomeOf(grade.before, grade.colour), grade.colour);
+  const after = classFor(outcomeOf(grade.after, grade.colour), grade.colour);
   // (A move can't do better than best play, so a rise means the grade is out of reach.)
   if (grade.grade === "unknown" || !before || !after || CLASS_RANK[after] > CLASS_RANK[before]) {
     return { change: "unknown", discsLost: 0 };
@@ -192,24 +219,30 @@ export function moveStory(
   columns?: readonly (Verdict | null | undefined)[],
 ): MoveStory {
   const { change, discsLost } = changeOf(grade);
-  const before = outcomeOf(grade.before, grade.player);
-  const keepClass = classFor(before, grade.player);
+  const before = outcomeOf(grade.before, grade.colour);
+  const keepClass = classFor(before, grade.colour);
   let onlyMove = false;
   // (The move that connects four is no "only move" — it's the end.)
-  if (columns && keepClass !== null && change !== "unknown" && !connectsFour(grade)) {
+  if (
+    columns &&
+    keepClass !== null &&
+    change !== "unknown" &&
+    change !== "estimated" &&
+    !connectsFour(grade)
+  ) {
     const known = columns.every((v) => v !== undefined && v?.kind !== "unknown");
     const keepers = columns.flatMap((v, c) =>
-      v && classFor(outcomeOf(v, grade.player), grade.player) === keepClass ? [c] : [],
+      v && classFor(outcomeOf(v, grade.colour), grade.colour) === keepClass ? [c] : [],
     );
     onlyMove = known && keepers.length === 1 && keepers[0] === grade.column;
   }
   return {
     index: grade.index,
-    player: grade.player,
+    colour: grade.colour,
     column: grade.column,
     grade: grade.grade,
     before,
-    after: outcomeOf(grade.after, grade.player),
+    after: outcomeOf(grade.after, grade.colour),
     change,
     best: grade.bestColumns,
     discsLost,
@@ -218,7 +251,9 @@ export function moveStory(
 }
 
 /** How good a column's outcome is for `mover`: result first, then a sooner win / later loss. */
-function strength(verdict: Verdict, mover: Seat): number | null {
+function strength(verdict: Verdict, mover: Colour): number | null {
+  // An estimate ranks between the solved losses and wins, by how much it favours the mover.
+  if (verdict.kind === "estimate") return Math.round(verdict.advantage * 500);
   const result = classFor(outcomeOf(verdict, mover), mover);
   if (result === null) return null;
   const count = countOf(verdict);
@@ -229,7 +264,7 @@ function strength(verdict: Verdict, mover: Seat): number | null {
 }
 
 /** The columns with the best outcome for `mover` (empty until every open column is known). */
-export function bestOf(columns: readonly (Verdict | null | undefined)[], mover: Seat): number[] {
+export function bestOf(columns: readonly (Verdict | null | undefined)[], mover: Colour): number[] {
   const scored: { column: number; value: number }[] = [];
   for (const [column, verdict] of columns.entries()) {
     if (verdict === null) continue;
@@ -250,7 +285,7 @@ export function bestOf(columns: readonly (Verdict | null | undefined)[], mover: 
  */
 export function nearBestOf(
   columns: readonly (Verdict | null | undefined)[],
-  mover: Seat,
+  mover: Colour,
 ): number[] {
   const top = bestOf(columns, mover);
   const first = top[0] === undefined ? undefined : columns[top[0]];
@@ -273,7 +308,7 @@ export function nearBestOf(
 /** A position's outcome from its columns' (the best one's), once all are known. */
 export function outcomeFromColumns(
   columns: readonly (Verdict | null | undefined)[],
-  mover: Seat,
+  mover: Colour,
 ): Outcome {
   const [best] = bestOf(columns, mover);
   const verdict = best === undefined ? undefined : columns[best];
@@ -297,8 +332,13 @@ export interface KeyMoment {
 }
 
 /** Every move that changed the result, in game order. */
-export function keyMoments(grades: Readonly<Record<number, MoveGrade>>): KeyMoment[] {
+export function keyMoments(
+  grades: Readonly<Record<number, MoveGrade>>,
+  /** The opening rule's placed discs, left out (see `playerSummary`). */
+  skip = 0,
+): KeyMoment[] {
   const stories = Object.values(grades)
+    .filter((g) => g.index >= skip)
     .sort((a, b) => a.index - b.index)
     .map((g) => moveStory(g))
     .filter((s) => changesResult(s.change));
@@ -311,47 +351,59 @@ export type Flaw = "inaccuracy" | "mistake" | "blunder";
 export const FLAWS = ["inaccuracy", "mistake", "blunder"] as const satisfies readonly Flaw[];
 
 export interface PlayerSummary {
-  seat: Seat;
-  /** The seat's moves in this game, and how many are graded so far / were solvable. */
+  colour: Colour;
+  /** The colour's moves in this game, and how many are graded so far / were solvable. */
   moves: number;
   graded: number;
   /** Moves that kept the best outcome (best, or kept the result where speed is unknown). */
   perfect: number;
   /** Move indexes by flaw, in game order. */
   flaws: Record<Flaw, number[]>;
+  /** Moves graded on estimates (no solved answer to practise against). */
+  estimated: number[];
 }
 
+/**
+ * A colour's record. The opening rule's discs (`skip`: the pie's first disc,
+ * the swap's three) are left out: the opener places them for balance, before
+ * anyone knows who will hold which colour.
+ */
 export function playerSummary(
   moves: readonly MoveRecord[],
   grades: Readonly<Record<number, MoveGrade>>,
-  seat: Seat,
+  colour: Colour,
+  skip = 0,
 ): PlayerSummary {
   const flaws: Record<Flaw, number[]> = { inaccuracy: [], mistake: [], blunder: [] };
   let mine = 0;
   let graded = 0;
   let perfect = 0;
+  const estimated: number[] = [];
   moves.forEach((move, i) => {
-    if (move.player !== seat) return;
+    if (move.colour !== colour || i < skip) return;
     mine++;
     const grade = grades[i];
     if (!grade || grade.grade === "unknown") return;
     graded++;
+    if (grade.estimated) estimated.push(i);
     if (grade.grade === "best" || grade.grade === "good") perfect++;
     else flaws[grade.grade].push(i);
   });
-  return { seat, moves: mine, graded, perfect, flaws };
+  return { colour, moves: mine, graded, perfect, flaws, estimated };
 }
 
-/** The moves practice walks through: a seat's mistakes and blunders, in game order. */
+/** The moves practice walks through: a colour's mistakes and blunders, in game order. */
 export function practiceMoves(summary: PlayerSummary): number[] {
-  return [...summary.flaws.mistake, ...summary.flaws.blunder].sort((a, b) => a - b);
+  return [...summary.flaws.mistake, ...summary.flaws.blunder]
+    .filter((i) => !summary.estimated.includes(i))
+    .sort((a, b) => a - b);
 }
 
 /** Did a practice answer keep the result the move threw away? */
 export function keepsResult(
   answer: Verdict | null | undefined,
   before: Outcome,
-  mover: Seat,
+  mover: Colour,
 ): "best" | "keeps" | "misses" | "unknown" {
   if (!answer || answer.kind === "unknown") return "unknown";
   const target = classFor(before, mover);
@@ -365,3 +417,45 @@ export function keepsResult(
   if (fastest > 0 && count === fastest) return "best";
   return fastest > SURE_DISCS && count === fastest + 1 ? "best" : "keeps";
 }
+
+// ── The colour choice (pie / swap) ──────────────────────────────────────────
+
+export interface DecisionStory {
+  /** The colour the chooser took. */
+  chosen: Colour;
+  /** What best play from the decision gives the colour taken, and the one left. */
+  result: ResultClass | null;
+  alternative: ResultClass | null;
+  /** Taking the other colour would have been better (null: not known). */
+  wrong: boolean | null;
+  /** On an estimate, the colour it favours (null: about even, or solved). */
+  favoured: Colour | null;
+}
+
+/**
+ * Judges a pie / swap choice from the position it was made in: `outcome` is
+ * that position's (the ply after the opening discs), `chosen` the colour the
+ * chooser ended up with.
+ */
+export function decisionStory(outcome: Outcome, chosen: Colour): DecisionStory {
+  const result = classFor(outcome, chosen);
+  const alternative = classFor(outcome, otherColour(chosen));
+  if (outcome.kind === "estimate") {
+    const favoured = estimateLeader(outcome);
+    return {
+      chosen,
+      result,
+      alternative,
+      // An estimate is only a lean: a choice is wrong when it clearly favours the other side.
+      wrong:
+        favoured === null ? false : Math.abs(outcome.lead) >= CLEAR_LEAD && favoured !== chosen,
+      favoured,
+    };
+  }
+  const wrong =
+    result === null || alternative === null ? null : CLASS_RANK[alternative] > CLASS_RANK[result];
+  return { chosen, result, alternative, wrong, favoured: null };
+}
+
+/** An estimate this far from even counts as a clear edge for the decision's verdict. */
+const CLEAR_LEAD = 0.25;

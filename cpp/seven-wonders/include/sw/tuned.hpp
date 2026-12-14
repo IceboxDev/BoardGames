@@ -8,7 +8,7 @@
 namespace sw {
 
 // Log-multipliers of Architect's weights from `sw7 tune` (logs in
-// scratch/bench/7-wonders/runs/2026-12-02-vm/logs/tune<n>.log, final generation).
+// research/7-wonders/runs/2026-12-02-vm/logs/tune<n>.log, final generation).
 inline const double TUNED_X[MAX_N + 1][ARCHITECT_TUNABLES] = {
     {}, {}, {},
     {0.624, 0.218, 0.434, -0.457, 1.829, -0.017, -0.242, 0.360, -0.194, 0.314, -0.284, -0.271,

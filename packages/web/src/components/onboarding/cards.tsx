@@ -285,19 +285,19 @@ function PrivateNights() {
       <Row>
         <DemoDay
           day={22}
-          night={privateNight("invited", { total: 6, taken: 4, waitlisted: 0 })}
+          night={privateNight("invited", { total: 6, taken: 4, waitlisted: 0, held: 0 })}
           label="Invited"
           compact
         />
         <DemoDay
           day={23}
-          night={privateNight("seated", { total: 6, taken: 5, waitlisted: 0 })}
+          night={privateNight("seated", { total: 6, taken: 5, waitlisted: 0, held: 0 })}
           label="You have a seat"
           compact
         />
         <DemoDay
           day={24}
-          night={privateNight("waitlisted", { total: 6, taken: 6, waitlisted: 2 })}
+          night={privateNight("waitlisted", { total: 6, taken: 6, waitlisted: 2, held: 0 })}
           label="Waitlist"
           compact
         />

@@ -163,7 +163,7 @@ export default function SetupScreen({ onDeal }: { onDeal: (draft: BagDraft) => v
   }
 
   // Travellers sit in the circle but never draw from the bag — only the
-  // RESIDENT count must fit the 5–15 setup sheet.
+  // RESIDENT count must fit the setup sheet (5–16).
   const residents = entries.filter((e) => !e.traveller);
   const travellerCount = entries.length - residents.length;
   const countOk = residents.length >= MIN_PLAYERS && residents.length <= MAX_PLAYERS;

@@ -188,42 +188,85 @@ export interface QueuePlace {
   readonly status: "queued" | "running";
   /** Jobs the farm takes before it. */
   readonly ahead: number;
+  /** A running search: seconds since a lane took it (unknown from an older server). */
+  readonly runningSeconds?: number;
 }
 
 /**
- * Seconds until the farm has finished every one of `waiting` (the folder is
- * fully analysed), at the earliest: a running search ends in about half a job,
- * a queued one after its place in the line is worked through `lanes` at a
- * time, a job each. A position the farm holds no job for is left out (its
- * result is in, waiting for the next rebuild). Null when there is no rate to
- * go by (no lane running, no finished job yet) or nothing left to wait on.
- * The farm adds positions as it goes (a finished one queues what follows it),
- * so the real wait is longer.
+ * How long a folder still waits on the farm.
+ * - `eta`: every position it waits on is queued, or running for less than an
+ *   average job — `seconds` until the last of them is in, at the earliest.
+ * - `long`: at least one is a search already running longer than an average
+ *   job. Such a search (nearly always a decided position) may end in an hour or
+ *   take weeks, so there is no estimate, only how long it has run.
  */
-export function etaSeconds(
+export type FarmWait =
+  | { readonly kind: "eta"; readonly seconds: number }
+  | { readonly kind: "long"; readonly searches: number; readonly runningSeconds: number };
+
+/**
+ * The wait for a folder's `waiting` positions, from where they stand at the
+ * farm (`places`), its busy lanes (`lanes`, of which `longLanes` hold a search
+ * past the average job) and the average job's seconds.
+ *
+ * A running search is done in what's left of an average job (half of one when
+ * its start is unknown). A queued one waits for its place in the line, worked
+ * through a job at a time by the lanes that are not held by long searches. A
+ * position the farm holds no job for is left out (its result is in, waiting
+ * for the next rebuild). Null when there is no rate to go by (no lane running,
+ * no finished job yet) or nothing left to wait on. The farm adds positions as
+ * it goes (a finished one queues what follows it), so an `eta` is a lower bound.
+ */
+export function farmWait(
   waiting: readonly { fen: string }[],
   places: Readonly<Record<string, QueuePlace>>,
   lanes: number,
+  longLanes: number,
   avgSeconds: number | null,
-): number | null {
+): FarmWait | null {
   if (!avgSeconds || lanes === 0) return null;
-  let worst: number | null = null;
+  const free = Math.max(1, lanes - longLanes);
+  let eta: number | null = null;
+  let long = 0;
+  let longest = 0;
   for (const w of waiting) {
     const place = places[w.fen];
     if (!place) continue;
-    const t =
-      place.status === "running"
-        ? avgSeconds / 2
-        : avgSeconds / 2 + (Math.floor(place.ahead / lanes) + 1) * avgSeconds;
-    worst = worst === null ? t : Math.max(worst, t);
+    if (place.status === "running") {
+      const ran = place.runningSeconds;
+      if (ran !== undefined && ran > avgSeconds) {
+        long++;
+        longest = Math.max(longest, ran);
+        continue;
+      }
+      const left = ran === undefined ? avgSeconds / 2 : avgSeconds - ran;
+      eta = Math.max(eta ?? 0, left);
+    } else {
+      const t = avgSeconds / 2 + (Math.floor(place.ahead / free) + 1) * avgSeconds;
+      eta = Math.max(eta ?? 0, t);
+    }
   }
-  return worst;
+  if (long > 0) return { kind: "long", searches: long, runningSeconds: longest };
+  return eta === null ? null : { kind: "eta", seconds: eta };
+}
+
+/** Soonest first; the folders held by a long search last, the shortest-running of them first. */
+export function byFarmWait(a: FarmWait, b: FarmWait): number {
+  if (a.kind !== b.kind) return a.kind === "eta" ? -1 : 1;
+  return a.kind === "eta"
+    ? a.seconds - (b as Extract<FarmWait, { kind: "eta" }>).seconds
+    : a.runningSeconds - (b as Extract<FarmWait, { kind: "long" }>).runningSeconds;
+}
+
+/** "40 min", "3 h", "2 days". */
+export function spanText(seconds: number): string {
+  const h = seconds / 3600;
+  if (h < 1) return `${Math.max(1, Math.round(h * 60))} min`;
+  if (h < 36) return `${Math.round(h)} h`;
+  return `${Math.round(h / 24)} days`;
 }
 
 /** "about 40 min", "about 3 h", "about 2 days". */
 export function aboutTime(seconds: number): string {
-  const h = seconds / 3600;
-  if (h < 1) return `about ${Math.max(1, Math.round(h * 60))} min`;
-  if (h < 36) return `about ${Math.round(h)} h`;
-  return `about ${Math.round(h / 24)} days`;
+  return `about ${spanText(seconds)}`;
 }

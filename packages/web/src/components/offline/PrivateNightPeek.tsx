@@ -19,7 +19,7 @@ export default function PrivateNightPeek({
   onClose: () => void;
 }) {
   const seats = lock.seats;
-  const left = seats ? Math.max(0, seats.total - seats.taken) : null;
+  const left = seats ? Math.max(0, seats.total - seats.taken - seats.held) : null;
   const hostName = lock.host?.name ?? null;
   const campaign = campaignNightFor(lock.picksLockedAt, lock.topGameSlug);
   return (

@@ -5,11 +5,11 @@ import { BotcConfigSchema } from "../../manifest.ts";
 import { createOnlineGame } from "../create.ts";
 import type { BotcOnline } from "../state.ts";
 import { playerView } from "../view.ts";
-import { playerBrief } from "./brief.ts";
+import { livingNeighbours, playerBrief } from "./brief.ts";
 import { driveGame } from "./driver.ts";
 import { isLegalLie } from "./lies.ts";
-import { clip, sanitize } from "./sanitize.ts";
-import type { AgentRequest, BotcAiAgent, LieOptions } from "./types.ts";
+import { clip, givesAwayEvil, repeatsItself, sanitize, seatsToNames } from "./sanitize.ts";
+import type { AgentRequest, BotcAiAgent, LieOptions, PlayerBrief } from "./types.ts";
 
 function table(players: number, edition: "trouble-brewing" | "bad-moon-rising", seed: number) {
   return createOnlineGame({
@@ -385,5 +385,103 @@ describe("answers are held to the request", () => {
     expect(lie([1, 1], "monk")).toBeNull(); // the same player twice
     expect(lie([1], "monk")).toBeNull(); // the truth shows two
     expect(lie([1, 4], "imp")).toBeNull(); // a Washerwoman is shown a Townsfolk
+  });
+});
+
+describe("an evil bot keeps its cover", () => {
+  const start = table(7, "trouble-brewing", 2);
+  const good = playerBrief(playerView(start, 3), { notes: "" });
+  const brief: PlayerBrief = {
+    ...good,
+    you: {
+      ...good.you,
+      character: "Scarlet Woman",
+      characterType: "minion",
+      alignment: "evil",
+    },
+    evilTeam: { demon: "P5", minions: ["P3"], bluffs: [] },
+    square: ['you: "I am the Chef and I got a 1 last night."'],
+  };
+  const base = { role: "player" as const, tier: "botc-regular" as const, seat: 3, brief };
+
+  it("never says its own character or that it is evil, in public", () => {
+    expect(givesAwayEvil("I'm the one who's supposed to be the Scarlet Woman", brief)).toBe(true);
+    expect(givesAwayEvil("Fine, I'm evil, happy?", brief)).toBe(true);
+    expect(givesAwayEvil("Our Demon is safe", brief)).toBe(true);
+    expect(givesAwayEvil("Ich bin böse", brief)).toBe(true);
+    expect(givesAwayEvil("I'm not evil, I'm the Chef.", brief)).toBe(false);
+    expect(givesAwayEvil("Scarlet Woman is on the script, watch for it", good)).toBe(false);
+  });
+
+  it("drops a confession from a line, an accusation and a whisper to the good; a teammate may hear it", () => {
+    const floor: AgentRequest = {
+      ...base,
+      ask: { kind: "floor", sinceYouSpoke: [], canWhisper: true, canShoot: false },
+    };
+    const to = (name: string) => brief.town.find((t) => t.name === name)?.seat ?? -1;
+    const said = sanitize(floor, {
+      say: "OK, I'm the Scarlet Woman.",
+      whisper: { to: to("P1"), text: "I'm a Minion, keep it quiet" },
+      claim: "Scarlet Woman",
+    });
+    expect(said?.answer).toEqual({ kind: "talk", messages: [] });
+    // The cover claim never becomes the real (evil) character.
+    expect(said?.mind?.claim).toBeUndefined();
+    const toDemon = sanitize(floor, {
+      say: null,
+      whisper: { to: to("P5"), text: "I'm your Scarlet Woman" },
+    });
+    expect(toDemon?.answer).toEqual({
+      kind: "talk",
+      messages: [{ to: to("P5"), text: "I'm your Scarlet Woman" }],
+    });
+    const nominate: AgentRequest = {
+      ...base,
+      ask: { kind: "nominate", candidates: [1, 2], onTheBlock: null },
+    };
+    expect(sanitize(nominate, { nominee: 1, accusation: "As a Minion I know." })?.answer).toEqual({
+      kind: "nominate",
+      nominee: 1,
+    });
+    expect(sanitize(floor, { say: null, claim: "Chef" })?.mind?.claim).toBe("Chef");
+  });
+
+  it("does not say the same line twice", () => {
+    expect(repeatsItself("I am the Chef and I got a 1 last night!", brief)).toBe(true);
+    expect(repeatsItself("Basil voted for Ada, why?", brief)).toBe(false);
+  });
+
+  it("names players instead of seat numbers", () => {
+    expect(seatsToNames("seats 1 and 2 are odd; seat 4 too", brief)).toBe(
+      "P1 and P2 are odd; P4 too",
+    );
+  });
+
+  it("an evil bot gets bluff ideas; a good one none", () => {
+    expect(good.bluffIdeas).toEqual([]);
+    const evilSeat = start.names.findIndex((_, s) => {
+      const v = playerView(start, s);
+      return s > 0 && v.me.shown?.alignment === "evil";
+    });
+    if (evilSeat > 0) {
+      const b = playerBrief(playerView(start, evilSeat), { notes: "" });
+      expect(b.bluffIdeas.length).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe("neighbours", () => {
+  const town = [1, 2, 3, 4, 5].map((seat) => ({ seat, alive: seat !== 2 && seat !== 5 }));
+  it("are the nearest living players each way round the circle", () => {
+    expect(livingNeighbours(town, 1).map((t) => t.seat)).toEqual([4, 3]);
+    expect(livingNeighbours(town, 3).map((t) => t.seat)).toEqual([1, 4]);
+  });
+  it("one living other player is one neighbour", () => {
+    const two = [
+      { seat: 1, alive: true },
+      { seat: 2, alive: false },
+      { seat: 3, alive: true },
+    ];
+    expect(livingNeighbours(two, 1).map((t) => t.seat)).toEqual([3]);
   });
 });

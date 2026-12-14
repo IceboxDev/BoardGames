@@ -1,0 +1,10 @@
+.                                        |  WARN  Unsupported engine: wanted: {"node":"24.x"} (current: {"node":"v25.9.0","pnpm":"10.33.2"})
+
+> @boardgames/core@ bench /home/mantas/Documents/Projects/Personal/BoardGames/packages/core
+> tsx src/games/senso-battle-for-japan/bench.ts -- tenka shogun --protocol 2p --budget-ms 100 --workers 12
+
+bench tenka vs shogun · protocol 2p · budget 100 ms · 12 workers
+  2p: 12/400 done, ETA ≈ 183 s
+2p 400 games: tenka 47.0% [42.2%, 51.9%] · shogun 51.5% [46.6%, 56.4%] · draws 6 · Δscore A−B -0.61
+    latency ms p50/p95: tenka 4.9/102.4 · shogun 3.1/50.3 · parity gap 6.0% · 163 s wall
+wrote /home/mantas/Documents/Projects/Personal/BoardGames/scratch/bench/2026-09-07T02-11-43-565Z-tenka-vs-shogun.json

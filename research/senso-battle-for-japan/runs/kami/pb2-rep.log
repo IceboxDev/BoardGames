@@ -1,0 +1,5 @@
+=== 22:03:48 tenka tenka-prev --protocol 5p --budget-ms 200 --workers 20 --games 800 --mirror --offset 1000 --tenka {"rewardsSearch":true,"rewardWidth":8,"rewardTimeMs":300,"rewardsCubeWeight":0.3} --tenka-prev {"rewardsSearch":true,"rewardWidth":8,"rewardTimeMs":300} ===
+5p 800 games: tenka 48.6% [45.2%, 52.1%] · tenka-prev 51.4% [47.9%, 54.8%] · draws 0 · Δscore A−B -0.07 · A seat-share 50.0% → win-share 48.6% · paired A−B -2.8 ± 6.2 pts (400 pairs)
+    latency ms p50/p95: tenka 200.1/200.6 · tenka-prev 200.1/200.6 · parity gap 20.7% · 1889 s wall
+wrote /home/mantas/Documents/Projects/Personal/BoardGames/scratch/bench/2026-09-14T20-35-17-680Z-tenka-vs-tenka-prev.json
+=== 22:35:17 tenka tenka-prev --protocol 5p --budget-ms 200 --workers 20 --games 800 --mirror --offset 2000 --tenka {"rewardsSearch":true,"rewardWidth":8,"rewardTimeMs":300,"rewardsCubeWeight":0.1} --tenka-prev {"rewardsSearch":true,"rewardWidth":8,"rewardTimeMs":300} ===

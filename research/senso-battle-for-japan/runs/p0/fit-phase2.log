@@ -1,0 +1,70 @@
+=== row counts ===
+    16487 ../../scratch/policy/shogun-3p-0.jsonl
+    16562 ../../scratch/policy/shogun-3p-1.jsonl
+    16561 ../../scratch/policy/shogun-3p-2.jsonl
+    16542 ../../scratch/policy/shogun-3p-3.jsonl
+    16588 ../../scratch/policy/shogun-3p.jsonl
+    14359 ../../scratch/policy/shogun-5p-0.jsonl
+    14250 ../../scratch/policy/shogun-5p-1.jsonl
+    14303 ../../scratch/policy/shogun-5p-2.jsonl
+    14386 ../../scratch/policy/shogun-5p-3.jsonl
+    14359 ../../scratch/policy/shogun-5p.jsonl
+    25262 ../../scratch/policy/daimyo-3p.jsonl
+    60614 ../../scratch/policy/daimyo-5p.jsonl
+    33673 ../../scratch/policy/warlord-3p.jsonl
+    48042 ../../scratch/policy/warlord-5p.jsonl
+   321988 total
+=== shared playout net on Shōgun rows, by table ===
+playout model · n=79174 top-1 65.5% nll 0.890 leads(k≥4) 41.4% (n=23720)
+  2p: n=17381 top-1 65.3% nll 0.889 leads(k≥4) 44.0% (n=7800)
+  3p: n=33075 top-1 63.5% nll 0.946 leads(k≥4) 40.6% (n=10400)
+  5p: n=28718 top-1 67.9% nll 0.824 leads(k≥4) 39.4% (n=5520)
+=== shared opponent net on population rows, by table ===
+opponent model · n=198437 top-1 77.5% nll 0.602 leads(k≥4) 55.8% (n=46860)
+  3p: n=75422 top-1 82.0% nll 0.537 leads(k≥4) 75.7% (n=23400)
+  5p: n=123015 top-1 74.8% nll 0.643 leads(k≥4) 35.9% (n=23460)
+=== fit playout 3p ===
+82740 rows (74466 train / 8274 held out), 36 features, hidden 32
+epoch 5: train top1 64.3% nll 0.930 · held-out top1 64.0% nll 0.922 · held-out leads(k≥4) 39.0% (n=2590)
+epoch 10: train top1 64.6% nll 0.927 · held-out top1 64.8% nll 0.919 · held-out leads(k≥4) 40.7% (n=2590)
+epoch 15: train top1 64.8% nll 0.924 · held-out top1 64.9% nll 0.914 · held-out leads(k≥4) 41.0% (n=2590)
+epoch 20: train top1 64.9% nll 0.925 · held-out top1 65.2% nll 0.917 · held-out leads(k≥4) 41.7% (n=2590)
+epoch 25: train top1 64.8% nll 0.919 · held-out top1 64.9% nll 0.912 · held-out leads(k≥4) 40.9% (n=2590)
+epoch 30: train top1 65.0% nll 0.917 · held-out top1 64.9% nll 0.911 · held-out leads(k≥4) 41.3% (n=2590)
+epoch 35: train top1 65.0% nll 0.917 · held-out top1 65.3% nll 0.911 · held-out leads(k≥4) 41.6% (n=2590)
+epoch 40: train top1 65.3% nll 0.915 · held-out top1 65.4% nll 0.907 · held-out leads(k≥4) 41.6% (n=2590)
+wrote src/games/senso-battle-for-japan/mcts/policy-weights-3p.ts
+=== fit playout 5p ===
+71657 rows (64491 train / 7166 held out), 36 features, hidden 32
+epoch 5: train top1 69.4% nll 0.801 · held-out top1 69.2% nll 0.810 · held-out leads(k≥4) 43.3% (n=1406)
+epoch 10: train top1 69.6% nll 0.794 · held-out top1 68.8% nll 0.804 · held-out leads(k≥4) 41.9% (n=1406)
+epoch 15: train top1 69.7% nll 0.789 · held-out top1 69.2% nll 0.799 · held-out leads(k≥4) 42.7% (n=1406)
+epoch 20: train top1 69.7% nll 0.787 · held-out top1 69.1% nll 0.800 · held-out leads(k≥4) 42.5% (n=1406)
+epoch 25: train top1 69.8% nll 0.786 · held-out top1 69.3% nll 0.800 · held-out leads(k≥4) 43.6% (n=1406)
+epoch 30: train top1 69.8% nll 0.785 · held-out top1 69.4% nll 0.799 · held-out leads(k≥4) 42.5% (n=1406)
+epoch 35: train top1 69.9% nll 0.783 · held-out top1 69.5% nll 0.795 · held-out leads(k≥4) 42.5% (n=1406)
+epoch 40: train top1 69.9% nll 0.784 · held-out top1 69.5% nll 0.795 · held-out leads(k≥4) 42.5% (n=1406)
+wrote src/games/senso-battle-for-japan/mcts/policy-weights-5p.ts
+=== fit opponent 3p ===
+141675 rows (127507 train / 14168 held out), 36 features, hidden 32
+epoch 5: train top1 70.9% nll 0.778 · held-out top1 70.5% nll 0.781 · held-out leads(k≥4) 48.7% (n=4444)
+epoch 10: train top1 71.1% nll 0.773 · held-out top1 70.7% nll 0.778 · held-out leads(k≥4) 48.7% (n=4444)
+epoch 15: train top1 71.5% nll 0.765 · held-out top1 71.1% nll 0.770 · held-out leads(k≥4) 50.1% (n=4444)
+epoch 20: train top1 71.5% nll 0.763 · held-out top1 71.2% nll 0.767 · held-out leads(k≥4) 49.9% (n=4444)
+epoch 25: train top1 71.4% nll 0.764 · held-out top1 71.2% nll 0.768 · held-out leads(k≥4) 49.7% (n=4444)
+epoch 30: train top1 71.6% nll 0.761 · held-out top1 71.3% nll 0.767 · held-out leads(k≥4) 49.8% (n=4444)
+epoch 35: train top1 71.5% nll 0.762 · held-out top1 71.2% nll 0.767 · held-out leads(k≥4) 49.7% (n=4444)
+epoch 40: train top1 71.4% nll 0.772 · held-out top1 71.2% nll 0.778 · held-out leads(k≥4) 49.2% (n=4444)
+wrote src/games/senso-battle-for-japan/mcts/opponent-weights-3p.ts
+=== fit opponent 5p ===
+180313 rows (162281 train / 18032 held out), 36 features, hidden 32
+epoch 5: train top1 80.0% nll 0.553 · held-out top1 80.0% nll 0.556 · held-out leads(k≥4) 64.8% (n=3491)
+epoch 10: train top1 80.2% nll 0.545 · held-out top1 80.2% nll 0.548 · held-out leads(k≥4) 64.4% (n=3491)
+epoch 15: train top1 79.8% nll 0.552 · held-out top1 79.9% nll 0.556 · held-out leads(k≥4) 64.5% (n=3491)
+epoch 20: train top1 80.1% nll 0.543 · held-out top1 80.1% nll 0.546 · held-out leads(k≥4) 64.7% (n=3491)
+epoch 25: train top1 80.3% nll 0.542 · held-out top1 80.3% nll 0.545 · held-out leads(k≥4) 64.8% (n=3491)
+epoch 30: train top1 80.3% nll 0.540 · held-out top1 80.2% nll 0.544 · held-out leads(k≥4) 64.7% (n=3491)
+epoch 35: train top1 80.3% nll 0.544 · held-out top1 80.3% nll 0.549 · held-out leads(k≥4) 64.7% (n=3491)
+epoch 40: train top1 80.3% nll 0.540 · held-out top1 80.2% nll 0.544 · held-out leads(k≥4) 64.9% (n=3491)
+wrote src/games/senso-battle-for-japan/mcts/opponent-weights-5p.ts
+FIT-DONE 01:29:45

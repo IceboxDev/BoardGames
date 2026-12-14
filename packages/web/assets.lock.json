@@ -1,0 +1,938 @@
+{
+  "schemaVersion": 1,
+  "area": "web",
+  "files": {
+    "src/games/7-wonders/assets/card-effects.pdf": {
+      "sha256": "2ef21409c9588c59df0fa90d5a376c7a0f1d231b9c2853ae1a5560b06a6b8a40",
+      "bytes": 3271703
+    },
+    "src/games/7-wonders/assets/chains.pdf": {
+      "sha256": "25e09e8c6f9638fd06f72dd1a20df5110aa7308c26e6280a1dc10bbdf9d06ad8",
+      "bytes": 1304549
+    },
+    "src/games/7-wonders/assets/rules.pdf": {
+      "sha256": "b65a797b0bf8ef586d0d6a7b2f74fbc04ad310cbd28a102ed90ba539f4ba6779",
+      "bytes": 15571906
+    },
+    "src/games/7-wonders/assets/thumbnail.png": {
+      "sha256": "d6242e20e4f827a67795a9e652d87d17435785be86ea9cb615625be28983f120",
+      "bytes": 2872161
+    },
+    "src/games/a-game-of-thrones-the-card-game/assets/thumbnail.png": {
+      "sha256": "c58c551fcaecca7fd157d914babd669ac653fa6178e934edf201c4a84683d9cc",
+      "bytes": 2857960
+    },
+    "src/games/aeons-end/assets/thumbnail.png": {
+      "sha256": "310b7f90559da2cca12d26d5a281dcb82617954aefbb7aa3d08a409ca15d5c2e",
+      "bytes": 2428896
+    },
+    "src/games/arcs/assets/thumbnail.png": {
+      "sha256": "2dc0463a50695ee2605c696a843d360ced647cd0fb3ab1a700cbfbe81592187b",
+      "bytes": 2335989
+    },
+    "src/games/ark-nova/assets/thumbnail.png": {
+      "sha256": "8e417137af65bdce4cf5de53d84fd38d71c15c402df8a9411535e8552509e235",
+      "bytes": 2881778
+    },
+    "src/games/azul/assets/thumbnail.png": {
+      "sha256": "02d5bfa6b3a2c9b1ce0191657974f8a2ba8120654af06d7c4821254a345ed2fb",
+      "bytes": 2595738
+    },
+    "src/games/bananagrams/assets/thumbnail.png": {
+      "sha256": "1d3d29d49f09823aca71d63fda7b2e606fa7c2ab4d0b83fa85f7cfa5d357343a",
+      "bytes": 2271626
+    },
+    "src/games/bandit/assets/thumbnail.png": {
+      "sha256": "6a93087de88259504f2e139b9dc0276955fa1995f43cf064445e218435688d9a",
+      "bytes": 2181159
+    },
+    "src/games/betrayal-at-house-on-the-hill/assets/thumbnail.png": {
+      "sha256": "fb00ed4aa8e8b7b42b02f479ff78066877e4d88614f623d23f0a5548c9e257c4",
+      "bytes": 2421247
+    },
+    "src/games/blood-on-the-clocktower/assets/rules.pdf": {
+      "sha256": "d5aec3e4d87881237d8562f555dc06ddb4e2ea1b4cb1fca0e97c0c42cc527f1d",
+      "bytes": 8678105
+    },
+    "src/games/blood-on-the-clocktower/assets/thumbnail.png": {
+      "sha256": "87d757595549021310d95e5d36c23212cc752679bcbbc8b30ccbc5b6e551e38a",
+      "bytes": 2215077
+    },
+    "src/games/bomb-busters/assets/thumbnail.png": {
+      "sha256": "e8f1b8c6949115d989494452ca73299fd11069445726af117c91b2e6bb68bb51",
+      "bytes": 1963535
+    },
+    "src/games/brass-birmingham/assets/thumbnail.png": {
+      "sha256": "490993b11f5861124d4253b79d3b14fd18d318ccd0f0a37562a0ff926260a175",
+      "bytes": 2785878
+    },
+    "src/games/brass-lancashire/assets/thumbnail.png": {
+      "sha256": "e25e2134a2ea312c3b1b9577c65f07016328bff80c2fd8784755aea34ecfb388",
+      "bytes": 2835600
+    },
+    "src/games/brass-pittsburgh/assets/thumbnail.png": {
+      "sha256": "dea1f431c8cc934ffefaaccb18f121984ad8a366f1d7b8a0846ecbe83859bf0e",
+      "bytes": 2735506
+    },
+    "src/games/bristol-1350/assets/thumbnail.png": {
+      "sha256": "a314c817c77895199ee8701bf5de3b3bbc19a0dce4363c50741157ecf3451034",
+      "bytes": 2586249
+    },
+    "src/games/cabo/assets/thumbnail.png": {
+      "sha256": "946575abe154f173d85ea25ee5843d88c808927c0ef9792a7bc2c2ffdd0df223",
+      "bytes": 2520939
+    },
+    "src/games/calico/assets/thumbnail.png": {
+      "sha256": "3321cb39a303aa240c89369980cf61ff4c7046ccfb6728855c3d4d762cd352fa",
+      "bytes": 2819971
+    },
+    "src/games/captain-sonar/assets/thumbnail.png": {
+      "sha256": "695152711a13bd174a04e07307c74e84424c6737b906b16bbea52ad7aa8e6c23",
+      "bytes": 2420212
+    },
+    "src/games/carcassonne-winter-edition/assets/thumbnail.png": {
+      "sha256": "81e0da75d58dbb967a101489291a37f7a4a28c35772035dad5b00b2ccdf29e06",
+      "bytes": 2845582
+    },
+    "src/games/carcassonne/assets/thumbnail.png": {
+      "sha256": "83676bf0c8bec09ddf303742f238b63254cf72f44e68686539dd1b44ec1aed29",
+      "bytes": 2694479
+    },
+    "src/games/carnegie/assets/thumbnail.png": {
+      "sha256": "8eb94b3bba4d90b984b55d0edbad475fe9b62a65d2c27748bd7087d6222e8bdf",
+      "bytes": 2937129
+    },
+    "src/games/cartographers/assets/thumbnail.png": {
+      "sha256": "6500b2530aa4d58e78931a6c2f01484bf8392c494a1e0fa59ad7cd0636e992a6",
+      "bytes": 2643466
+    },
+    "src/games/cascadia/assets/thumbnail.png": {
+      "sha256": "cf0c528fabd124262c5c302dc0431dfdb815f1323a121a6d2c353468c77072e7",
+      "bytes": 2825880
+    },
+    "src/games/casino-night/assets/thumbnail.png": {
+      "sha256": "b1c2362225a5d4a75d117b501c23793e31eb9871efb798986d02511f12a618eb",
+      "bytes": 2353544
+    },
+    "src/games/catan-dice-game/assets/thumbnail.png": {
+      "sha256": "4fa858eb43e11c13cfa8c87585a6e4fbbf25704c4a305b9426b735c3e6e04a06",
+      "bytes": 2859312
+    },
+    "src/games/catan/assets/thumbnail.png": {
+      "sha256": "5b7a967425377ae129a3346bd061cb14b944ed12b728e1c7c380c2efc223e973",
+      "bytes": 3194955
+    },
+    "src/games/celestia/assets/thumbnail.png": {
+      "sha256": "e190c5857fbd7429d4282db28c7199acd9cfbe6e7589769f89e44fd262fda971",
+      "bytes": 2848572
+    },
+    "src/games/challengers-beach-cup/assets/thumbnail.png": {
+      "sha256": "8969d7f0af019340e4b87974ab54121f2ab18a6cc1157e9eb430c6032989bb06",
+      "bytes": 2707265
+    },
+    "src/games/chess-bughouse/assets/rules.pdf": {
+      "sha256": "805eb0a26f785a613eb7b2480f43fa2db3ea543c59ce3d9181ba3fccde6037f4",
+      "bytes": 51596
+    },
+    "src/games/chess-bughouse/assets/thumbnail.png": {
+      "sha256": "6ee846a57d329532ab2a581ee7f5af950ba2f54403f7af11b505a2fa46641d29",
+      "bytes": 2034193
+    },
+    "src/games/chess-for-three/assets/thumbnail.png": {
+      "sha256": "7383fbc08bb32ce72dc125a6e46c8ca2c0770f4a6a13f81033a8809cda0e35a7",
+      "bytes": 2311530
+    },
+    "src/games/chess/assets/rules.pdf": {
+      "sha256": "17bb468ba99e25b5474e279bcf8f15afcb8ee4f52c2e75d47fae5f626ffee4a6",
+      "bytes": 70064
+    },
+    "src/games/chess/assets/thumbnail.png": {
+      "sha256": "6d727bb579a27051b8fb9086d2971790e5434a07167e52e0da8a0dc20f4f4cd2",
+      "bytes": 1998063
+    },
+    "src/games/clue-conspiracy/assets/thumbnail.png": {
+      "sha256": "8c58446b73b9caaf730c4916957413257dbdace9635ae99d294acd897faba68e",
+      "bytes": 2582196
+    },
+    "src/games/clue/assets/thumbnail.png": {
+      "sha256": "b52eec12004491afbc9b33a0b29bd3fe5b2ed187087b353565c1cf7654582f15",
+      "bytes": 2483059
+    },
+    "src/games/codenames-duet/assets/rules.pdf": {
+      "sha256": "88581cc025e892cf987449c682159c492b8c0ddbf7099d7a503ec1f46a9b4601",
+      "bytes": 5135729
+    },
+    "src/games/codenames-duet/assets/thumbnail.png": {
+      "sha256": "ec26cbae20825869b94d6b1a2579d5c2917c4dc5ac6da1156dbd4b2ca74d2b40",
+      "bytes": 2158090
+    },
+    "src/games/codenames-pictures/assets/thumbnail.png": {
+      "sha256": "652500657a619f97bfd0bd437a2f8d750f8ed06d6c0ff7b183e9a1fa5373b6a3",
+      "bytes": 2331101
+    },
+    "src/games/codenames/assets/rules.pdf": {
+      "sha256": "533b42d563d4531fa508f6ee63b38f61cbbda8365ea8ad1b48f9040ea280edac",
+      "bytes": 9488502
+    },
+    "src/games/codenames/assets/thumbnail.png": {
+      "sha256": "4f05cd94e4ca48bdb3eb2e1934b0d3644b31af61cd46e491623f995cbadf75a9",
+      "bytes": 2151323
+    },
+    "src/games/concept/assets/thumbnail.png": {
+      "sha256": "7a686d1a919fd72ce081cef3aef7ce37d277d67cafe67bf8ccbb1e86e66713aa",
+      "bytes": 2197925
+    },
+    "src/games/concordia-special-edition/assets/thumbnail.png": {
+      "sha256": "5ece248387f323bdfc5b0815b962ecd172f97582d6006e9db7809aa5dcee3a42",
+      "bytes": 2671721
+    },
+    "src/games/connect-4/assets/rules.pdf": {
+      "sha256": "7ee1a142767cbcec2215a93efdaafd681297aa0942f544d5bea602328380d434",
+      "bytes": 819447
+    },
+    "src/games/connect-4/assets/thumbnail.png": {
+      "sha256": "5520cb12e99289cac87765454e665a4b447fb461b82d20caad24bae1a07cad2c",
+      "bytes": 2066264
+    },
+    "src/games/container/assets/thumbnail.png": {
+      "sha256": "5c79e1077c28b8bf0bd9d969150ce131341b6564f133bb890677b70fe13563d7",
+      "bytes": 2261498
+    },
+    "src/games/coup/assets/thumbnail.png": {
+      "sha256": "af99fb0fe86fb014d211813a86da69e280743835e0f9f74873dd617df4daa861",
+      "bytes": 2280203
+    },
+    "src/games/deadwood-1876/assets/thumbnail.png": {
+      "sha256": "e313ca1dd3d4249953caf139ec59d7a3c455b73df7c50e4f83e57e4888c654a3",
+      "bytes": 2370772
+    },
+    "src/games/deckers/assets/thumbnail.png": {
+      "sha256": "1489b24207aea774a30dcb2472f2c0a942c685a7aa4044b2c0bc0ea3f17dab81",
+      "bytes": 2784042
+    },
+    "src/games/decrypto/assets/rules.pdf": {
+      "sha256": "2d7c6cbb59b147c449ba4281ceee89ef782e18a75cc475552f92225b463e1cca",
+      "bytes": 11288526
+    },
+    "src/games/decrypto/assets/thumbnail.png": {
+      "sha256": "416c2db86593ccebaaa46b29641845b87ac870f116fec0dcd24c4df93d764dd2",
+      "bytes": 1961232
+    },
+    "src/games/dixit/assets/thumbnail.png": {
+      "sha256": "77a934febfee9ffa9ca15b223ca58d7898201a5c863dbcf2aa5f14543702b6c0",
+      "bytes": 2569869
+    },
+    "src/games/dobble-connect/assets/thumbnail.png": {
+      "sha256": "c612a03ceb9ddbfaddcdc81bc2cc05553a699fc6b7e536c7560042f4f8faf742",
+      "bytes": 2316168
+    },
+    "src/games/dorfromantik/assets/thumbnail.png": {
+      "sha256": "f1cf3618d0ddb82acea2e8fcca7b2afbff01b4a2f57a3feede8ee73cb13a0696",
+      "bytes": 2674477
+    },
+    "src/games/dune-imperium-uprising/assets/thumbnail.png": {
+      "sha256": "7428be3d612b74f38951177ef0d8d9f4e20c30f2bca5b0851522179a1dfcef6c",
+      "bytes": 2500909
+    },
+    "src/games/dungeon-mayhem/assets/thumbnail.png": {
+      "sha256": "6d7369e2064c3688cde43aa1bc8b5af7e059471c12046e3388ae0d2fff29a6b9",
+      "bytes": 2675730
+    },
+    "src/games/dungeons-and-dragons/assets/dungeon-masters-guide.pdf": {
+      "sha256": "3c9ff5ad0111b740198a2c459a137093ac8f72819cf2ecfafc9c3a28df51a8c8",
+      "bytes": 18508060
+    },
+    "src/games/dungeons-and-dragons/assets/monster-manual.pdf": {
+      "sha256": "182616c7e429147a551409e758eb7e481af5aad7ad222248e38811e46cb1927a",
+      "bytes": 37430583
+    },
+    "src/games/dungeons-and-dragons/assets/players-handbook.pdf": {
+      "sha256": "2206d6c2bf81d2fa758cefe642a51808178c9f4646643f199b3a9b522bd29701",
+      "bytes": 21496922
+    },
+    "src/games/dungeons-and-dragons/assets/thumbnail.png": {
+      "sha256": "5dc0c7f5377eafe738a9d1de4fa3b4ab85c20fdee7cf7fcbba6a3ba9acf62a2c",
+      "bytes": 2669625
+    },
+    "src/games/durak/assets/rules.pdf": {
+      "sha256": "d0b9e77ade77c15b5f2ea6b7781c5f12663f147932f830570e590ea57ccece18",
+      "bytes": 36107
+    },
+    "src/games/durak/assets/thumbnail.png": {
+      "sha256": "d6b36bc4690c061c4c19d131b439723b3022489ee2992256626f5cad6de6502f",
+      "bytes": 2053330
+    },
+    "src/games/el-grande-big-box/assets/thumbnail.png": {
+      "sha256": "8790804d5299772c053f4d0822c006faad0a8235499b7beb21b1241e984a5f5a",
+      "bytes": 3086532
+    },
+    "src/games/electropolis/assets/thumbnail.png": {
+      "sha256": "8876ccdb5611cf3aa6695f5f85c04178c18321d8515186723177b7ccd7f5eb0c",
+      "bytes": 2709116
+    },
+    "src/games/elements-of-truth/assets/thumbnail.png": {
+      "sha256": "8d483473d917b87fb530233d298c02c98377588ab3bbf6dee222739f189a1610",
+      "bytes": 2290684
+    },
+    "src/games/emira/assets/thumbnail.png": {
+      "sha256": "7f37bb7102061c5c0f01b3cfe65f7112a21530aa9d8bdf0d79f3fe190e6b275e",
+      "bytes": 3413508
+    },
+    "src/games/escape-from-the-office/assets/thumbnail.png": {
+      "sha256": "c21db133f6733a7cc79e73d6b7ce9b0a1893c939b647e51c7a1c4c2e087c2dd9",
+      "bytes": 2419701
+    },
+    "src/games/escape-tales-the-awakening/assets/thumbnail.png": {
+      "sha256": "a235a9aafe3f9f7453d51fa143e41f729718373d385f36f8a1245fd43f8a6cd6",
+      "bytes": 2362601
+    },
+    "src/games/exit/assets/thumbnail.png": {
+      "sha256": "28ab7fe9be2382f6a9b5a3f4760c86064e04be25cf54c9c25b8f3718be2b88df",
+      "bytes": 2633157
+    },
+    "src/games/exploding-kittens/assets/card-back.png": {
+      "sha256": "c490165812419ff3d9a3d862d0e2a162bce76a24929e2ed4a53ff8ce3d37a4d7",
+      "bytes": 2440351
+    },
+    "src/games/exploding-kittens/assets/rules.pdf": {
+      "sha256": "09c5cd1cc82cb1e9b17db1d23a7f398a259487151824b3baad8f93ee2487072c",
+      "bytes": 3202851
+    },
+    "src/games/exploding-kittens/assets/thumbnail.png": {
+      "sha256": "d2e2daaf3ecf5d2c570410ed605e197b69a8a87313adf654e90ad36753695bba",
+      "bytes": 2607992
+    },
+    "src/games/feed-the-kraken/assets/thumbnail.png": {
+      "sha256": "7cc88d9d99ed49925a7c7e42a83be598ef09b60d240bab868270169d72b35dc8",
+      "bytes": 2537387
+    },
+    "src/games/fire-and-stone/assets/thumbnail.png": {
+      "sha256": "4f416f2d076f51ea48c58aa2a998afab2e2631b9f68ad57f4450b3ca24404484",
+      "bytes": 3487921
+    },
+    "src/games/flip-7-with-a-vengeance/assets/thumbnail.png": {
+      "sha256": "22ac90cc5b3b7867aaac3a80ccdced11ed554398c78b2345ccc922bf27f1c8bd",
+      "bytes": 2776986
+    },
+    "src/games/flip-7/assets/thumbnail.png": {
+      "sha256": "c5411f048942956751727e32ce67a31ee1610807d8499d0a5b680ae55f1cbb37",
+      "bytes": 2683150
+    },
+    "src/games/fliptoons/assets/thumbnail.png": {
+      "sha256": "df93faa0eb9724eb187d32c05fbaaacee84a83b6b04cd739ca5c94a58e5de3dd",
+      "bytes": 2728216
+    },
+    "src/games/forbidden-island/assets/thumbnail.png": {
+      "sha256": "9d069b1502faad5fb8a3a7758cfad382a51c7cd4b6f40f55c0a375f78fff844c",
+      "bytes": 2780537
+    },
+    "src/games/frosthaven/assets/thumbnail.png": {
+      "sha256": "4fc04944a97500429f0cc348391631c5cc0c5b67dc25e7a757c32cd616635167",
+      "bytes": 3096371
+    },
+    "src/games/gloomhaven-buttons-and-bugs/assets/thumbnail.png": {
+      "sha256": "a220fb384dec6aeb78f6365fed22375d88496cfb58992b8fece19415b02fd510",
+      "bytes": 2660111
+    },
+    "src/games/gloomhaven-jaws-of-the-lion/assets/thumbnail.png": {
+      "sha256": "1b12685b170260ee2ea5638f81d740585e9708a5cbd16bfd6e36f5007f46aad9",
+      "bytes": 2689135
+    },
+    "src/games/gloomhaven/assets/thumbnail.png": {
+      "sha256": "32b5382d1b39d81524fa79d1479c5893799a3ff2f102af9fdff34c90864b5df5",
+      "bytes": 2802243
+    },
+    "src/games/go/assets/rules.pdf": {
+      "sha256": "1521d069d6469cc4acb5918df67fb2242be42b85259f0a0d48c6258916cbff13",
+      "bytes": 55777
+    },
+    "src/games/go/assets/thumbnail.png": {
+      "sha256": "8208c7422cf45397023212f7dac0a5b74425f7802b8a12cca8c047f68bc424c1",
+      "bytes": 2260882
+    },
+    "src/games/happy-little-dinosaurs/assets/thumbnail.png": {
+      "sha256": "7716d6b01f33d086f1098d7bb9a3f55a2973e3d1b09e55ca5a1c0062b8ad800d",
+      "bytes": 2467255
+    },
+    "src/games/heat-pedal-to-the-metal/assets/thumbnail.png": {
+      "sha256": "6e5d0e6243ae539c60f271a679c2bcd38db42fe3ff73d52ce07d6a094033251e",
+      "bytes": 2764970
+    },
+    "src/games/hegemony-lead-your-class-to-victory/assets/thumbnail.png": {
+      "sha256": "497343cf478c7ae9a49d69ac8945ada849b4e6ccaed950cedeb823bca3a054ec",
+      "bytes": 2618698
+    },
+    "src/games/hell-of-a-deal/assets/thumbnail.png": {
+      "sha256": "cc81c782c74d3e4923e13dfd03a753be3af89703ee5922322de7d9aadfae02c9",
+      "bytes": 2577464
+    },
+    "src/games/heroquest/assets/thumbnail.png": {
+      "sha256": "18e79955bae0685f3a4338fee64d50d2d9120ff90a5c0588bff8fcbbccc0fd15",
+      "bytes": 2553208
+    },
+    "src/games/hitster/assets/thumbnail.png": {
+      "sha256": "275afdbbd3c150af45968e23e8738c269a4fa3f67b69857b8c2c7f2e1a7c2026",
+      "bytes": 2474535
+    },
+    "src/games/hollywood-1947/assets/thumbnail.png": {
+      "sha256": "9535433de49b99a5f055853892ce2925662fd50f8a10823c63a49544b3dbb46c",
+      "bytes": 2260738
+    },
+    "src/games/hot-pot-holic/assets/thumbnail.png": {
+      "sha256": "035c3b9ed7a9717ca271d02163e6a4bac55c0f2a8de00364ea9e59c676a8da3b",
+      "bytes": 2432913
+    },
+    "src/games/intarsia/assets/thumbnail.png": {
+      "sha256": "5ecec6d575959c6ee37226aa5b5c7be00537e61edb5bf6d76d80c31e133bcc58",
+      "bytes": 2941468
+    },
+    "src/games/jaipur/assets/thumbnail.png": {
+      "sha256": "9ca62b4154b75bfa0af8b082c0fc8956ce6f124d42030b65188467a8c5d80ed0",
+      "bytes": 2767956
+    },
+    "src/games/joking-hazard/assets/thumbnail.png": {
+      "sha256": "74c58a8846602bab7d60afb62964891f13468e1bd2089f5aac61f1aae1c0e866",
+      "bytes": 2381969
+    },
+    "src/games/just-one/assets/thumbnail.png": {
+      "sha256": "e65af60bf1da2b45fc125877bbe75d9005bfbd5b07e2c62d12bd8e8cf6da4ede",
+      "bytes": 2190278
+    },
+    "src/games/keltis/assets/thumbnail.png": {
+      "sha256": "d1847378450fc9f2e25d4014c59b1295520f0c653e7e73b62aec7595ab4c6e14",
+      "bytes": 2789538
+    },
+    "src/games/kings-in-the-corner/assets/thumbnail.png": {
+      "sha256": "3de1675d91689cb745719f64ed1c7ea07b056585a071266e24bc9f3722f651e3",
+      "bytes": 2177107
+    },
+    "src/games/last-one-drunk/assets/thumbnail.png": {
+      "sha256": "b34798abeca1b8168066e678293ad5997f65f56ccc047699b2d968bd10a89723",
+      "bytes": 2049713
+    },
+    "src/games/legends-of-andor/assets/thumbnail.png": {
+      "sha256": "1903de90ae3da4b16af4f0b4634a5f1c9c2c6873652c94714578deab5c20be41",
+      "bytes": 2981849
+    },
+    "src/games/letter-jam/assets/thumbnail.png": {
+      "sha256": "eb66ccdaa5c0a2515e80fb85c8941a257ceeecb0d05a3da81b5136d8f8f060f0",
+      "bytes": 2434598
+    },
+    "src/games/liars-uno/assets/thumbnail.png": {
+      "sha256": "3ef95020f9952d31be51dd7368e96a7609e348c60ea59963a8dae38e5a6068ce",
+      "bytes": 2108324
+    },
+    "src/games/lost-cities/assets/rules.pdf": {
+      "sha256": "70a6f909a9494bb80ddd0693aba89344de53c13656bc3c83a390bf726764af1b",
+      "bytes": 1069222
+    },
+    "src/games/lost-cities/assets/thumbnail.png": {
+      "sha256": "05757cb8c0e2cd3487108afe11dc386ee54b0b3c1a7673248e50cdee1e6e15d9",
+      "bytes": 2782661
+    },
+    "src/games/lovecraft-letter/assets/thumbnail.png": {
+      "sha256": "70fe824c252d4326b93768e8fb1a771959b00362254417c79dc865bc6c79fef3",
+      "bytes": 2644338
+    },
+    "src/games/magic-labyrinth-card-game/assets/thumbnail.png": {
+      "sha256": "a58591bebda8d3fd3c1f6fabf9cb749c931ea9b1ba4a2dc403c33f6da317bb63",
+      "bytes": 2781812
+    },
+    "src/games/magic-the-gathering/assets/thumbnail.png": {
+      "sha256": "f1216007698cfbdc98369eccb3ec3639a03fd1f13ab47fbb12d70ff2bc59cdba",
+      "bytes": 2350413
+    },
+    "src/games/medical-mysteries-miami/assets/thumbnail.png": {
+      "sha256": "60c31431d77883cd7fe1c3690a55331865cc6c723c75272301d9ea2ab789d7fc",
+      "bytes": 2394359
+    },
+    "src/games/medical-mysteries-nyc/assets/thumbnail.png": {
+      "sha256": "b7567c7c610aa8414db1623d1497c8969cd1572983002e3b50003b3f6ee4d7a8",
+      "bytes": 2280346
+    },
+    "src/games/mensa-challenge-your-iq/assets/thumbnail.png": {
+      "sha256": "b663d9d2bfa59f9bef2f8a6cc5769ffdc8bda716277d2eb10a220fd9b7b49ec5",
+      "bytes": 2594490
+    },
+    "src/games/mikado/assets/thumbnail.png": {
+      "sha256": "e88bb34463cb4577b23ba96f8af197bdf3bac163e9842e0da99900bcd88104e5",
+      "bytes": 2113363
+    },
+    "src/games/monikers/assets/thumbnail.png": {
+      "sha256": "df1cdd64096a56b607b9f579e7cc6c422ea41ef17d749225af6dddc9f2b69537",
+      "bytes": 2364468
+    },
+    "src/games/monopoly/assets/thumbnail.png": {
+      "sha256": "37f74cae31674d4d28ceebbb63b3f3b739a9c856157f1efdb2f14875c1bd65aa",
+      "bytes": 2533077
+    },
+    "src/games/my-first-uno/assets/thumbnail.png": {
+      "sha256": "49d29b15860a61c858cb6b00c4790ef4ec2784716f4ec3fc42143ab7a21bcff5",
+      "bytes": 1993621
+    },
+    "src/games/mysterium/assets/thumbnail.png": {
+      "sha256": "be3735c334fc33eedc659987bd957c823202801f9c965a561a9b724182466fec",
+      "bytes": 2469147
+    },
+    "src/games/not-enough-mana/assets/thumbnail.png": {
+      "sha256": "9718b382a3cbc43b5290c6dd19aaf74cf97baa050f3816c5de64c9eec897f114",
+      "bytes": 2688301
+    },
+    "src/games/on-call/assets/thumbnail.png": {
+      "sha256": "d66026fde1c101a62644daef4985c619796d5fd66d2e43244b6defb0d4328a30",
+      "bytes": 2792825
+    },
+    "src/games/one-king-one-crown/assets/thumbnail.png": {
+      "sha256": "26f483ee01388fe70fbc593b6074e4e0cf65dc8d1cfd3a51851916bc5a4a08c8",
+      "bytes": 2683492
+    },
+    "src/games/one-night-ultimate-werewolf/assets/thumbnail.png": {
+      "sha256": "715bf9b9ff33dddca27ebd9fa8966b9fbdb2ebf0c47ff7369cbeaeaeb5569936",
+      "bytes": 2403162
+    },
+    "src/games/pandemic/assets/roles/contingency_planner.png": {
+      "sha256": "b9a5aae6c61af19538f617e020121b3ed7a9cb17e58fca290274d1c6c2f8c6d9",
+      "bytes": 1831820
+    },
+    "src/games/pandemic/assets/roles/dispatcher.png": {
+      "sha256": "c7b8a9393e3a90c792cf342230afc36033088b720118ac2eab0f912bb45529f0",
+      "bytes": 1862771
+    },
+    "src/games/pandemic/assets/roles/medic.png": {
+      "sha256": "378f7339a2215737d1e28e17a09a76370bf026cb21b2d563e8db1ddc54b16b45",
+      "bytes": 2166649
+    },
+    "src/games/pandemic/assets/roles/operations_expert.png": {
+      "sha256": "630915fc8631d10552a686ea802d70ec769214ccd7c4ba769d2fd2c61350bfd1",
+      "bytes": 2067546
+    },
+    "src/games/pandemic/assets/roles/quarantine_specialist.png": {
+      "sha256": "bbc10a90ac9c952d42cafc57eccb673538b3f0500967dc1b344db695e37e4fd1",
+      "bytes": 2088428
+    },
+    "src/games/pandemic/assets/roles/researcher.png": {
+      "sha256": "3b4043911aad3bbedc964354e86111d127e954fb374f079cc91507f1c8bc07e5",
+      "bytes": 2177673
+    },
+    "src/games/pandemic/assets/roles/scientist.png": {
+      "sha256": "1f3bd7303850efac9271b9a619a05eb8fbb7e18cd954b043faf1dfdf8d31bc88",
+      "bytes": 2078271
+    },
+    "src/games/pandemic/assets/rules.pdf": {
+      "sha256": "6901659a46bb4473770f840175784c6fe6495999ffe9fa19266b4055231ce503",
+      "bytes": 16445120
+    },
+    "src/games/pandemic/assets/thumbnail.png": {
+      "sha256": "00683ac820d0e37410d4837afaf543c38d4ce62e3e6d418df7b2de33f4f6e1b4",
+      "bytes": 2362171
+    },
+    "src/games/parks-europe/assets/thumbnail.png": {
+      "sha256": "0d5cd1952c55002cea0b1f97c6f722217a6f33f1db716695cf52fc2d4da4f020",
+      "bytes": 2516672
+    },
+    "src/games/parks/assets/passions/adventure.png": {
+      "sha256": "a385d0283e435515ecca2b11ef5d4ac6e56edf0decfe40a21b5de0c566ce79af",
+      "bytes": 2835807
+    },
+    "src/games/parks/assets/passions/birdwatching.png": {
+      "sha256": "86d5923df0159d4f531cb6e297f2dc8e8d3d9e8282dd1ba278668a6cce1a278f",
+      "bytes": 2915724
+    },
+    "src/games/parks/assets/passions/botany.png": {
+      "sha256": "56a34ffd9f9ee814b59d1f7fb80aa0862c165d1e0b6b5384a6386557aa7043fb",
+      "bytes": 3147922
+    },
+    "src/games/parks/assets/passions/collecting.png": {
+      "sha256": "8d95789476c323e03b3beaaa5b0f378bcb4dcfbe8e5d534056d0e914cde81f3b",
+      "bytes": 3122675
+    },
+    "src/games/parks/assets/passions/forestry.png": {
+      "sha256": "a39dd97b81249e1a3e97941b2adf6c45d221f98d8b51fe1d74956dfe939fa221",
+      "bytes": 3076225
+    },
+    "src/games/parks/assets/passions/kayaking.png": {
+      "sha256": "76524f4f992745945edda0eb6b61f9e0170af82d51a6b138c24bf4eb500e7cdb",
+      "bytes": 2526471
+    },
+    "src/games/parks/assets/passions/mountaineering.png": {
+      "sha256": "5d703c28f41012a1e5631f0c8d2598325c3281a1c154fb92096be03200bc8f89",
+      "bytes": 2983009
+    },
+    "src/games/parks/assets/passions/rock-climbing.png": {
+      "sha256": "7cd17eae2a78deb9dedead0206ec7a8c97fff3001542249b63184d72d7ca556f",
+      "bytes": 2778551
+    },
+    "src/games/parks/assets/passions/swimming.png": {
+      "sha256": "85ec32dd2d6b4af499f939146ee485a1db5dcbbf43bfaef4e0fdbac0b382db00",
+      "bytes": 2873462
+    },
+    "src/games/parks/assets/passions/wildlife.png": {
+      "sha256": "12be7e098fdae674d4cc20c70b834520d5f2ed3c9dd03a44fc15b06afec3c6f2",
+      "bytes": 2776138
+    },
+    "src/games/parks/assets/rules.pdf": {
+      "sha256": "a2037c37d5a15e4fca66a8c6d7c685e9d8c27dfc10b3c52ef4167c7247d3fbff",
+      "bytes": 5587108
+    },
+    "src/games/parks/assets/thumbnail.png": {
+      "sha256": "ad9eba0ca1783451bed6878c14aff951716ffbb9eb47abdf54c1736a21176e20",
+      "bytes": 2704796
+    },
+    "src/games/perudo/assets/thumbnail.png": {
+      "sha256": "0c07450948987655fa7e5b374fd0c978cfb4c368d14a39a090c9e459f1971542",
+      "bytes": 2601678
+    },
+    "src/games/phase-10/assets/thumbnail.png": {
+      "sha256": "123f0fa6797d4902db63c9be6bdb35df0f755f22a497581d094203ec025968f3",
+      "bytes": 2138127
+    },
+    "src/games/poker/assets/thumbnail.png": {
+      "sha256": "5899386f7debf7442388ecafd70fd9982607c99aa8169ae4ac2c4779ea753a48",
+      "bytes": 2147416
+    },
+    "src/games/prehistory/assets/thumbnail.png": {
+      "sha256": "a697eddaa88d0a9c7a24190067d8a4dc4d62661be0495ac727fbb515f0664434",
+      "bytes": 3204651
+    },
+    "src/games/project-l/assets/thumbnail.png": {
+      "sha256": "afbe87d13bd2b6f8b2c50347d19e09ff5d7368981382d9c9df71c9742f714aea",
+      "bytes": 1878964
+    },
+    "src/games/publish-or-perish/assets/thumbnail.png": {
+      "sha256": "977effeb19f897241c578892ea25d6706198478fc280a23550c0178c975ec47f",
+      "bytes": 2428373
+    },
+    "src/games/questline/assets/thumbnail.png": {
+      "sha256": "fc07bcf3851258bcc0084ef75c6df1f89793d0214f2a217f0f13f1577f6fae57",
+      "bytes": 3342130
+    },
+    "src/games/quiztopia/assets/rules.pdf": {
+      "sha256": "defb0e9f5338d81dd48f255a7280fe67482e521706550c6c4a6a1dc19a87bd8d",
+      "bytes": 3168034
+    },
+    "src/games/quiztopia/assets/thumbnail.png": {
+      "sha256": "45ff71968f28d5717a8d0c5abcfb3586c80dbe70b228ebfcfb2348657d45e0f3",
+      "bytes": 2596035
+    },
+    "src/games/ready-set-bet/assets/thumbnail.png": {
+      "sha256": "f018ae665c32283b58594fd9eacc4ed7b0785cc306291001b1b7ce63d0203cbf",
+      "bytes": 2631952
+    },
+    "src/games/risk/assets/thumbnail.png": {
+      "sha256": "a46d16bbbec53da95e8062ee347d932735427a7c7d8878bed5cda0ad8b5cd95e",
+      "bytes": 2854016
+    },
+    "src/games/roma-xli/assets/thumbnail.png": {
+      "sha256": "2a8e3c8427e6c29f4221ca738b035adf8bb76f6ed9ef8ecd2b69409aee638078",
+      "bytes": 2719454
+    },
+    "src/games/rummikub/assets/thumbnail.png": {
+      "sha256": "7b8e1b7a0aa7509be314c53770315883f374468a2bb8e8d10d206b661905b250",
+      "bytes": 2409536
+    },
+    "src/games/rummy/assets/thumbnail.png": {
+      "sha256": "aea317ce9bf55357cda846bbd266dc0561ffba671e33cb1b9854e3428df90551",
+      "bytes": 2207357
+    },
+    "src/games/salem-1692/assets/thumbnail.png": {
+      "sha256": "9911d0a910b04765742a9e132a7d938bb9197ad134f32eeaafec5a176e17c08d",
+      "bytes": 2346886
+    },
+    "src/games/schafkopf/assets/thumbnail.png": {
+      "sha256": "4f7bf8b1128d7f9890784ae2239e6d2664307cac003050e51a3df1ba5a05f324",
+      "bytes": 2322326
+    },
+    "src/games/scotland-yard/assets/thumbnail.png": {
+      "sha256": "2dd018374e5defe5dd00e159949afaaa1956af502fb89bcb2b43a00d40fb36df",
+      "bytes": 2640860
+    },
+    "src/games/scrabble/assets/thumbnail.png": {
+      "sha256": "5171e1869ba991954d204212a22a52b1bbcaa0970ac3befea6a0c274d72bac36",
+      "bytes": 2179978
+    },
+    "src/games/secret-hitler/assets/thumbnail.png": {
+      "sha256": "674920f4fdf602dbf77a692005d6cc9ce8e875b7dd9a968d1a02642774f34e8f",
+      "bytes": 2140032
+    },
+    "src/games/senji/assets/thumbnail.png": {
+      "sha256": "79a2656dfb708b9ae83703a46f2ad0fce2cc96dbf4f1cca7ab69439e47976771",
+      "bytes": 2933620
+    },
+    "src/games/senso-battle-for-japan/assets/rules.pdf": {
+      "sha256": "facb03eda5558621bc00f44d3d892d3463dacf51f87b65d6cd44ed8e4add26f3",
+      "bytes": 22950387
+    },
+    "src/games/senso-battle-for-japan/assets/thumbnail.png": {
+      "sha256": "d4faa2fb64e351711e462195c3148d4f5b764f1eb7e257f5119f94f597d75663",
+      "bytes": 2838186
+    },
+    "src/games/sensu/assets/thumbnail.png": {
+      "sha256": "ba04b7b5e4c4ade0e72d6349074ec94124b2d9a31164fd9966722fb99352f6b1",
+      "bytes": 2615907
+    },
+    "src/games/set/assets/rules.pdf": {
+      "sha256": "c649acbd4ddf3c363a6d002943dfd62feb21ab1b2c57450a7734b70a5383897a",
+      "bytes": 196613
+    },
+    "src/games/set/assets/thumbnail.png": {
+      "sha256": "d804d4a46b1b54f6592ad3ac3a1251cf567216ec90a3ede7ad527f8b161f5637",
+      "bytes": 2742920
+    },
+    "src/games/sidereal-confluence/assets/thumbnail.png": {
+      "sha256": "613dc8dcf0332126a8d9c089fa0e81a677efe66e1577792188302f5fceb3c45c",
+      "bytes": 2830696
+    },
+    "src/games/skip-bo/assets/thumbnail.png": {
+      "sha256": "ab7e15f5002ec2b7b44433492141b712ae3110108bdcf1968b238c16fad1dc8f",
+      "bytes": 2541013
+    },
+    "src/games/sky-team/assets/flight-log.pdf": {
+      "sha256": "c0835ef1cd757244ffa83e71392e05f5017a994ffb4561078f9abce5092a131a",
+      "bytes": 4550774
+    },
+    "src/games/sky-team/assets/rules.pdf": {
+      "sha256": "d5e46e0cb6a715cbed3f2fb16eb05e405c1de40e5e7f0f95d876c015ab8b24e5",
+      "bytes": 7300541
+    },
+    "src/games/sky-team/assets/thumbnail.png": {
+      "sha256": "9eea0ebda85ee7820abe0e5d8ed6b54d736f73d7210f082d5dd14e7b2e8b7306",
+      "bytes": 1989854
+    },
+    "src/games/slay-the-spire/assets/thumbnail.png": {
+      "sha256": "da1387722b3543fc248a4c90ae932f4bef4b370d88ca8b8adb02b57537d37da5",
+      "bytes": 2068372
+    },
+    "src/games/spirit-island/assets/thumbnail.png": {
+      "sha256": "cf0eb8f73d18835d3c374bc9f1ff674dee4391d029cac69a4f057f6eb61149a4",
+      "bytes": 2755020
+    },
+    "src/games/spot-it-super-mario/assets/thumbnail.png": {
+      "sha256": "5df59616ec5f989e73bcaa7fbbabd1b6e8283baeeb63c9dfa7d52bf69624d329",
+      "bytes": 2125442
+    },
+    "src/games/stadt-land-vollpfosten-christmas/assets/thumbnail.png": {
+      "sha256": "b14f347f4e1935047ff36b68b7d1d2729fa5ab687de77474416d0b0669ed7438",
+      "bytes": 2463230
+    },
+    "src/games/stonespine-architects/assets/thumbnail.png": {
+      "sha256": "77f53f3d6c2ba5058f780236d5af4796947c91ea8acc97ea841e157485e18b18",
+      "bytes": 2915861
+    },
+    "src/games/struggle-for-catan/assets/thumbnail.png": {
+      "sha256": "b21e4536bc737163a1b12b3821c088b71f8c452b7f1262f518dbb8d5e9d093bd",
+      "bytes": 2955124
+    },
+    "src/games/sushi-go/assets/cards/chopsticks.png": {
+      "sha256": "f9a22a24563420cc218cfbb64f9ffd80d31c70e28b2b8fe96965223c4c266aa8",
+      "bytes": 2135586
+    },
+    "src/games/sushi-go/assets/cards/dumpling.png": {
+      "sha256": "3d33f8fc03b3ca18cf5d93481a247e128a1516bf334ddf8873fcb58c215644b5",
+      "bytes": 2336357
+    },
+    "src/games/sushi-go/assets/cards/egg-nigiri.png": {
+      "sha256": "4aa8e2f51e1465582998f8348a391f2db9a28cd974d199386f77cd9616bd8658",
+      "bytes": 1906030
+    },
+    "src/games/sushi-go/assets/cards/maki-1.png": {
+      "sha256": "abc78923e5a42648a1ffd2a1f839a4f9504bc717e7144ee9f797dd96a0c0e54c",
+      "bytes": 2121771
+    },
+    "src/games/sushi-go/assets/cards/maki-2.png": {
+      "sha256": "6ae37b1251cb4eb795cbff6470913d6fc112bc906a838fe8c3e23faaa396b52b",
+      "bytes": 2158518
+    },
+    "src/games/sushi-go/assets/cards/maki-3.png": {
+      "sha256": "527b03159c2815d7e53b9ed70bfccbed83a1035e420ae0daa26e38c442a96f68",
+      "bytes": 2150401
+    },
+    "src/games/sushi-go/assets/cards/pudding.png": {
+      "sha256": "690482eaa8a8e9bb83e95467c75274e5bd34bb7666ffe81a9e34cf32100766a4",
+      "bytes": 1792648
+    },
+    "src/games/sushi-go/assets/cards/salmon-nigiri.png": {
+      "sha256": "ab0c87a60fd716088a43787addeec6bc93ae94b9b53a73ae89c77e8044138e9f",
+      "bytes": 1945265
+    },
+    "src/games/sushi-go/assets/cards/sashimi.png": {
+      "sha256": "47874555150d69ebda66d922f75e2a19fb483dc0f5088a07a48887727be70b66",
+      "bytes": 2948837
+    },
+    "src/games/sushi-go/assets/cards/squid-nigiri.png": {
+      "sha256": "cc7ff1683d43dee76244a952dc88e93c62a9b3f67e2a466bf4fc2469fec28e68",
+      "bytes": 1927266
+    },
+    "src/games/sushi-go/assets/cards/tempura.png": {
+      "sha256": "34a56fe6c9b82bfc592cc2b9a9a0425b9f8e972dc687829a4dffc45335589dc5",
+      "bytes": 2521716
+    },
+    "src/games/sushi-go/assets/cards/wasabi.png": {
+      "sha256": "55cb0bf77be780790087cf7b8fc316dbd261461a9bc363f643ab519a248614e7",
+      "bytes": 2685575
+    },
+    "src/games/sushi-go/assets/rules.pdf": {
+      "sha256": "9c876c63af4e976927e0cf29c366409e6913d5b9e3b558300ad0712b971f3f99",
+      "bytes": 1955943
+    },
+    "src/games/sushi-go/assets/thumbnail.png": {
+      "sha256": "b45a4157ea32f501485c3c56fa20ab21f06e9d7e2deca8ea19786659e018ec88",
+      "bytes": 2476635
+    },
+    "src/games/take-5/assets/thumbnail.png": {
+      "sha256": "070f3cd365ff2acea90c88435d9ca80ee88359e05f52fecb13c992c2d1664476",
+      "bytes": 2244171
+    },
+    "src/games/targi/assets/thumbnail.png": {
+      "sha256": "f6874a7837e590676f4db0eb72ae23d6902485d44c48eed939532225a23f785c",
+      "bytes": 2731509
+    },
+    "src/games/telestrations/assets/thumbnail.png": {
+      "sha256": "375239c864b8809706243e808270c3456eb1013c6e85eb31d643f241f8986cc1",
+      "bytes": 2328625
+    },
+    "src/games/tellstones-kings-gambit/assets/thumbnail.png": {
+      "sha256": "f95c4d5f2f4d569c2ded214eba5a832fb19d4e6ad68e883df4a3fad5ee41c71d",
+      "bytes": 2390444
+    },
+    "src/games/tenpenny-parks/assets/thumbnail.png": {
+      "sha256": "b12359f9ea69a104ec90571495605cbdbc5006290c67b4fbc8fa1234eaab7691",
+      "bytes": 2942022
+    },
+    "src/games/the-adventures-of-robin-hood/assets/thumbnail.png": {
+      "sha256": "c93d334492f0c072e1a1d0ebe4e2ee82d889065838a9c8761e41aba9cc04c55c",
+      "bytes": 3303423
+    },
+    "src/games/the-castles-of-burgundy/assets/thumbnail.png": {
+      "sha256": "d35388f9a9f0af309f199919e6a4da1591baf93391073cfbdb3d887b583d4333",
+      "bytes": 2807754
+    },
+    "src/games/the-crew-mission-deep-sea/assets/thumbnail.png": {
+      "sha256": "ddc0a2b95df4d8fef9f9f26cc5d516979e24664dc5c5d37c0a3ed0a7c4cb828d",
+      "bytes": 2515784
+    },
+    "src/games/the-crew-quest-for-planet-nine/assets/thumbnail.png": {
+      "sha256": "f9b986329adadea9a2024fe9c95584ebed03c5692bb879e4e44f40299a8e5b36",
+      "bytes": 2299787
+    },
+    "src/games/the-fox-in-the-forest/assets/thumbnail.png": {
+      "sha256": "1220307bef4e9747e5b31189ec7ecc392085b54faa6c2cdbc75694c99a048edb",
+      "bytes": 2588505
+    },
+    "src/games/the-hunger/assets/rules.pdf": {
+      "sha256": "32d36aa1954bd1f65ff8c005726dcb064c4cda020cb1642b97512796fb722cee",
+      "bytes": 37861066
+    },
+    "src/games/the-hunger/assets/thumbnail.png": {
+      "sha256": "5937b3ada535fb2d39aebf37d7b201e35a7b7c4e7e2dd76129151c44e046f23c",
+      "bytes": 2665456
+    },
+    "src/games/the-old-kings-crown/assets/thumbnail.png": {
+      "sha256": "65cbe87de1d0131485fefb87b082d2c824125f476a129320a10e38f7b1d8db3d",
+      "bytes": 2709651
+    },
+    "src/games/the-resistance/assets/rules.pdf": {
+      "sha256": "8a8da8145b5fb786a012d7c8aac3257bab99662d8ee70e076ae4554068d6da9d",
+      "bytes": 1875297
+    },
+    "src/games/the-resistance/assets/thumbnail.png": {
+      "sha256": "b8c86d431735bff668f21df5dc65f39dddf516a88baaf80b334baece215f9a8b",
+      "bytes": 2212833
+    },
+    "src/games/thurn-and-taxis/assets/thumbnail.png": {
+      "sha256": "37359440943099ddd055f9a20697e886a1647062e8627bba1bd9c6c86f1a8cee",
+      "bytes": 2872161
+    },
+    "src/games/ticket-to-ride-europe/assets/thumbnail.png": {
+      "sha256": "64029c8c29a125753beb7a3907c6c85cf513e77b8d22b440b2c9736105d57970",
+      "bytes": 2914207
+    },
+    "src/games/ticket-to-ride/assets/thumbnail.png": {
+      "sha256": "cb8fdec59f4f2bc1f811e520e8a23a3b69701b6166d26987673f1e1361dfb254",
+      "bytes": 2883055
+    },
+    "src/games/tikal/assets/thumbnail.png": {
+      "sha256": "30cb8938229d6f096c62c7fcd566c9a76b6031631fa5f82daad95d62f2ac145f",
+      "bytes": 2978170
+    },
+    "src/games/tortuga-1667/assets/thumbnail.png": {
+      "sha256": "2a48f023b10329808939c222ee4dde8cde8aa0a44dcb63f32916dc91838a1157",
+      "bytes": 2731123
+    },
+    "src/games/trivial-pursuit/assets/thumbnail.png": {
+      "sha256": "820b074a9bea94e6da5059539f59910838395509a023509713ae262b5a4811ea",
+      "bytes": 2098178
+    },
+    "src/games/two-rooms-and-a-boom/assets/thumbnail.png": {
+      "sha256": "167e54231697dd7d99a05f7e540946c4725acbb6f590788c7446b4428622d7b0",
+      "bytes": 2403155
+    },
+    "src/games/ultimate-werewolf/assets/thumbnail.png": {
+      "sha256": "6bd90564d1908f27180b3ca3d160f5b81f48e7db05bb0885625f2cebe143fbd1",
+      "bytes": 2567286
+    },
+    "src/games/uno-flip/assets/thumbnail.png": {
+      "sha256": "64f87be4956a78e68509c4990a67fa2ecbdffceaa8ae16dd89811993a7654b1e",
+      "bytes": 2092521
+    },
+    "src/games/uno-show-em-no-mercy/assets/thumbnail.png": {
+      "sha256": "22b8e989c82497e356dd8b864fabce03c7a593f5612c517cb98fba20bec249c1",
+      "bytes": 2141813
+    },
+    "src/games/uno/assets/thumbnail.png": {
+      "sha256": "bf9dc4b52c6f291934f56d15568e39bc0329433a92e16757e54c9add7f1b3dc4",
+      "bytes": 2005707
+    },
+    "src/games/unstable-unicorns/assets/thumbnail.png": {
+      "sha256": "8c129841d6ef9a0607e0af4f3d3d2172b5c7783f0ca9d449597dac9610faa7e0",
+      "bytes": 2318865
+    },
+    "src/games/upwords/assets/thumbnail.png": {
+      "sha256": "c1aa29aedc5cba42666e9a0df9277676d8be6bccf4c682587bb2fe9a0076dc46",
+      "bytes": 2211637
+    },
+    "src/games/vantage/assets/thumbnail.png": {
+      "sha256": "82df95855b1bae5ab1615fb844568114240833ed05eaf31464ad2a7fc708bc8a",
+      "bytes": 2425649
+    },
+    "src/games/villainous-introduction-to-evil/assets/thumbnail.png": {
+      "sha256": "94f5ff82d25079f1ea0417ab94fc35e01cbaa9e7f5d1a0fb66efab7f1ad16158",
+      "bytes": 2354718
+    },
+    "src/games/villainous/assets/thumbnail.png": {
+      "sha256": "2da2c1c035ff2fe4f28ef78b4038e2a6d04a1bcac9fb0ab4d5159c1c460cdcfb",
+      "bytes": 2670165
+    },
+    "src/games/war-with-the-evil-power-master/assets/thumbnail.png": {
+      "sha256": "d55c9cac9265b336029a78275d77c87d7f2e9f47a477945b8f9349857ec5b0eb",
+      "bytes": 2528788
+    },
+    "src/games/wavelength/assets/thumbnail.png": {
+      "sha256": "99684d3de2803271e41d93818aa6e8236d135387bb6609af19fd290042178539",
+      "bytes": 2010898
+    },
+    "src/games/wer-wars/assets/thumbnail.png": {
+      "sha256": "b1d3dce9ebb03eb36a1e7bff30c7e5e555fb4f57acaa8b7324357924c99106ce",
+      "bytes": 2490331
+    },
+    "src/games/when-i-dream/assets/thumbnail.png": {
+      "sha256": "018c12cfb9d62c0ccf110a1b6076c73ededb23781c35903c6c5bf81a85d264f7",
+      "bytes": 2646503
+    },
+    "src/games/wingspan/assets/thumbnail.png": {
+      "sha256": "72e90b1a12950f916cd08573960c7c8ffae2d0916e91035523def994347412fe",
+      "bytes": 2478758
+    },
+    "src/games/wizard/assets/thumbnail.png": {
+      "sha256": "096ad71b1ede48a224d28f31ecfd0745acb99f0701b9603da12eb3f94e981117",
+      "bytes": 2462682
+    },
+    "src/games/wo-wars/assets/thumbnail.png": {
+      "sha256": "bec93dda233997a693ec26c5373d613861ceb12b2b3a918f4d786cb62fe87b56",
+      "bytes": 2553541
+    },
+    "src/games/world-without-end/assets/thumbnail.png": {
+      "sha256": "661fdc3b1ed1a6f760fdc5253327bc661fd110b5085595316c7b3b294b4112b7",
+      "bytes": 3277373
+    }
+  }
+}

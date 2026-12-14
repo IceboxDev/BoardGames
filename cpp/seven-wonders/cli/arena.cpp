@@ -10,8 +10,11 @@
 // such files and reports the paired difference with its significance.
 //
 //   sw7 arena n=7 games=256 set=A threads=12 out=runs/x.jsonl [search settings]
-//              [opp=arch|noisy|sci|mil|civ|com|bal|strat|tuned|tunedx|mix|style|a,b,c] [only=6,13]
-//              [trace=runs/x.trace.jsonl] [diag=16]
+//              [opp=arch|noisy|sci|mil|civ|com|bal|strat|tuned|tunedx|rlpol|mix|style|a,b,c] [only=6,13]
+//              [trace=runs/x.trace.jsonl] [diag=16] [oppw=arch|tuned] [sides=dealt|choose|me|opp]
+//              [rollpol=gen.policy.bin rollwho=all|me|opp]
+//              [opp.<key>=value ...]   (Strategist/policy opponents' own settings: iters worlds
+//                                       hybrid endgame mw oppmodel puct netcands oppw self net policy)
 //
 // diag=K (default 16, 0 = off; benchmark-only instrumentation, the search never
 // sees it): at every selection turn, K worlds are drawn from the measured seat's
@@ -43,10 +46,12 @@
 #include "sw/engine.hpp"
 #include "sw/heuristic.hpp"
 #include "sw/infoset.hpp"
+#include "sw/rl.hpp"
 #include "sw/rng.hpp"
 #include "sw/rules.hpp"
 #include "sw/scoring.hpp"
 #include "sw/setup.hpp"
+#include "sw/sides.hpp"
 #include "sw/strategist.hpp"
 #include "sw/value.hpp"
 #include "sw/wire.hpp"
@@ -73,10 +78,12 @@ namespace {
 // strat: Strategist.
 // netpol: plays the move the value net (net=) rates best for it.
 // policy: plays the policy net's (policy=) move.
-enum class Opp : uint8_t { Arch, Noisy, Sci, Mil, Civ, Com, Bal, Strat, SciArch, Tuned, NetPol, Policy, TunedX };
+// rlpol: the self-play policy's greedy move (rl.hpp: one action per card x play/wonder/sell,
+// best payment; Architect outside selections) — how `sw7 rlgen` policies are judged.
+enum class Opp : uint8_t { Arch, Noisy, Sci, Mil, Civ, Com, Bal, Strat, SciArch, Tuned, NetPol, Policy, TunedX, RlPol };
 const char* const OPP_NAMES[] = {"arch", "noisy", "sci", "mil", "civ", "com", "bal", "strat", "sciarch", "tuned",
-                                 "netpol", "policy", "tunedx"};
-constexpr int NUM_OPP = 13;
+                                 "netpol", "policy", "tunedx", "rlpol"};
+constexpr int NUM_OPP = 14;
 
 // The held-out weight set at table size n: tuned for a different size.
 int tunedXSize(int n) { return n == 3 ? 5 : n == 4 ? 6 : n == 5 ? 3 : n == 6 ? 4 : 5; }
@@ -106,6 +113,30 @@ struct Settings {
   // Self-plans (architect.hpp namedPlan): `self=` one plan for every decision,
   // `plans=a,b,..` the portfolio (strategist.hpp plans); names as given.
   std::string selfName, plansSpec, planNetsSpec;
+  // Wonder sides (sides.hpp): 0 = every seat keeps the dealt side (every run before
+  // 2026-12-12); 1 = every seat chooses before the game — Architect-family seats by
+  // the side table, a Strategist seat by its Monte Carlo pick (`sideworlds` deals,
+  // one thread, no time box: reproducible), other bots keep the dealt side.
+  // 2 (sides=me) = only the measured seat chooses; the others keep the dealt side.
+  // 3 (sides=opp) = every seat but the measured one chooses; the measured seat
+  // keeps the dealt side (isolates what the opponents' choice costs it).
+  int sides = 0;
+  int sideWorlds = 256;
+  // oppw=tuned: unknown seats are modelled with the tuned weights (strategist.hpp oppWeights).
+  std::string oppwName;
+  // rollpol=FILE rollwho=all|me|opp: the rollouts' selections by a self-play policy (strategist.hpp).
+  std::string rollPolPath, rollWho = "all";
+  // Strategist opponents' own settings (opp.<key>=value; default: the measured
+  // seat's). Lets a candidate play against N-1 copies of the previous best.
+  bool oppCfgSet = false;
+  StrategistConfig oppCfg;
+  std::string oppSpec;
+  // Leaf calibration (leafcal=K, needs trace=): at each of my Age I-II selections,
+  // every root candidate is played on the TRUE table, the Age finished with every
+  // seat as Architect (the hybrid leaf's own continuation), and at that Age
+  // boundary the net's value is written beside the real outcome (one deterministic
+  // all-Architect play-out) and K noisy-Architect play-outs (the net's training target).
+  int leafcal = 0;
 };
 
 uint32_t fnv(const std::string& s) {
@@ -175,6 +206,37 @@ GameRow playDeal(const Settings& s, int index, FILE* traceFile, std::mutex& trac
   Deal d = dealFor(s, index);
   const int n = s.n, me = d.seat;
   GameState st = createInitialState(d.seed, SideMode::Random, d.edifice, n);
+  std::string dealtSides, chosenSides;
+  double sideDelta = 0;
+  for (int i = 0; i < n; i++) dealtSides += st.players[i].side ? 'B' : 'A';
+  if (s.sides != 0) {
+    const GameState pub = st;  // picks are simultaneous: all from the dealt setup
+    for (int i = 0; i < n; i++) {
+      if (s.sides == 2 && i != me) continue;  // sides=me: only the measured seat chooses
+      if (s.sides == 3 && i == me) continue;  // sides=opp: everyone but the measured seat
+      Opp kind = i == me ? s.meKind : d.opp[i];
+      int side = pub.players[i].side;
+      if (kind == Opp::Strat) {
+        SideConfig sc;
+        sc.maxWorlds = sc.minWorlds = s.sideWorlds;
+        sc.budgetMs = 1e18;
+        sc.threads = 1;
+        sc.marginWeight = s.cfg.marginWeight;
+        sc.seed = d.seed ^ 0x51DEu ^ (uint32_t(i + 1) * 0x9E3779B9u) ^ (s.sseed * 0x85EBCA6Bu);
+        sc.self = i == me ? s.cfg.self : nullptr;
+        SideChoice c = chooseSide(pub, i, sc);
+        side = c.side;
+        if (i == me) sideDelta = c.delta;
+      } else if (kind == Opp::Arch || kind == Opp::Noisy || kind == Opp::SciArch || kind == Opp::Tuned ||
+                 kind == Opp::TunedX || kind == Opp::RlPol || kind == Opp::Policy) {
+        // The policy players have no side model of their own: they pick by Architect's side table,
+        // as a production port would.
+        side = architectSide(pub, i);
+      }
+      st.players[i].side = uint8_t(side);
+    }
+  }
+  for (int i = 0; i < n; i++) chosenSides += st.players[i].side ? 'B' : 'A';
   History hist;
   for (int i = 0; i < n; i++) hist.architect[i] = s.infer && i != me && d.opp[i] == Opp::Arch;
   Rng rng(d.seed ^ 0x5EEDu);
@@ -186,7 +248,7 @@ GameRow playDeal(const Settings& s, int index, FILE* traceFile, std::mutex& trac
   if (!cfg.plans.empty()) cfg.planReport = &planRep;
   std::vector<int> planPicks(cfg.plans.size(), 0);
   int offArch = 0;  // my decisions that aren't Architect's own move (action + card)
-  StrategistConfig oppCfg = s.cfg;  // a Strategist opponent: same search, no trace
+  StrategistConfig oppCfg = s.oppCfgSet ? s.oppCfg : s.cfg;  // a Strategist opponent: no trace
   oppCfg.root = nullptr;
   oppCfg.planReport = nullptr;
 
@@ -213,8 +275,13 @@ GameRow playDeal(const Settings& s, int index, FILE* traceFile, std::mutex& trac
       case Opp::SciArch: return architectMove(st, seat, scienceArchitectWeights());
       case Opp::Tuned: return architectMove(st, seat, tunedWeights(n));
       case Opp::TunedX: return architectMove(st, seat, tunedWeights(tunedXSize(n)));
-      case Opp::NetPol: return opponentNetMove(st, seat, *s.cfg.net);
-      case Opp::Policy: return opponentPolicyMove(st, seat, *s.cfg.policy);
+      // The measured seat plays its own net/policy; opponents opp.net/opp.policy when given.
+      case Opp::NetPol:
+        return opponentNetMove(st, seat, seat != me && oppCfg.net ? *oppCfg.net : *s.cfg.net);
+      case Opp::Policy:
+        return opponentPolicyMove(st, seat, seat != me && oppCfg.policy ? *oppCfg.policy : *s.cfg.policy);
+      case Opp::RlPol:
+        return rlPolicyMove(st, seat, seat != me && oppCfg.policy ? *oppCfg.policy : *s.cfg.policy, 0.0, nullptr);
       case Opp::Strat: {
         StrategistConfig c = oppCfg;
         c.seed = d.seed ^ (0x1234567u * uint32_t(seat + 1));
@@ -290,6 +357,83 @@ GameRow playDeal(const Settings& s, int index, FILE* traceFile, std::mutex& trac
         }
         row += "}\n";
         traceBuf += row;
+      }
+      if (traceFile && s.leafcal > 0 && s.cfg.net && st.phase == Phase::Selecting && st.age < 3 &&
+          root.size() >= 2) {
+        Rng lrng(d.seed ^ 0x1EAFCA1u ^ uint32_t(st.age * 16 + st.turn));
+        auto finishArch = [&](GameState& g, int age) {
+          while (!isGameOver(g) && g.age == age) {
+            if (g.phase == Phase::Selecting) {
+              Move p[MAX_N];
+              for (int i = 0; i < n; i++) p[i] = architectMove(g, i);
+              for (int i = 0; i < n; i++) applySelection(g, i, p[i]);
+              applyReveal(g);
+            } else if (g.phase == Phase::Revealing) {
+              applyReveal(g);
+            } else {
+              int ap = activePlayer(g);
+              applyPendingAction(g, ap, architectMove(g, ap));
+            }
+          }
+        };
+        auto outcome = [&](const GameState& g, double& win, double& mar) {
+          GameResult res = scoreFinal(g);
+          int bo = -1000;
+          for (int i = 0; i < n; i++)
+            if (i != me) bo = std::max(bo, res.totals[i]);
+          win = res.winner == me;
+          mar = res.totals[me] - bo;
+        };
+        int am[5];
+        canonOf(architectMove(st, seat), st, seat, am);
+        for (size_t k = 0; k < root.size(); k++) {
+          GameState g = st;
+          Move p[MAX_N];
+          for (int i = 0; i < n; i++) p[i] = i == me ? root[k].move : architectMove(g, i);
+          for (int i = 0; i < n; i++) applySelection(g, i, p[i]);
+          applyReveal(g);
+          finishArch(g, st.age);
+          if (isGameOver(g)) continue;
+          double net = netValue(*s.cfg.net, g, me);
+          GameState e = g;
+          finishArch(e, 99);
+          double ew, em;
+          outcome(e, ew, em);
+          double nw = 0, nm = 0;
+          for (int t = 0; t < s.leafcal; t++) {
+            GameState q = g;
+            while (!isGameOver(q)) {
+              if (q.phase == Phase::Selecting) {
+                Move pp[MAX_N];
+                for (int i = 0; i < n; i++) pp[i] = noisyArchitect(q, i, lrng);
+                for (int i = 0; i < n; i++) applySelection(q, i, pp[i]);
+                applyReveal(q);
+              } else if (q.phase == Phase::Revealing) {
+                applyReveal(q);
+              } else {
+                int ap = activePlayer(q);
+                applyPendingAction(q, ap, noisyArchitect(q, ap, lrng));
+              }
+            }
+            double w, mm;
+            outcome(q, w, mm);
+            nw += w;
+            nm += mm;
+          }
+          int cc[5];
+          canonOf(root[k].move, st, seat, cc);
+          char b[400];
+          std::snprintf(b, sizeof b,
+                        "{\"type\":\"leaf\",\"n\":%d,\"index\":%d,\"edifice\":%s,\"age\":%d,\"turn\":%d,"
+                        "\"move\":[%d,%d,%d,%d,%d],\"chosen\":%s,\"arch\":%s,\"visits\":%d,\"value\":%.4f,"
+                        "\"net\":%.4f,\"exact_win\":%.0f,\"exact_margin\":%.0f,\"noisy_win\":%.4f,"
+                        "\"noisy_margin\":%.3f}\n",
+                        n, index, d.edifice ? "true" : "false", st.age, st.turn, cc[0], cc[1], cc[2], cc[3], cc[4],
+                        root[k].move == m ? "true" : "false",
+                        (cc[0] == am[0] && cc[1] == am[1]) ? "true" : "false", root[k].visits, root[k].value, net,
+                        ew, em, nw / s.leafcal, nm / s.leafcal);
+          traceBuf += b;
+        }
       }
       return m;
     }
@@ -389,6 +533,12 @@ GameRow playDeal(const Settings& s, int index, FILE* traceFile, std::mutex& trac
   // Every seat's score by category: [military, coins, wonder, civilian, commercial,
   // guilds, science, edifice] (scoring.hpp ScoreBreakdown), same seat order as "scores".
   std::string more = ",\"off_arch\":" + std::to_string(offArch);
+  more += ",\"dealt_sides\":\"" + dealtSides + "\",\"sides\":\"" + chosenSides + "\"";
+  if (s.sides != 0) {
+    char sd[48];
+    std::snprintf(sd, sizeof sd, ",\"side_delta\":%.5f", sideDelta);
+    more += sd;
+  }
   if (!planPicks.empty()) {
     more += ",\"plan_picks\":[";
     for (size_t k = 0; k < planPicks.size(); k++) more += (k ? "," : "") + std::to_string(planPicks[k]);
@@ -467,6 +617,11 @@ int arenaMain(int argc, char** argv) {
   static PolicyNet policy;
   std::string policyPath;
   std::string cmdline;
+  std::vector<std::pair<std::string, std::string>> oppKeys;
+  // Every policy net loaded (role, net): rlhide=1 hides the other hands from all of them; a net that
+  // would still read every hand is refused unless allowpeek=1 (a benchmark ceiling, never a strength).
+  std::vector<std::pair<std::string, PolicyNet*>> policies;
+  bool rlhide = false, allowPeek = false;
   for (int i = 0; i < argc; i++) cmdline += std::string(i ? " " : "") + argv[i];
   for (int i = 2; i < argc; i++) {
     const char* a = argv[i];
@@ -477,9 +632,38 @@ int arenaMain(int argc, char** argv) {
     }
     std::string k(a, eq - a), v(eq + 1);
     double x = std::atof(v.c_str());
+    if (k.rfind("opp.", 0) == 0) {
+      oppKeys.emplace_back(k.substr(4), v);
+      continue;
+    }
     if (k == "n") s.n = int(x);
+    else if (k == "oppw") s.oppwName = v;
+    else if (k == "rollpol") {
+      static PolicyNet rollPol;
+      if (!rollPol.load(v.c_str())) {
+        std::fprintf(stderr, "arena: cannot load rollout policy '%s'\n", v.c_str());
+        return 2;
+      }
+      s.rollPolPath = v;
+      s.cfg.rolloutPolicy = &rollPol;
+      policies.emplace_back("rollpol", &rollPol);
+    } else if (k == "rlhide") {
+      rlhide = v == "1";
+    } else if (k == "allowpeek") {
+      allowPeek = v == "1";
+    } else if (k == "rollwho") {
+      if (v != "all" && v != "me" && v != "opp") {
+        std::fprintf(stderr, "arena: rollwho= takes all, me or opp\n");
+        return 2;
+      }
+      s.rollWho = v;
+      s.cfg.rolloutPolicyMe = v != "opp";
+      s.cfg.rolloutPolicyOpp = v != "me";
+    }
     else if (k == "games") s.games = int(x);
     else if (k == "threads") s.threads = int(x);
+    else if (k == "sideworlds") s.sideWorlds = std::max(1, int(x));
+    else if (k == "leafcal") s.leafcal = std::max(0, int(x));
     else if (k == "set") s.set = v;
     else if (k == "out") s.out = v;
     else if (k == "trace") s.trace = v;
@@ -511,9 +695,23 @@ int arenaMain(int argc, char** argv) {
     else if (k == "imcmc") s.cfg.inferMcmc = std::max(0, int(x));
     else if (k == "itries") s.cfg.inferTries = std::max(1, int(x));
     else if (k == "irepairs") s.cfg.inferRepairs = std::max(0, int(x));
-    else if (k == "self") {
+    else if (k == "sides") {
+      if (v == "choose") s.sides = 1;
+      else if (v == "me") s.sides = 2;
+      else if (v == "opp") s.sides = 3;
+      else if (v == "dealt") s.sides = 0;
+      else {
+        std::fprintf(stderr, "arena: sides= takes dealt, choose, me or opp, not '%s'\n", v.c_str());
+        return 2;
+      }
+    } else if (k == "sidetable") {
+      if (!loadSideTable(v)) {
+        std::fprintf(stderr, "arena: cannot read side table %s\n", v.c_str());
+        return 2;
+      }
+    } else if (k == "self") {
       s.selfName = v;
-      s.cfg.self = namedPlan(v);
+      s.cfg.self = v == "tuned" ? &tunedWeights(5) : namedPlan(v);  // "tuned": this size's, set below
       if (!s.cfg.self) {
         std::fprintf(stderr, "arena: unknown plan '%s' for self=\n", v.c_str());
         return 2;
@@ -564,6 +762,7 @@ int arenaMain(int argc, char** argv) {
       }
       policyPath = v;
       s.cfg.policy = &policy;
+      policies.emplace_back("policy", &policy);
     } else if (k == "puct") {
       s.cfg.puct = x != 0;
     } else if (k == "only") {
@@ -581,6 +780,71 @@ int arenaMain(int argc, char** argv) {
   if (s.n < MIN_N || s.n > MAX_N || s.out.empty()) {
     std::fprintf(stderr, "arena: need n=3..7 and out=<file.jsonl>\n");
     return 2;
+  }
+  if (s.selfName == "tuned") s.cfg.self = &tunedWeights(s.n);  // self=tuned: the tuned weights of this size
+  if (!s.oppwName.empty()) {
+    if (s.oppwName == "tuned") s.cfg.oppWeights = &tunedWeights(s.n);
+    else if (s.oppwName != "arch") {
+      std::fprintf(stderr, "arena: oppw= takes arch or tuned, not '%s'\n", s.oppwName.c_str());
+      return 2;
+    }
+  }
+  // opp.<key>=value: the Strategist opponents' own search (starts from the
+  // measured seat's settings; a net/policy given here is loaded separately).
+  if (!oppKeys.empty()) {
+    static std::deque<ValueNet> oppNets;
+    static std::deque<PolicyNet> oppPols;
+    s.oppCfgSet = true;
+    s.oppCfg = s.cfg;
+    s.oppCfg.root = nullptr;
+    s.oppCfg.planReport = nullptr;
+    for (const auto& [k, v] : oppKeys) {
+      double x = std::atof(v.c_str());
+      s.oppSpec += (s.oppSpec.empty() ? "" : " ") + k + "=" + v;
+      if (k == "iters") s.oppCfg.iterations = int(x);
+      else if (k == "worlds") s.oppCfg.worlds = int(x);
+      else if (k == "hybrid") s.oppCfg.netHybrid = x != 0;
+      else if (k == "endgame") s.oppCfg.endgameTurns = int(x);
+      else if (k == "mw") s.oppCfg.marginWeight = x;
+      else if (k == "oppmodel") s.oppCfg.oppModel = int(x);
+      else if (k == "puct") s.oppCfg.puct = x != 0;
+      else if (k == "netcands") s.oppCfg.netCands = x != 0;
+      else if (k == "oppw") s.oppCfg.oppWeights = v == "tuned" ? &tunedWeights(s.n) : nullptr;
+      else if (k == "self") {
+        s.oppCfg.self = v == "none" ? nullptr : namedPlan(v);
+        if (v != "none" && !s.oppCfg.self) {
+          std::fprintf(stderr, "arena: unknown plan '%s' for opp.self=\n", v.c_str());
+          return 2;
+        }
+      } else if (k == "net") {
+        if (v == "none") {
+          s.oppCfg.net = nullptr;
+          s.oppCfg.netHybrid = false;
+          continue;
+        }
+        oppNets.emplace_back();
+        if (!oppNets.back().load(v.c_str())) {
+          std::fprintf(stderr, "arena: cannot load opp.net '%s'\n", v.c_str());
+          return 2;
+        }
+        s.oppCfg.net = &oppNets.back();
+      } else if (k == "policy") {
+        oppPols.emplace_back();
+        if (!oppPols.back().load(v.c_str())) {
+          std::fprintf(stderr, "arena: cannot load opp.policy '%s'\n", v.c_str());
+          return 2;
+        }
+        s.oppCfg.policy = &oppPols.back();
+        policies.emplace_back("opp.policy", &oppPols.back());
+      } else {
+        std::fprintf(stderr, "arena: unknown opponent setting 'opp.%s'\n", k.c_str());
+        return 2;
+      }
+    }
+    if (s.oppCfg.netHybrid && !s.oppCfg.net) {
+      std::fprintf(stderr, "arena: opp.hybrid=1 needs a net\n");
+      return 2;
+    }
   }
   // Opponent pool: one kind, "mix" (every kind but Strategist), or a list.
   {
@@ -604,7 +868,8 @@ int arenaMain(int argc, char** argv) {
     }
   }
   for (Opp o : s.pool)
-    if ((o == Opp::Policy || s.meKind == Opp::Policy) && !s.cfg.policy) {
+    if ((((o == Opp::Policy || o == Opp::RlPol) && !(s.oppCfgSet && s.oppCfg.policy)) || s.meKind == Opp::Policy ||
+         s.meKind == Opp::RlPol) && !s.cfg.policy) {
       std::fprintf(stderr, "arena: a policy player needs policy=<file>\n");
       return 2;
     }
@@ -617,6 +882,23 @@ int arenaMain(int argc, char** argv) {
     std::fprintf(stderr, "arena: hybrid=1 needs net=<file>\n");
     return 2;
   }
+  std::string policyView;  // per policy role: "hidden" (SWP2), "hide" (SWP1, rlhide=1) or "PEEKS"
+  for (auto& [role, pol] : policies) {
+    if (rlhide) pol->hideHands();
+    if (!pol->hidden && !allowPeek) {
+      std::fprintf(stderr,
+                   "arena: %s is an SWP1 net trained on every seat's hand; as given it would read hands a player\n"
+                   "  never sees (the true table, or the sampled world inside the search). Use an SWP2 net\n"
+                   "  (--hide-hands), rlhide=1 to hide them, or allowpeek=1 for a benchmark ceiling.\n",
+                   role.c_str());
+      return 2;
+    }
+    policyView += (policyView.empty() ? "" : ",") + role + ":" +
+                  (pol->trainedHidden ? "hidden" : pol->hidden ? "hide" : "PEEKS");
+  }
+  if (!policyView.empty() && policyView.find("PEEKS") != std::string::npos)
+    std::printf("WARNING: allowpeek=1 — a policy reads hidden hands (%s); a ceiling, not a strength\n",
+                policyView.c_str());
 
   FILE* out = std::fopen(s.out.c_str(), "w");
   if (!out) {
@@ -636,7 +918,9 @@ int arenaMain(int argc, char** argv) {
                "\"infer\":%s,\"iters\":%d,\"worlds\":%d,\"cands\":%d,\"tcands\":%d,\"explore\":%g,\"mw\":%g,"
                "\"fast\":%d,\"net\":\"%s\",\"hybrid\":%s,\"obs\":%s,\"peek\":%d,\"endgame\":%d,\"endnodes\":%ld,\"oppmodel\":%d,\"netcands\":%s,\"me\":\"%s\",\"policy\":\"%s\",\"puct\":%s,"
                "\"roots\":%d,\"sseed\":%u,\"diag\":%d,\"itries\":%d,\"irepairs\":%d,\"imcmc\":%d,"
-               "\"self\":\"%s\",\"plans\":\"%s\",\"piters\":%d,\"pmargin\":%g,\"prollout\":%s,\"pnets\":\"%s\"}\n",
+               "\"self\":\"%s\",\"plans\":\"%s\",\"piters\":%d,\"pmargin\":%g,\"prollout\":%s,\"pnets\":\"%s\","
+               "\"sides\":\"%s\",\"sideworlds\":%d,\"oppw\":\"%s\",\"oppcfg\":\"%s\",\"rollpol\":\"%s\","
+               "\"rollwho\":\"%s\",\"policy_view\":\"%s\"}\n",
                when, SW7_SRC_HASH, SW7_GIT_SHA, SW7_GIT_DIRTY, jsonEscape(cmdline).c_str(), s.n, s.games,
                s.set.c_str(), onlyJson.c_str(), s.threads, s.opp.c_str(), s.infer ? "true" : "false",
                s.cfg.iterations, s.cfg.worlds, s.cfg.candidates, s.cfg.treeCandidates, s.cfg.explore,
@@ -646,7 +930,10 @@ int arenaMain(int argc, char** argv) {
                OPP_NAMES[int(s.meKind)], jsonEscape(policyPath).c_str(), s.cfg.puct ? "true" : "false", s.cfg.roots,
                s.sseed, s.diag, s.cfg.inferTries, s.cfg.inferRepairs, s.cfg.inferMcmc,
                jsonEscape(s.selfName).c_str(), jsonEscape(s.plansSpec).c_str(), s.cfg.planIters, s.cfg.planMargin,
-               s.cfg.planRollout ? "true" : "false", jsonEscape(s.planNetsSpec).c_str());
+               s.cfg.planRollout ? "true" : "false", jsonEscape(s.planNetsSpec).c_str(),
+               s.sides == 1 ? "choose" : s.sides == 2 ? "me" : s.sides == 3 ? "opp" : "dealt", s.sideWorlds,
+               jsonEscape(s.oppwName).c_str(), jsonEscape(s.oppSpec).c_str(), jsonEscape(s.rollPolPath).c_str(),
+               s.rollWho.c_str(), policyView.c_str());
   std::fflush(out);
   if (s.cfg.peek)
     std::printf("WARNING: peek=%d — this run sees hidden cards; it is a ceiling, not Strategist's strength\n",

@@ -140,8 +140,12 @@ describe("admin outstanding overview", () => {
     await rsvp("auto", OPEN, "yes", 1);
     await rsvp("manual", OPEN, "yes", 0);
     await rsvp("teach", OPEN, "yes", 0);
+    // Up to 5 may come; Azul seats 4, so the votes go on a game that fits.
     await exec(
-      "INSERT INTO game_requests (date_key, user_id, game_slug, reaction) VALUES (?, 'manual', 'azul', 'hype'), (?, 'teach', 'azul', 'teach'), (?, 'host', 'azul', 'hype')",
+      `UPDATE user_inventory SET game_slugs_json = '["azul","codenames"]' WHERE user_id = 'host'`,
+    );
+    await exec(
+      "INSERT INTO game_requests (date_key, user_id, game_slug, reaction) VALUES (?, 'manual', 'codenames', 'hype'), (?, 'teach', 'codenames', 'teach'), (?, 'host', 'codenames', 'hype')",
       [OPEN, OPEN, OPEN],
     );
 
@@ -151,6 +155,22 @@ describe("admin outstanding overview", () => {
     const maybe = (await overview()).maybe?.items[0];
     expect(maybe).toMatchObject({ kind: "rsvp", reason: "maybe" });
     expect(await kindsOf("host")).toEqual([]);
+  });
+
+  it("asks to re-check votes a bigger headcount knocked off the list", async () => {
+    // Max hyped three 2–4 games when 4 were coming; then a fifth said yes.
+    await lockNight(OPEN);
+    for (const id of ["host", "auto", "manual", "teach", "maybe"]) {
+      await can(id, OPEN);
+      await rsvp(id, OPEN, "yes", 0);
+    }
+    await exec(
+      "INSERT INTO game_requests (date_key, user_id, game_slug, reaction, headcount) VALUES (?, 'manual', 'azul', 'hype', 4)",
+      [OPEN],
+    );
+
+    expect(await kindsOf("manual")).toEqual([`stale-votes@${OPEN}`]);
+    expect((await overview()).manual?.items[0]).toMatchObject({ kind: "stale-votes", count: 1 });
   });
 
   it("ignores past nights and sealed nights' picks", async () => {

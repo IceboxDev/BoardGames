@@ -4,8 +4,8 @@ import { BOTC_TIERS, type BotcTier } from "./online/ai/types.ts";
 import { DemonSkillSchema, EditionSchema } from "./schema.ts";
 import { MAX_PLAYERS, MIN_PLAYERS } from "./setup.ts";
 
-/** Travellers a table may seat on top of its residents (the rulebook's limit). */
-export const MAX_TRAVELLERS = 5;
+/** Travellers a table may seat on top of its residents (owner, 2026-12-14: 16 + 4 + the Storyteller = 21 seats). */
+export const MAX_TRAVELLERS = 4;
 
 /** Room seat 0 is always the Storyteller. */
 export const STORYTELLER_SEAT = 0;
@@ -44,8 +44,8 @@ export type BotcConfig = z.infer<typeof BotcConfigSchema>;
 
 const MAX_SEATS = 1 + MAX_PLAYERS + MAX_TRAVELLERS;
 
-// Online Blood on the Clocktower: a Storyteller (seat 0) and 5–15 residents
-// plus up to 5 Travellers. Any seat may be a stand-in bot, so one person can
+// Online Blood on the Clocktower: a Storyteller (seat 0) and 5–16 residents
+// plus up to 4 Travellers. Any seat may be a stand-in bot, so one person can
 // play alone as the Storyteller or as a player (Trouble Brewing bots are AI;
 // Bad Moon Rising ones still the stand-in). The phone companion (solo
 // "Companion" card) needs none of this.

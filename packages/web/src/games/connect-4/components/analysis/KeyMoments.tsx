@@ -2,7 +2,7 @@ import { MicroLabel } from "../../../../components/ui";
 import { cn } from "../../../../lib/cn";
 import type { KeyMoment, Outcome } from "../../logic/analysis-model";
 import { CHANGE_LABEL, outcomeText, seatName } from "../../logic/text";
-import { seatInk } from "../board/palette";
+import { colourInk } from "../board/palette";
 import { DiscGlyph, EvalChip } from "./EvalChip";
 import { GRADES } from "./grades";
 
@@ -46,11 +46,11 @@ export function KeyMoments({ moments, start, names, ply, onSelect, done }: Props
                 >
                   <span className="font-mono tabular-nums text-fg-muted">{story.index + 1}</span>
                   <span className="flex min-w-0 items-center gap-1.5 text-fg-secondary">
-                    <span style={{ color: seatInk(story.player) }}>
-                      <DiscGlyph seat={story.player} />
+                    <span style={{ color: colourInk(story.colour) }}>
+                      <DiscGlyph colour={story.colour} />
                     </span>
                     <span className="truncate">
-                      {seatName(story.player, names)} · column {story.column + 1}
+                      {seatName(story.colour, names)} · column {story.column + 1}
                     </span>
                     {decisive && (
                       <span className="shrink-0 text-2xs font-medium uppercase tracking-label text-accent-300">

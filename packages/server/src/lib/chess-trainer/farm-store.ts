@@ -187,46 +187,65 @@ const PlaceRowSchema = z.object({
   fen_key: z.string(),
   kind: z.enum(["user", "opp"]),
   status: z.enum(["queued", "running"]),
+  claimed_at_ms: z.number().nullable(),
 });
+
+type QueuePlace = { status: "queued" | "running"; ahead: number; runningSeconds?: number };
 
 /**
  * Where `items` stand at the farm, for an ETA: running, or queued with how
  * many jobs come first in the order the farm's lanes claim them (the most
  * popular, then the most reached, then the oldest; `claimJobs`). A position
- * with no live job is left out. `lanes` is the searches running now.
+ * with no live job is left out. `lanes` is the searches running now; a running
+ * place says how long it has run, and `longLanes` counts the searches already
+ * past the average job (their lane is not coming free at the usual pace).
  */
 export async function queuePlaces(
   db: Client,
   spec: string,
   items: readonly { fen: string; kind: EvalKind }[],
+  now = Date.now(),
 ): Promise<{
-  places: Record<string, { status: "queued" | "running"; ahead: number }>;
+  places: Record<string, QueuePlace>;
   lanes: number;
+  longLanes: number;
   avgSeconds: number | null;
 }> {
   const [res, stats] = await Promise.all([
     db.execute({
-      sql: `SELECT fen_key, kind, status FROM chess_eval_jobs
+      sql: `SELECT fen_key, kind, status, claimed_at_ms FROM chess_eval_jobs
              WHERE spec = ? AND status IN ('queued', 'running')
              ORDER BY popularity IS NULL, popularity DESC, reach DESC, id`,
       args: [spec],
     }),
     farmStats(db),
   ]);
-  const rank = new Map<string, { status: "queued" | "running"; ahead: number }>();
+  const rank = new Map<string, QueuePlace>();
   let queuedSoFar = 0;
+  let longLanes = 0;
   for (const row of parseRows(PlaceRowSchema, res.rows, "chess_eval_jobs.places")) {
     const id = `${row.fen_key}|${row.kind}`;
-    if (row.status === "running") rank.set(id, { status: "running", ahead: 0 });
-    else rank.set(id, { status: "queued", ahead: queuedSoFar++ });
+    if (row.status === "running") {
+      const runningSeconds =
+        row.claimed_at_ms === null
+          ? undefined
+          : Math.max(0, Math.round((now - row.claimed_at_ms) / 1000));
+      if (runningSeconds !== undefined && stats.avgSeconds && runningSeconds > stats.avgSeconds)
+        longLanes++;
+      rank.set(id, {
+        status: "running",
+        ahead: 0,
+        ...(runningSeconds === undefined ? {} : { runningSeconds }),
+      });
+    } else rank.set(id, { status: "queued", ahead: queuedSoFar++ });
   }
-  const places: Record<string, { status: "queued" | "running"; ahead: number }> = {};
+  const places: Record<string, QueuePlace> = {};
   for (const item of items) {
     const key = fenKey(item.fen);
     const place = key ? rank.get(`${key}|${item.kind}`) : undefined;
     if (place) places[item.fen] = place;
   }
-  return { places, lanes: stats.running, avgSeconds: stats.avgSeconds };
+  return { places, lanes: stats.running, longLanes, avgSeconds: stats.avgSeconds };
 }
 
 /** Whether a worker checked in recently enough to call the farm "running". */

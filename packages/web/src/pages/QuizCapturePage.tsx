@@ -13,12 +13,15 @@ export default function QuizCapturePage() {
   const n = Math.min(30, Math.max(1, Number(params.get("n")) || (mode === "music" ? 12 : 6)));
   // The picture round comes after this round (3 at our pub); ?pictureAfter= changes it.
   const pictureAfter = Math.min(29, Math.max(1, Number(params.get("pictureAfter")) || 3));
+  // The music round comes after this many question rounds (6 at our pub); ?musicAfter= changes it.
+  const musicAfter = Math.min(29, Math.max(1, Number(params.get("musicAfter")) || 6));
   return (
     <CaptureScreen
-      key={`${mode}-${n}-${pictureAfter}`}
+      key={`${mode}-${n}-${pictureAfter}-${musicAfter}`}
       mode={mode}
       slots={n}
       pictureAfter={pictureAfter}
+      musicAfter={musicAfter}
     />
   );
 }

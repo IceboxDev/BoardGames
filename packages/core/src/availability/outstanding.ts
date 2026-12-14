@@ -8,10 +8,12 @@
 //                batch's auto-yes doesn't count — the night card's "Hasn't
 //                RSVP'd yet" pill reads the same rule.
 //   invite       private night, invited, no answer.
-//   vote         the night still votes, their picks count, no hype yet
-//                (teach / learn alone isn't a vote — the feed's `[Vote?]`).
-//   stale-votes  the night still votes and some of their counted votes were
-//                cast at another headcount.
+//   vote         the night still votes, their picks count, no counted hype
+//                yet (teach / learn alone isn't a vote — the feed's `[Vote?]`;
+//                a hype on a game the night can't play isn't either) and no
+//                outdated votes (those get stale-votes instead).
+//   stale-votes  the night still votes and some of their votes were cast at
+//                another headcount — counted or since knocked off the list.
 //   exit-vote    EXIT won the night, they're coming, no box picked.
 //   host-details they host it and it has no start time or no address.
 
@@ -40,7 +42,7 @@ export type NightOutstandingInput = {
   answeredByHand: ReadonlySet<string>;
   saidNo: ReadonlySet<string>;
   hyped: ReadonlySet<string>;
-  /** Counted votes cast at another headcount, per member. */
+  /** Votes cast at another headcount, per member (counted or not). */
   staleVotes: ReadonlyMap<string, number>;
   exitVoted: ReadonlySet<string>;
 };
@@ -68,7 +70,10 @@ export function nightOutstanding(night: NightOutstandingInput): Map<string, Outs
 
   if (night.voting) {
     for (const id of night.voters) {
-      if (!night.hyped.has(id)) add(id, { kind: "vote", ...ref });
+      // Outdated votes only: "Re-check votes" below says it better.
+      if (!night.hyped.has(id) && !((night.staleVotes.get(id) ?? 0) > 0)) {
+        add(id, { kind: "vote", ...ref });
+      }
     }
     for (const [id, count] of night.staleVotes) {
       if (count > 0 && night.voters.has(id)) add(id, { kind: "stale-votes", ...ref, count });

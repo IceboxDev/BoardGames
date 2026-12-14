@@ -34,6 +34,12 @@ export interface PvAISetupScreenProps {
   defaultPlayerCount?: number;
   /** The AI picked at first (a remembered choice); defaults to the manifest's. */
   initialStrategy?: string;
+  /**
+   * The AI picked, when the game holds it (a preset that sets the level too);
+   * with `onStrategyChange`, the screen's own choice is ignored.
+   */
+  strategy?: string;
+  onStrategyChange?: (id: string) => void;
   /** Called when user clicks Start, with an AI the game offers at that size. */
   onStart: (playerCount: number, strategyId: string) => void;
   /** The game's own options, laid out across the full width (after Players). */
@@ -57,6 +63,8 @@ export function PvAISetupScreen({
   onStart,
   options,
   initialStrategy,
+  strategy: heldStrategy,
+  onStrategyChange,
   blurb,
   eyebrow,
   startLabel,
@@ -84,9 +92,14 @@ export function PvAISetupScreen({
     [manifest, playerCount],
   );
 
-  const [selectedId, setSelectedId] = useState(
+  const [ownId, setOwnId] = useState(
     initialStrategy ?? manifest.defaultStrategy ?? currentStrategies[0]?.id ?? "",
   );
+  const selectedId = heldStrategy ?? ownId;
+  const setSelectedId = (id: string) => {
+    setOwnId(id);
+    onStrategyChange?.(id);
+  };
 
   // A selection the current table size doesn't offer falls back to the first AI.
   const validSelection = currentStrategies.some((s) => s.id === selectedId);

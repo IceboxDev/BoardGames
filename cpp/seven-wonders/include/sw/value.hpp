@@ -8,6 +8,7 @@
 // about the true table.
 #pragma once
 #include <cstdint>
+#include <cstdio>
 #include <vector>
 
 #include "sw/state.hpp"
@@ -33,6 +34,9 @@ struct Mlp {
   std::vector<std::vector<float>> W, b;    // W[l] is out x in, row-major (as stored)
   std::vector<std::vector<float>> WT;      // W[l] transposed (in x out): the forward pass reads it
   bool load(const char* path, const char* magic, int outputs);  // outputs <= 0: any
+  bool load(std::FILE* f, const char* magic, int outputs);      // from an open stream (not closed)
+  // The rest of the file after its magic (input count, layers, weights).
+  bool loadBody(std::FILE* f, int outputs);
   // The last layer's raw outputs into `out` (sizes.back() floats).
   void forward(const float* x, float* out) const;
 };
@@ -45,8 +49,29 @@ struct ValueNet : Mlp {
 // Card type x action (0 play, 1 wonder stage, 2 sell): logits of the moves the
 // search would choose (sw7 selfplay, train/policy_train.py).
 inline constexpr int POLICY_OUT = 80 * 3;
+// Feature offset of seat block k's hand (by card type, 80 values): the other seats' hands are
+// blocks k = 1..MAX_N-1, which a fair player never sees.
+inline constexpr int VAL_HAND_OFFSET = 52, VAL_HAND_WIDTH = 80;
+
+// Zero the other seats' hand blocks of a feature vector (what a seat can't see).
+void hideOtherHands(float* x);
+
+// Two file formats, same layout: "SWP1" = a net trained on features with EVERY seat's true hand
+// (sw7 selfplay / rlgen record the whole state), "SWP2" = trained with the other hands zeroed
+// (train/*_train.py --hide-hands). A policy acts on what it is shown: an SWP1 net handed the true
+// table PEEKS at every hand (the gen052 discovery, 2026-12-14), and inside the search it reads
+// the sampled world's hands. `hidden` = this net is fed only its own hand: set by an SWP2 file,
+// or forced on an SWP1 net with hideHands() (arena rlhide=1, the TS Scholar's inference).
 struct PolicyNet : Mlp {
-  bool load(const char* path) { return Mlp::load(path, "SWP1", POLICY_OUT); }
+  bool hidden = false;         // features() zeroes the other hands
+  bool trainedHidden = false;  // an SWP2 file: trained that way, so hiding is its own input space
+  bool load(const char* path);
+  bool load(std::FILE* f);
+  void hideHands() { hidden = true; }
+  // A fair player's features for `seat`: valueFeatures, the other hands zeroed when hidden.
+  void features(const GameState& st, int seat, float* x) const;
+  // The 240 logits for `seat` (features() then forward()).
+  void logits(const GameState& st, int seat, float* out) const;
 };
 
 // The seat's value from the net (0..1), or a finished game's result.

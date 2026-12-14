@@ -3,12 +3,13 @@
 // the raw rows so the check is self-contained. Not bundled.
 //   tsx .../dump-vtrick-fixture.ts <plies.bin> <out.json> [rows=64]
 import { writeFileSync } from "node:fs";
+import { researchData } from "../../../lib/research";
 import { readSampleFile } from "./sample-file";
 import { fastFromPlyRow, VTRICK_FEATURES, vtrickFeatures } from "./vtrick-features";
 
 const [
-  input = "scratch/value/smoke5.plies.bin",
-  output = "scratch/value/vtrick-fixture.json",
+  input = researchData("senso-battle-for-japan", "value", "smoke5.plies.bin"),
+  output = researchData("senso-battle-for-japan", "value", "vtrick-fixture.json"),
   rowsArg = "64",
 ] = process.argv.slice(2);
 const file = readSampleFile(input);

@@ -1,0 +1,72 @@
+{
+  "a": "kami",
+  "b": "tenka",
+  "protocol": "2p",
+  "budgetMs": 200,
+  "mirror": true,
+  "cfg": null,
+  "tenkaPrev": null,
+  "kami": null,
+  "tenka": null,
+  "node": "v25.9.0",
+  "git": "b059d22",
+  "perTable": [
+    {
+      "players": 2,
+      "games": 400,
+      "a": {
+        "id": "kami",
+        "wins": 200,
+        "rate": 0.5,
+        "ci": [
+          0.4512336165999552,
+          0.5487663834000448
+        ],
+        "latency": {
+          "p50": 200.0550139999832,
+          "p95": 200.34895899999538,
+          "n": 20000
+        },
+        "work": {
+          "n": 34607,
+          "iterations": 162644742
+        }
+      },
+      "b": {
+        "id": "tenka",
+        "wins": 194,
+        "rate": 0.485,
+        "ci": [
+          0.4363980471740593,
+          0.5338873320439311
+        ],
+        "latency": {
+          "p50": 200.05422300001374,
+          "p95": 200.34487200001604,
+          "n": 20000
+        },
+        "work": {
+          "n": 34602,
+          "iterations": 162000564
+        }
+      },
+      "draws": 6,
+      "seatShareA": 0.5,
+      "scoreDeltaA": 0.0325,
+      "parity": {
+        "evenRate": 0.535,
+        "oddRate": 0.465,
+        "gap": 0.07,
+        "sigma": 0.05,
+        "flagged": false
+      },
+      "mirror": true,
+      "paired": {
+        "delta": 0.015,
+        "se": 0.025289777862243262,
+        "pairs": 200
+      },
+      "wallMs": 463092.022216
+    }
+  ]
+}

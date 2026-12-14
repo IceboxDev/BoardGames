@@ -1,0 +1,70 @@
+{
+  "a": "tenka",
+  "b": "shogun",
+  "protocol": "2p",
+  "budgetMs": 100,
+  "cfg": null,
+  "tenka": {
+    "maxNodes": 1,
+    "leaf": "tier",
+    "playout": "learned",
+    "rewardsSearch": false,
+    "inference": 3,
+    "epsilon": 0.3
+  },
+  "node": "v25.9.0",
+  "git": "53c6494",
+  "perTable": [
+    {
+      "players": 2,
+      "games": 400,
+      "a": {
+        "id": "tenka",
+        "wins": 244,
+        "rate": 0.61,
+        "ci": [
+          0.5613705019046327,
+          0.6565367171634375
+        ],
+        "latency": {
+          "p50": 100.04443799999717,
+          "p95": 100.22428600000057,
+          "n": 20000
+        },
+        "work": {
+          "n": 34695,
+          "iterations": 127105594
+        }
+      },
+      "b": {
+        "id": "shogun",
+        "wins": 145,
+        "rate": 0.3625,
+        "ci": [
+          0.31690358933984025,
+          0.4107123868250719
+        ],
+        "latency": {
+          "p50": 1.6194699999905424,
+          "p95": 26.435205000001588,
+          "n": 20000
+        },
+        "work": {
+          "n": 34515,
+          "iterations": 593613
+        }
+      },
+      "draws": 11,
+      "seatShareA": 0.5,
+      "scoreDeltaA": 2.02,
+      "parity": {
+        "evenRate": 0.64,
+        "oddRate": 0.58,
+        "gap": 0.06000000000000005,
+        "sigma": 0.05,
+        "flagged": false
+      },
+      "wallMs": 211752.143122
+    }
+  ]
+}

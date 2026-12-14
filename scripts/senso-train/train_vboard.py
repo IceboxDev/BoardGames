@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Train the board value net (plan Phase 2b / Track B2) on collect-value.ts round rows.
 
-    uv run --with numpy scripts/senso-train/train_vboard.py scratch/value/p2-5p-*.rounds.bin \
-        --fixture scratch/value/vboard-fixture.json --players 5 --out vboard-weights-5p.ts
+    uv run --with numpy scripts/senso-train/train_vboard.py research/senso-battle-for-japan/data/value/p2-5p-*.rounds.bin \
+        --fixture research/senso-battle-for-japan/data/value/vboard-fixture.json --players 5 --out vboard-weights-5p.ts
 
 Rows: the board BEFORE every round (variant 0) and the final board (AFTER round 8), one row per
 perspective seat. Two heads: final gap (own − best rival's final score, MSE, scaled /10) and
@@ -134,7 +134,7 @@ def main() -> None:
         if (ep + 1) % 10 == 0 or ep == a.epochs - 1:
             report(f"epoch {ep + 1} ({time.time() - t0:.0f} s)")
     if a.out:
-        model.export_ts(a.out, a.name, a.note or f"board value net {sizes}, {len(X)} boards", X[te[:16]].astype(np.float64), f"{a.out}.fixture.json")
+        model.export_ts(a.out, a.name, a.note or f"board value net {sizes}, {len(X)} boards", X[te[:16]].astype(np.float64), f"{a.out}.fixture.json", inputs=a.files)
         print(f"wrote {a.out} (+ .fixture.json)")
 
 

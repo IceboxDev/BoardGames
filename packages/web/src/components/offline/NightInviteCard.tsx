@@ -24,12 +24,13 @@ export function NightInviteCard({
 }) {
   const hostName = host?.name ?? "The host";
   const { seats } = greeting;
-  const left = Math.max(0, seats.total - seats.taken);
+  const left = Math.max(0, seats.total - seats.taken - seats.held);
   const when = `${formatDayKey(greeting.date, "weekday")}${
     greeting.eventTime ? ` · ${greeting.eventTime}` : ""
   }`;
-  const seatLine =
-    left > 0
+  const seatLine = greeting.sureSeat
+    ? "A seat is saved for you — just say you're in."
+    : left > 0
       ? `${left} of ${seats.total} seats ${left === 1 ? "is" : "are"} still free — first to answer, first seated.`
       : `All ${seats.total} seats are taken — answering puts you on the waitlist.`;
   const pickLine =

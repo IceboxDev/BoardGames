@@ -209,7 +209,7 @@ export function teamName(view: DecryptoPlayerView, team: Team): string {
 
 /**
  * How long each AI tier usually takes, in seconds, for clues and for a guess
- * (bench medians, `scratch/bench/decrypto/NOTES.md`) — the wait line's "usually".
+ * (bench medians, `research/decrypto/NOTES.md`) — the wait line's "usually".
  */
 const TYPICAL_SECONDS: Record<string, { clues: number; guess: number }> = {
   "decrypto-medium": { clues: 8, guess: 5 },
@@ -265,4 +265,18 @@ export function idleViewer(view: DecryptoPlayerView): boolean {
 export function fmtClock(seconds: number): string {
   const s = Math.max(0, Math.floor(seconds));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+/**
+ * Each team's points — interceptions minus misreads, as the rulebook scores
+ * the end — or null in the Interceptor variant (its interceptor counts tokens
+ * and the team survives; there are no points).
+ */
+export function pointsOf(view: DecryptoPlayerView): [number, number] | null {
+  if (view.variant !== "standard") return null;
+  const of = (t: 0 | 1) => {
+    const tok = view.tokens[t] ?? { interceptions: 0, miscommunications: 0 };
+    return tok.interceptions - tok.miscommunications;
+  };
+  return [of(0), of(1)];
 }

@@ -13,7 +13,8 @@
 #    one per waiting job, as many as memory allows (1.5 GB each, 3 GB kept free).
 set -uo pipefail
 export PATH="$HOME/.npm-global/bin:$HOME/.local/bin:/usr/bin:/bin"
-# LFS files (card photos) are never needed here, and every download spends the GitHub LFS budget.
+# The only LFS files left (research-report PDFs, docs/assets.md) are never needed here, and every
+# download spends the GitHub LFS budget.
 export GIT_LFS_SKIP_SMUDGE=1
 REPO="$HOME/Documents/Projects/Personal/BoardGames"
 FARM="$HOME/chess-farm"

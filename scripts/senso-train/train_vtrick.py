@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Train the expected-tier net (plan Phase 3) on collect-value.ts ply rows.
 
-    uv run --with numpy scripts/senso-train/train_vtrick.py scratch/value/p2-5p-*.plies.bin \
-        --fixture scratch/value/vtrick-fixture.json --players 5 --out vtrick-weights-5p.ts
+    uv run --with numpy scripts/senso-train/train_vtrick.py research/senso-battle-for-japan/data/value/p2-5p-*.plies.bin \
+        --fixture research/senso-battle-for-japan/data/value/vtrick-fixture.json --players 5 --out vtrick-weights-5p.ts
 
 Input: the dealt world at a trick decision (every hand known), relative to the seat to move.
 Output: per relative seat, logits over the tier {none, 1, 3, 5, 7} that seat ends the round
@@ -113,7 +113,7 @@ def main() -> None:
         nll, acc = evaluate(model, Xte, yte, mte)
         print(f"epoch {ep + 1}/{a.epochs}: train nll {total / mtr[ids].sum():.3f} · held-out nll {nll:.3f} · accuracy {acc * 100:.1f} % · {time.time() - t0:.0f} s")
     if a.out:
-        model.export_ts(a.out, a.name, a.note or f"expected-tier net {sizes}, {len(rows)} plies", Xte[:16].astype(np.float64), f"{a.out}.fixture.json")
+        model.export_ts(a.out, a.name, a.note or f"expected-tier net {sizes}, {len(rows)} plies", Xte[:16].astype(np.float64), f"{a.out}.fixture.json", inputs=a.files)
         print(f"wrote {a.out} (+ .fixture.json)")
 
 

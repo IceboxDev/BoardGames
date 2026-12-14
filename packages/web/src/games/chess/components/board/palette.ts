@@ -15,9 +15,9 @@ export const BOARD_COLORS = {
   legalDot: "rgb(20 85 30 / 0.45)",
   check: "rgb(220 38 38 / 0.85)",
   cursor: "rgb(250 204 21)",
-  // lichess's shape brushes (lichess-org/mobile `ShapeColor`): an arrow is ONE
-  // filled shape drawn translucent, so head and shaft never double up.
+  // chessground's brush colours (opacity and width live in `arrows.ts`).
   arrowGreen: "#15781b",
+  arrowRed: "#882020",
   arrowBlue: "#003088",
   arrowYellow: "#e68f00",
   arrowGrey: "#4a4a4a",

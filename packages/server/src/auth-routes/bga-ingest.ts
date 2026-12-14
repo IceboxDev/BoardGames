@@ -12,6 +12,7 @@ import {
 } from "@boardgames/core/protocol";
 import { bodyLimit } from "hono/body-limit";
 import { publicApp } from "../auth/index.ts";
+import { recordConnect4BgaEvents } from "../games/connect4-bga-records.ts";
 import { ingestBgaEvents } from "../lib/bga-sessions.ts";
 import { errorResponse, zJsonBody } from "../lib/error-response.ts";
 
@@ -80,6 +81,10 @@ bgaIngestRoutes.post(
     }
 
     logEvents(result.sessionId, events);
+    // Connect 4 saves a finished table to Match History (isolated; never fails the ingest).
+    if (result.game === "connect-4" && result.added.length > 0) {
+      void recordConnect4BgaEvents(result.sessionId, result.userId, result.added);
+    }
 
     return c.json(
       IngestBgaEventsResponseSchema.parse({

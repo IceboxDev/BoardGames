@@ -5,7 +5,7 @@
  */
 
 import { columnHeight } from "../rules";
-import type { GameState, Seat } from "../types";
+import type { Colour, GameState } from "../types";
 
 export const EMPTY = -1;
 /** A win's base score; the search subtracts the ply so faster wins rank higher. */
@@ -18,7 +18,8 @@ export class SearchBoard {
   /** `cells[column * rows + row]`: EMPTY, 0 or 1. */
   readonly cells: Int8Array;
   readonly heights: Int8Array;
-  toMove: Seat;
+  /** The colour to move. */
+  toMove: Colour;
   /** Disc moves played since the root. */
   ply = 0;
   /** Every window of four cells, flattened (4 indices each). */
@@ -26,7 +27,7 @@ export class SearchBoard {
   /** Columns, centre first. */
   readonly order: number[];
 
-  constructor(cols: number, rows: number, popOut: boolean, toMove: Seat) {
+  constructor(cols: number, rows: number, popOut: boolean, toMove: Colour) {
     this.cols = cols;
     this.rows = rows;
     this.popOut = popOut;
@@ -40,11 +41,11 @@ export class SearchBoard {
   }
 
   static fromState(state: GameState): SearchBoard {
-    const b = new SearchBoard(state.cols, state.rows, state.config.popOut, state.currentPlayer);
+    const b = new SearchBoard(state.cols, state.rows, state.config.popOut, state.toMove);
     for (let c = 0; c < state.cols; c++) {
       const h = columnHeight(state.board, c);
       b.heights[c] = h;
-      for (let r = 0; r < h; r++) b.cells[c * state.rows + r] = state.board[c][r] as Seat;
+      for (let r = 0; r < h; r++) b.cells[c * state.rows + r] = state.board[c][r] as Colour;
     }
     return b;
   }

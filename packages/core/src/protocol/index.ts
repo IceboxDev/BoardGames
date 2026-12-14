@@ -14,6 +14,7 @@ export * from "./http/auth.ts";
 export * from "./http/availability.ts";
 export * from "./http/avatar.ts";
 export * from "./http/bga.ts";
+export * from "./http/bga-play.ts";
 export * from "./http/bgg.ts";
 export * from "./http/calendar.ts";
 export * from "./http/calendar-feed.ts";

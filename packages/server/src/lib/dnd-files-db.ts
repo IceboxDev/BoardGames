@@ -66,7 +66,7 @@ export async function insertFile(args: {
 export async function listFilesForUser(userId: string): Promise<DndFile[]> {
   const result = await getDb().execute({
     sql: `SELECT ${SELECT_COLUMNS} FROM dnd_files
-          WHERE user_id = ? ORDER BY created_at DESC, id DESC`,
+          WHERE user_id = ? AND kind != 'adventure-art' ORDER BY created_at DESC, id DESC`,
     args: [userId],
   });
   return parseRows(FileRowSchema, result.rows, "dnd_files").map(rowToFile);
@@ -104,4 +104,27 @@ export async function getFileBase64(id: string, userId: string): Promise<string 
     parts.push(data);
   }
   return parts.length > 0 ? parts.join("") : null;
+}
+
+/**
+ * An adventure-art image by id, for any member (the pipeline's published art is shared by
+ * design); null for any other kind of file — modules and character sheets stay owner-only.
+ */
+export async function getArtFile(id: string): Promise<Buffer | null> {
+  const meta = await getDb().execute({
+    sql: "SELECT id FROM dnd_files WHERE id = ? AND kind = 'adventure-art'",
+    args: [id],
+  });
+  if (!meta.rows[0]) return null;
+  const parts: string[] = [];
+  for (let i = 0; ; i++) {
+    const result = await getDb().execute({
+      sql: "SELECT data FROM dnd_file_chunks WHERE file_id = ? AND idx = ?",
+      args: [id, i],
+    });
+    const data = result.rows[0]?.data;
+    if (typeof data !== "string") break;
+    parts.push(data);
+  }
+  return parts.length > 0 ? Buffer.from(parts.join(""), "base64") : null;
 }

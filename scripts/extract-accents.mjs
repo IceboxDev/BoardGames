@@ -1,6 +1,8 @@
 // Extracts the dominant accent color from each game's thumbnail and
 // updates the corresponding `accentHex` field in
 // `packages/core/src/games/catalog.json`. Run via `pnpm extract-accents`.
+// It reads the original thumbnail.png files, which live in the assets bucket:
+// on a fresh checkout run `pnpm assets pull web` first (docs/assets.md).
 //
 // Pipeline (per slug):
 // 1. Center-crop the thumbnail to 70% to skip vignettes / dark borders.

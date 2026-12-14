@@ -1,4 +1,10 @@
 export { BriefingCard, type BriefingCardKind, type BriefingCardProps } from "./BriefingCard";
+export {
+  type Campaign,
+  CampaignGallery,
+  type CampaignGalleryProps,
+  CampaignTile,
+} from "./CampaignGallery";
 export { CardStamp } from "./CardStamp";
 export { ControlGroup, SectionHeading } from "./ControlGroup";
 export { type DifficultyTier, rungColor } from "./ladder";

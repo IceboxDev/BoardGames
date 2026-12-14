@@ -188,7 +188,7 @@ describe("private nights", () => {
     expect(rows.map((r) => [r.user_id, r.status, r.auto])).toEqual([[HOST, "yes", 1]]);
 
     const seen = await locks(admin());
-    expect(seen[DATE]?.seats).toEqual({ total: 3, taken: 1, waitlisted: 0 });
+    expect(seen[DATE]?.seats).toEqual({ total: 3, taken: 1, waitlisted: 0, held: 0 });
     expect(seen[DATE]?.seatedUserIds).toEqual([HOST]);
     expect(seen[DATE]?.attendance).toEqual({ definite: 1, tentative: 0 });
     const { rows: log } = await client.execute(
@@ -326,6 +326,43 @@ describe("private nights", () => {
 
   // ── Seats ──────────────────────────────────────────────────────────────
 
+  it("saves a seat for a sure guest: held until they answer, never taken first come", async () => {
+    // 3 seats: the host + 2 guest seats; C's is saved.
+    await lockPrivate({ reservedIds: [C] });
+    await rsvp(A, "yes", "2020-01-01 10:00:00");
+    await rsvp(B, "yes", "2020-01-01 10:00:01");
+    let lock = (await locks(as(A)))[DATE];
+    expect(lock?.reservedUserIds).toEqual([C]);
+    expect(lock?.seatedUserIds).toEqual([HOST, A]);
+    expect(lock?.waitlistUserIds).toEqual([B]);
+    expect(lock?.seats).toEqual({ total: 3, taken: 2, waitlisted: 1, held: 1 });
+
+    await rsvp(C, "yes", "2020-01-02 10:00:00");
+    lock = (await locks(as(A)))[DATE];
+    expect(lock?.seatedUserIds).toEqual([HOST, C, A]);
+    expect(lock?.waitlistUserIds).toEqual([B]);
+
+    // Saving a seat that would unseat someone is refused.
+    const bump = await post(as(HOST), "/api/calendar/private-night", {
+      date: DATE,
+      reservedIds: [C, B],
+    });
+    expect(bump.status).toBe(400);
+    // Too many saved seats for the table is refused.
+    const over = await post(as(HOST), "/api/calendar/private-night", {
+      date: DATE,
+      reservedIds: [A, B, C],
+    });
+    expect(over.status).toBe(400);
+    expect(((await over.json()) as { code?: string }).code).toBe("RESERVED_OVER_SEATS");
+
+    // C declines: the saved seat goes to the first in line.
+    await rsvp(C, "no");
+    lock = (await locks(as(A)))[DATE];
+    expect(lock?.seatedUserIds).toEqual([HOST, A, B]);
+    expect(lock?.seats?.held).toBe(0);
+  });
+
   it("fills seats first come first served and promotes the waitlist when someone drops", async () => {
     await lockPrivate();
     await rsvp(B, "yes", "2020-01-01 10:00:00.200");
@@ -334,7 +371,7 @@ describe("private nights", () => {
     let lock = (await locks(as(A)))[DATE];
     expect(lock?.seatedUserIds).toEqual([HOST, A, B]);
     expect(lock?.waitlistUserIds).toEqual([C]);
-    expect(lock?.seats).toEqual({ total: 3, taken: 3, waitlisted: 1 });
+    expect(lock?.seats).toEqual({ total: 3, taken: 3, waitlisted: 1, held: 0 });
 
     await rsvp(A, "no");
     lock = (await locks(as(A)))[DATE];

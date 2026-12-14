@@ -10,6 +10,8 @@ import {
 import { type Code, MAX_CLUE_LENGTH } from "@boardgames/core/games/decrypto/types";
 import { z } from "zod";
 import { causeChain, structuredGenerate, tierModel } from "../lib/ai";
+import { BENCH_MODEL_ALIASES } from "../lib/ai/models";
+import { calibratedDecode, calibratedIntercept } from "./decrypto-calibration";
 import {
   decodeSystem,
   digitTable,
@@ -155,11 +157,114 @@ async function settledBy<T>(runs: readonly Promise<T>[], ms: number): Promise<T[
   return out.filter((value): value is T => value !== undefined);
 }
 
+// ── Bench arms: a seat's own models and switches ───────────────────────────
+//
+// A bench arm is the tier string plus flags ("decrypto-expert:fable+readmed"),
+// read only with DECRYPTO_BENCH_VARIANTS=1. Everything an arm changes travels
+// with that string — never a process global — so two arms in one bench
+// process can't run each other's settings (the Codenames Duet p9c lesson,
+// research/codenames/NOTES.md "Bench overhaul"). The models an arm names hold
+// for every call made on that seat's behalf: `armStore` carries them through
+// the search's nested calls, and a nested guess as another tier (a play-out)
+// runs under that tier's own flags.
+
+/** Short names an arm may use for a model. */
+const MODEL_ALIASES = BENCH_MODEL_ALIASES;
+
+/** The roles an arm may pin to a model; the judges ("people") are never moved. */
+export interface ArmModels {
+  smart?: string;
+  balanced?: string;
+}
+
+/** Every flag a Mastermind or tier string may carry (benches refuse any other). */
+const ENCRYPT_FLAGS = ["sets", "jfinal", "base", "deep", "play6", "isamp2", "trust"];
+const NEW_FLAGS = ["cal", "readmed", "refine"];
+/** `arb`: two adjudicators (Opus + Fable) on the same candidates, an arbiter when they differ. */
+const GUESS_FLAGS = ["ana1", "high", "ana3", "tables", "khyp", "ens5", "arb"];
+/**
+ * The keyword tiebreak's switches (`nameKeywords` in decrypto-agent.ts):
+ * kwlow / kwhigh effort (medium is the default since 2026-12-13), kwcand brainstorms candidates per column before naming,
+ * kwvote takes the plurality of three namings, kwjudge has an adjudicator pick
+ * from three brainstorms, kwexact spells out that only the exact word scores,
+ * kwnodeck hides the keyword deck (shown by default since 2026-12-14: strong
+ * players know the deck by heart; 76 → 93 % of keywords named on 398 states).
+ */
+export const KEYWORD_FLAGS = [
+  "kwlow",
+  "kwhigh",
+  "kwcand",
+  "kwvote",
+  "kwjudge",
+  "kwexact",
+  "kwnodeck",
+];
+
+function flagsOf(model: string): string[] {
+  if (process.env.DECRYPTO_BENCH_VARIANTS !== "1" || !model.includes(":")) return [];
+  return model
+    .slice(model.indexOf(":") + 1)
+    .split("+")
+    .filter(Boolean);
+}
+
+/** A model flag's role and registry id: "fable" pins the smart role; "smart-x" / "balanced-x" either. */
+function modelFlag(flag: string): { role: keyof ArmModels; model: string } | null {
+  if (MODEL_ALIASES[flag]) return { role: "smart", model: MODEL_ALIASES[flag] };
+  const m = /^(smart|balanced)-(\w+)$/.exec(flag);
+  const model = m?.[2] ? MODEL_ALIASES[m[2]] : undefined;
+  return m && model ? { role: m[1] as keyof ArmModels, model } : null;
+}
+
+/** The models a tier string pins (empty outside benches). */
+export function armModelsOf(model: string): ArmModels {
+  const out: ArmModels = {};
+  for (const f of flagsOf(model)) {
+    const m = modelFlag(f);
+    if (m) out[m.role] = m.model;
+  }
+  return out;
+}
+
+/** The flags in a tier string this code doesn't know — a bench refuses to run them. */
+export function unknownFlags(model: string): string[] {
+  return flagsOf(model).filter(
+    (f) =>
+      !ENCRYPT_FLAGS.includes(f) &&
+      !NEW_FLAGS.includes(f) &&
+      !GUESS_FLAGS.includes(f) &&
+      !KEYWORD_FLAGS.includes(f) &&
+      !(f in EXTRA_LENSES) &&
+      modelFlag(f) === null,
+  );
+}
+
+/** The keyword-tiebreak switches a tier string carries, sorted (a bench's config hash reads them). */
+export function keywordFlagsOf(model: string): string[] {
+  return flagsOf(model)
+    .filter((f) => KEYWORD_FLAGS.includes(f))
+    .sort();
+}
+
+/** The guess switches a tier string carries, sorted (a bench's config hash reads them). */
+export function guessFlagsOf(model: string): string[] {
+  return flagsOf(model)
+    .filter((f) => GUESS_FLAGS.includes(f))
+    .sort();
+}
+
+const armStore = new AsyncLocalStorage<ArmModels>();
+
+/** Runs `fn` with the models `model`'s flags pin (a seat's whole search or guess). */
+export function asArm<T>(model: string, fn: () => T): T {
+  return armStore.run(armModelsOf(model), fn);
+}
+
 function smartModel(): string {
-  return tierModel("DECRYPTO_MODEL_EXPERT", "smart");
+  return armStore.getStore()?.smart ?? tierModel("DECRYPTO_MODEL_EXPERT", "smart");
 }
 function balancedModel(): string {
-  return tierModel("DECRYPTO_MASTER_BALANCED", "balanced");
+  return armStore.getStore()?.balanced ?? tierModel("DECRYPTO_MASTER_BALANCED", "balanced");
 }
 
 /** Three people of different strength, as Codenames' judges (`judgeProfiles`). */
@@ -425,6 +530,12 @@ export interface MasterVariant {
   interceptSamples: number;
   /** Weight of the reader's estimate against each real play-out (PRIOR_WEIGHT). */
   priorWeight: number;
+  /** Interception estimates mapped through the fitted calibration (`decrypto-calibration.generated.ts`). */
+  calibrate: boolean;
+  /** Readers and exposure checks think at medium effort instead of low. */
+  readEffort: Effort;
+  /** With no safe triple, ask for new clues aimed against the rival reader's own column reading. */
+  refine: boolean;
 }
 
 /** The variant the search plays by default (flags that won their bench). */
@@ -435,16 +546,18 @@ const DEFAULT_VARIANT: MasterVariant = {
   playTriples: PLAY_TRIPLES,
   interceptSamples: 1,
   priorWeight: PRIOR_WEIGHT,
+  calibrate: false,
+  readEffort: "low",
+  refine: false,
 };
 
 export function variantOf(model: string): MasterVariant {
-  if (process.env.DECRYPTO_BENCH_VARIANTS !== "1" || !model.includes(":")) return DEFAULT_VARIANT;
-  const flags = model
-    .slice(model.indexOf(":") + 1)
-    .split("+")
-    .filter(Boolean);
+  const flags = flagsOf(model);
+  if (flags.length === 0) return DEFAULT_VARIANT;
   const v: MasterVariant = { ...DEFAULT_VARIANT, lenses: [] };
   for (const f of flags) {
+    // Model and guess flags belong to other readers of the string.
+    if (modelFlag(f) || GUESS_FLAGS.includes(f) || KEYWORD_FLAGS.includes(f)) continue;
     if (f === "sets") {
       v.sets = true;
       v.joint = true;
@@ -459,7 +572,10 @@ export function variantOf(model: string): MasterVariant {
     } else if (f === "play6") v.playTriples = 6;
     else if (f === "isamp2") v.interceptSamples = 2;
     else if (f === "trust") v.priorWeight = 0.5;
-    else v.lenses.push(f);
+    else if (f === "cal") v.calibrate = true;
+    else if (f === "readmed") v.readEffort = "medium";
+    else if (f === "refine") v.refine = true;
+    else if (f in EXTRA_LENSES) v.lenses.push(f);
   }
   return v;
 }
@@ -736,13 +852,17 @@ function readerUser(input: EncryptInput, purpose: "decode" | "intercept", clues:
   return sections.join("\n\n");
 }
 
-/** One reader's rows for every clue (in order); a clue it skipped reads as uniform. */
-async function read(
+/**
+ * One reader's rows for every clue (in order; a clue it skipped reads as
+ * uniform) and its line per column — an interceptor's reading of the table.
+ */
+async function readFull(
   input: EncryptInput,
   purpose: "decode" | "intercept",
   model: string,
   clues: string[],
-): Promise<Row[]> {
+  effort: Effort = "low",
+): Promise<{ rows: Row[]; columns: string }> {
   const raw = await withSlot(() =>
     structuredGenerate({
       feature: "decrypto",
@@ -753,7 +873,7 @@ async function read(
       schemaName: "decrypto_reads",
       jsonSchema: READ_JSON_SCHEMA,
       budgetMs: READ_MS,
-      reasoningEffort: "low",
+      reasoningEffort: effort,
     }),
   );
   const parsed = RawRead.parse(raw);
@@ -761,7 +881,7 @@ async function read(
   for (const r of parsed.reads) {
     if (r.i >= 1 && r.i <= clues.length) rows[r.i - 1] = normalizeRow(r.pct);
   }
-  return rows;
+  return { rows, columns: parsed.columns };
 }
 
 /** The readers standing in for the decoder and the interceptor. */
@@ -846,6 +966,7 @@ async function nameItems(
   items: readonly { text: string; keyword: string }[],
   ms: number,
   language?: "en" | "de",
+  effort: Effort = "low",
 ): Promise<number[]> {
   const lang = languageNote(language);
   const raw = await withSlot(() =>
@@ -858,7 +979,7 @@ async function nameItems(
       schemaName: "decrypto_expose",
       jsonSchema: EXPOSE_JSON_SCHEMA,
       budgetMs: ms,
-      reasoningEffort: "low",
+      reasoningEffort: effort,
     }),
   );
   const byItem = new Map(RawExpose.parse(raw).guesses.map((g) => [g.i, g.words]));
@@ -875,6 +996,7 @@ async function exposures(
   pools: readonly string[][],
   models: readonly string[],
   ms: number,
+  effort: Effort = "low",
 ): Promise<number[][]> {
   const columnText = (digit: number, extra?: string) => {
     const clues = input.ownRevealedClues.filter((c) => c.digit === digit).map((c) => `"${c.clue}"`);
@@ -898,7 +1020,7 @@ async function exposures(
     baseItems.length === 0
       ? Promise.resolve([] as number[][])
       : settledBy(
-          models.map((m) => nameItems(m, baseItems, ms, input.language)),
+          models.map((m) => nameItems(m, baseItems, ms, input.language, effort)),
           ms,
         ),
     Promise.all(
@@ -913,6 +1035,7 @@ async function exposures(
               })),
               ms,
               input.language,
+              effort,
             ),
           ),
           ms,
@@ -933,6 +1056,143 @@ async function exposures(
     });
   });
   return out;
+}
+
+// ---------------------------------------------------------------------------
+// 3b. Refine (`refine`): new clues aimed against the rival reader's own reading
+// ---------------------------------------------------------------------------
+//
+// In the bench games 387 of ~855 Mastermind transmissions from round 2 on went
+// out with an estimated interception of 40 % or more — and those were
+// intercepted 9 times in 10: the pool held no safe triple at all, so scoring
+// harder could not help. Codenames' answer to "no good idea among the ideas"
+// was reader-made clues (`targetedClues`); here the interceptor reader has
+// already written how it reads each column, so the encryptor is shown that
+// reading and the clues it would catch, and asked for clues that read as the
+// keyword to a teammate but as another column (or none) to that reader.
+
+/**
+ * Refine when the best triple is likelier than this to REALLY be intercepted —
+ * judged through the calibration (a raw estimate of ~0.13 against an AI rival).
+ */
+export const REFINE_AT = 0.6;
+/** A refine needs a brainstorm and a read: skip it with less search time than this left. */
+const REFINE_NEEDS_MS = 40_000;
+/** A clue the reader files under its true column at this or more is a leak. */
+const LEAK_ROW = 0.4;
+
+export interface RefineTrace {
+  /** Code positions (0–2) the refine asked new clues for. */
+  positions: number[];
+  /** New legal clues that were read. */
+  added: number;
+  ms: number;
+}
+
+/** `realIntercept`: the best triple's interception chance as calibrated (the raw one against people). */
+export function shouldRefine(realIntercept: number, costs: Costs, leftMs: number): boolean {
+  return costs.interception > 0 && realIntercept >= REFINE_AT && leftMs >= REFINE_NEEDS_MS;
+}
+
+/** The positions of `top` whose clue the reader files under the true column, worst first (at least one). */
+export function leakingPositions(
+  input: EncryptInput,
+  candidates: readonly (readonly Candidate[])[],
+  top: Scored,
+): { pos: number; clue: string; truth: number }[] {
+  const reads = top.clues.map((clue, pos) => {
+    const digit = input.code[pos] ?? 1;
+    const cand = candidates[pos]?.find((c) => c.clue === clue);
+    return { pos, clue, truth: cand?.intercept[digit - 1] ?? 0 };
+  });
+  const sorted = [...reads].sort((a, b) => b.truth - a.truth);
+  const leaks = sorted.filter((r) => r.truth >= LEAK_ROW);
+  return leaks.length > 0 ? leaks : sorted.slice(0, 1);
+}
+
+export function refineLensText(
+  input: EncryptInput,
+  columns: readonly string[],
+  leaks: readonly { pos: number; clue: string; truth: number }[],
+): string {
+  const reading = columns.length > 0 ? columns.join("\n---\n") : "(no reading arrived)";
+  const caught = leaks
+    .map(
+      (l) =>
+        `  position ${l.pos + 1} (#${input.code[l.pos]}): "${l.clue}" — ${Math.round(100 * l.truth)}% on its true column`,
+    )
+    .join("\n");
+  return `COUNTER-READ. A rival reader studied your public clue table. Its reading of your
+columns, in its own words:
+${reading}
+
+With that reading it would catch these clues of yours:
+${caught}
+
+For ONLY those positions, give fresh candidates that your teammate (who knows the four
+keywords) still reads unmistakably as the keyword — but that this reader, reading the
+columns as above, would file under a DIFFERENT column or under none. Do not use its
+concept for the true column: a clue that fits that concept is caught again. For every
+other position return an empty candidate list.`;
+}
+
+/**
+ * Asks for counter-read clues at `top`'s leaking positions, reads them like the
+ * first pool and appends the legal new ones to `candidates` (in place).
+ */
+async function refine(
+  input: EncryptInput,
+  candidates: Candidate[][],
+  top: Scored,
+  columns: readonly string[],
+  links: Map<string, string>,
+  readCandidates: (
+    pools: readonly string[][],
+  ) => Promise<{ candidates: Candidate[][]; columns: string[] } | null>,
+  left: () => number,
+): Promise<RefineTrace> {
+  const started = Date.now();
+  const leaks = leakingPositions(input, candidates, top);
+  const lens: Lens = {
+    name: "refine",
+    model: smartModel,
+    effort: "medium",
+    text: refineLensText(input, columns, leaks),
+  };
+  const done = (added: number): RefineTrace => ({
+    positions: leaks.map((l) => l.pos),
+    added,
+    ms: Date.now() - started,
+  });
+  // Leave the read and a play-out their time.
+  const offers = await settledBy(
+    [brainstorm(input, lens, links)],
+    Math.min(BRAINSTORM_MS, left() - 20_000),
+  );
+  const offer = offers[0];
+  if (!offer) return done(0);
+  const asked = new Set(leaks.map((l) => l.pos));
+  const newPools = [0, 1, 2].map((pos) => {
+    if (!asked.has(pos)) return [];
+    const have = new Set((candidates[pos] ?? []).map((c) => normalizeClue(c.clue)));
+    const out: string[] = [];
+    for (const clue of offer[pos] ?? []) {
+      const n = normalizeClue(clue);
+      if (out.length >= PER_LENS || have.has(n) || !legalCandidate(clue, input)) continue;
+      have.add(n);
+      out.push(clue);
+    }
+    return out;
+  });
+  if (newPools.every((p) => p.length === 0)) return done(0);
+  const read = await readCandidates(newPools);
+  if (!read) return done(0);
+  let added = 0;
+  read.candidates.forEach((fresh, pos) => {
+    candidates[pos]?.push(...fresh);
+    added += fresh.length;
+  });
+  return done(added);
 }
 
 // ---------------------------------------------------------------------------
@@ -1083,8 +1343,19 @@ async function jointRerank(
 
 export interface MastermindTrace {
   candidates: number[];
-  played: (Scored & { decodeHits: string; interceptHits: string })[];
+  played: (Scored & {
+    /** The chances before the play-out pulled them (calibrated already under `cal`). */
+    estimate: { decode: number; intercept: number };
+    decodeHits: string;
+    interceptHits: string;
+  })[];
   picked: Scored;
+  /** The search's best estimate before any play-out or refine (`top` of the first ranking). */
+  firstTop: { decode: number; intercept: number };
+  /** What the refine stage did, when it ran. */
+  refined: RefineTrace | null;
+  /** The variant's switches, so a row says what searched. */
+  switches: { calibrate: boolean; readEffort: Effort; refine: boolean };
   ms: number;
 }
 
@@ -1107,7 +1378,7 @@ export function mastermindEncryptNoted(
   deps: MastermindDeps & { modelForTier?: (tier: string) => string },
 ): Promise<NotedTriple> {
   const started = Date.now();
-  return searchStart.run(started, () => search(input, deps, started));
+  return searchStart.run(started, () => asArm(input.model, () => search(input, deps, started)));
 }
 
 /** A one-call answer when the search found nothing to choose from. */
@@ -1213,62 +1484,77 @@ async function search(
   if (pools.some((p) => p.length === 0)) return floorOf(input, deps);
 
   // 2. Readers: in groups of three different keywords, so no list gives a keyword away.
-  const groups = readingGroups(pools);
   const readers = readersFor(input, modelForTier);
-  /** One reader's rows for every candidate, by position; null when nothing arrived. */
-  const readAll = async (purpose: "decode" | "intercept", model: string, ms: number) => {
-    const parts = await Promise.all(
-      groups.map((group) =>
-        settledBy(
-          [
-            read(
-              input,
-              purpose,
-              model,
-              group.map((g) => g.clue),
-            ),
-          ],
-          ms,
-        ).then((r) => r[0] ?? null),
-      ),
-    );
-    if (parts.every((p) => p === null)) throw new Error(`no ${purpose} read arrived`);
-    const uniformRow = normalizeRow([1, 1, 1, 1]);
-    const rows = pools.map((pool) => pool.map(() => uniformRow));
-    groups.forEach((group, gi) => {
-      group.forEach((g, k) => {
-        const row = rows[g.pos];
-        if (row) row[g.j] = parts[gi]?.[k] ?? uniformRow;
-      });
-    });
-    return rows;
-  };
   const exposeModels =
     input.interceptor === null ? peopleModels().slice(1) : [modelForTier(input.interceptor)];
-  const [decodeReads, interceptReads, exposed] = await Promise.all([
-    settledBy(
-      readers.decode.map((m) => readAll("decode", m, Math.min(READ_MS, left()))),
-      Math.min(READ_MS, left()) + 1_000,
-    ),
-    settledBy(
-      readers.intercept.map((m) => readAll("intercept", m, Math.min(READ_MS, left()))),
-      Math.min(READ_MS, left()) + 1_000,
-    ),
-    exposures(input, pools, exposeModels, Math.min(READ_MS, left())),
-  ]);
-  if (decodeReads.length === 0) return floorOf(input, deps);
-  const uniform = normalizeRow([1, 1, 1, 1]);
-  const candidates = pools.map((pool, pos) =>
-    pool.map((clue, j) => ({
-      clue,
-      exposure: exposed[pos]?.[j] ?? 0,
-      decode: meanRow(decodeReads.map((rows) => rows[pos]?.[j] ?? uniform)),
-      intercept:
-        interceptReads.length > 0
-          ? meanRow(interceptReads.map((rows) => rows[pos]?.[j] ?? uniform))
-          : uniform,
-    })),
-  ) as [Candidate[], Candidate[], Candidate[]];
+  /** Every reader's rows for `pools`, plus the interceptor readers' column readings. */
+  const readCandidates = async (
+    pools: readonly string[][],
+  ): Promise<{ candidates: Candidate[][]; columns: string[] } | null> => {
+    const groups = readingGroups(pools);
+    const columns: string[] = [];
+    /** One reader's rows for every candidate, by position. */
+    const readAll = async (purpose: "decode" | "intercept", model: string, ms: number) => {
+      const parts = await Promise.all(
+        groups.map((group) =>
+          settledBy(
+            [
+              readFull(
+                input,
+                purpose,
+                model,
+                group.map((g) => g.clue),
+                variant.readEffort,
+              ),
+            ],
+            ms,
+          ).then((r) => r[0] ?? null),
+        ),
+      );
+      if (parts.every((p) => p === null)) throw new Error(`no ${purpose} read arrived`);
+      const first = parts.find((p) => p !== null);
+      if (purpose === "intercept" && first) columns.push(first.columns);
+      const uniformRow = normalizeRow([1, 1, 1, 1]);
+      const rows = pools.map((pool) => pool.map(() => uniformRow));
+      groups.forEach((group, gi) => {
+        group.forEach((g, k) => {
+          const row = rows[g.pos];
+          if (row) row[g.j] = parts[gi]?.rows[k] ?? uniformRow;
+        });
+      });
+      return rows;
+    };
+    const [decodeReads, interceptReads, exposed] = await Promise.all([
+      settledBy(
+        readers.decode.map((m) => readAll("decode", m, Math.min(READ_MS, left()))),
+        Math.min(READ_MS, left()) + 1_000,
+      ),
+      settledBy(
+        readers.intercept.map((m) => readAll("intercept", m, Math.min(READ_MS, left()))),
+        Math.min(READ_MS, left()) + 1_000,
+      ),
+      exposures(input, pools, exposeModels, Math.min(READ_MS, left()), variant.readEffort),
+    ]);
+    if (decodeReads.length === 0) return null;
+    const uniform = normalizeRow([1, 1, 1, 1]);
+    return {
+      columns,
+      candidates: pools.map((pool, pos) =>
+        pool.map((clue, j) => ({
+          clue,
+          exposure: exposed[pos]?.[j] ?? 0,
+          decode: meanRow(decodeReads.map((rows) => rows[pos]?.[j] ?? uniform)),
+          intercept:
+            interceptReads.length > 0
+              ? meanRow(interceptReads.map((rows) => rows[pos]?.[j] ?? uniform))
+              : uniform,
+        })),
+      ),
+    };
+  };
+  const firstRead = await readCandidates(pools);
+  if (!firstRead) return floorOf(input, deps);
+  const candidates = firstRead.candidates as [Candidate[], Candidate[], Candidate[]];
 
   if (process.env.DECRYPTO_MASTER_DEBUG) {
     for (const [pos, pool] of candidates.entries()) {
@@ -1286,9 +1572,38 @@ async function search(
 
   // 3. The triple.
   const costs = tokenCosts(input);
-  let ranked = rankTriples(candidates, input.code, costs);
+  /**
+   * The chances as the search believes them: with `cal`, mapped to what really
+   * happened in the bench games — only against an AI rival / with an AI
+   * teammate, the only readers the fit saw.
+   */
+  const believed = (t: Scored): Scored => {
+    if (!variant.calibrate) return t;
+    const intercept = input.interceptor !== null ? calibratedIntercept(t.intercept) : t.intercept;
+    const decode = input.decoder !== null ? calibratedDecode(t.decode) : t.decode;
+    return { ...t, decode, intercept, value: tripleValue(decode, intercept, costs, t.exposure) };
+  };
+  const rank = () =>
+    rankTriples(candidates, input.code, costs)
+      .map(believed)
+      .sort((x, y) => y.value - x.value);
+  let ranked = rank();
   let top = ranked[0];
   if (!top) return floorOf(input, deps);
+  const firstTop = { decode: top.decode, intercept: top.intercept };
+  let refined: RefineTrace | null = null;
+  // The gate reads the calibrated chance whether or not `cal` steers the pick.
+  const realTop =
+    variant.calibrate || input.interceptor === null
+      ? top.intercept
+      : calibratedIntercept(top.intercept);
+  if (variant.refine && shouldRefine(realTop, costs, left())) {
+    refined = await refine(input, candidates, top, firstRead.columns, links, readCandidates, left);
+    if (refined.added > 0) {
+      ranked = rank();
+      top = ranked[0] ?? top;
+    }
+  }
   if (variant.joint && left() > 20_000) {
     ranked = await jointRerank(input, ranked, setTriples, readers, costs, modelForTier, left);
     top = ranked[0] ?? top;
@@ -1307,6 +1622,8 @@ async function search(
         : Promise.resolve({ hits: 0, tries: 0 }),
     ]);
     const decode = blend(t.decode, dec, variant.priorWeight);
+    // The estimate before the play-out moved it — what calibration fits (decrypto-calibrate.ts).
+    const estimate = { decode: t.decode, intercept: t.intercept };
     const intercept =
       costs.interception > 0 ? blend(t.intercept, int, variant.priorWeight) : t.intercept;
     const rescored: Scored = {
@@ -1318,6 +1635,7 @@ async function search(
     };
     played.push({
       ...rescored,
+      estimate,
       decodeHits: `${dec.hits}/${dec.tries}`,
       interceptHits: `${int.hits}/${int.tries}`,
     });
@@ -1334,9 +1652,16 @@ async function search(
   }
   picked ??= top;
   traces.set(picked.clues.join("|"), {
-    candidates: pools.map((p) => p.length),
+    candidates: candidates.map((p) => p.length),
     played,
     picked,
+    firstTop,
+    refined,
+    switches: {
+      calibrate: variant.calibrate,
+      readEffort: variant.readEffort,
+      refine: variant.refine,
+    },
     ms: Date.now() - started,
   });
   if (traces.size > 200) traces.delete(traces.keys().next().value as string);
@@ -1464,7 +1789,8 @@ export async function mastermindGuess(input: GuessInput): Promise<Code> {
 export function mastermindGuessNoted(input: GuessInput): Promise<NotedCode> {
   // A guess inside a search (a play-out) keeps the search's place in the queue.
   const own = searchStart.getStore();
-  return own === undefined ? searchStart.run(Date.now(), () => guess(input)) : guess(input);
+  const run = () => asArm(input.model, () => guess(input));
+  return own === undefined ? searchStart.run(Date.now(), run) : run();
 }
 
 // ── Interception variants (bench only, like the encrypt variants) ─────────
@@ -1605,14 +1931,44 @@ const RawAdjudicate = z.object({
   reasons: z.array(z.string()).optional(),
 });
 
-interface Verdict {
+export interface Verdict {
   code: number[];
   review: string;
   reasons: string[];
 }
 
+/**
+ * The adjudication, once more at medium effort when the first answer comes
+ * back unreadable: at high effort the model sometimes ends with no text at
+ * all (an empty JSON parse — not a transient error, so never retried below
+ * us). On the 2026-12-13 interception bench that was 27 of 394 Opus calls and
+ * 48 of 152 Fable calls, each silently dropping the guess to the averaged
+ * tables (61 % v 70 %).
+ */
+export async function adjudicateOrRetry(
+  run: (effort: Effort) => Promise<Verdict>,
+  deadlineAt: number,
+  now: () => number = Date.now,
+): Promise<Verdict> {
+  try {
+    return await run("high");
+  } catch (err) {
+    if (deadlineAt - now() < ADJUDICATE_RETRY_MS) throw err;
+    console.warn("[decrypto] adjudication unreadable, retrying at medium:", causeChain(err));
+    return run("medium");
+  }
+}
+
+/** A retried adjudication needs at least this long. */
+const ADJUDICATE_RETRY_MS = 8_000;
+
 /** Several methods propose codes; one strong reader weighs the candidates against each other. */
-async function adjudicate(input: GuessInput, candidates: string[]): Promise<Verdict> {
+async function adjudicate(
+  input: GuessInput,
+  candidates: string[],
+  effort: Effort = "high",
+  budgetMs = GUESS_MS,
+): Promise<Verdict> {
   const raw = await withSlot(() =>
     structuredGenerate({
       feature: "decrypto",
@@ -1626,12 +1982,31 @@ with the single most likely code (it may be one none of them proposed).`,
       user: `${guessUser(input)}\n\nCANDIDATE CODES: ${candidates.join(", ")}`,
       schemaName: "decrypto_adjudicate",
       jsonSchema: ADJUDICATE_JSON_SCHEMA,
-      budgetMs: GUESS_MS,
-      reasoningEffort: "high",
+      budgetMs,
+      reasoningEffort: effort,
     }),
   );
   const parsed = RawAdjudicate.parse(raw);
   return { code: parsed.code.slice(0, 3), review: parsed.review, reasons: parsed.reasons ?? [] };
+}
+
+/**
+ * A second opinion between two full guesses that disagree: the adjudicator's
+ * call on just those codes, under `model`'s arm (bench: the interception
+ * bench's `--arbiter` mode measures it on items two arms disagreed on).
+ */
+export function arbitrate(
+  model: string,
+  input: GuessInput,
+  codes: readonly string[],
+  effort: Effort = "high",
+): Promise<Verdict> {
+  const deadlineAt = Date.now() + GUESS_TOTAL_MS;
+  return asArm(model, () =>
+    effort === "high"
+      ? adjudicateOrRetry((e) => adjudicate(input, [...codes], e), deadlineAt)
+      : adjudicate(input, [...codes], effort),
+  );
 }
 
 function plurality(codes: number[][]): number[] {
@@ -1656,8 +2031,7 @@ function validOr(code: number[], fallback: () => Promise<Code>): Code | Promise<
 }
 
 function guessFlags(model: string): Set<string> {
-  if (process.env.DECRYPTO_BENCH_VARIANTS !== "1" || !model.includes(":")) return new Set();
-  return new Set(model.slice(model.indexOf(":") + 1).split("+"));
+  return new Set(flagsOf(model));
 }
 
 /** A table reader's "one line per digit" → four column lines (null when it didn't keep the shape). */
@@ -1772,9 +2146,25 @@ async function guess(input: GuessInput): Promise<NotedCode> {
     const only = proposed[0]?.code ?? [];
     return noted(await validOr(only, () => tableGuess(input, flags)));
   }
+  const deadlineAt = started + GUESS_TOTAL_MS;
+  if (flags.has("arb")) {
+    const verdict = await dualAdjudication(input, [...distinct], deadlineAt);
+    if (verdict) {
+      const code = await validOr(verdict.code, () => tableGuess(input, flags));
+      const why = verdict.reasons.length >= 3 ? verdict.reasons : whyFor(code);
+      return noted(code, { why, verdict: verdict.review });
+    }
+    if (averaged) return noted(likeliestCode(averaged));
+  }
   const judged = await settledBy(
-    [adjudicate(input, [...distinct])],
-    Math.max(0, GUESS_TOTAL_MS - (Date.now() - started)),
+    [
+      adjudicateOrRetry(
+        (effort) =>
+          adjudicate(input, [...distinct], effort, Math.max(1_000, deadlineAt - Date.now())),
+        deadlineAt,
+      ),
+    ],
+    Math.max(0, deadlineAt - Date.now()),
   );
   const verdict = judged[0];
   if (verdict) {
@@ -1787,6 +2177,50 @@ async function guess(input: GuessInput): Promise<NotedCode> {
   const first = ones[0];
   if (first) return noted(await validOr(first.code, () => tableGuess(input, flags)));
   throw new Error("no candidate code arrived in time");
+}
+
+/** The arbiter runs only with at least this long left; otherwise the first adjudicator's code stands. */
+const ARBITER_NEEDS_MS = 10_000;
+
+/**
+ * `arb`: the adjudication twice in parallel — the arm's smart model and Fable,
+ * the same candidates — then, when their codes differ, one more high-effort
+ * call between just those two (on the 2026-12-13 disagreement items an
+ * arbiter fixed 12 and broke 4 of Mastermind's guesses). Null = no verdict in time.
+ */
+export async function dualAdjudication(
+  input: GuessInput,
+  candidates: string[],
+  deadlineAt: number,
+): Promise<Verdict | null> {
+  const budget = () => Math.max(1_000, deadlineAt - Date.now());
+  const store = armStore.getStore() ?? {};
+  const second = MODEL_ALIASES.fable as string;
+  const [first, other] = await Promise.all([
+    settledBy(
+      [adjudicateOrRetry((e) => adjudicate(input, candidates, e, budget()), deadlineAt)],
+      budget(),
+    ).then((r) => r[0] ?? null),
+    settledBy(
+      [
+        armStore.run({ ...store, smart: second }, () =>
+          adjudicateOrRetry((e) => adjudicate(input, candidates, e, budget()), deadlineAt),
+        ),
+      ],
+      budget(),
+    ).then((r) => r[0] ?? null),
+  ]);
+  if (!first || !other) return first ?? other;
+  const a = first.code.join("-");
+  const b = other.code.join("-");
+  if (a === b || deadlineAt - Date.now() < ARBITER_NEEDS_MS) return first;
+  const judged = await settledBy([adjudicate(input, [a, b], "high", budget())], budget());
+  const verdict = judged[0];
+  if (!verdict) return first;
+  return {
+    ...verdict,
+    review: `Two readings disagreed (${a} v ${b}); the arbiter chose ${verdict.code.join("-")}. ${verdict.review}`,
+  };
 }
 
 async function tableGuess(input: GuessInput, flags: Set<string>): Promise<Code> {

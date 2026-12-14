@@ -26,13 +26,15 @@ export function currentActor(s: RunState): string | null {
 /**
  * Apply tactical commands until it is the turn of a creature controlled by
  * someone in `waitFor` (default: the player), or the battle ends. Companions
- * are played by tactics unless "companion" is in `waitFor`.
+ * are played by tactics unless "companion" is in `waitFor`. `standIn` names
+ * person-played heroes whose player is away: tactics play their turn too.
  */
 export function playAutomaticTurns(
   pack: AdventurePack,
   state: RunState,
   waitFor: readonly ("player" | "companion")[] = ["player"],
   maxCommands = 400,
+  standIn: ReadonlySet<string> = new Set(),
 ): AutoResult {
   let s = state;
   const events: EngineEvent[] = [];
@@ -43,7 +45,7 @@ export function playAutomaticTurns(
     if (!actor || s.status !== "active") break;
     const u = s.world.units[actor];
     if (!u) break;
-    if (u.control === "player" && waitFor.includes("player")) break;
+    if (u.control === "player" && waitFor.includes("player") && !standIn.has(actor)) break;
     if (u.control === "companion" && waitFor.includes("companion")) break;
     let cmd: RunCommand = { type: "battle", cmd: nextTacticalCommand(s.world, actor) };
     let r = applyRunCommand(pack, s, cmd);

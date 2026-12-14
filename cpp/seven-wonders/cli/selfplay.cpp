@@ -6,6 +6,12 @@
 //                [iters=200 worlds=50 cands=12 tcands=8 explore=0.7 net=v.bin hybrid=1 fast=1]
 //                [policy=p.bin oppmodel=3 netcands=1 puct=1]  [explore_turns=3] [roots=1]
 //                [opp=self|arch|tuned|mix] [max_hours=H] [game0=0] [endgame=0 endnodes=400000 mw=0.002]
+//                [rollpol=p.bin rollwho=all|me|opp] [rlhide=1] [allowpeek=1]
+//
+// rollpol: the rollouts' selections by a policy net (strategist.hpp rolloutPolicy) — the
+// expert-iteration loop's search plays its own future and models the others with the learned
+// policy instead of Architect. A policy net must read only its own hand (an SWP2 file, or rlhide=1);
+// allowpeek=1 accepts an SWP1 net as it is (records say so in the manifest's policy_view).
 //
 // Data meant to train the value net for live play should be played by the live
 // player: endgame=3 (the live exact endgame) and explore_turns=0 (no sampled
@@ -136,6 +142,9 @@ int selfplayMain(int argc, char** argv) {
   base.fastLater = true;
   static ValueNet net;
   static PolicyNet policy;
+  static PolicyNet rollPol;
+  std::string rollPolPath, rollWho = "all";
+  bool rlhide = false, allowPeek = false;
   for (int i = 0; i < argc; i++) cmdline += (i ? " " : "") + std::string(argv[i]);
   for (int i = 2; i < argc; i++) {
     const char* a = argv[i];
@@ -193,6 +202,25 @@ int selfplayMain(int argc, char** argv) {
       }
       base.policy = &policy;
       policyPath = v;
+    } else if (k == "rollpol") {
+      if (!rollPol.load(v.c_str())) {
+        std::fprintf(stderr, "selfplay: cannot load rollout policy '%s'\n", v.c_str());
+        return 2;
+      }
+      base.rolloutPolicy = &rollPol;
+      rollPolPath = v;
+    } else if (k == "rollwho") {
+      if (v != "all" && v != "me" && v != "opp") {
+        std::fprintf(stderr, "selfplay: rollwho= takes all, me or opp\n");
+        return 2;
+      }
+      rollWho = v;
+      base.rolloutPolicyMe = v != "opp";
+      base.rolloutPolicyOpp = v != "me";
+    } else if (k == "rlhide") {
+      rlhide = x != 0;
+    } else if (k == "allowpeek") {
+      allowPeek = x != 0;
     } else {
       std::fprintf(stderr, "selfplay: unknown setting '%s'\n", k.c_str());
       return 2;
@@ -202,6 +230,19 @@ int selfplayMain(int argc, char** argv) {
     std::fprintf(stderr, "selfplay: need out=<file> and n=0 or 3..7\n");
     return 2;
   }
+  std::string policyView;
+  for (auto [role, p] : {std::pair<const char*, PolicyNet*>{"policy", base.policy ? &policy : nullptr},
+                         std::pair<const char*, PolicyNet*>{"rollpol", base.rolloutPolicy ? &rollPol : nullptr}}) {
+    if (!p) continue;
+    if (rlhide) p->hideHands();
+    if (!p->hidden && !allowPeek) {
+      std::fprintf(stderr, "selfplay: %s is an SWP1 net (trained on every hand): use an SWP2 net, rlhide=1 or "
+                           "allowpeek=1\n", role);
+      return 2;
+    }
+    policyView += std::string(policyView.empty() ? "" : ",") + role + ":" +
+                  (p->trainedHidden ? "hidden" : p->hidden ? "hide" : "PEEKS");
+  }
   FILE* f = std::fopen(out.c_str(), "wb");
   if (!f) return 2;
   const int extra = EXTRA_HEAD + SLOT_FIELDS * POLICY_SLOTS;
@@ -209,20 +250,21 @@ int selfplayMain(int argc, char** argv) {
   std::fwrite(header, 4, 4, f);
   const std::string started = utcNow();
   auto settingsJson = [&] {
-    char buf[2048];
+    char buf[4096];
     std::snprintf(buf, sizeof buf,
                   "\"format\":\"DSP2\",\"features\":%d,\"extra\":%d,\"slots\":%d,\"games\":%d,\"n\":%d,"
                   "\"threads\":%d,\"seed\":%u,\"explore_turns\":%d,\"iters\":%d,\"worlds\":%d,\"cands\":%d,"
                   "\"tcands\":%d,\"explore\":%g,\"fast\":%d,\"hybrid\":%s,\"oppmodel\":%d,\"netcands\":%s,"
                   "\"puct\":%s,\"net\":\"%s\",\"policy\":\"%s\",\"src_hash\":\"%s\",\"git\":\"%s\",\"git_tree\":\"%s\","
                   "\"roots\":%d,\"opp\":\"%s\",\"max_hours\":%g,\"game0\":%d,\"endgame\":%d,"
-                  "\"endnodes\":%ld,\"mw\":%g",
+                  "\"endnodes\":%ld,\"mw\":%g,\"rollpol\":\"%s\",\"rollwho\":\"%s\",\"policy_view\":\"%s\"",
                   VAL_FEATS, extra, POLICY_SLOTS, games, n0, threads, seed, exploreTurns, base.iterations,
                   base.worlds, base.candidates, base.treeCandidates, base.explore,
                   base.fastLater ? base.fastLevel : 0, base.netHybrid ? "true" : "false", base.oppModel,
                   base.netCands ? "true" : "false", base.puct ? "true" : "false", netPath.c_str(),
                   policyPath.c_str(), SW7_SRC_HASH, SW7_GIT_SHA, SW7_GIT_DIRTY, base.roots, oppName.c_str(),
-                  maxHours, game0, base.endgameTurns, base.endgameNodes, base.marginWeight);
+                  maxHours, game0, base.endgameTurns, base.endgameNodes, base.marginWeight, rollPolPath.c_str(),
+                  rollWho.c_str(), policyView.c_str());
     return std::string(buf);
   };
 

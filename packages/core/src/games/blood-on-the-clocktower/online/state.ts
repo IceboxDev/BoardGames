@@ -52,7 +52,7 @@ export const SetupStageSchema = z.object({
   /** Players' room seats in clockwise circle order (never the Storyteller). */
   order: z.array(RoomSeatSchema),
   travellers: z.array(SetupTravellerSchema),
-  /** `null` while the resident count is outside 5–15. */
+  /** `null` while the resident count is outside 5–16. */
   bag: BagSetupSchema.nullable(),
   demonSkill: DemonSkillSchema,
 });

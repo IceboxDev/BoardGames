@@ -21,9 +21,15 @@ import {
 import { getActivePlayer, getLegalActions } from "../packages/core/src/games/7-wonders/rules.ts";
 import { determineWinner, scoreFinal } from "../packages/core/src/games/7-wonders/scoring.ts";
 import { cardIdName, WONDER_IDS } from "../packages/core/src/games/7-wonders/types.ts";
-import type { CardId, SevenWondersAction } from "../packages/core/src/games/7-wonders/types.ts";
+import type { CardId, GameState, SevenWondersAction } from "../packages/core/src/games/7-wonders/types.ts";
 import { serializePosition } from "../packages/core/src/games/7-wonders/ai/cpp-bridge.ts";
 import { heuristicAction } from "../packages/core/src/games/7-wonders/ai/heuristic/choose.ts";
+import {
+  type HeuristicWeights,
+  tunedWeights,
+  WEIGHTS,
+} from "../packages/core/src/games/7-wonders/ai/heuristic/weights.ts";
+import { learnedAction, loadLearnedNet } from "../packages/core/src/games/7-wonders/ai/learned/index.ts";
 import { createRng } from "../packages/core/src/lib/rng.ts";
 
 const OUT = resolve(dirname(fileURLToPath(import.meta.url)), "../cpp/seven-wonders/tests/fixtures");
@@ -154,45 +160,64 @@ console.log(`Wrote ${traceSeeds.length} game traces -> ${resolve(OUT, "traces.tx
 // canonical move and its hand slot. The C++ port (src/architect.cpp) must make
 // the same choice at every decision (tests/architect_parity_test.cpp).
 const ARCH_GAMES = Number(process.env.ARCH_GAMES ?? 50);
-const ar: number[] = [ARCH_GAMES];
-for (let s = 1; s <= ARCH_GAMES; s++) {
-  const seed = (s * 2246822519 + 7) >>> 0;
-  const n = tableOf(s);
-  const edifice = s % 2 === 1;
-  let st = createInitialState({ playerCount: n, seed, sideMode: "random", edifice });
-  const decisions: number[] = [];
-  const wires: number[][] = [];
-  let dcount = 0;
-  const decide = (player: number) => {
-    // What `sw7 move` would read here (seat 0, turn 4 of each Age, and pending plays).
-    if (player === 0 && (st.phase === "pending" || st.turn === 4)) {
-      const models = st.players.map((_, i) => (i === 0 ? "search" : "heuristic") as const);
-      wires.push(serializePosition(st, 0, models).split(" ").map(Number));
+// `weightsFor` = the weights every seat plays (default Architect, or the tuned
+// Architect of tuned.gen.ts — tests/architect_parity_test.cpp replays both).
+type Chooser = (st: GameState, seat: number) => SevenWondersAction | null;
+
+function dumpArchitect(file: string, chooserFor: (n: number) => Chooser, salt: number, label = "Architect") {
+  const ar: number[] = [ARCH_GAMES];
+  for (let s = 1; s <= ARCH_GAMES; s++) {
+    const seed = (s * 2246822519 + 7 + salt) >>> 0;
+    const n = tableOf(s);
+    const edifice = s % 2 === 1;
+    const choose = chooserFor(n);
+    let st = createInitialState({ playerCount: n, seed, sideMode: "random", edifice });
+    const decisions: number[] = [];
+    const wires: number[][] = [];
+    let dcount = 0;
+    const decide = (player: number) => {
+      // What `sw7 move` would read here (seat 0, turn 4 of each Age, and pending plays).
+      if (player === 0 && (st.phase === "pending" || st.turn === 4)) {
+        const models = st.players.map((_, i) => (i === 0 ? "search" : "heuristic") as const);
+        wires.push(serializePosition(st, 0, models).split(" ").map(Number));
+      }
+      const chosen = choose(st, player);
+      if (!chosen) throw new Error(`${label} found no move`);
+      const inner = chosen.type === "play-seventh" ? chosen.action : chosen;
+      const slot =
+        "cardId" in inner && chosen.type !== "pick-discard" ? st.hands[player].indexOf(inner.cardId) : -1;
+      decisions.push(player, ...canon(chosen), slot);
+      dcount++;
+      return chosen;
+    };
+    while (st.phase !== "game-over") {
+      if (st.phase === "selecting") {
+        for (let i = 0; i < n; i++) if (st.selections[i] === null) st = applySelection(st, i, decide(i));
+        if (st.phase === "revealing") st = applyReveal(st);
+      } else if (st.phase === "revealing") {
+        st = applyReveal(st);
+      } else {
+        const ap = getActivePlayer(st);
+        st = applyPendingAction(st, ap, decide(ap));
+      }
     }
-    const chosen = heuristicAction(st, player);
-    if (!chosen) throw new Error("architect found no move");
-    const inner = chosen.type === "play-seventh" ? chosen.action : chosen;
-    const slot =
-      "cardId" in inner && chosen.type !== "pick-discard" ? st.hands[player].indexOf(inner.cardId) : -1;
-    decisions.push(player, ...canon(chosen), slot);
-    dcount++;
-    return chosen;
-  };
-  while (st.phase !== "game-over") {
-    if (st.phase === "selecting") {
-      for (let i = 0; i < n; i++) if (st.selections[i] === null) st = applySelection(st, i, decide(i));
-      if (st.phase === "revealing") st = applyReveal(st);
-    } else if (st.phase === "revealing") {
-      st = applyReveal(st);
-    } else {
-      const ap = getActivePlayer(st);
-      st = applyPendingAction(st, ap, decide(ap));
-    }
+    ar.push(seed, 2, edifice ? 1 : 0, n, dcount, ...decisions);
+    for (const b of scoreFinal(st)) ar.push(b.total);
+    ar.push(wires.length);
+    for (const w of wires) ar.push(w.length, ...w);
   }
-  ar.push(seed, 2, edifice ? 1 : 0, n, dcount, ...decisions);
-  for (const b of scoreFinal(st)) ar.push(b.total);
-  ar.push(wires.length);
-  for (const w of wires) ar.push(w.length, ...w);
+  writeFileSync(resolve(OUT, file), ar.join("\n") + "\n");
+  console.log(`Wrote ${ARCH_GAMES} ${label} games -> ${resolve(OUT, file)}`);
 }
-writeFileSync(resolve(OUT, "architect.txt"), ar.join("\n") + "\n");
-console.log(`Wrote ${ARCH_GAMES} Architect games -> ${resolve(OUT, "architect.txt")}`);
+const byWeights =
+  (weightsFor: (n: number) => HeuristicWeights) =>
+  (n: number): Chooser => {
+    const w = weightsFor(n);
+    return (st, seat) => heuristicAction(st, seat, w);
+  };
+dumpArchitect("architect.txt", byWeights(() => WEIGHTS), 0);
+dumpArchitect("architect_tuned.txt", byWeights(tunedWeights), 0x7111ed);
+// The learned AI (Scholar) in every seat: the C++ rlPolicyMove (hidden hands) must agree.
+void loadLearnedNet().then((net) =>
+  dumpArchitect("scholar.txt", () => (st, seat) => learnedAction(st, seat, net), 0x5c401a, "Scholar"),
+);

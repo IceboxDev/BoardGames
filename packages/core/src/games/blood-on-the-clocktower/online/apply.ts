@@ -954,7 +954,11 @@ function applyStoryteller(game: BotcOnline, a: StorytellerAction, now: number): 
         publish(
           { ...r.game, day: { ...r.game.day, vote: counted } },
           "vote",
-          `${booked.votes} vote${booked.votes === 1 ? "" : "s"} on ${nomineeName} (${booked.required} needed): ${outcome}.`,
+          `${booked.votes} vote${booked.votes === 1 ? "" : "s"} on ${nomineeName} (${booked.required} needed): ${outcome}.${
+            voters.length > 0
+              ? ` Hands up: ${voters.map((rs) => nameOf(game, rs)).join(", ")}.`
+              : " No hands up."
+          }`,
           now,
           true,
         ),

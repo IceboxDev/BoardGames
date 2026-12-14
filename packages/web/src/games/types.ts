@@ -239,6 +239,11 @@ export interface PlayableGame extends GameBase {
    */
   multiplayerComingSoon?: boolean;
   /**
+   * Where the Multiplayer card leads, under `/play/:slug/`, for a game whose online play is not a
+   * room (D&D: `solo/adventure/group`, a party with an AI Dungeon Master). Absent = `mp/join`.
+   */
+  multiplayerPath?: string;
+  /**
    * Results of the game's locally run AI tournament — the generated
    * `tournament-results.generated.ts` (see `pnpm --filter @boardgames/core
    * tournament`). Present ⇒ the mode picker shows the Tournament page.

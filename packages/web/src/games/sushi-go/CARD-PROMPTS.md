@@ -4,6 +4,8 @@
 
 The UI composites the card border, type label, scoring text, and maki/point indicators on top of these illustrations — the prompts generate **only the character art**.
 
+> **After generating:** save the PNG at the **File** path below, then run `pnpm --filter @boardgames/web game-images` (the board draws the webp it writes beside the PNG) and `pnpm assets push web` (the PNG is git-ignored; the assets bucket keeps it — docs/assets.md).
+
 ---
 
 ## Shared Card Art Style Directive

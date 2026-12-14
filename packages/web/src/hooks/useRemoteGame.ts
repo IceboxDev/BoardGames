@@ -28,6 +28,8 @@ export interface RemoteGameState<TView, TAction, TResult> {
   isAiThinking: boolean;
   /** Game-rule error (illegal move, etc.). Distinct from `connectionError`. */
   error: string | null;
+  /** Forget the last game-rule error (the next refusal shows again, even if worded the same). */
+  clearError: () => void;
   /** Transport-level error (socket down / send dropped). */
   connectionError: string | null;
   /** Asking the server whether a parked game of this slug is waiting (solo routes). */
@@ -97,6 +99,7 @@ export function useRemoteGame<TView = unknown, TAction = unknown, TResult = unkn
     isConnected: session.status === "connected",
     isAiThinking: isSoloGame && session.aiThinking,
     error: session.error,
+    clearError: session.clearError,
     connectionError: session.connectionError,
     resuming: session.resuming,
     resumedStart: isSoloGame ? session.resumedStart : null,

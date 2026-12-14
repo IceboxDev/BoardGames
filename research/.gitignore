@@ -1,0 +1,7 @@
+# Bulk research data (datasets, nets, raw game records, production exports) lives in
+# each game's data/ folder and in the private research bucket, never in this public repo.
+# research/<game>/datasets.json is the tracked index of it (`pnpm research status`).
+*/data/
+__pycache__/
+# rsync's in-flight temp files
+.*.??????

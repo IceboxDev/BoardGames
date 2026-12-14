@@ -1,6 +1,7 @@
 // Self-play data for the learned playout policy. Not bundled.
 //   tsx .../collect-policy.ts <strategy> <players> <games> <seedOffset> <outFile> [budgetMs] [tenkaJson]
 import { appendFileSync, writeFileSync } from "node:fs";
+import { researchData } from "../../../lib/research";
 import { voidsOf } from "../ai-search";
 import { pickAiAction } from "../ai-strategies";
 import { applyAction, createInitialState, settleTrick } from "../game-engine";
@@ -15,7 +16,7 @@ const [
   playersArg = "2",
   gamesArg = "20",
   offsetArg = "0",
-  out = "scratch/policy/data.jsonl",
+  out = researchData("senso-battle-for-japan", "policy", "data.jsonl"),
   budgetArg = "0",
   tenkaJson = "",
 ] = process.argv.slice(2);

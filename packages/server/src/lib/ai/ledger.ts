@@ -2,6 +2,7 @@ import { appendFile, mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDeployedServer } from "../origins.ts";
+import type { AiCallStore } from "./call-store.ts";
 
 /**
  * Every structured AI call, kept for cost and debugging (`structuredGenerate`
@@ -12,6 +13,9 @@ import { isDeployedServer } from "../origins.ts";
  *   - the last calls in full — prompt, answer, usage — in memory
  *     (`recentAiCalls`, `findAiCall`; admins read them at `/api/admin/ai-calls`,
  *     on production too);
+ *   - every call in full in the database too, once the server installs the
+ *     store (`installAiCallStore`, call-store.ts; migration 0077), so the
+ *     admin routes read past a deploy;
  *   - and, off the deployed server (or wherever `AI_TRACE_DIR` points), the
  *     same full records appended to `scratch/ai-traces/<date>.jsonl`, so a
  *     surprising move can be read back later: grep the call id a game's notes
@@ -152,6 +156,20 @@ export function recordAiCall(record: AiCallRecord): void {
     );
   }
   void writeTrace(record);
+  store?.add(record);
+}
+
+let store: AiCallStore | null = null;
+
+/** Keep every call in the database from now on (the server does this at boot). */
+export function installAiCallStore(next: AiCallStore | null): void {
+  store?.stop();
+  store = next;
+}
+
+/** The database's call log, when installed. */
+export function aiCallStore(): AiCallStore | null {
+  return store;
 }
 
 /** Spend per feature since the process started. */

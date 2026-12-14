@@ -1,10 +1,11 @@
 // The quiz card archive (`packages/quiz-archive/`) as the admin quiz desk
 // reads it: per source the photo manifest, per card the verbatim
 // transcription, per run its `run.json`. Everything is read lazily and
-// cached; the archive is optional — the deployed server may not have it
-// (photos are LFS and never fetched there), so every lookup returns null
-// when the directory or a file is missing. Photos themselves are never read:
-// the desk links GitHub's public LFS media URL (`photoUrl`).
+// cached; the archive is optional — the deployed server may not have it,
+// so every lookup returns null when the directory or a file is missing.
+// Photos themselves are never read and never in git: they live in the assets
+// bucket (`pnpm assets`, docs/assets.md) and the desk links their CDN URL
+// (`photoUrl`).
 //
 // The directory is `QUIZ_ARCHIVE_DIR`, else resolved relative to this module
 // (tsx dev and the tsup bundle) or the working directory, like the content.
@@ -13,6 +14,7 @@ import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { ASSETS_CDN_BASE, QUIZ_ARCHIVE_PREFIX, quizArchiveUrl } from "@boardgames/core/assets/cdn";
 import type {
   QuizDeskPhotoManifest,
   QuizDeskTranscript,
@@ -21,15 +23,14 @@ import { SourceLinkSchema } from "@boardgames/core/quiz/content-types";
 import { z } from "zod";
 
 export const ARCHIVE_DIR_ENV = "QUIZ_ARCHIVE_DIR";
-/** Where the photos are served from: GitHub's LFS media endpoint for master. */
-export const PHOTO_URL_BASE =
-  "https://media.githubusercontent.com/media/IceboxDev/BoardGames/master/packages/quiz-archive/";
+/** Where the photos are served from: the assets CDN's mirror of the archive. */
+export const PHOTO_URL_BASE = `${ASSETS_CDN_BASE}/${QUIZ_ARCHIVE_PREFIX}`;
 /** Transcript files kept in memory at once. */
 export const TRANSCRIPT_CACHE_SIZE = 128;
 
 /** A manifest `file` (`photos/<source>/<card>.jpg`) → its public URL. */
 export function photoUrl(file: string): string {
-  return `${PHOTO_URL_BASE}${file.split("/").map(encodeURIComponent).join("/")}`;
+  return quizArchiveUrl(file);
 }
 
 /** The conventional photo path of a card, for when the manifest isn't at hand. */

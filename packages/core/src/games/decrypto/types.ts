@@ -92,6 +92,15 @@ export interface Advice {
   note: GuessNote | null;
 }
 
+/**
+ * An AI teammate's four names for the rival's keywords in the tiebreak, asked
+ * for by a person on its team (team-only). `words` is null while it thinks.
+ */
+export interface TiebreakAdvice {
+  by: number;
+  words: string[] | null;
+}
+
 export interface RoundRecord {
   round: number;
   /** Two transmissions in the standard game (White then Black), one in the variant. */
@@ -185,6 +194,8 @@ export interface DecryptoContext {
     tied: DecryptoResult;
     guesses: [string[] | null, string[] | null];
     deadlineTs: number | null;
+    /** Per team: its AI teammate's suggested names, once a person asked. */
+    advice: [TiebreakAdvice | null, TiebreakAdvice | null];
   } | null;
   /** People whose connection dropped, and since when (rooms only). */
   away: { seat: number; since: number }[];
@@ -210,7 +221,9 @@ export type DecryptoAction =
   /** Hand a person who left to an AI stand-in until they come back. */
   | { kind: "hand-over"; seat: number }
   /** The tiebreak: the team's four words for the rival's keywords. */
-  | { kind: "name-keywords"; words: [string, string, string, string] };
+  | { kind: "name-keywords"; words: [string, string, string, string] }
+  /** The tiebreak: ask an AI teammate to name the rival's keywords (team-only answer). */
+  | { kind: "ask-tiebreak" };
 
 const ClueSchema = z.string().trim().min(1).max(MAX_CLUE_LENGTH);
 
@@ -429,6 +442,10 @@ export interface DecryptoPlayerView {
     mine: string[] | null;
     answered: [boolean, boolean];
     deadlineTs: number | null;
+    /** The viewer's team's AI teammate's names, once asked (team-only). */
+    advice: TiebreakAdvice | null;
+    /** Whether the viewer may ask an AI teammate to name them now. */
+    canAsk: boolean;
   } | null;
   /** Full disclosure at game over. */
   result: (DecryptoResult & { keywords: [string[] | null, string[] | null] }) | null;

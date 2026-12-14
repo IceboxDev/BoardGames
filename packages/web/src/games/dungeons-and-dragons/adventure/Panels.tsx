@@ -22,6 +22,7 @@ export function PartyRail({
         <PartyCard
           key={p.id}
           p={p}
+          mine={p.id === run.hero}
           current={run.battle?.current === p.id}
           onSheet={() => onSheet(p.id)}
           onLevelUp={() => onLevelUp(p.id)}
@@ -37,11 +38,14 @@ export function PartyRail({
 
 function PartyCard({
   p,
+  mine,
   current,
   onSheet,
   onLevelUp,
 }: {
   p: PartyUnitView;
+  /** The viewer's own hero. */
+  mine: boolean;
   current: boolean;
   onSheet: () => void;
   onLevelUp: () => void;
@@ -67,7 +71,11 @@ function PartyCard({
       >
         <span className="truncate font-fantasy text-sm font-bold text-fg-strong">
           {p.def.name}
-          {p.control === "player" && <span className="ml-1 text-2xs text-amber-300">you</span>}
+          {mine ? (
+            <span className="ml-1 text-2xs text-amber-300">you</span>
+          ) : p.player ? (
+            <span className="ml-1 text-2xs text-sky-300">{p.player}</span>
+          ) : null}
         </span>
         <span className="shrink-0 text-2xs text-fg-muted">{cls}</span>
       </Button>

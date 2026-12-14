@@ -1,0 +1,163 @@
+{
+ "name": "polR2",
+ "family": "R3",
+ "verdict": "NULL",
+ "why": "no significant change in wins (Holm p 1)",
+ "arm": "iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin policy=sp/r2p4.policy.bin puct=1 netcands=1",
+ "base": "iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin",
+ "set": "G-R3",
+ "sizes": [
+  6,
+  7
+ ],
+ "opps": [
+  "arch",
+  "tuned"
+ ],
+ "games": 256,
+ "cells": [
+  {
+   "deals": 0,
+   "base_wins": 0,
+   "arm_wins": 0,
+   "only_base": 0,
+   "only_arm": 0,
+   "discordant_rate": 0.0,
+   "sign_p": 1.0,
+   "margin_diff": 0.0,
+   "margin_ci": [
+    -Infinity,
+    Infinity
+   ],
+   "ms_per_decision": [
+    0,
+    0
+   ],
+   "n": 6,
+   "opp": "arch",
+   "base_file": "gate/base/962409f350-G-R3-n6-arch-256.jsonl",
+   "arm_file": "gate/polR2/arm-n6-arch.jsonl"
+  },
+  {
+   "deals": 0,
+   "base_wins": 0,
+   "arm_wins": 0,
+   "only_base": 0,
+   "only_arm": 0,
+   "discordant_rate": 0.0,
+   "sign_p": 1.0,
+   "margin_diff": 0.0,
+   "margin_ci": [
+    -Infinity,
+    Infinity
+   ],
+   "ms_per_decision": [
+    0,
+    0
+   ],
+   "n": 6,
+   "opp": "tuned",
+   "base_file": "gate/base/962409f350-G-R3-n6-tuned-256.jsonl",
+   "arm_file": "gate/polR2/arm-n6-tuned.jsonl"
+  },
+  {
+   "deals": 0,
+   "base_wins": 0,
+   "arm_wins": 0,
+   "only_base": 0,
+   "only_arm": 0,
+   "discordant_rate": 0.0,
+   "sign_p": 1.0,
+   "margin_diff": 0.0,
+   "margin_ci": [
+    -Infinity,
+    Infinity
+   ],
+   "ms_per_decision": [
+    0,
+    0
+   ],
+   "n": 7,
+   "opp": "arch",
+   "base_file": "gate/base/962409f350-G-R3-n7-arch-256.jsonl",
+   "arm_file": "gate/polR2/arm-n7-arch.jsonl"
+  },
+  {
+   "deals": 0,
+   "base_wins": 0,
+   "arm_wins": 0,
+   "only_base": 0,
+   "only_arm": 0,
+   "discordant_rate": 0.0,
+   "sign_p": 1.0,
+   "margin_diff": 0.0,
+   "margin_ci": [
+    -Infinity,
+    Infinity
+   ],
+   "ms_per_decision": [
+    0,
+    0
+   ],
+   "n": 7,
+   "opp": "tuned",
+   "base_file": "gate/base/962409f350-G-R3-n7-tuned-256.jsonl",
+   "arm_file": "gate/polR2/arm-n7-tuned.jsonl"
+  }
+ ],
+ "pooled": {
+  "deals": 0,
+  "base_wins": 0,
+  "arm_wins": 0,
+  "only_base": 0,
+  "only_arm": 0,
+  "discordant_rate": 0.0,
+  "sign_p": 1.0,
+  "margin_diff": 0.0,
+  "margin_ci": [
+   -Infinity,
+   Infinity
+  ],
+  "sign_p_holm": 1.0
+ },
+ "evidence": {
+  "discovery_set": "G-R2",
+  "all": {
+   "sets": [
+    "G-R2",
+    "G-R2c",
+    "G-R3"
+   ],
+   "deals": 2048,
+   "only_base": 264,
+   "only_arm": 345,
+   "sign_p": 0.00117,
+   "margin_diff": 0.337,
+   "margin_ci": [
+    -0.045,
+    0.719
+   ]
+  },
+  "confirmation": {
+   "sets": [
+    "G-R2c",
+    "G-R3"
+   ],
+   "deals": 1024,
+   "only_base": 132,
+   "only_arm": 165,
+   "sign_p": 0.06315,
+   "margin_diff": 0.095,
+   "margin_ci": [
+    -0.459,
+    0.648
+   ]
+  },
+  "confirmed": false
+ },
+ "note": "R3: bot-game value net, R2+R3 policy, R2 policy third set",
+ "finished": "2026-12-08T13:33:52Z",
+ "hours": 5.96,
+ "sw7": "b29/build/sw7",
+ "arms_in_family": 4
+}

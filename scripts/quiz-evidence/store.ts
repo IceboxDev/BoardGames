@@ -23,7 +23,7 @@ import {
 export const REPO = new URL("../../", import.meta.url).pathname;
 export const DEFAULT_CONTENT_DIR = join(REPO, "packages/core/src/quiz/content");
 export const DEFAULT_SNAPSHOT_DIR = join(REPO, "packages/quiz-archive/snapshots");
-/** Transient: outside content/ and outside the LFS-tracked snapshots folder. */
+/** Transient: outside content/ and outside the snapshots folder (bucket-backed, docs/assets.md). */
 export const DEFAULT_STATE_FILE = join(REPO, "scratch/quiz-evidence/crawl-state.json");
 
 /** Write a file via a temp file in the same folder and a rename. */

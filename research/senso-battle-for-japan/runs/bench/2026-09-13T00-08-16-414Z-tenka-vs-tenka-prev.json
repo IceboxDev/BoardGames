@@ -1,0 +1,67 @@
+{
+  "a": "tenka",
+  "b": "tenka-prev",
+  "protocol": "5p",
+  "budgetMs": 200,
+  "cfg": null,
+  "tenka": {
+    "sampler": "weighted",
+    "inference": 1,
+    "inferenceFloor": 0.02
+  },
+  "node": "v25.9.0",
+  "git": "ea304c9",
+  "perTable": [
+    {
+      "players": 5,
+      "games": 240,
+      "a": {
+        "id": "tenka",
+        "wins": 102,
+        "rate": 0.425,
+        "ci": [
+          0.3641219412955342,
+          0.48824123217445603
+        ],
+        "latency": {
+          "p50": 200.09988599998178,
+          "p95": 208.52567999999155,
+          "n": 20000
+        },
+        "work": {
+          "n": 46534,
+          "iterations": 32234565
+        }
+      },
+      "b": {
+        "id": "tenka-prev",
+        "wins": 138,
+        "rate": 0.575,
+        "ci": [
+          0.511758767825544,
+          0.6358780587044657
+        ],
+        "latency": {
+          "p50": 200.10044100001687,
+          "p95": 208.9831450000056,
+          "n": 20000
+        },
+        "work": {
+          "n": 46553,
+          "iterations": 32507162
+        }
+      },
+      "draws": 0,
+      "seatShareA": 0.5000000000000001,
+      "scoreDeltaA": -0.427777777777778,
+      "parity": {
+        "evenRate": 0.55,
+        "oddRate": 0.3,
+        "gap": 0.25000000000000006,
+        "sigma": 0.06454972243679027,
+        "flagged": false
+      },
+      "wallMs": 885518.2281749999
+    }
+  ]
+}

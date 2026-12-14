@@ -45,7 +45,7 @@ describe("waitlistPosition / seatsLeft / canManageNight", () => {
     expect(waitlistPosition(base, "b")).toBe(1);
     expect(waitlistPosition(base, "a")).toBeNull();
     expect(seatsLeft(base)).toBe(0);
-    expect(seatsLeft({ ...base, seats: { total: 5, taken: 2, waitlisted: 0 } })).toBe(3);
+    expect(seatsLeft({ ...base, seats: { total: 5, taken: 2, waitlisted: 0, held: 0 } })).toBe(3);
     expect(seatsLeft({ ...base, seats: null })).toBeNull();
   });
 

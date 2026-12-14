@@ -2,7 +2,6 @@ import { DecryptoReplayLogSchema, playerRecord } from "@boardgames/core/games/de
 import {
   BulkSaveResultsBodySchema,
   BulkSaveResultsResponseSchema,
-  type CompanionRecord,
   CompanionRecordListSchema,
   DecryptoRecordSchema,
   GameResultListSchema,
@@ -17,6 +16,7 @@ import {
   SaveCompanionRecordResponseSchema,
   SaveResultBodySchema,
   SaveResultResponseSchema,
+  SERVER_ONLY_RECORD_SLUGS,
 } from "@boardgames/core/protocol";
 import { z } from "zod";
 import { authedApp } from "../auth/index.ts";
@@ -24,7 +24,11 @@ import { getDb } from "../db.ts";
 import { logActivity } from "../lib/activity-log.ts";
 import { jsonColumn, parseRows } from "../lib/db-rows.ts";
 import { errorResponse, zJsonBody, zQuery } from "../lib/error-response.ts";
-import { listCompanionRecords, saveCompanionRecord } from "../matches/companion-store.ts";
+import {
+  companionActivityMeta,
+  listCompanionRecords,
+  saveCompanionRecord,
+} from "../matches/companion-store.ts";
 import { getMatchLog, getMatchSummary, listMatches } from "../matches/store.ts";
 
 export const persistenceRoutes = authedApp();
@@ -172,6 +176,14 @@ persistenceRoutes.get("/:slug/replays/:id{[0-9]+}", async (c) => {
 
 persistenceRoutes.post(
   "/:slug/companion-records",
+  // A bridged BGA table is saved by the server from what it relayed, never posted.
+  async (c, next) => {
+    const slug = c.req.param("slug");
+    if (isCompanionRecordSlug(slug) && SERVER_ONLY_RECORD_SLUGS.includes(slug)) {
+      return errorResponse(c, 404, "Not found");
+    }
+    await next();
+  },
   zJsonBody(SaveCompanionRecordBodySchema),
   async (c) => {
     const slug = c.req.param("slug");
@@ -185,7 +197,7 @@ persistenceRoutes.post(
     if (!saved) {
       return errorResponse(c, 409, "clientId: already used for another game", "CONFLICT");
     }
-    if (saved.created) logActivity(user.id, "companion-recorded", activityMeta(record));
+    if (saved.created) logActivity(user.id, "companion-recorded", companionActivityMeta(record));
     return c.json(
       SaveCompanionRecordResponseSchema.parse({ ok: true, ...saved }),
       saved.created ? 201 : 200,
@@ -200,19 +212,3 @@ persistenceRoutes.get("/:slug/companion-records", zQuery(ReplayListQuerySchema),
   const entries = await listCompanionRecords(c.get("user").id, slug, limit);
   return c.json(CompanionRecordListSchema.parse(entries));
 });
-
-/** The activity trail's summary of a first save. */
-function activityMeta(record: CompanionRecord) {
-  const minutes =
-    record.startedAt === null
-      ? undefined
-      : Math.round((Date.parse(record.endedAt) - Date.parse(record.startedAt)) / 60_000);
-  return record.game === "blood-on-the-clocktower"
-    ? { slug: record.game, winner: record.winner, players: record.players.length, minutes }
-    : {
-        slug: record.game,
-        players: record.members.length,
-        minutes,
-        ...(record.campaignTitle ? { title: record.campaignTitle } : {}),
-      };
-}

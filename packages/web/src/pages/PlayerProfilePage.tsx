@@ -109,6 +109,7 @@ export default function PlayerProfilePage() {
             user={profile.user}
             profile={profile.profile}
             stats={profile.stats}
+            wrappedAwards={profile.wrappedAwards}
             isSelf={isSelf}
             canChangeAvatar={canManageAvatar}
             onEdit={() => setEditing(true)}

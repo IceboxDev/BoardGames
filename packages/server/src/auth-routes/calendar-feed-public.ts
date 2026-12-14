@@ -324,7 +324,7 @@ function buildDndEvent(
   }));
 
   const description = buildDndDescription({
-    partyCount: definiteCount,
+    partyCount: definiteCount + view.wire.extraGuests,
     tentativeCount: attendees.length - definiteCount,
     party,
     personalNudge: dndPersonalNudge(view),
@@ -362,7 +362,7 @@ function buildCampaignEvent(
   const description = buildCampaignDescription({
     campaign,
     title,
-    partyCount: definiteCount,
+    partyCount: definiteCount + view.wire.extraGuests,
     tentativeCount: attendees.length - definiteCount,
     keeperName: keeper?.name ?? null,
     party: attendees.map((a) => ({
@@ -482,12 +482,15 @@ function buildDescription(opts: {
     if (pending.length > 0) {
       lines.push(`Invited, no reply yet: ${pending.map((a) => a.name).join(", ")}`);
     }
-  } else if (attendees.length > 0) {
-    const definiteCount = attendees.filter((a) => a.status === "definite").length;
-    const tentativeCount = attendees.length - definiteCount;
+  } else if (attendees.length > 0 || view.wire.extraGuests > 0) {
+    const extra = view.wire.extraGuests;
+    const named = attendees.filter((a) => a.status === "definite").length;
+    const tentativeCount = attendees.length - named;
+    const definiteCount = named + extra;
     const parts = [`${definiteCount} confirmed`];
     if (tentativeCount > 0) parts.push(`${tentativeCount} maybe`);
     lines.push(`Attendees (${parts.join(", ")}):`);
+    if (extra > 0) lines.push(`+ ${extra} guest${extra === 1 ? "" : "s"} without an account`);
     for (const a of attendees) {
       const bringingForLine = resolveSlugTitles(a.bringing);
       lines.push(

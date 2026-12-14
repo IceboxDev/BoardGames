@@ -5,6 +5,7 @@ import {
   EditionSchema,
 } from "../../games/blood-on-the-clocktower/schema.ts";
 import { MIN_PLAYERS as BOTC_MIN_PLAYERS } from "../../games/blood-on-the-clocktower/setup.ts";
+import { Connect4GameRecordSchema } from "../../games/connect-4/record-schema.ts";
 import { IsoTimestampSchema } from "../common.ts";
 import { CampaignKindSchema, PARTY_NAME_MAX } from "./dnd.ts";
 
@@ -19,11 +20,21 @@ import { CampaignKindSchema, PARTY_NAME_MAX } from "./dnd.ts";
 // game the recording account ran, and Match History lists them for that
 // account.
 //
+// Connect 4's records are Board Game Arena tables mirrored through the BGA
+// bridge: the server folds the bridged events and saves the finished game
+// itself (client id `bga-c4-<table id>`); clients can't post one.
+//
 // Every record carries a client-generated id. A POST with an id the account
 // already used REPLACES that record (a retry, a second tab, or a winner
 // corrected after an Undo) — it never adds a second row.
 
-export const COMPANION_RECORD_SLUGS = ["blood-on-the-clocktower", "dungeons-and-dragons"] as const;
+export const COMPANION_RECORD_SLUGS = [
+  "blood-on-the-clocktower",
+  "dungeons-and-dragons",
+  "connect-4",
+] as const;
+/** Saved by the server alone (the BGA bridge), never posted by a client. */
+export const SERVER_ONLY_RECORD_SLUGS: readonly CompanionRecordSlug[] = ["connect-4"];
 export const CompanionRecordSlugSchema = z.enum(COMPANION_RECORD_SLUGS);
 export type CompanionRecordSlug = z.infer<typeof CompanionRecordSlugSchema>;
 
@@ -118,10 +129,28 @@ export const DndRecordSchema = z.object({
 export type DndRecord = z.infer<typeof DndRecordSchema>;
 export type DndRecordInput = z.input<typeof DndRecordSchema>;
 
+// ── Connect 4 (a Board Game Arena table, through the BGA bridge) ──────
+
+export const Connect4BgaRecordSchema = z.object({
+  game: z.literal("connect-4"),
+  source: z.literal("bga"),
+  tableId: z.string().min(1).max(40),
+  /** BGA's player order: seat 0, seat 1. */
+  players: z.array(z.object({ bgaId: z.string().min(1).max(40), name: Name })).length(2),
+  cols: z.number().int().min(4).max(12),
+  rows: z.number().int().min(4).max(12),
+  result: Connect4GameRecordSchema,
+  /** Leading moves whose order was guessed (the bridge joined mid-game): not graded. */
+  ungraded: z.number().int().min(0),
+  startedAt: IsoTimestampSchema.nullable(),
+  endedAt: IsoTimestampSchema,
+});
+export type Connect4BgaRecord = z.infer<typeof Connect4BgaRecordSchema>;
+
 // ── The union ─────────────────────────────────────────────────────────
 
 export const CompanionRecordSchema = z
-  .discriminatedUnion("game", [BotcRecordSchema, DndRecordSchema])
+  .discriminatedUnion("game", [BotcRecordSchema, DndRecordSchema, Connect4BgaRecordSchema])
   .superRefine((record, ctx) => {
     if (record.startedAt === null) return;
     const span = Date.parse(record.endedAt) - Date.parse(record.startedAt);

@@ -6,7 +6,7 @@
 //   pnpm exec tsx src/scripts/codenames-dossiers.ts --yes --bench   # the bench positions' words
 //   pnpm exec tsx src/scripts/codenames-dossiers.ts --yes --all     # every word in both lists
 //
-// Writes scratch/bench/codenames/dossiers.json ({ "en:ninja": Dossier, … });
+// Writes research/codenames/data/dossiers.json ({ "en:ninja": Dossier, … });
 // already-written words are skipped. The agent reads the file when
 // CODENAMES_DOSSIERS points at it (`games/codenames-agent.ts`).
 
@@ -15,11 +15,12 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { WORD_SETS } from "@boardgames/core/games/codenames/words/index";
+import { researchData } from "@boardgames/core/lib/research";
 import { z } from "zod";
 import { structuredGenerateTraced, tierModel } from "../lib/ai";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-export const DOSSIER_FILE = resolve(HERE, "../../../../scratch/bench/codenames/dossiers.json");
+export const DOSSIER_FILE = researchData("codenames", "dossiers.json");
 
 export const DossierSchema = z.object({
   senses: z.array(z.string()),

@@ -1,0 +1,162 @@
+{
+ "name": "punif",
+ "family": "H1",
+ "verdict": "NULL",
+ "why": "no significant change in wins (Holm p 1)",
+ "arm": "iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin puct=1 netcands=0 policy=sp/uniform.policy.bin",
+ "base": "iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin",
+ "set": "G-H1",
+ "sizes": [
+  6,
+  7
+ ],
+ "opps": [
+  "arch",
+  "tuned"
+ ],
+ "games": 256,
+ "cells": [
+  {
+   "deals": 256,
+   "base_wins": 205,
+   "arm_wins": 207,
+   "only_base": 28,
+   "only_arm": 30,
+   "discordant_rate": 0.2266,
+   "sign_p": 0.89568,
+   "margin_diff": 0.508,
+   "margin_ci": [
+    -0.461,
+    1.477
+   ],
+   "ms_per_decision": [
+    2918,
+    3992
+   ],
+   "close_share": [
+    0.6373,
+    0.7144
+   ],
+   "n": 6,
+   "opp": "arch",
+   "base_file": "gate/base/962409f350-G-H1-n6-arch-256.jsonl",
+   "arm_file": "gate/punif/arm-n6-arch.jsonl"
+  },
+  {
+   "deals": 256,
+   "base_wins": 145,
+   "arm_wins": 135,
+   "only_base": 47,
+   "only_arm": 37,
+   "discordant_rate": 0.3281,
+   "sign_p": 0.32613,
+   "margin_diff": -0.32,
+   "margin_ci": [
+    -1.355,
+    0.714
+   ],
+   "ms_per_decision": [
+    1696,
+    2780
+   ],
+   "close_share": [
+    0.6284,
+    0.6958
+   ],
+   "n": 6,
+   "opp": "tuned",
+   "base_file": "gate/base/962409f350-G-H1-n6-tuned-256.jsonl",
+   "arm_file": "gate/punif/arm-n6-tuned.jsonl"
+  },
+  {
+   "deals": 256,
+   "base_wins": 161,
+   "arm_wins": 167,
+   "only_base": 37,
+   "only_arm": 43,
+   "discordant_rate": 0.3125,
+   "sign_p": 0.57643,
+   "margin_diff": 0.312,
+   "margin_ci": [
+    -0.641,
+    1.266
+   ],
+   "ms_per_decision": [
+    3897,
+    5076
+   ],
+   "close_share": [
+    0.6547,
+    0.7307
+   ],
+   "n": 7,
+   "opp": "arch",
+   "base_file": "gate/base/962409f350-G-H1-n7-arch-256.jsonl",
+   "arm_file": "gate/punif/arm-n7-arch.jsonl"
+  },
+  {
+   "deals": 256,
+   "base_wins": 134,
+   "arm_wins": 121,
+   "only_base": 46,
+   "only_arm": 33,
+   "discordant_rate": 0.3086,
+   "sign_p": 0.17661,
+   "margin_diff": -0.488,
+   "margin_ci": [
+    -1.482,
+    0.506
+   ],
+   "ms_per_decision": [
+    1954,
+    3138
+   ],
+   "close_share": [
+    0.6605,
+    0.7088
+   ],
+   "n": 7,
+   "opp": "tuned",
+   "base_file": "gate/base/962409f350-G-H1-n7-tuned-256.jsonl",
+   "arm_file": "gate/punif/arm-n7-tuned.jsonl"
+  }
+ ],
+ "pooled": {
+  "deals": 1024,
+  "base_wins": 645,
+  "arm_wins": 630,
+  "only_base": 158,
+  "only_arm": 143,
+  "discordant_rate": 0.2939,
+  "sign_p": 0.41974,
+  "margin_diff": 0.003,
+  "margin_ci": [
+   -0.491,
+   0.497
+  ],
+  "sign_p_holm": 1.0
+ },
+ "evidence": {
+  "discovery_set": "G-H1",
+  "all": {
+   "sets": [
+    "G-H1"
+   ],
+   "deals": 1024,
+   "only_base": 158,
+   "only_arm": 143,
+   "sign_p": 0.41974,
+   "margin_diff": 0.003,
+   "margin_ci": [
+    -0.491,
+    0.497
+   ]
+  },
+  "confirmed": false
+ },
+ "note": "headroom: noise floor, search, information, reward, prior",
+ "finished": "2026-12-08T05:25:44Z",
+ "hours": 14.36,
+ "sw7": "b29/build/sw7",
+ "arms_in_family": 8
+}

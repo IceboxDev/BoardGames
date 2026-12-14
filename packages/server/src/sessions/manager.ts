@@ -121,6 +121,33 @@ const guestChainIds = new WeakMap<WSContext, string>();
  * a table flips the cards. Process memory only: a deploy starts every chain
  * afresh, which costs nothing but a possible repeat.
  */
+// Local testing only (never in production): replay benchmark deals.
+// DEV_START_SEEDS="7:0:111,222;7:1:333;6:1:444" — a solo game with that many
+// seats and Edifice off (0) / on (1) is dealt from the next seed of its list, in
+// turn. DEV_START_SEED=<n> deals every solo game from one seed.
+const devSeedTurn = new Map<string, number>();
+function devStartSeed(seatCount: number, rawConfig: unknown): number | undefined {
+  const edifice =
+    typeof rawConfig === "object" &&
+    rawConfig !== null &&
+    "edifice" in rawConfig &&
+    rawConfig.edifice === true;
+  const key = `${seatCount}:${edifice ? 1 : 0}`;
+  for (const entry of (process.env.DEV_START_SEEDS ?? "").split(";")) {
+    const [n, ed, list] = entry.split(":");
+    if (`${n}:${ed}` !== key || !list) continue;
+    const seeds = list.split(",").map(Number).filter(Number.isInteger);
+    if (seeds.length === 0) continue;
+    const turn = devSeedTurn.get(key) ?? 0;
+    devSeedTurn.set(key, turn + 1);
+    const seed = seeds[turn % seeds.length];
+    console.log(`[session] DEV_START_SEEDS: ${key} dealt seed ${seed}`);
+    return seed;
+  }
+  const one = Number(process.env.DEV_START_SEED);
+  return process.env.DEV_START_SEED && Number.isInteger(one) && one >= 0 ? one : undefined;
+}
+
 function chainKeyFor(params: {
   gameSlug: string;
   roomCode?: string;
@@ -468,7 +495,11 @@ async function startSession(params: {
   }
 
   const chainKey = chainKeyFor(params);
-  const prepared = prepareStart(game.spec, seats, rawConfig, undefined, recentLogsFor(chainKey));
+  const devSeed =
+    process.env.NODE_ENV !== "production" && params.roomCode === undefined
+      ? devStartSeed(seats.length, rawConfig)
+      : undefined;
+  const prepared = prepareStart(game.spec, seats, rawConfig, devSeed, recentLogsFor(chainKey));
   if (!prepared.ok) return prepared;
 
   const active: ActiveSession = {

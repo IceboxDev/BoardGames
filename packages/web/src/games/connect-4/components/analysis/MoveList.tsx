@@ -1,9 +1,9 @@
 import type { MoveGrade } from "@boardgames/core/games/connect-4/solver/analysis";
 import type { MoveRecord } from "@boardgames/core/games/connect-4/types";
-import { useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import { cn } from "../../../../lib/cn";
 import type { PlyPoint } from "../../logic/analysis-model";
-import { DISC_COLORS, seatInk } from "../board/palette";
+import { colourInk, DISC_COLORS } from "../board/palette";
 import { DiscGlyph, EvalChip } from "./EvalChip";
 import { GRADES } from "./grades";
 
@@ -12,6 +12,8 @@ interface Props {
   points: readonly PlyPoint[];
   grades: Readonly<Record<number, MoveGrade>>;
   names: readonly string[];
+  /** The pie / swap choice: a row after move `after`, with its verdict once graded. */
+  decision?: { after: number; text: string; verdict: string | null };
   /** The position shown: after `ply` moves (-1: none of the game's, e.g. in a side line). */
   ply: number;
   onSelect: (ply: number) => void;
@@ -42,7 +44,7 @@ function MoveCell({
   useEffect(() => {
     if (selected) ref.current?.scrollIntoView({ block: "nearest" });
   }, [selected]);
-  const label = `Move ${index + 1}: ${DISC_COLORS[move.player].name} ${
+  const label = `Move ${index + 1}: ${DISC_COLORS[move.colour].name} ${
     move.type === "drop" ? "column" : "pops column"
   } ${move.column + 1}${look ? ` — ${look.word}` : ""}`;
   return (
@@ -55,8 +57,8 @@ function MoveCell({
       aria-current={selected ? "step" : undefined}
       className={cn(CELL, selected ? "bg-fill-strong text-fg-strong" : "hover:bg-fill")}
     >
-      <span style={{ color: seatInk(move.player) }}>
-        <DiscGlyph seat={move.player} />
+      <span style={{ color: colourInk(move.colour) }}>
+        <DiscGlyph colour={move.colour} />
       </span>
       <span className="w-5 shrink-0 font-mono tabular-nums">
         {move.type === "pop" ? "↓" : ""}
@@ -75,7 +77,7 @@ function MoveCell({
 }
 
 /** The game's moves in rounds: each with its slip mark and the outcome it left. */
-export function MoveList({ moves, points, grades, names, ply, onSelect }: Props) {
+export function MoveList({ moves, points, grades, names, decision, ply, onSelect }: Props) {
   const rows: { round: number; first: number; second: number | null }[] = [];
   for (let i = 0; i < moves.length; i += 2) {
     rows.push({ round: i / 2 + 1, first: i, second: i + 1 < moves.length ? i + 1 : null });
@@ -116,11 +118,19 @@ export function MoveList({ moves, points, grades, names, ply, onSelect }: Props)
         </button>
       </li>
       {rows.map(({ round, first, second }) => (
-        <li key={round} className="contents">
-          <span className="pr-1 text-right font-mono tabular-nums text-fg-disabled">{round}</span>
-          {cell(first)}
-          {second !== null ? cell(second) : <span />}
-        </li>
+        <Fragment key={round}>
+          <li className="contents">
+            <span className="pr-1 text-right font-mono tabular-nums text-fg-disabled">{round}</span>
+            {cell(first)}
+            {second !== null ? cell(second) : <span />}
+          </li>
+          {decision && decision.after > first && decision.after <= (second ?? first) + 1 && (
+            <li className="col-span-3 flex flex-col gap-0.5 rounded-ui-md bg-fill-soft px-2 py-1.5">
+              <span className="font-semibold text-fg-primary">⇄ {decision.text}</span>
+              {decision.verdict && <span className="text-fg-muted">{decision.verdict}</span>}
+            </li>
+          )}
+        </Fragment>
       ))}
     </ol>
   );

@@ -1,0 +1,32 @@
+cell n=3 opp=arch
+  reuse gate/base/962409f350-G-F1b-n3-arch-128.jsonl
+  b28/build/sw7 arena n=3 set=G-F1b games=128 threads=12 opp=arch iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin policy=sp/f1p4.policy.bin puct=1 netcands=1 out=gate/polP4/arm-n3-arch.jsonl
+  done in 219 s
+  n=3 arch: base 128, arm 128 of 128; only base 0, only arm 0, p 1.0; margin +0.60 [-0.64, +1.84]
+cell n=3 opp=tuned
+  reuse gate/base/962409f350-G-F1b-n3-tuned-128.jsonl
+  b28/build/sw7 arena n=3 set=G-F1b games=128 threads=12 opp=tuned iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin policy=sp/f1p4.policy.bin puct=1 netcands=1 out=gate/polP4/arm-n3-tuned.jsonl
+  done in 207 s
+  n=3 tuned: base 109, arm 116 of 128; only base 6, only arm 13, p 0.1671; margin +0.64 [-0.82, +2.10]
+cell n=5 opp=arch
+  reuse gate/base/962409f350-G-F1b-n5-arch-128.jsonl
+  b28/build/sw7 arena n=5 set=G-F1b games=128 threads=12 opp=arch iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin policy=sp/f1p4.policy.bin puct=1 netcands=1 out=gate/polP4/arm-n5-arch.jsonl
+  done in 450 s
+  n=5 arch: base 117, arm 113 of 128; only base 10, only arm 6, p 0.4545; margin +0.06 [-1.24, +1.37]
+cell n=5 opp=tuned
+  reuse gate/base/962409f350-G-F1b-n5-tuned-128.jsonl
+  b28/build/sw7 arena n=5 set=G-F1b games=128 threads=12 opp=tuned iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin policy=sp/f1p4.policy.bin puct=1 netcands=1 out=gate/polP4/arm-n5-tuned.jsonl
+  done in 346 s
+  n=5 tuned: base 94, arm 99 of 128; only base 17, only arm 22, p 0.5224; margin -0.10 [-1.55, +1.35]
+cell n=7 opp=arch
+  reuse gate/base/962409f350-G-F1b-n7-arch-128.jsonl
+  b28/build/sw7 arena n=7 set=G-F1b games=128 threads=12 opp=arch iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin policy=sp/f1p4.policy.bin puct=1 netcands=1 out=gate/polP4/arm-n7-arch.jsonl
+  done in 776 s
+  n=7 arch: base 80, arm 101 of 128; only base 10, only arm 31, p 0.0015; margin +1.46 [-0.03, +2.96]
+cell n=7 opp=tuned
+  reuse gate/base/962409f350-G-F1b-n7-tuned-128.jsonl
+  b28/build/sw7 arena n=7 set=G-F1b games=128 threads=12 opp=tuned iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin policy=sp/f1p4.policy.bin puct=1 netcands=1 out=gate/polP4/arm-n7-tuned.jsonl
+  done in 447 s
+  n=7 tuned: base 63, arm 77 of 128; only base 17, only arm 31, p 0.0595; margin +1.15 [-0.46, +2.76]
+PROMOTE: pooled: only arm 103 vs only base 60 (p 0.0009), margin +0.64
+pooled over 768 deals: base 591, arm 634; only base 60, only arm 103, p 0.0009; margin +0.64 [+0.05, +1.22]

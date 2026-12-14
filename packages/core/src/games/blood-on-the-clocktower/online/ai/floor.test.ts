@@ -50,7 +50,19 @@ describe("the floor's judge", () => {
       ],
       noJitter,
     );
-    expect(order).toEqual([2, 3, 4, 1]);
+    expect(order).toEqual([2, 3, 1, 4]);
+  });
+
+  it("a dead player with fresh information still gets heard before the chatty", () => {
+    const order = rankSpeakers(
+      [
+        facts(1, { linesToday: 3 }),
+        facts(2, { linesToday: 1, alive: false, holdsInfo: true }),
+        facts(3, { linesToday: 1, alive: false }),
+      ],
+      noJitter,
+    );
+    expect(order).toEqual([2, 1, 3]);
   });
 
   it("names a player only as a whole word, in any case", () => {

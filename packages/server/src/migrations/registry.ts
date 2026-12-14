@@ -81,6 +81,11 @@ import { quizCapture } from "./0073-quiz-capture.ts";
 import { dndSolo } from "./0074-dnd-solo.ts";
 import { quizCaptureCategory } from "./0075-quiz-capture-category.ts";
 import { quizCapturePictures } from "./0076-quiz-capture-pictures.ts";
+import { aiCalls } from "./0077-ai-calls.ts";
+import { bgaAccounts } from "./0078-bga-accounts.ts";
+import { reservedSeats } from "./0079-reserved-seats.ts";
+import { dndGroupRuns } from "./0080-dnd-group-runs.ts";
+import { extraGuests } from "./0081-extra-guests.ts";
 import type { Migration } from "./types.ts";
 
 export const migrations: readonly Migration[] = [
@@ -160,6 +165,11 @@ export const migrations: readonly Migration[] = [
   dndSolo,
   quizCaptureCategory,
   quizCapturePictures,
+  aiCalls,
+  bgaAccounts,
+  reservedSeats,
+  dndGroupRuns,
+  extraGuests,
 ];
 
 /**

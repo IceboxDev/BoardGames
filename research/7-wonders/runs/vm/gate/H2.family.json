@@ -1,0 +1,137 @@
+{
+ "family": "H2",
+ "set": "G-H2",
+ "base": "iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin",
+ "base_ckey": "7f15273571",
+ "finished": "2026-12-10T08:20:50Z",
+ "block": 128,
+ "aa_floor": 0.197,
+ "arms": [
+  {
+   "arm": "om1",
+   "verdict": "NULL",
+   "skipped": null,
+   "pooled": {
+    "deals": 2304,
+    "base_wins": 1353,
+    "arm_wins": 1365,
+    "only_base": 257,
+    "only_arm": 269,
+    "discordant_rate": 0.2283,
+    "sign_p": 0.63154,
+    "z": 0.523,
+    "margin_diff": 0.035,
+    "margin_ci": [
+     -0.272,
+     0.342
+    ],
+    "sign_p_holm": 0.63154
+   }
+  },
+  {
+   "arm": "om2",
+   "verdict": "NULL",
+   "skipped": null,
+   "pooled": {
+    "deals": 768,
+    "base_wins": 456,
+    "arm_wins": 431,
+    "only_base": 99,
+    "only_arm": 74,
+    "discordant_rate": 0.2253,
+    "sign_p": 0.06774,
+    "z": -1.901,
+    "margin_diff": -0.346,
+    "margin_ci": [
+     -0.876,
+     0.183
+    ],
+    "sign_p_holm": 0.13548
+   }
+  },
+  {
+   "arm": "om3",
+   "verdict": "REJECT",
+   "skipped": null,
+   "pooled": {
+    "deals": 768,
+    "base_wins": 456,
+    "arm_wins": 413,
+    "only_base": 111,
+    "only_arm": 68,
+    "discordant_rate": 0.2331,
+    "sign_p": 0.00162,
+    "z": -3.214,
+    "margin_diff": -1.135,
+    "margin_ci": [
+     -1.691,
+     -0.58
+    ],
+    "sign_p_holm": 0.00486
+   }
+  },
+  {
+   "arm": "aa1",
+   "verdict": "CONTROL",
+   "skipped": null,
+   "pooled": {
+    "deals": 768,
+    "base_wins": 456,
+    "arm_wins": 453,
+    "only_base": 117,
+    "only_arm": 114,
+    "discordant_rate": 0.3008,
+    "sign_p": 0.89535,
+    "z": -0.197,
+    "margin_diff": -0.027,
+    "margin_ci": [
+     -0.618,
+     0.563
+    ],
+    "sign_p_holm": 0.89535
+   }
+  },
+  {
+   "arm": "aa2",
+   "verdict": "CONTROL",
+   "skipped": null,
+   "pooled": {
+    "deals": 768,
+    "base_wins": 456,
+    "arm_wins": 454,
+    "only_base": 104,
+    "only_arm": 102,
+    "discordant_rate": 0.2682,
+    "sign_p": 0.94448,
+    "z": -0.139,
+    "margin_diff": -0.181,
+    "margin_ci": [
+     -0.728,
+     0.366
+    ],
+    "sign_p_holm": 0.94448
+   }
+  },
+  {
+   "arm": "aa3",
+   "verdict": "CONTROL",
+   "skipped": null,
+   "pooled": {
+    "deals": 768,
+    "base_wins": 456,
+    "arm_wins": 455,
+    "only_base": 113,
+    "only_arm": 112,
+    "discordant_rate": 0.293,
+    "sign_p": 1.0,
+    "z": -0.067,
+    "margin_diff": -0.234,
+    "margin_ci": [
+     -0.796,
+     0.328
+    ],
+    "sign_p_holm": 1.0
+   }
+  }
+ ]
+}

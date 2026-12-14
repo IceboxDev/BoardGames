@@ -34,6 +34,10 @@ struct ArchitectWeights {
   // counted (1 + civilianBoost) times.
   double militaryScale = 1;
   double civilianBoost = 0;
+  // Guild VP counted (1 + guildBoost) times: a guild's points grow with the
+  // neighbours' cities (and Shipowners with my own purples), which the current
+  // score does not see.
+  double guildBoost = 0;
 };
 
 // The TS defaults (weights.ts WEIGHTS).

@@ -42,6 +42,10 @@ interface Props {
   names: readonly string[];
   /** Seats whose mistakes can be practised: the viewer's (both, in a replay). */
   practiceSeats: readonly Seat[];
+  /** The solver grades and explains the game (off when the table played without assists). */
+  analyse?: boolean;
+  /** Leading moves left ungraded (a mirrored BGA table's guessed order). */
+  ungraded?: number;
 }
 
 /**
@@ -61,6 +65,8 @@ export function AnalysisScreen({
   popOut,
   names,
   practiceSeats,
+  analyse = true,
+  ungraded = 0,
 }: Props) {
   const [picked, setPicked] = useState<number | null>(null);
   const gameIndex = picked ?? games.length - 1;
@@ -106,6 +112,8 @@ export function AnalysisScreen({
         popOut={popOut}
         names={names}
         practiceSeats={practiceSeats}
+        analyse={analyse}
+        ungraded={ungraded}
         menu={[...endActionItems(actions), ...menu]}
       />
     </div>

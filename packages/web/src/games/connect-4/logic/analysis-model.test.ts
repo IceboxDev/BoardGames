@@ -3,6 +3,7 @@ import type { MoveRecord, Seat } from "@boardgames/core/games/connect-4/types";
 import { describe, expect, it } from "vitest";
 import {
   bestOf,
+  decisionStory,
   graphValue,
   keepsResult,
   keyMoments,
@@ -30,6 +31,7 @@ function grade(
   return {
     index,
     player: (index % 2) as Seat,
+    colour: (index % 2) as Seat,
     column: 3,
     grade: g,
     before,
@@ -45,6 +47,7 @@ const drops = (n: number): MoveRecord[] =>
     column: i % 7,
     row: Math.floor(i / 7),
     player: (i % 2) as Seat,
+    colour: (i % 2) as Seat,
   }));
 
 describe("outcomes", () => {
@@ -151,6 +154,69 @@ describe("key moments and players", () => {
     const yellow = playerSummary(drops(6), grades, 1);
     expect(yellow.flaws.blunder).toEqual([5]);
     expect(practiceMoves(red)).toEqual([2]);
+  });
+
+  it("leaves the opening rule's placed discs out of the record", () => {
+    const red = playerSummary(drops(6), grades, 0, 3);
+    expect(red).toMatchObject({ moves: 1, graded: 1 });
+    expect(red.flaws).toEqual({ inaccuracy: [4], mistake: [], blunder: [] });
+    expect(keyMoments(grades, 3).map((m) => m.story.index)).toEqual([5]);
+  });
+});
+
+describe("estimates (unsolved big boards)", () => {
+  const estimate = (advantage: number): Verdict => ({ kind: "estimate", advantage });
+
+  it("tells an estimate from Red's side, inside the solved band", () => {
+    expect(outcomeOf(estimate(0.4), 1)).toEqual({ kind: "estimate", lead: -0.4 });
+    const height = graphValue({ kind: "estimate", lead: 1 }, 42) ?? 0;
+    expect(height).toBeLessThan(graphValue({ kind: "win", winner: 0, discs: 21 }, 42) ?? 0);
+  });
+
+  it("tells what an estimated move did by its grade alone", () => {
+    const story = moveStory(
+      grade(4, estimate(0.3), estimate(-0.2), "mistake", { estimated: true }),
+    );
+    expect(story.change).toBe("estimated");
+    expect(story.onlyMove).toBe(false);
+  });
+
+  it("ranks estimated columns between solved losses and wins", () => {
+    expect(bestOf([estimate(0.2), loss(5), estimate(0.6), null], 0)).toEqual([2]);
+    expect(bestOf([estimate(0.9), win(8)], 0)).toEqual([1]);
+  });
+
+  it("keeps estimated slips out of practice", () => {
+    const g = { 2: grade(2, estimate(0.5), estimate(-0.3), "blunder", { estimated: true }) };
+    expect(practiceMoves(playerSummary(drops(4), g, 0))).toEqual([]);
+  });
+});
+
+describe("the colour choice", () => {
+  it("is right when it takes the winning colour", () => {
+    expect(decisionStory({ kind: "win", winner: 0, discs: 15 }, 0)).toMatchObject({
+      result: "win",
+      alternative: "loss",
+      wrong: false,
+    });
+    expect(decisionStory({ kind: "win", winner: 0, discs: 15 }, 1)).toMatchObject({
+      result: "loss",
+      wrong: true,
+    });
+    expect(decisionStory({ kind: "draw" }, 1)).toMatchObject({ wrong: false });
+    expect(decisionStory({ kind: "unknown" }, 1)).toMatchObject({ wrong: null });
+  });
+
+  it("only faults an estimated choice on a clear edge", () => {
+    expect(decisionStory({ kind: "estimate", lead: 0.1 }, 1)).toMatchObject({
+      favoured: 0,
+      wrong: false,
+    });
+    expect(decisionStory({ kind: "estimate", lead: 0.4 }, 1)).toMatchObject({ wrong: true });
+    expect(decisionStory({ kind: "estimate", lead: 0.02 }, 1)).toMatchObject({
+      favoured: null,
+      wrong: false,
+    });
   });
 });
 

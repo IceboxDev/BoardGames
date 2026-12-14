@@ -17,6 +17,8 @@ export interface MultiplayerRoomState<TView, TAction, TResult> {
   isConnected: boolean;
   /** Game-rule / lobby error (illegal move, "room not found", host left). */
   error: string | null;
+  /** Forget the last game-rule error (the next refusal shows again, even if worded the same). */
+  clearError: () => void;
   /** Transport-level error (socket down / send dropped). */
   connectionError: string | null;
   /** Connection state of the other seated humans — drives "player X
@@ -101,6 +103,7 @@ export function useMultiplayerRoom<TView = unknown, TAction = unknown, TResult =
     status: session.status,
     isConnected: session.status === "connected",
     error: session.error,
+    clearError: session.clearError,
     connectionError: session.connectionError,
     peers: session.peers,
 

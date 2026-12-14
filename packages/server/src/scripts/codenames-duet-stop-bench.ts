@@ -15,8 +15,7 @@
 
 import "../env.ts";
 import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { resolve } from "node:path";
 import {
   duetPicksToTake,
   duetTable,
@@ -40,10 +39,10 @@ import {
   partnerOf,
 } from "@boardgames/core/games/codenames-duet/rules";
 import type { DuetState } from "@boardgames/core/games/codenames-duet/types";
+import { researchData } from "@boardgames/core/lib/research";
 import { guessListed, guessWith, llmCodenamesAgent, profileOf } from "../games/codenames-agent.ts";
 
-const HERE = dirname(fileURLToPath(import.meta.url));
-const OUT_DIR = resolve(HERE, "../../../../scratch/bench/codenames");
+const OUT_DIR = researchData("codenames");
 const OUT = resolve(OUT_DIR, "duet-stop.jsonl");
 const args = process.argv.slice(2);
 const flag = (name: string) => args.find((a) => a.startsWith(`--${name}=`))?.split("=")[1];

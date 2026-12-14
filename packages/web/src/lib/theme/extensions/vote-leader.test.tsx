@@ -65,6 +65,8 @@ function mkLock(overrides: Partial<LockedDate> = {}): LockedDate {
     seats: null,
     seatedUserIds: [],
     waitlistUserIds: [],
+    reservedUserIds: [],
+    extraGuests: 0,
     redacted: false,
     ...overrides,
   };

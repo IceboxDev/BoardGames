@@ -1,0 +1,10 @@
+=== tenka shogun --protocol 2p --budget-ms 100 --workers 12 --tenka {"maxNodes":1,"leaf":"tier","playout":"learned","rewardsSearch":false,"inference":3} ===
+2p 400 games: tenka 60.8% [55.9%, 65.4%] · shogun 37.0% [32.4%, 41.8%] · draws 9 · Δscore A−B 2.15
+    latency ms p50/p95: tenka 100.0/100.3 · shogun 1.6/27.9 · parity gap 4.5% · 218 s wall
+=== tenka shogun --protocol 2p --budget-ms 100 --workers 12 --tenka {"maxNodes":1,"leaf":"tier","playout":"learned","rewardsSearch":false,"inference":4} ===
+2p 400 games: tenka 59.8% [54.9%, 64.4%] · shogun 37.8% [33.1%, 42.6%] · draws 10 · Δscore A−B 2.18
+    latency ms p50/p95: tenka 100.0/100.3 · shogun 1.6/27.0 · parity gap 4.5% · 217 s wall
+=== tenka shogun --protocol 2p --budget-ms 100 --workers 12 --tenka {"maxNodes":1,"leaf":"tier","playout":"learned","rewardsSearch":false,"inference":3,"rootSolvePlies":0} ===
+2p 400 games: tenka 60.5% [55.6%, 65.2%] · shogun 36.8% [32.2%, 41.6%] · draws 11 · Δscore A−B 2.16
+    latency ms p50/p95: tenka 100.0/100.3 · shogun 1.6/27.4 · parity gap 4.0% · 216 s wall
+ALL-DONE

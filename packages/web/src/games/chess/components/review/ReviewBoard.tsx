@@ -384,8 +384,7 @@ export function ReviewBoard({
           {
             from: mark.uci.slice(0, 2),
             to: mark.uci.slice(2, 4),
-            tone: "pick" as const,
-            emphasis: true,
+            brush: "yellow" as const,
           },
         ]
       : [];
@@ -398,23 +397,19 @@ export function ReviewBoard({
               {
                 from: (analysis.evals[current]?.best ?? "").slice(0, 2),
                 to: (analysis.evals[current]?.best ?? "").slice(2, 4),
-                tone: "hint",
+                brush: "green",
               },
             ]
           : []
-        : shownLines.slice(0, 3).flatMap((l, i) => {
+        : shownLines.slice(0, 3).flatMap((l, i): BoardArrow[] => {
             const uci = l.pv[0];
             const top = shownLines[0]?.score;
-            return uci
-              ? [
-                  {
-                    from: uci.slice(0, 2),
-                    to: uci.slice(2, 4),
-                    tone: i === 0 ? ("best" as const) : ("alt" as const),
-                    scale: i === 0 || !top ? 1 : lineScale(top, l.score),
-                  },
-                ]
-              : [];
+            if (!uci) return [];
+            const from = uci.slice(0, 2);
+            const to = uci.slice(2, 4);
+            if (i === 0) return [{ from, to, brush: "paleBlue" }];
+            const lineWidth = top ? altLineWidth(top, l.score) : null;
+            return lineWidth === null ? [] : [{ from, to, brush: "paleGrey", lineWidth }];
           });
   const canTry = practice && !practice.done && !practice.tried && !practice.solved;
   const boardMoves = practice ? (canTry ? legalAt(shownFen) : []) : legalAt(shownFen);
@@ -598,12 +593,12 @@ export function ReviewBoard({
 }
 
 /**
- * An engine line's arrow width beside the best (lichess-org/mobile
- * `scaleArrowAgainstBestMove`): it thins by 2.5× the winning chances it gives
- * up (chances on lichess's −1…1 scale), never below 0.15, and goes straight to
- * 0.15 once it gives up more than 0.3.
+ * An engine line's arrow width beside the best, as lichess's analysis board
+ * (`autoShape.ts`): 12 line units thinning by 50 per unit of winning chances
+ * given up (half the −1…1 scale, = win percent / 100), and no arrow at all once
+ * it gives up 0.2 or more.
  */
-function lineScale(best: Score, line: Score): number {
-  const diff = Math.abs(winPercent(best) - winPercent(line)) / 50;
-  return diff > 0.3 ? 0.15 : Math.max(0.15, 1 - 2.5 * diff);
+function altLineWidth(best: Score, line: Score): number | null {
+  const shift = Math.abs(winPercent(best) - winPercent(line)) / 100;
+  return shift < 0.2 ? Math.round(12 - shift * 50) : null;
 }

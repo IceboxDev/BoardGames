@@ -74,6 +74,22 @@ describe("nightOutstanding", () => {
     expect(nightOutstanding({ ...night, voting: false }).size).toBe(0);
   });
 
+  it("asks a voter whose only votes are outdated to re-check them, not to vote", () => {
+    // Voted at 4 on 2–4 games; a fifth said yes, so none of them counts now.
+    const out = nightOutstanding({
+      ...base,
+      definite: ["host", "max"],
+      answeredByHand: new Set(["max"]),
+      voters: new Set(["host", "max"]),
+      hyped: new Set(["host"]),
+      staleVotes: new Map([["max", 3]]),
+      voting: true,
+    });
+    expect(out.get("max")).toEqual([
+      { kind: "stale-votes", dateKey: "2026-11-29", title: null, count: 3 },
+    ]);
+  });
+
   it("wants an EXIT box from every attendee who hasn't picked one", () => {
     const out = nightOutstanding({
       ...base,

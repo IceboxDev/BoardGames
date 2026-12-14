@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "game": "blood-on-the-clocktower",
+  "remote": "s3://icebox-boardgames-research/blood-on-the-clocktower/data/",
+  "totals": {"files":10,"bytes":110577},
+  "datasets": [
+    {"path":"games.jsonl","description":"All-AI town games (win rate, stand-in reasons) per tier and table.","producer":"botc-bench.ts"},
+    {"path":"positions.jsonl","description":"Frozen-decision bench results per category.","producer":"botc-positions.ts"},
+    {"path":"regular-botc4","description":"Per-game transcripts (square + story) for reading, one folder per bench label.","producer":"botc-bench.ts"}
+  ],
+  "files": [
+    {"path":"games.jsonl","bytes":3143,"sha256":"3ddd69b320f12b4a18f6fc309138faeebfb41c343aa271b708d17d97a4d6eae5"},
+    {"path":"novice-botc4/7p-9800.txt","bytes":15551,"sha256":"da6491473555ccd05178eb05c9022648103e45539254ba597436f8ac968a2ee9"},
+    {"path":"novice-de/7p-9800.txt","bytes":14449,"sha256":"1526a2cef2f1d49afd170ca81ec29ae00dc94664054a0b027006392f6ce28f13"},
+    {"path":"novice-de2/7p-9800.txt","bytes":15580,"sha256":"9a74ea2a5fafaadac239d79314a6e33b83a8ca2349a03b7ec01389cb673223c9"},
+    {"path":"novice-smoke/7p-9701.txt","bytes":20197,"sha256":"1275121606a3f8fd86c3ea2be2a0b28c5fcdf9326414a9dd10e9812722b4fa40"},
+    {"path":"positions.jsonl","bytes":5718,"sha256":"597f2c2178c6c02bb8ea8eab90b6956d0bf3f0e8fcbe20aea9f1a00f11e60164"},
+    {"path":"regular-botc3/7p-9800.txt","bytes":9275,"sha256":"56b5db84dfc2a2fc72430aa0606232b4228e6d95a0c43b7e90e2e2b5e3519733"},
+    {"path":"regular-botc4/7p-9800.txt","bytes":6565,"sha256":"b62311fd76ea7d0119057045ae55c2c50142c5db60e2ec056fc001752d61ffe7"},
+    {"path":"regular-smoke/7p-9800.txt","bytes":12336,"sha256":"b237392b6d154ae819352abfe62d96d986a46124e0bad778aa023253e77d1c95"},
+    {"path":"regular-smoke2/7p-9800.txt","bytes":7763,"sha256":"4c01860b53cb039cb88a568f0feacca707c67395f2446dd86decc972e62b0bcc"}
+  ]
+}

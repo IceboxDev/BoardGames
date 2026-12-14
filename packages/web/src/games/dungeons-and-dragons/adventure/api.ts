@@ -10,7 +10,11 @@ import {
   type GetRunResponse,
   GetRunResponseSchema,
   ListAdventuresResponseSchema,
+  ListLobbiesResponseSchema,
   ListRunsResponseSchema,
+  type LobbyHero,
+  LobbyResponseSchema,
+  type LobbyView,
   type PlayerAction,
   PlayerActionResponseSchema,
   PostRollResponseSchema,
@@ -18,6 +22,7 @@ import {
   RewindResponseSchema,
   type RunView,
   SoloStreamEventSchema,
+  StartLobbyResponseSchema,
   type TurnView,
 } from "@boardgames/core/protocol";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -30,6 +35,8 @@ export const soloKeys = {
   adventures: ["dnd-solo", "adventures"] as const,
   runs: ["dnd-solo", "runs"] as const,
   run: (id: string) => ["dnd-solo", "run", id] as const,
+  lobbies: ["dnd-solo", "lobbies"] as const,
+  lobby: (id: string) => ["dnd-solo", "lobby", id] as const,
 };
 
 export function useAdventures() {
@@ -89,8 +96,10 @@ export function usePostTurn(runId: string) {
         body,
         response: PostTurnResponseSchema,
       }),
-    onSuccess: ({ turn }) =>
-      qc.setQueryData<GetRunResponse>(soloKeys.run(runId), (d) => (d ? withTurn(d, turn) : d)),
+    onSuccess: ({ turn }) => {
+      if (turn)
+        qc.setQueryData<GetRunResponse>(soloKeys.run(runId), (d) => (d ? withTurn(d, turn) : d));
+    },
   });
 }
 
@@ -220,4 +229,92 @@ export function useRunStream(runId: string): { connected: boolean } {
     };
   }, [qc, runId]);
   return { connected };
+}
+
+/* ------------------------------------------------- Multiplayer: the lobby */
+
+type RunOptionsBody = LobbyView["options"];
+
+export function useLobbies() {
+  return useQuery({
+    queryKey: soloKeys.lobbies,
+    queryFn: ({ signal }) =>
+      apiFetch(`${BASE}/lobbies`, { response: ListLobbiesResponseSchema, signal }),
+  });
+}
+
+/** A forming party, re-read every few seconds so everyone sees the others' picks. */
+export function useLobby(id: string) {
+  return useQuery({
+    queryKey: soloKeys.lobby(id),
+    queryFn: ({ signal }) =>
+      apiFetch(`${BASE}/lobbies/${id}`, { response: LobbyResponseSchema, signal }),
+    refetchInterval: (q) => (q.state.data?.lobby.status === "open" ? 3000 : false),
+  });
+}
+
+function useLobbyMutation<A>(path: (a: A) => string, body: (a: A) => unknown) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (a: A) =>
+      apiFetch(`${BASE}${path(a)}`, {
+        method: "POST",
+        body: body(a),
+        response: LobbyResponseSchema,
+      }),
+    onSuccess: ({ lobby }) => {
+      qc.setQueryData(soloKeys.lobby(lobby.id), { lobby });
+      void qc.invalidateQueries({ queryKey: soloKeys.lobbies });
+    },
+  });
+}
+
+export const useOpenLobby = () =>
+  useLobbyMutation(
+    () => "/lobbies",
+    (a: { packId: string; options: RunOptionsBody }) => a,
+  );
+export const useJoinLobby = () =>
+  useLobbyMutation(
+    () => "/lobbies/join",
+    (code: string) => ({ code }),
+  );
+export const usePickHero = (id: string) =>
+  useLobbyMutation(
+    () => `/lobbies/${id}/hero`,
+    (hero: LobbyHero) => ({ hero }),
+  );
+export const useLobbyCompanions = (id: string) =>
+  useLobbyMutation(
+    () => `/lobbies/${id}/companions`,
+    (companions: string[]) => ({ companions }),
+  );
+export const useLobbyOptions = (id: string) =>
+  useLobbyMutation(
+    () => `/lobbies/${id}/options`,
+    (options: RunOptionsBody) => ({ options }),
+  );
+
+export function useStartLobby(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      apiFetch(`${BASE}/lobbies/${id}/start`, {
+        method: "POST",
+        body: {},
+        response: StartLobbyResponseSchema,
+      }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: soloKeys.runs });
+      void qc.invalidateQueries({ queryKey: soloKeys.lobby(id) });
+    },
+  });
+}
+
+export function leaveLobby(id: string) {
+  return apiFetch(`${BASE}/lobbies/${id}/leave`, {
+    method: "POST",
+    body: {},
+    response: AbandonRunResponseSchema,
+  });
 }

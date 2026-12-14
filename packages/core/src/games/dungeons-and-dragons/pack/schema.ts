@@ -47,6 +47,12 @@ export const CreatureRefSchema = z.object({
   name: Text(80).optional(),
   /** Starting squares on the location's map (else the enemy spawn zone). */
   placement: z.array(PointSchema).optional(),
+  /**
+   * Whose side it is on: `enemy` (the default) fights the party; `ally` fights beside it (an NPC
+   * who joins in); `bystander` takes no part (townsfolk to protect). Allies and bystanders
+   * neither scale with the party nor count towards the fight's difficulty or XP.
+   */
+  side: z.enum(["enemy", "ally", "bystander"]).optional(),
 });
 
 export const DangerEntrySchema = z.object({
@@ -256,6 +262,8 @@ export const PremadeSchema = z.object({
   persona: Text(2000),
   /** What role it fills in a party: "frontline", "healer", "scout", "arcane". */
   role: z.string().max(30),
+  /** Portrait art (`local:<key>` in a draft, a file id once published). */
+  portrait: z.string().max(80).nullable().default(null),
 });
 export type Premade = z.infer<typeof PremadeSchema>;
 

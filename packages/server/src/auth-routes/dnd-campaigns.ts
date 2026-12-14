@@ -64,11 +64,7 @@ import {
   deleteCampaign,
   getCampaign,
   getCampaignFileId,
-  insertCampaign,
   listCampaignsForUser,
-  setCampaignError,
-  setCampaignFile,
-  setCampaignReady,
 } from "../lib/dnd-campaigns-db.ts";
 import {
   countCharactersForCampaign,
@@ -86,10 +82,8 @@ import {
 } from "../lib/dnd-characters-db.ts";
 import { getActiveCombat, getCombat, insertCombat, updateCombat } from "../lib/dnd-combats-db.ts";
 import {
-  extractCampaign,
   extractCharacter,
   extractNpcs,
-  extractReadAloudNodes,
   generateActionCards,
   generateAftermath,
   generateNodeSuggestions,
@@ -97,15 +91,10 @@ import {
   generateStoryNode,
   resolveCombatTurn,
 } from "../lib/dnd-extract.ts";
-import {
-  getFileBase64,
-  getFileMeta,
-  insertFile,
-  listFilesForUser,
-  renameFile,
-} from "../lib/dnd-files-db.ts";
+import { getFileBase64, getFileMeta, insertFile, listFilesForUser } from "../lib/dnd-files-db.ts";
 import { appendHistory, listHistoryForParty, undoLastHistory } from "../lib/dnd-history-db.ts";
-import { replaceNodeTemplates, seedPartyFromTemplates } from "../lib/dnd-node-templates-db.ts";
+import { createImportRow, runImport } from "../lib/dnd-import.ts";
+import { seedPartyFromTemplates } from "../lib/dnd-node-templates-db.ts";
 import { convertNodeToStory, insertNode, listNodesForParty } from "../lib/dnd-nodes-db.ts";
 import { deleteNpcsForCampaign, insertNpcs, listNpcsForCampaign } from "../lib/dnd-npcs-db.ts";
 import {
@@ -162,73 +151,17 @@ dndCampaignRoutes.post("/campaigns", zJsonBody(CreateCampaignRequestSchema), asy
     );
   }
 
-  // The data URI stays in memory for the job's lifetime only; the row stores
-  // just the filename + decoded size for display.
-  const sizeBytes = Math.floor(((body.pdf.length - body.pdf.indexOf(",") - 1) * 3) / 4);
-  const campaign = await insertCampaign({
-    id: randomUUID(),
+  // The data URI stays in memory for the job's lifetime only; the row stores just the filename
+  // + decoded size for display. The job itself is shared with the adventure pipeline
+  // (lib/dnd-import.ts) and runs in the background — the request returns now.
+  const input = {
     userId: user.id,
-    sourceFilename: body.filename,
-    sourceSizeBytes: sizeBytes,
-  });
-
-  // Run in the background — the request returns now; the work outlives it on
-  // the persistent Node server. `void` + an internal try/catch keeps it from
-  // ever becoming an unhandled rejection.
-  void (async () => {
-    // Persist the module PDF first (chunked) so NPC re-extraction and the
-    // Sources screen work even if the extraction below fails.
-    try {
-      const fileId = await insertFile({
-        userId: user.id,
-        campaignId: campaign.id,
-        kind: "module",
-        filename: body.filename,
-        base64: dataUriBase64(body.pdf),
-        sizeBytes,
-      });
-      await setCampaignFile({ id: campaign.id, userId: user.id }, fileId);
-    } catch (err) {
-      console.error("[dnd] failed to persist module PDF (campaign continues)", err);
-    }
-    try {
-      // Checkpoints and NPC cards are two independent reads of the same PDF —
-      // run them in parallel. A failed NPC pass degrades to "no NPCs" rather
-      // than failing the campaign. The read-aloud pass needs the checkpoints,
-      // so it runs after.
-      const [extracted, npcs] = await Promise.all([
-        extractCampaign(body.pdf, body.filename),
-        extractNpcs(body.pdf, body.filename).catch((err) => {
-          console.error("[dnd] npc extraction failed (campaign continues)", err);
-          return [];
-        }),
-      ]);
-      await setCampaignReady({ id: campaign.id, userId: user.id }, extracted);
-      // The stored tome now carries the adventure's real name, not the
-      // filesystem name it was uploaded under.
-      try {
-        const storedFileId = await getCampaignFileId(campaign.id, user.id);
-        if (storedFileId) {
-          await renameFile({ id: storedFileId, userId: user.id }, `${extracted.title}.pdf`);
-        }
-      } catch (err) {
-        console.error("[dnd] module rename failed (continuing)", err);
-      }
-      await insertNpcs(campaign.id, user.id, npcs);
-      try {
-        const blocks = await extractReadAloudNodes(body.pdf, body.filename, extracted.checkpoints);
-        await replaceNodeTemplates(campaign.id, user.id, blocks);
-      } catch (err) {
-        console.error("[dnd] read-aloud extraction failed (campaign continues)", err);
-      }
-    } catch (err) {
-      try {
-        await setCampaignError({ id: campaign.id, userId: user.id }, extractionErrorMessage(err));
-      } catch (dbErr) {
-        console.error("[dnd] failed to record campaign error", dbErr);
-      }
-    }
-  })();
+    filename: body.filename,
+    pdfDataUri: body.pdf,
+    errorMessage: extractionErrorMessage,
+  };
+  const campaign = await createImportRow(input);
+  void runImport(campaign, input).catch((err) => console.error("[dnd] import crashed", err));
 
   return c.json(CreateCampaignResponseSchema.parse({ campaign }), 201);
 });

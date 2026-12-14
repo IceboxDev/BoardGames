@@ -9,18 +9,20 @@
 
 import {
   boardAfter,
+  colourAfter,
   columnHeight,
   linesThrough,
-  other,
+  seatOf,
 } from "@boardgames/core/games/connect-4/rules";
 import type { PositionInput } from "@boardgames/core/games/connect-4/solver/analysis";
-import type { Board, Cell, MoveRecord, Seat } from "@boardgames/core/games/connect-4/types";
+import type { Board, Cell, Colour, MoveRecord } from "@boardgames/core/games/connect-4/types";
 import { useMemo, useReducer } from "react";
 
 export interface BoardGame {
   cols: number;
   rows: number;
-  firstPlayer: Seat;
+  /** Each seat's colour at the game's end: who a side line's discs belong to. */
+  seatColour: readonly [Colour, Colour];
   moves: readonly MoveRecord[];
   /** The game ended in four on its last move (nothing can be played from the end). */
   endedInFour: boolean;
@@ -73,7 +75,7 @@ export interface Shown {
   /** The game's moves up to the ply, then the side line's. */
   moves: MoveRecord[];
   board: Board;
-  toMove: Seat;
+  toMove: Colour;
   /** Where a side line ended: four in a row (its cells), or a full board. */
   lineEnd: { kind: "four"; cells: Cell[] } | { kind: "full" } | null;
   /** Columns a disc may be dropped into now (side lines and practice). */
@@ -82,12 +84,6 @@ export interface Shown {
   position: PositionInput | null;
   /** The same for the game's position at the ply, before any side line (practice judges it). */
   base: PositionInput | null;
-}
-
-/** The colour to move after `moves` (the game's first player when none). */
-function nextMover(firstPlayer: Seat, moves: readonly MoveRecord[]): Seat {
-  const last = moves.at(-1);
-  return last ? other(last.player) : firstPlayer;
 }
 
 export function derive(game: BoardGame, state: AnalysisState): Shown {
@@ -106,16 +102,16 @@ function deriveLine(game: BoardGame, state: AnalysisState): Omit<Shown, "base"> 
   let lineEnd: Shown["lineEnd"] = null;
   for (const column of state.line) {
     const row = columnHeight(board, column);
-    const player = nextMover(game.firstPlayer, moves);
-    board[column][row] = player;
-    moves.push({ type: "drop", column, row, player });
+    const colour = colourAfter(moves);
+    board[column][row] = colour;
+    moves.push({ type: "drop", column, row, colour, player: seatOf(game.seatColour, colour) });
     const four = linesThrough(board, column, row);
     if (four.length > 0) lineEnd = { kind: "four", cells: four };
     else if (moves.length >= cols * rows) lineEnd = { kind: "full" };
   }
   const atGameEnd = state.line.length === 0 && state.ply === game.moves.length;
   const over = lineEnd !== null || (atGameEnd && game.endedInFour) || moves.length >= cols * rows;
-  const toMove = nextMover(game.firstPlayer, moves);
+  const toMove = colourAfter(moves);
   const open = over
     ? []
     : Array.from({ length: cols }, (_, c) => c).filter((c) => columnHeight(board, c) < rows);

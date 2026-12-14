@@ -1,0 +1,10 @@
+=== shogun heuristic-v1 --protocol 2p --budget-ms 100 --workers 12 --games 200 ===
+2p 200 games: shogun 88.5% [83.3%, 92.2%] · heuristic-v1 11.5% [7.8%, 16.7%] · draws 0 · Δscore A−B 7.58
+    latency ms p50/p95: shogun 3.1/48.4 · heuristic-v1 0.0/0.1 · parity gap 3.0% · 16 s wall
+=== tenka heuristic-v1 --protocol 2p --budget-ms 100 --workers 12 --games 200 --tenka {"maxNodes":1,"leaf":"tier","playout":"learned","rewardsSearch":false} ===
+2p 200 games: tenka 83.0% [77.2%, 87.6%] · heuristic-v1 16.0% [11.6%, 21.7%] · draws 2 · Δscore A−B 7.26
+    latency ms p50/p95: tenka 100.0/100.3 · heuristic-v1 0.0/0.1 · parity gap 2.0% · 101 s wall
+=== tenka heuristic-v1 --protocol 2p --budget-ms 100 --workers 12 --games 200 --tenka {"maxNodes":1,"leaf":"tier","rewardsSearch":false,"inference":3} ===
+2p 200 games: tenka 90.0% [85.1%, 93.4%] · heuristic-v1 8.0% [5.0%, 12.6%] · draws 4 · Δscore A−B 9.15
+    latency ms p50/p95: tenka 100.0/100.1 · heuristic-v1 0.0/0.1 · parity gap 6.0% · 100 s wall
+ALL-DONE

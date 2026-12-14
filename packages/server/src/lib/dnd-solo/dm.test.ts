@@ -44,6 +44,33 @@ function scripted(steps: Step[]) {
   });
 }
 
+function groupSession(): TurnSession {
+  const [a, b] = TEST_PACK.premades;
+  if (!a || !b) throw new Error("premades");
+  const state = createRun(TEST_PACK, {
+    packId: TEST_PACK.meta.id,
+    packVersion: 1,
+    seed: 78,
+    party: [
+      {
+        kind: "builder",
+        id: "pc1",
+        control: "player",
+        input: { ...a.builder, persona: "", portrait: null },
+      },
+      {
+        kind: "builder",
+        id: "pc2",
+        control: "player",
+        input: { ...b.builder, persona: "", portrait: null },
+      },
+    ],
+    options: { difficulty: "standard", language: "en", narration: "standard" },
+    controllers: { pc1: "user-a", pc2: "user-b" },
+  });
+  return { pack: TEST_PACK, state, entries: [], turnId: "t1", onEvents: () => {} };
+}
+
 function session(): TurnSession {
   const p = TEST_PACK.premades[0];
   if (!p) throw new Error("premade");
@@ -75,6 +102,45 @@ afterEach(() => {
 });
 
 describe("the DM agent", () => {
+  it("at a table of several people, the named hero rolls and no hero is rolled for", async () => {
+    const sess = groupSession();
+    expect(dmInstructions(sess.pack, sess.state)).toContain("A TABLE OF SEVERAL PLAYERS");
+    setAgentModelForTests(
+      scripted([
+        {
+          calls: [
+            {
+              tool: "roll_check",
+              input: { who: "pc2", ability: "str", skill: null, dc: 10, reason: "Lift" },
+            },
+          ],
+        },
+        {
+          calls: [
+            {
+              tool: "ask_hero_to_roll",
+              input: {
+                who: "pc2",
+                ability: "dex",
+                skill: null,
+                dc: 12,
+                advantage: "normal",
+                reason: "Catch it",
+                clue: null,
+              },
+            },
+          ],
+        },
+      ]),
+    );
+    const r = await runDm({ sess, messages: [{ role: "user", content: "brief" }], budgetUsd: 1 });
+    // roll_check on a person's hero was refused: nothing was rolled for them.
+    expect(sess.entries).toHaveLength(0);
+    expect(r.outcome.kind).toBe("pause");
+    if (r.outcome.kind !== "pause") return;
+    expect(r.outcome.pending.who).toBe("pc2");
+  });
+
   it("acts through tools, pauses for the hero's roll, then narrates", async () => {
     const sess = session();
     setAgentModelForTests(

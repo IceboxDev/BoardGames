@@ -1,0 +1,84 @@
+{
+ "family": "R3",
+ "set": "G-R3",
+ "base": "iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin",
+ "finished": "2026-12-08T13:33:52Z",
+ "arms": [
+  {
+   "arm": "polR2",
+   "verdict": "NULL",
+   "pooled": {
+    "deals": 0,
+    "base_wins": 0,
+    "arm_wins": 0,
+    "only_base": 0,
+    "only_arm": 0,
+    "discordant_rate": 0.0,
+    "sign_p": 1.0,
+    "margin_diff": 0.0,
+    "margin_ci": [
+     -Infinity,
+     Infinity
+    ],
+    "sign_p_holm": 1.0
+   }
+  },
+  {
+   "arm": "valR3",
+   "verdict": "NULL",
+   "pooled": {
+    "deals": 1024,
+    "base_wins": 667,
+    "arm_wins": 667,
+    "only_base": 0,
+    "only_arm": 0,
+    "discordant_rate": 0.0,
+    "sign_p": 1.0,
+    "margin_diff": 0.0,
+    "margin_ci": [
+     0.0,
+     0.0
+    ],
+    "sign_p_holm": 1.0
+   }
+  },
+  {
+   "arm": "polR3",
+   "verdict": "NULL",
+   "pooled": {
+    "deals": 1024,
+    "base_wins": 667,
+    "arm_wins": 677,
+    "only_base": 155,
+    "only_arm": 165,
+    "discordant_rate": 0.3125,
+    "sign_p": 0.61495,
+    "margin_diff": -0.051,
+    "margin_ci": [
+     -0.581,
+     0.48
+    ],
+    "sign_p_holm": 1.0
+   }
+  },
+  {
+   "arm": "bothR3",
+   "verdict": "NULL",
+   "pooled": {
+    "deals": 1024,
+    "base_wins": 667,
+    "arm_wins": 677,
+    "only_base": 155,
+    "only_arm": 165,
+    "discordant_rate": 0.3125,
+    "sign_p": 0.61495,
+    "margin_diff": -0.051,
+    "margin_ci": [
+     -0.581,
+     0.48
+    ],
+    "sign_p_holm": 1.0
+   }
+  }
+ ]
+}

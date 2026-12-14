@@ -274,7 +274,7 @@ export const QuizDeskPrintedOnSchema = z.object({
   wordingId: z.string(),
   /** The wording is out of play (a printed wording later retired). */
   retiredWording: z.boolean(),
-  /** The card photo (GitHub LFS media URL; opened on demand). */
+  /** The card photo (its assets CDN URL, `quizArchiveUrl`; opened on demand). */
   photoUrl: z.url(),
   /** Null when the archive isn't deployed (production) or has no entry. */
   manifest: QuizDeskPhotoManifestSchema.nullable(),

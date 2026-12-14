@@ -42,8 +42,6 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
-        with:
-          lfs: false
 
       - uses: pnpm/action-setup@v4
 

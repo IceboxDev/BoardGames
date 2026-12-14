@@ -1,4 +1,5 @@
 #include "sw/strategist.hpp"
+#include "sw/rl.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -121,13 +122,32 @@ thread_local const ValueNet* tlNet = nullptr;
 thread_local bool tlNetOpp = false;
 thread_local const PolicyNet* tlPolicyOpp = nullptr;  // oppModel 3
 thread_local bool tlKnownArch[MAX_N] = {};
+// cfg.oppWeights for unknown seats (null = Architect), and its fast variant
+// (no hate-draft; level 2 also no economy term) for the Ages past the search.
+thread_local const ArchitectWeights* tlOppW = nullptr;
+thread_local ArchitectWeights tlOppWFast;
+void setOppWeights(const ArchitectWeights* w) {
+  tlOppW = w;
+  if (!w) return;
+  tlOppWFast = *w;
+  for (double& d : tlOppWFast.denial) d = 0;
+  if (tlFastLevel >= 2) tlOppWFast.buildRate = 0, tlOppWFast.stageWeight = 0;
+}
 Move netPolicyMove(const GameState& g, int seat, const ValueNet& net);
 Move policyMove(const GameState& g, int seat, const PolicyNet& pol);
+// cfg.rolloutPolicy and who plays it (strategist.hpp).
+thread_local const PolicyNet* tlRollPol = nullptr;
+thread_local bool tlRollMe = false, tlRollOpp = false;
 
 Move oppMove(const GameState& g, int seat, int me, const ArchitectWeights* self) {
+  if (tlRollPol && g.phase == Phase::Selecting &&
+      (seat == me ? tlRollMe : tlRollOpp && !tlKnownArch[seat]))
+    return rlPolicyMove(g, seat, *tlRollPol, 0.0, nullptr);
   if (tlPolicyOpp && seat != me && !tlKnownArch[seat]) return policyMove(g, seat, *tlPolicyOpp);
   if (tlNetOpp && seat != me && !tlKnownArch[seat] && tlNet) return netPolicyMove(g, seat, *tlNet);
   int m = seat == me ? 0 : tlModel[seat];
+  if (m == 0 && tlOppW && seat != me && !tlKnownArch[seat])
+    return architectMove(g, seat, g.age >= tlFastFromAge ? tlOppWFast : *tlOppW);
   // Past the current Age every Architect-family member plays the fast Architect
   // (hands there are sampled anyway; the exact variant would cost the full price).
   if (m == 0 || (m < 2 + ARCH_VARIANTS && g.age >= tlFastFromAge))
@@ -262,6 +282,21 @@ uint32_t useKey(const GameState& st, int me, const Move& m) {
          uint32_t(m.participate) << 13 | uint32_t(m.seventh) << 14;
 }
 
+// Olympia: paying for a card its free build would cover only costs coins — the
+// free build is spent either way (first of the colour, first or last of the
+// age) — so the search never spends visits on it. Legal, just dominated.
+static bool paidWhileFree(const MoveBuffer& legal, int i) {
+  const Move& m = legal.moves[i];
+  if (m.kind != MoveKind::PlayCard || m.pay != PayKind::Resources) return false;
+  for (int j = 0; j < legal.count; j++) {
+    const Move& f = legal.moves[j];
+    if (f.kind == MoveKind::PlayCard && f.pay == PayKind::FreeBuild && f.card == m.card &&
+        f.seventh == m.seventh)
+      return true;
+  }
+  return false;
+}
+
 // Same card use (by card type: two copies of a card are one use) with another
 // payment split: only the one Architect likes best is kept.
 bool sameUse(const GameState& st, int me, const Move& a, const Move& b) {
@@ -279,6 +314,7 @@ void topUses(const GameState& st, int me, int k, std::vector<Move>& out, const A
   for (int i = 0; i < legal.count; i++) order[i] = i;
   std::stable_sort(order, order + legal.count, [&](int a, int b) { return values[a] > values[b]; });
   for (int j = 0; j < legal.count; j++) {
+    if (paidWhileFree(legal, order[j])) continue;
     const Move& m = legal.moves[order[j]];
     bool dup = false;
     for (const Move& c : out)
@@ -302,7 +338,7 @@ int netRank(const GameState& st, int seat, const ValueNet& net, MoveBuffer& lega
     bool repeat = false;
     for (int j = 0; j < i && !repeat; j++) repeat = keys[j] == keys[i];
     values[i] = -1e300;
-    if (repeat) continue;
+    if (repeat || paidWhileFree(legal, i)) continue;
     GameState next;
     if (!architectProject(st, seat, m, next)) continue;
     if (isGameOver(next)) {
@@ -350,10 +386,8 @@ int policyIndex(const GameState& st, int seat, const Move& m) {
 // policy has no opinion on a move).
 void policyPriors(const GameState& st, int seat, const PolicyNet& pol, const std::vector<Move>& ms,
                   std::vector<double>& out) {
-  float x[VAL_FEATS];
   float logits[POLICY_OUT];
-  valueFeatures(st, seat, x);
-  pol.forward(x, logits);
+  pol.logits(st, seat, logits);
   out.assign(ms.size(), 0.0);
   double mx = -1e300;
   for (size_t i = 0; i < ms.size(); i++) {
@@ -372,6 +406,7 @@ void topUsesPolicy(const GameState& st, int me, int k, const PolicyNet& pol, std
   legalActions(st, me, legal);
   std::vector<Move> uses;
   for (int i = 0; i < legal.count; i++) {
+    if (paidWhileFree(legal, i)) continue;
     bool dup = false;
     for (const Move& u : uses) dup = dup || useKey(st, me, u) == useKey(st, me, legal.moves[i]);
     if (!dup) uses.push_back(legal.moves[i]);
@@ -625,6 +660,7 @@ struct Endgame {
     int canonSeen[MAX_MOVES][5];
     int nSeen = 0;
     for (int k = 0; k < legal.count && !aborted; k++) {
+      if (paidWhileFree(legal, k)) continue;
       const Move& m = legal.moves[k];
       int c[5];
       canonOf(m, g, me, c);
@@ -816,6 +852,10 @@ Move strategistMove(const GameState& st, int me, const StrategistConfig& cfg, co
   tlNetOpp = cfg.oppModel == 2 && cfg.net;
   tlPolicyOpp = cfg.oppModel == 3 ? cfg.policy : nullptr;
   for (int i = 0; i < MAX_N; i++) tlKnownArch[i] = i < st.n && history.architect[i];
+  setOppWeights(cfg.oppWeights);
+  tlRollPol = cfg.rolloutPolicy;
+  tlRollMe = cfg.rolloutPolicyMe;
+  tlRollOpp = cfg.rolloutPolicyOpp;
   SeatModels models = seatModels(st, me, history, cfg.oppModel == 1);
   tlModelRng = Rng(cfg.seed ^ 0x5717u);
   drawModels(SeatModels{}, st.n, tlModelRng);  // Architect everywhere until a world draws
@@ -911,6 +951,51 @@ ArchitectWeights rolloutWeightsAt(int seat, int me, const ArchitectWeights* self
   tlFastFromAge = saveFrom;
   tlFastLevel = saveLevel;
   return w;
+}
+
+double rolloutReward(const GameState& st, int me, const StrategistConfig& cfg, int searchAge, double* win,
+                     int* margin) {
+  // The search's thread-local rollout settings, as strategistMove sets them for
+  // seats known to be Architect; saved and restored so a caller inside a search
+  // is unaffected.
+  int saveFrom = tlFastFromAge, saveLevel = tlFastLevel;
+  bool saveNetOpp = tlNetOpp;
+  const PolicyNet* savePol = tlPolicyOpp;
+  const ArchitectWeights* saveOppW = tlOppW;
+  const PolicyNet* saveRollPol = tlRollPol;
+  tlOppW = nullptr;
+  tlRollPol = nullptr;
+  uint8_t saveModel[MAX_N];
+  bool saveKnown[MAX_N];
+  std::memcpy(saveModel, tlModel, sizeof saveModel);
+  std::memcpy(saveKnown, tlKnownArch, sizeof saveKnown);
+  tlFastFromAge = cfg.fastLater ? searchAge + 1 : 99;
+  tlFastLevel = cfg.fastLevel;
+  tlNetOpp = false;
+  tlPolicyOpp = nullptr;
+  for (int i = 0; i < MAX_N; i++) tlModel[i] = 0, tlKnownArch[i] = true;
+  GameState g = st;
+  playOut(g, me, cfg.self);
+  GameResult res = scoreFinal(g);
+  int best = -1000;
+  for (int i = 0; i < g.n; i++)
+    if (i != me) best = std::max(best, res.totals[i]);
+  if (win) *win = res.winner == me ? 1.0 : 0.0;
+  if (margin) *margin = res.totals[me] - best;
+  double r = reward(g, me, cfg.marginWeight);
+  tlFastFromAge = saveFrom;
+  tlFastLevel = saveLevel;
+  tlNetOpp = saveNetOpp;
+  tlPolicyOpp = savePol;
+  tlOppW = saveOppW;
+  tlRollPol = saveRollPol;
+  std::memcpy(tlModel, saveModel, sizeof saveModel);
+  std::memcpy(tlKnownArch, saveKnown, sizeof saveKnown);
+  return r;
+}
+
+void searchCandidates(const GameState& st, int me, int k, std::vector<Move>& out) {
+  topUses(st, me, k, out, nullptr);
 }
 
 // Log-multipliers of Architect's defaults, tuned per table size with `sw7 tune`

@@ -22,26 +22,37 @@ import {
 import { BoardLayer, BoardSurface } from "../../../../components/board";
 import { boardSpring } from "../../../../components/board/motion";
 import { type MoveMap, moveMap, movesBetween, premoveMap, uciFrom, uciTo } from "../../logic/moves";
+import {
+  arrowGeometry,
+  BRUSHES,
+  type BrushKey,
+  brushFor,
+  CURRENT_OPACITY,
+  CURRENT_WIDTH,
+  ringGeometry,
+  SHAPES_OPACITY,
+  shortTargets,
+  units,
+} from "./arrows";
 import { BOARD_COLORS, BOARD_SIZE, SQUARE } from "./palette";
 import { type IdUpdate, trackIds } from "./piece-ids";
 import { PIECE_URL, pieceName } from "./pieces";
 
 export interface BoardArrow {
   readonly from: string;
+  /** The same square as `from` rings it. */
   readonly to: string;
-  /**
-   * lichess's brushes. Engine lines: `best` (the engine's first line, pale
-   * blue) and `alt` (its other lines, pale grey, thinner the worse they are).
-   * `hint` is the move to learn or the answer revealed (green, as lichess's
-   * practice). The opening trainer's three kinds of move: `pick` your move
-   * (yellow), `engine` the engine's (blue), `popular` the database's (green).
-   * `user` is an arrow drawn on the board (green, as on lichess).
-   */
-  readonly tone: "best" | "alt" | "hint" | "user" | "pick" | "engine" | "popular";
-  /** The one that matters most (the trainer: the engine's best) — the others drawn thinner. */
-  readonly emphasis?: boolean;
-  /** Width, 0–1 (lichess scales an engine line by how much worse it is than the best). */
-  readonly scale?: number;
+  /** One of chessground's brushes (`arrows.ts`). */
+  readonly brush: BrushKey;
+  /** Line width in lichess's units (1/64 square); the brush's own when unset. */
+  readonly lineWidth?: number;
+}
+
+interface Shape {
+  readonly from: number;
+  readonly to: number;
+  readonly brush: BrushKey;
+  readonly lineWidth?: number;
 }
 
 export interface ChessBoardProps {
@@ -154,7 +165,9 @@ const EIGHT: readonly number[] = [0, 1, 2, 3, 4, 5, 6, 7];
  * The chess board: an 800×800 SVG on the shared `BoardSurface`. Click a piece
  * then a square, or drag; promotions open a picker on the board. Keyboard:
  * arrows move a cursor, Enter/Space picks up and puts down, Esc lets go.
- * Right-drag draws an arrow; any left click clears them.
+ * Right-drag draws an arrow (a ring on one square), green — Shift red, Alt
+ * blue, both yellow — as on lichess; the same one again takes it off, and any
+ * left click clears them.
  */
 export default function ChessBoard({
   fen,
@@ -222,8 +235,9 @@ export default function ChessBoard({
   const [focused, setFocused] = useState(false);
   // The cursor is for keyboard play: hidden after a click, shown on a key press.
   const [usingKeys, setUsingKeys] = useState(false);
-  const [userArrows, setUserArrows] = useState<{ from: number; to: number }[]>([]);
-  const rightFrom = useRef<number | null>(null);
+  const [userArrows, setUserArrows] = useState<readonly Shape[]>([]);
+  // The arrow being right-dragged, drawn as it goes.
+  const [drawing, setDrawing] = useState<Shape | null>(null);
   const layerRef = useRef<SVGGElement | null>(null);
 
   // A pocket piece picked outside the board acts as the selection.
@@ -318,7 +332,8 @@ export default function ChessBoard({
     const sq = squareAtPoint(p.x, p.y, orientation);
     if (sq === null) return;
     if (e.button === 2) {
-      rightFrom.current = sq;
+      e.currentTarget.setPointerCapture(e.pointerId);
+      setDrawing({ from: sq, to: sq, brush: brushFor(e) });
       return;
     }
     if (e.button !== 0) return;
@@ -342,6 +357,12 @@ export default function ChessBoard({
   };
 
   const onPointerMove = (e: PointerEvent<SVGRectElement>) => {
+    if (drawing) {
+      const p = toLocal(e);
+      const sq = p ? squareAtPoint(p.x, p.y, orientation) : null;
+      if (sq !== null && sq !== drawing.to) setDrawing({ ...drawing, to: sq });
+      return;
+    }
     if (!drag) return;
     const p = toLocal(e);
     if (!p) return;
@@ -353,22 +374,15 @@ export default function ChessBoard({
     const p = toLocal(e);
     const sq = p ? squareAtPoint(p.x, p.y, orientation) : null;
     if (e.button === 2) {
-      const start = rightFrom.current;
-      rightFrom.current = null;
-      if (start !== null && sq !== null && sq !== start) {
+      const shape = drawing && sq !== null ? { ...drawing, to: sq } : null;
+      setDrawing(null);
+      if (shape) {
+        // As lichess: the same shape again takes it off, another colour replaces it.
         setUserArrows((list) => {
-          const exists = list.some((a) => a.from === start && a.to === sq);
-          return exists
-            ? list.filter((a) => !(a.from === start && a.to === sq))
-            : [...list, { from: start, to: sq }];
+          const same = list.find((a) => a.from === shape.from && a.to === shape.to);
+          const rest = list.filter((a) => a !== same);
+          return same?.brush === shape.brush ? rest : [...rest, shape];
         });
-      } else if (start !== null && sq === start) {
-        // A right-click on one square rings it, as on lichess; again takes the ring off.
-        setUserArrows((list) =>
-          list.some((a) => a.from === sq && a.to === sq)
-            ? list.filter((a) => !(a.from === sq && a.to === sq))
-            : [...list, { from: sq, to: sq }],
-        );
       }
       return;
     }
@@ -447,17 +461,23 @@ export default function ChessBoard({
   // A dropped capture has shown its result already: no taken piece to fade.
   const ghost = captured && !justLanded && waitingFrom === null ? captured : null;
 
-  const anyStrong = arrows.some((a) => a.emphasis === true);
-  const allArrows = [
-    ...arrows.flatMap((a) => {
+  const shapes: Shape[] = [
+    ...arrows.flatMap((a): Shape[] => {
       const f = parseSquare(a.from);
       const t = parseSquare(a.to);
-      // Beside a marked arrow the others are drawn thinner.
-      const scale = a.scale ?? (anyStrong && !a.emphasis ? 0.7 : 1);
-      return f === null || t === null ? [] : [{ from: f, to: t, tone: a.tone, scale }];
+      return f === null || t === null
+        ? []
+        : [{ from: f, to: t, brush: a.brush, lineWidth: a.lineWidth }];
     }),
-    ...userArrows.map((a) => ({ ...a, tone: "user" as const, scale: 1 })),
+    ...userArrows,
   ];
+  const short = shortTargets(
+    shapes.map((a) => ({
+      to: a.to,
+      fromPt: center(a.from, orientation),
+      toPt: center(a.to, orientation),
+    })),
+  );
 
   return (
     <BoardSurface
@@ -653,36 +673,18 @@ export default function ChessBoard({
 
       {/* Over the pieces and see-through, as on lichess. */}
       <BoardLayer name="arrows">
-        {allArrows.map((a) => {
-          const look = ARROW_LOOK[a.tone];
-          const key = `${a.from}-${a.to}-${a.tone}`;
-          if (a.from === a.to) {
-            const c = center(a.from, orientation);
-            const width = (SQUARE / 16) * a.scale;
-            return (
-              <circle
-                key={key}
-                cx={c.x}
-                cy={c.y}
-                r={SQUARE / 2 - width / 2}
-                fill="none"
-                stroke={look.color}
-                strokeWidth={width}
-                opacity={look.opacity}
-                pointerEvents="none"
-              />
-            );
-          }
-          return (
-            <path
-              key={key}
-              d={arrowPath(center(a.from, orientation), center(a.to, orientation), a.scale)}
-              fill={look.color}
-              opacity={look.opacity}
-              pointerEvents="none"
+        <g opacity={SHAPES_OPACITY} pointerEvents="none">
+          {shapes.map((a) => (
+            <ShapeMark
+              key={`${a.from}-${a.to}-${a.brush}`}
+              shape={a}
+              orientation={orientation}
+              short={short.has(a.to)}
+              current={false}
             />
-          );
-        })}
+          ))}
+          {drawing && <ShapeMark shape={drawing} orientation={orientation} short={false} current />}
+        </g>
       </BoardLayer>
 
       {squareBadge && <SquareBadge badge={squareBadge} orientation={orientation} />}
@@ -710,7 +712,10 @@ export default function ChessBoard({
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
-          onPointerCancel={() => setDrag(null)}
+          onPointerCancel={() => {
+            setDrag(null);
+            setDrawing(null);
+          }}
         />
       </g>
 
@@ -853,59 +858,50 @@ function PromotionPicker({
   );
 }
 
-// lichess's brushes (lichess-org/mobile `ShapeColor`, analysis_board.dart):
-// drawn shapes at alpha 0xAA, the engine's lines at 0x66.
-const ARROW_LOOK: Record<BoardArrow["tone"], { color: string; opacity: number }> = {
-  best: { color: BOARD_COLORS.arrowBlue, opacity: 0.4 },
-  alt: { color: BOARD_COLORS.arrowGrey, opacity: 0.4 },
-  hint: { color: BOARD_COLORS.arrowGreen, opacity: 0.67 },
-  user: { color: BOARD_COLORS.arrowGreen, opacity: 0.67 },
-  pick: { color: BOARD_COLORS.arrowYellow, opacity: 0.67 },
-  engine: { color: BOARD_COLORS.arrowBlue, opacity: 0.67 },
-  popular: { color: BOARD_COLORS.arrowGreen, opacity: 0.67 },
-};
-
-// An arrow as one closed outline (shaft and head together), so a translucent
-// fill never overlaps itself. lichess's geometry (flutter-chessground
-// `_ArrowPainter`), in square units at full scale: the shaft is 1/4 wide and
-// starts 1/3 out from the moving piece's centre, so the piece stays readable;
-// the head is 0.48 along each side at 36° to the shaft, its tip on the target
-// square's centre.
-const SHAFT_HALF = SQUARE / 8;
-const START_GAP = SQUARE / 3;
-const HEAD_SIDE = SQUARE * 0.48;
-const HEAD_ANGLE = Math.PI / 5;
-
-function arrowPath(
-  from: { x: number; y: number },
-  to: { x: number; y: number },
-  /** Width scale, 0–1 (the head scales with it; the length doesn't). */
-  scale = 1,
-): string {
-  const dx = to.x - from.x;
-  const dy = to.y - from.y;
-  const len = Math.hypot(dx, dy);
-  if (len === 0) return "";
-  const ux = dx / len;
-  const uy = dy / len;
-  // Perpendicular.
-  const px = -uy;
-  const py = ux;
-  const shaft = SHAFT_HALF * scale;
-  const headHalf = HEAD_SIDE * scale * Math.sin(HEAD_ANGLE);
-  const headLen = HEAD_SIDE * scale * Math.cos(HEAD_ANGLE);
-  const at = (along: number, side: number) =>
-    `${(from.x + ux * along + px * side).toFixed(1)},${(from.y + uy * along + py * side).toFixed(1)}`;
-  const neck = len - headLen;
-  const start = Math.min(START_GAP, neck);
-  return [
-    `M${at(start, shaft)}`,
-    `L${at(neck, shaft)}`,
-    `L${at(neck, headHalf)}`,
-    `L${at(len, 0)}`,
-    `L${at(neck, -headHalf)}`,
-    `L${at(neck, -shaft)}`,
-    `L${at(start, -shaft)}`,
-    "Z",
-  ].join(" ");
+/** One arrow or ring, by lichess's rules (`arrows.ts`). */
+function ShapeMark({
+  shape,
+  orientation,
+  short,
+  current,
+}: {
+  shape: Shape;
+  orientation: Color;
+  short: boolean;
+  current: boolean;
+}) {
+  const brush = BRUSHES[shape.brush];
+  const opacity = brush.opacity * (current ? CURRENT_OPACITY : 1);
+  const from = center(shape.from, orientation);
+  if (shape.from === shape.to) {
+    const ring = ringGeometry(current);
+    return (
+      <circle
+        cx={from.x}
+        cy={from.y}
+        r={ring.r}
+        fill="none"
+        stroke={brush.color}
+        strokeWidth={ring.strokeWidth}
+        opacity={opacity}
+      />
+    );
+  }
+  const width = units(shape.lineWidth ?? brush.lineWidth) * (current ? CURRENT_WIDTH : 1);
+  const g = arrowGeometry(from, center(shape.to, orientation), width, short);
+  // One group, one opacity: the line never shows through the head.
+  return (
+    <g opacity={opacity}>
+      <line
+        x1={g.x1}
+        y1={g.y1}
+        x2={g.x2}
+        y2={g.y2}
+        stroke={brush.color}
+        strokeWidth={width}
+        strokeLinecap="round"
+      />
+      <polygon points={g.head} fill={brush.color} />
+    </g>
+  );
 }

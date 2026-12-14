@@ -259,6 +259,7 @@ adminQuizCaptureRoutes.post(
         seg: b.seg,
         wav: uploads.buffer(c.get("user").id, b.upload),
         samples: b.samples,
+        task: b.task ?? null,
       });
       return c.json(MusicJobSchema.parse(jobView(job)), 202);
     } catch (e) {
@@ -392,7 +393,7 @@ adminQuizCaptureRoutes.post(
     try {
       const out = await musicListen(b, { run: night() });
       console.log(
-        `[quiz-capture] M1 round ${b.round}, ${Math.round(b.seconds)} s → ${out.starts.map((x) => `${x.at}s${x.number ? `#${x.number}` : ""}`).join(", ") || "no new song"} in ${out.ms} ms`,
+        `[quiz-capture] M1 round ${b.round}, ${Math.round(b.seconds)} s → ${out.starts.map((x) => `${x.at}s${x.number ? `#${x.number}` : ""}`).join(", ") || "no new song"}${out.category ? ` · category "${out.category}"` : ""}${out.task ? ` · task "${out.task}"` : ""} in ${out.ms} ms`,
       );
       return c.json(MusicListenResponseSchema.parse(out));
     } catch (e) {

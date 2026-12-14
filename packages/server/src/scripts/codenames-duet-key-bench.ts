@@ -21,8 +21,7 @@
 
 import "../env.ts";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { resolve } from "node:path";
 import type { GuessInput } from "@boardgames/core/games/codenames/ai/agent";
 import type { CodenamesAiModel } from "@boardgames/core/games/codenames/ai/models";
 import { duetTable } from "@boardgames/core/games/codenames/ai/stop-rule";
@@ -43,10 +42,10 @@ import {
   partnerOf,
 } from "@boardgames/core/games/codenames-duet/rules";
 import type { DuetState } from "@boardgames/core/games/codenames-duet/types";
+import { researchData } from "@boardgames/core/lib/research";
 import { guessWith, llmCodenamesAgent, profileOf } from "../games/codenames-agent.ts";
 
-const HERE = dirname(fileURLToPath(import.meta.url));
-const OUT_DIR = resolve(HERE, "../../../../scratch/bench/codenames");
+const OUT_DIR = researchData("codenames");
 const OUT = resolve(OUT_DIR, "duet-key.jsonl");
 const CLUES = resolve(OUT_DIR, "duet-key-clues.json");
 const args = process.argv.slice(2);

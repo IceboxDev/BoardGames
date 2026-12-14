@@ -11,6 +11,7 @@
  */
 
 import { createRng, type Rng } from "../../lib/rng";
+import { inOpening, pickOpeningAction } from "./ai-opening";
 import { searchBestMove } from "./search/alphabeta";
 import { EMPTY, SearchBoard } from "./search/board";
 import { nearBestMoves } from "./solver/analysis";
@@ -29,7 +30,9 @@ export const AI_BUDGETS = {
 
 /** Keyed on the seed and the decision point, so a seeded game replays identically. */
 export function decisionRng(state: GameState): Rng {
-  const point = state.gameIndex * 1_000 + state.moves.length + 1;
+  // The colour choice is made at the same disc count as the move after it.
+  const choosing = state.openingStage === "choose" ? 500 : 0;
+  const point = state.gameIndex * 1_000 + state.moves.length + 1 + choosing;
   return createRng((state.seed ^ Math.imul(point, 0x2545f491)) | 0);
 }
 
@@ -115,7 +118,7 @@ function pickPerfect(state: GameState, legal: Action[]): Action {
       rows: state.rows,
       popOut: state.config.popOut,
       board: state.board,
-      toMove: state.currentPlayer,
+      toMove: state.toMove,
     },
     AI_BUDGETS.perfectSolverNodes,
     { nodeBudget: AI_BUDGETS.deep.nodeBudget, rng },
@@ -146,12 +149,23 @@ export function getStrategy(id: AIStrategyId): AIStrategy {
 /** Strategies that think long enough to belong on a worker thread. */
 export const HEAVY_STRATEGIES: ReadonlySet<AIStrategyId> = new Set(["deep", "perfect"]);
 
-/** The AI seat to move's action. Throws if it isn't an AI's turn. */
+/**
+ * The AI seat to act's action (its pie / swap rule play in the opening).
+ * Throws if it isn't an AI's turn.
+ */
 export function pickAiAction(state: GameState, legal: Action[]): Action {
   const seat: Seat = state.currentPlayer;
   const id = state.strategies[seat];
   if (!id) throw new Error("Not an AI's turn");
+  if (inOpening(state)) return pickOpeningAction(state, id, decisionRng(state));
   return getStrategy(id).pickAction(state, legal, seat);
+}
+
+/** Does this decision think long enough to belong on a worker thread? */
+export function isHeavyDecision(state: GameState): boolean {
+  const id = state.strategies[state.currentPlayer];
+  if (!id) return false;
+  return HEAVY_STRATEGIES.has(id) || (inOpening(state) && id !== "blocker");
 }
 
 /** Runs a heavy decision somewhere else (the server's worker pool). */

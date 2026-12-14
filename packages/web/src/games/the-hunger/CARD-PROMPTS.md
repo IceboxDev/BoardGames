@@ -10,7 +10,8 @@ adds those.
 
 Every block is a **PNG with a fully transparent background** unless the prompt says
 *opaque*. Drop the raw PNGs into `packages/web/art-src/hunger-cards/<name>.png`
-(gitignored — the prompts here are the reproducible source, and `*.png` is LFS-tracked).
+(gitignored — the prompts here are the reproducible source; `pnpm assets push art-src` backs
+them up in the assets bucket).
 The converter and compositor are a follow-up: `scripts/optimize-card-art.mjs` gains a
 `--game=hunger` target that trims, shrinks and writes `assets/cards/*.webp`.
 

@@ -69,7 +69,7 @@ export interface SpeakerFacts {
   /** Named in a square line since its own last line — by a person, by a bot. */
   readonly namedByPerson: boolean;
   readonly namedByBot: boolean;
-  /** It was told something (an information role) and hasn't spoken today. */
+  /** It was told something (an information role) since its own last square line. */
   readonly holdsInfo: boolean;
   /** Its part in the defence now running, if any. */
   readonly defence: "nominee" | "nominator" | null;
@@ -89,8 +89,9 @@ export function speakerScore(f: SpeakerFacts, jitter: number): number | null {
   if (f.defence === "nominee") score += 80;
   if (f.defence === "nominator") score += 30;
   if (f.linesToday === 0) score += 30;
-  if (f.holdsInfo) score += 15;
-  if (!f.alive) score -= 20;
+  // Fresh information is what the town needs to hear; the dead mostly listen.
+  if (f.holdsInfo) score += 45;
+  if (!f.alive) score -= 60;
   score -= 10 * f.linesToday;
   return score;
 }
@@ -115,7 +116,8 @@ export function speakerFacts(
   seat: RoomSeat,
   opts: {
     readonly people: readonly RoomSeat[];
-    readonly holdsInfo: boolean;
+    /** When it was last told something (not its evil team), or null. */
+    readonly infoAt: number | null;
     readonly passed: boolean;
     readonly cap: number;
   },
@@ -134,7 +136,7 @@ export function speakerFacts(
     linesToday: mine.length,
     namedByPerson: since.some((m) => opts.people.includes(m.from)),
     namedByBot: since.some((m) => !opts.people.includes(m.from)),
-    holdsInfo: opts.holdsInfo && mine.length === 0,
+    holdsInfo: opts.infoAt !== null && opts.infoAt > (mine.at(-1)?.at ?? -Infinity),
     defence: defending
       ? vote.nominee === seat
         ? "nominee"

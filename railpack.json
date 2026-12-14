@@ -1,0 +1,47 @@
+{
+  "$schema": "https://schema.railpack.com",
+  "buildAptPackages": [
+    "g++",
+    "make"
+  ],
+  "steps": {
+    "install": {
+      "commands": [
+        {
+          "path": "/app/node_modules/.bin"
+        },
+        "mkdir -p /app/node_modules/.cache",
+        {
+          "src": "package.json",
+          "dest": "package.json"
+        },
+        {
+          "src": "pnpm-lock.yaml",
+          "dest": "pnpm-lock.yaml"
+        },
+        {
+          "src": "pnpm-workspace.yaml",
+          "dest": "pnpm-workspace.yaml"
+        },
+        {
+          "src": "packages/core/package.json",
+          "dest": "packages/core/package.json"
+        },
+        {
+          "src": "packages/server/package.json",
+          "dest": "packages/server/package.json"
+        },
+        {
+          "src": "packages/web/package.json",
+          "dest": "packages/web/package.json"
+        },
+        {
+          "path": "/opt/pnpm"
+        },
+        "pnpm add -g node-gyp",
+        "pnpm install --frozen-lockfile --prefer-offline --filter @boardgames/server..."
+      ],
+      "deployOutputs": []
+    }
+  }
+}

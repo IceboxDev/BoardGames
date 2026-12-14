@@ -1,0 +1,24 @@
+2523120 records, 943 features, base win rate 0.200; holdout by game: 3998 of 79962 games held out
+epoch 0: holdout loss 0.4169  (best)
+epoch 1: holdout loss 0.4131  (best)
+epoch 2: holdout loss 0.4112  (best)
+epoch 3: holdout loss 0.4107  (best)
+epoch 4: holdout loss 0.4113
+epoch 5: holdout loss 0.4107
+epoch 6: holdout loss 0.4104  (best)
+epoch 7: holdout loss 0.4110
+epoch 8: holdout loss 0.4123
+epoch 9: holdout loss 0.4137
+test val/test64.bin: loss 0.4064 on 18691 records
+  predicted ~0.05: actual 0.040 (6006)
+  predicted ~0.15: actual 0.149 (5294)
+  predicted ~0.25: actual 0.247 (3281)
+  predicted ~0.35: actual 0.333 (1667)
+  predicted ~0.45: actual 0.427 (924)
+  predicted ~0.55: actual 0.514 (591)
+  predicted ~0.65: actual 0.600 (383)
+  predicted ~0.75: actual 0.709 (259)
+  predicted ~0.85: actual 0.821 (188)
+  predicted ~0.95: actual 0.899 (98)
+wrote val/net5.bin (epoch 6, holdout 0.4104) and val/net5.bin.json
+done

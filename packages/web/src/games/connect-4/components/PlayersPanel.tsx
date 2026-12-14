@@ -1,8 +1,8 @@
-import type { Connect4PlayerView, Seat } from "@boardgames/core/games/connect-4/types";
+import type { Colour, Connect4PlayerView, Seat } from "@boardgames/core/games/connect-4/types";
 import type { ReactNode } from "react";
 import { Badge, MicroLabel } from "../../../components/ui";
 import { cn } from "../../../lib/cn";
-import { colourName, seatName } from "../logic/text";
+import { colourName, openingName, seatName } from "../logic/text";
 import { DISC_COLORS } from "./board/palette";
 
 interface Props {
@@ -15,8 +15,8 @@ interface Props {
   children?: ReactNode;
 }
 
-function DiscIcon({ seat }: { seat: Seat }) {
-  const c = DISC_COLORS[seat];
+function DiscIcon({ colour }: { colour: Colour }) {
+  const c = DISC_COLORS[colour];
   return (
     <span
       aria-hidden
@@ -42,6 +42,13 @@ export function PlayersPanel({ view, seat, names, aiThinking, children }: Props)
           <span className="text-xs text-fg-muted">First to {target} wins the series</span>
         </div>
       )}
+      {view.config.opening !== "none" && (
+        <span className="text-xs text-fg-muted">
+          {openingName(view.config.opening)}
+          {view.openingStage === "placing" && " · opening discs"}
+          {view.openingStage === "choose" && " · choosing colours"}
+        </span>
+      )}
       <ul className="flex flex-col gap-2">
         {SEATS.map((s) => {
           const toMove = view.phase === "playing" && view.currentPlayer === s;
@@ -53,14 +60,19 @@ export function PlayersPanel({ view, seat, names, aiThinking, children }: Props)
                 toMove ? "border-line-strong bg-fill-strong" : "border-line-soft bg-fill-soft",
               )}
             >
-              <DiscIcon seat={s} />
+              <DiscIcon colour={view.seatColour[s]} />
               <div className="flex min-w-0 flex-1 flex-col">
                 <span className="truncate text-sm font-semibold text-fg-primary">
                   {seatName(s, names)}
                 </span>
                 <span className="text-2xs text-fg-muted">
-                  {colourName(s)}
+                  {colourName(view.seatColour[s])}
                   {view.firstPlayer === s ? " · opens" : ""}
+                  {view.decision?.seat === s
+                    ? view.decision.switched
+                      ? " · switched"
+                      : " · kept"
+                    : ""}
                 </span>
               </div>
               {seat === s && (

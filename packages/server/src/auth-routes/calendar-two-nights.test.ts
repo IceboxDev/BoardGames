@@ -162,7 +162,7 @@ describe("two nights on one date", () => {
     expect(seen[DATE]?.isPrivate).toBe(false);
     // The private table on the same evening is its own night entirely.
     expect(seen[DATE2]?.isPrivate).toBe(true);
-    expect(seen[DATE2]?.seats).toEqual({ total: 3, taken: 1, waitlisted: 0 });
+    expect(seen[DATE2]?.seats).toEqual({ total: 3, taken: 1, waitlisted: 0, held: 0 });
     expect(seen[DATE2]?.expectedUserIds).toEqual([HOST, A]);
 
     const open = await games(as(A), DATE);

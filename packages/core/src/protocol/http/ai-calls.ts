@@ -12,7 +12,9 @@ import { z } from "zod";
 
 export const AiCallsQuerySchema = z.object({
   feature: z.string().trim().min(1).max(40).optional(),
-  limit: z.coerce.number().int().min(1).max(300).default(50),
+  /** One game's calls (the `game` its calls' meta carry: a BotC or Decrypto seed…). */
+  game: z.string().trim().min(1).max(40).optional(),
+  limit: z.coerce.number().int().min(1).max(2000).default(50),
 });
 
 const UsageSchema = z.object({
@@ -41,6 +43,8 @@ export const AiCallSummarySchema = z.object({
   attempts: z.number().int(),
   /** Set on every step of one agent run. */
   runId: z.string().optional(),
+  /** What the call was for, as its caller tagged it (game seed, decision key, seat…). */
+  meta: z.record(z.string(), z.union([z.string(), z.number()])).optional(),
   usage: UsageSchema,
 });
 export type AiCallSummary = z.infer<typeof AiCallSummarySchema>;

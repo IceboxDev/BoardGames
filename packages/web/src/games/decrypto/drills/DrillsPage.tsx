@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   Button,
   Eyebrow,
@@ -8,12 +8,14 @@ import {
   PageHeader,
   PageMain,
   ProgressBar,
+  SegmentedControl,
   StatTile,
   Surface,
 } from "../../../components/ui";
 import { cn } from "../../../lib/cn";
 import { DRILLS } from "./drills.generated";
 import "./drills.css";
+import { EncryptDrills } from "./EncryptDrills";
 import {
   aiLines,
   aiLineText,
@@ -37,56 +39,16 @@ import {
   tierLabel,
   typeDigit,
 } from "./model";
+import { TapeColumn } from "./TapeColumn";
 
 // `/play/decrypto/solo/drills` — Intercept drills. Ten real rival
 // transmissions from AI-vs-AI games: read their tape, name the code, see the
 // keywords and how the AI interceptors did on the same one.
+// `?kind=encrypt` — Encrypt drills (`EncryptDrills.tsx`): the same positions
+// from the sender's side.
 
 const DIGITS: readonly DrillDigit[] = [1, 2, 3, 4];
 const CLUE_NAMES = ["First", "Second", "Third"] as const;
-
-function TapeColumn({
-  digit,
-  lines,
-  keyword,
-  hot,
-}: {
-  digit: number;
-  lines: Drill["tape"][number];
-  keyword: string | null;
-  hot: boolean;
-}) {
-  return (
-    <Surface
-      variant="tile"
-      padding="sm"
-      className={cn("flex min-w-0 flex-col gap-1.5", hot && "border-accent-400/60")}
-    >
-      <div className="flex items-baseline gap-2">
-        <span className="font-semibold text-fg-strong text-lg tabular-nums">#{digit}</span>
-        {keyword ? (
-          <span className="drill-type min-w-0 font-bold text-accent-200 text-sm uppercase">
-            {keyword}
-          </span>
-        ) : (
-          <span className="drill-type text-fg-disabled text-sm">????</span>
-        )}
-      </div>
-      {lines.length === 0 ? (
-        <p className="text-fg-disabled text-xs italic">No clue yet</p>
-      ) : (
-        <ul className="flex flex-col gap-1">
-          {lines.map((l) => (
-            <li key={`${l.round}-${l.clue}`} className="flex gap-2 text-sm leading-snug">
-              <span className="shrink-0 pt-px text-2xs text-fg-muted tabular-nums">R{l.round}</span>
-              <span className="drill-type min-w-0 text-fg-primary">{l.clue}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </Surface>
-  );
-}
 
 function ClueRow({
   index,
@@ -235,7 +197,46 @@ function Summary({
   );
 }
 
+export type DrillKind = "intercept" | "encrypt";
+
+/** The two kinds of drill, one switch at the head of either page. */
+function KindSwitch({ kind, onKind }: { kind: DrillKind; onKind: (k: DrillKind) => void }) {
+  return (
+    <SegmentedControl<DrillKind>
+      aria-label="Kind of drill"
+      size="sm"
+      selectionMode="tabs"
+      value={kind}
+      onChange={onKind}
+      options={[
+        { value: "intercept", label: "Intercept", title: "Crack a rival's code from their tape" },
+        {
+          value: "encrypt",
+          label: "Encrypt",
+          title: "Write clues your teammate reads and the interceptor can't",
+        },
+      ]}
+    />
+  );
+}
+
 export default function DrillsPage() {
+  const [params, setParams] = useSearchParams();
+  const kind: DrillKind = params.get("kind") === "encrypt" ? "encrypt" : "intercept";
+  const switcher = (
+    <KindSwitch
+      kind={kind}
+      onKind={(k) => setParams(k === "encrypt" ? { kind: "encrypt" } : {}, { replace: true })}
+    />
+  );
+  return kind === "encrypt" ? (
+    <EncryptDrills switcher={switcher} />
+  ) : (
+    <InterceptDrills switcher={switcher} />
+  );
+}
+
+function InterceptDrills({ switcher }: { switcher: ReactNode }) {
   const navigate = useNavigate();
   const order = useMemo(() => drillOrder(DRILLS), []);
   const [initial] = useState(() => {
@@ -308,6 +309,7 @@ export default function DrillsPage() {
   if (done || !drill) {
     return (
       <PageMain width="3xl" className="flex flex-col gap-6 pb-12">
+        {switcher}
         <Summary
           results={results}
           progress={progress}
@@ -322,6 +324,7 @@ export default function DrillsPage() {
   return (
     <PageMain width="3xl" className="flex flex-col gap-5 pb-12">
       <div className="flex flex-col gap-3">
+        {switcher}
         <PageHeader
           size="sm"
           eyebrow="Decrypto · Intercept drills"

@@ -1,3 +1,4 @@
+import { ASSETS_CDN_BASE } from "@boardgames/core/assets/cdn";
 import { describe, expect, it } from "vitest";
 import { archiveHref, archiveLabel, historyRefHref, runHref, wikidataHref } from "./archive-links";
 
@@ -5,6 +6,19 @@ describe("archive links", () => {
   it("maps a quiz-archive ref to its file on GitHub", () => {
     expect(archiveHref("quiz-archive/transcripts/quiztopia/c001.json")).toBe(
       "https://github.com/IceboxDev/BoardGames/blob/master/packages/quiz-archive/transcripts/quiztopia/c001.json",
+    );
+  });
+
+  it("maps a photo or snapshot ref to the assets CDN (they are not in git)", () => {
+    expect(archiveHref("quiz-archive/photos/quiztopia/c001.jpg")).toBe(
+      `${ASSETS_CDN_BASE}/quiz-archive/photos/quiztopia/c001.jpg`,
+    );
+    expect(archiveHref("quiz-archive/snapshots/abc.txt.gz")).toBe(
+      `${ASSETS_CDN_BASE}/quiz-archive/snapshots/abc.txt.gz`,
+    );
+    // Research reports stay in git (LFS) and keep their GitHub link.
+    expect(archiveHref("quiz-archive/research-reports/b00316.pdf")).toBe(
+      "https://github.com/IceboxDev/BoardGames/blob/master/packages/quiz-archive/research-reports/b00316.pdf",
     );
   });
 

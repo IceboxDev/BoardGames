@@ -24,8 +24,12 @@ import {
   subscribeToBgaSession,
 } from "../lib/bga-sessions.ts";
 import { errorResponse, zJsonBody } from "../lib/error-response.ts";
+import { bgaPlayRoutes } from "./bga-play.ts";
 
 export const bgaSessionRoutes = authedApp();
+
+// Play on BGA: sign in, queue, play (auth-routes/bga-play.ts).
+bgaSessionRoutes.route("/play", bgaPlayRoutes);
 
 // Dev-only trace of SSE spectate connections, to diagnose a blank viewer.
 const SSE_LOG = process.env.NODE_ENV !== "production" ? "bga-sse.log" : null;

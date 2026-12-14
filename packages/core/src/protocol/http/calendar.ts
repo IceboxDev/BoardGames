@@ -28,6 +28,8 @@ export const NightSeatsSchema = z.object({
   total: z.number().int().min(1),
   taken: z.number().int().min(0),
   waitlisted: z.number().int().min(0),
+  /** Saved seats whose guest hasn't answered yet: nobody else can take them. */
+  held: z.number().int().min(0).default(0),
 });
 export type NightSeats = z.infer<typeof NightSeatsSchema>;
 
@@ -66,6 +68,7 @@ export const LockedDateSchema = z.object({
    * default.
    */
   hostAtHome: z.boolean().default(true),
+  /** Headcount: `definite` includes an open night's unnamed `extraGuests`. */
   attendance: z.object({
     definite: z.number().int().min(0),
     tentative: z.number().int().min(0),
@@ -100,6 +103,18 @@ export const LockedDateSchema = z.object({
   seatedUserIds: z.array(z.string()).default([]),
   /** Overflow "yes" RSVPs in queue order. Participants only. */
   waitlistUserIds: z.array(z.string()).default([]),
+  /**
+   * Invitees with a saved seat: seated whenever they say yes, their seat held
+   * until they answer, freed only by a no. The rest of the guest list shares
+   * the remaining seats first come, first served. Participants only.
+   */
+  reservedUserIds: z.array(z.string()).default([]),
+  /**
+   * Open night: people coming without an account and not named as guests —
+   * counted into the headcount (the games must fit them) but listed nowhere.
+   * Always 0 on a private night, whose table size is the headcount.
+   */
+  extraGuests: z.number().int().min(0).default(0),
   /**
    * True when the server stripped this lock for a viewer who is neither
    * invited nor admin: `rsvps`, `expectedUserIds`, `seatedUserIds`,
@@ -153,6 +168,11 @@ const lockInFields = {
   isPrivate: z.boolean().optional(),
   seatCount: z.number().int().min(MIN_SEAT_COUNT).max(MAX_SEAT_COUNT).nullable().optional(),
   inviteeIds: z.array(z.string().min(1)).max(MAX_INVITEES).optional(),
+  /**
+   * The invitees whose seat is saved (a subset of `inviteeIds`; the rest come
+   * first come, first served). Omitted on an edit keeps the current ones.
+   */
+  reservedIds: z.array(z.string().min(1)).max(MAX_INVITEES).optional(),
   pickMode: PickModeSchema.optional(),
   title: z.string().trim().max(MAX_NIGHT_TITLE).nullable().optional(),
   /**
@@ -208,6 +228,8 @@ export const PrivateNightUpdateBodySchema = z.object({
   title: z.string().trim().max(MAX_NIGHT_TITLE).nullable().optional(),
   addInviteeIds: z.array(z.string().min(1)).max(MAX_INVITEES).optional(),
   removeInviteeIds: z.array(z.string().min(1)).max(MAX_INVITEES).optional(),
+  /** Replaces the saved-seat list (invitees only; a removed invitee drops off it). */
+  reservedIds: z.array(z.string().min(1)).max(MAX_INVITEES).optional(),
 });
 export type PrivateNightUpdateBody = z.input<typeof PrivateNightUpdateBodySchema>;
 
@@ -271,6 +293,16 @@ export const AdminNightGuestBodySchema = z.object({
   on: z.boolean(),
 });
 export type AdminNightGuestBody = z.infer<typeof AdminNightGuestBodySchema>;
+
+/** Most unnamed guests one night may carry — a sanity cap, not a rule. */
+export const MAX_EXTRA_GUESTS = 200;
+
+/** Admin: how many unnamed guests (no account, not named) an open night adds. */
+export const AdminNightExtraGuestsBodySchema = z.object({
+  date: NightKeySchema,
+  count: z.number().int().min(0).max(MAX_EXTRA_GUESTS),
+});
+export type AdminNightExtraGuestsBody = z.infer<typeof AdminNightExtraGuestsBodySchema>;
 
 // ── Available games (per-date pick screen) ─────────────────────────────
 
@@ -387,11 +419,14 @@ export const AvailableGamesSchema = z.object({
   isPrivate: z.boolean().default(false),
   pickMode: PickModeSchema.default("group"),
   seatCount: z.number().int().min(1).nullable().default(null),
+  /** Open night: unnamed guests counted into the headcount (see LockedDate). */
+  extraGuests: z.number().int().min(0).default(0),
   /**
    * The headcount window games must cover. Open nights: [definite,
-   * definite + tentative] — derivable from the counts above, so null. Private
-   * nights: [seatCount, seatCount] — the host plans for the table they set,
-   * not for whoever has answered so far.
+   * definite + tentative] plus any unnamed guests on both ends — null when
+   * there are none, since the counts above give it. Private nights:
+   * [seatCount, seatCount] — the host plans for the table they set, not for
+   * whoever has answered so far.
    */
   playerWindow: z
     .object({ lo: z.number().int().min(0), hi: z.number().int().min(0) })
@@ -468,10 +503,20 @@ export function mkOptimisticLock(
     ? (existing?.seatedUserIds ?? (hostUserId ? [hostUserId] : []))
     : [];
   const waitlistUserIds = isPrivate ? (existing?.waitlistUserIds ?? []) : [];
+  const reservedUserIds = isPrivate
+    ? (form.reservedIds ?? existing?.reservedUserIds ?? []).filter(
+        (id) => id !== hostUserId && expectedUserIds.includes(id),
+      )
+    : [];
   const seats =
     seatTotal === null
       ? null
-      : { total: seatTotal, taken: seatedUserIds.length, waitlisted: waitlistUserIds.length };
+      : {
+          total: seatTotal,
+          taken: seatedUserIds.length,
+          waitlisted: waitlistUserIds.length,
+          held: reservedUserIds.filter((id) => !seatedUserIds.includes(id)).length,
+        };
   return {
     lockedBy: existing?.lockedBy ?? fallbackLockedBy,
     lockedAt: new Date().toISOString(),
@@ -494,6 +539,8 @@ export function mkOptimisticLock(
     seats,
     seatedUserIds,
     waitlistUserIds,
+    reservedUserIds,
+    extraGuests: isPrivate ? 0 : (existing?.extraGuests ?? 0),
     // The admin locking the night is never an outsider to it.
     redacted: false,
   };

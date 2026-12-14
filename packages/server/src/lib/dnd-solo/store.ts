@@ -206,8 +206,10 @@ export async function insertRun(args: {
 
 export async function getRun(runId: string, userId: string): Promise<RunRow | null> {
   const r = await getDb().execute({
-    sql: `SELECT ${RUN_COLS} FROM dnd_solo_runs WHERE id = ? AND user_id = ?`,
-    args: [runId, userId],
+    // The owner, or anyone who joined the run (Multiplayer).
+    sql: `SELECT ${RUN_COLS} FROM dnd_solo_runs WHERE id = ? AND (user_id = ?
+            OR EXISTS (SELECT 1 FROM dnd_solo_run_members m WHERE m.run_id = dnd_solo_runs.id AND m.user_id = ?))`,
+    args: [runId, userId, userId],
   });
   const row = r.rows[0];
   return row ? parseRow(RunRowSchema, row, "dnd_solo_runs") : null;
@@ -224,8 +226,10 @@ export async function getRunById(runId: string): Promise<RunRow | null> {
 
 export async function listRuns(userId: string): Promise<RunRow[]> {
   const r = await getDb().execute({
-    sql: `SELECT ${RUN_COLS} FROM dnd_solo_runs WHERE user_id = ? AND status != 'abandoned' ORDER BY updated_at DESC LIMIT 50`,
-    args: [userId],
+    sql: `SELECT ${RUN_COLS} FROM dnd_solo_runs WHERE status != 'abandoned' AND (user_id = ?
+            OR EXISTS (SELECT 1 FROM dnd_solo_run_members m WHERE m.run_id = dnd_solo_runs.id AND m.user_id = ?))
+          ORDER BY updated_at DESC LIMIT 50`,
+    args: [userId, userId],
   });
   return parseRows(RunRowSchema, r.rows, "dnd_solo_runs");
 }
@@ -430,6 +434,8 @@ export async function updateTurn(id: string, p: TurnPatch): Promise<void> {
     args.push(v);
   };
   if (p.status) set("status", p.status);
+  // A turn that finishes (or pauses) carries no error, whatever a sweep wrote meanwhile.
+  if (p.status && p.status !== "error" && p.error === undefined) set("error", null);
   if (p.messages) set("messages_json", JSON.stringify(p.messages));
   if (p.narration !== undefined) set("narration", p.narration);
   if (p.speech) set("speech_json", JSON.stringify(p.speech));
@@ -477,11 +483,20 @@ export async function openTurn(runId: string): Promise<StoredTurn | null> {
   return row ? parseRow(StoredTurnSchema, row, "dnd_solo_turns") : null;
 }
 
-/** Boot sweep: a turn still `processing` belonged to a process that died. */
-export async function failStaleTurns(): Promise<number> {
+/** A DM turn never runs this long (12 agent steps at low effort finish in a minute or two). */
+export const STALE_TURN_MS = 10 * 60_000;
+
+/**
+ * A turn still `processing` long after its last write belonged to a process that died. Only
+ * those: during a deploy the old instance is still finishing its turns while the new one boots,
+ * and scripts (the pipeline's playtests) share the database with the server — a sweep of every
+ * processing turn killed live ones (2026-12-14 suite run). Run at boot and every few minutes.
+ */
+export async function failStaleTurns(olderThanMs = STALE_TURN_MS): Promise<number> {
+  const cutoff = new Date(Date.now() - olderThanMs).toISOString();
   const r = await getDb().execute({
-    sql: "UPDATE dnd_solo_turns SET status = 'error', error = 'The Dungeon Master was interrupted (the server restarted). Send your move again.', updated_at = ? WHERE status = 'processing'",
-    args: [now()],
+    sql: "UPDATE dnd_solo_turns SET status = 'error', error = 'The Dungeon Master was interrupted (the server restarted). Send your move again.', updated_at = ? WHERE status = 'processing' AND updated_at < ?",
+    args: [now(), cutoff],
   });
   return r.rowsAffected;
 }
@@ -539,4 +554,211 @@ export async function listAutosaves(
     r.rows,
     "dnd_solo_autosaves",
   ).map((x) => ({ seq: x.seq, label: x.label, at: x.created_at }));
+}
+
+/* ----------------------------------------------------- members (Multiplayer) */
+
+const MemberRowSchema = z.object({
+  user_id: z.string(),
+  unit_id: z.string().nullable(),
+  role: z.enum(["host", "player"]),
+  name: z.string().nullable(),
+});
+export type MemberRow = z.infer<typeof MemberRowSchema>;
+
+export async function addMembers(
+  runId: string,
+  members: readonly { userId: string; unitId: string | null; role: "host" | "player" }[],
+): Promise<void> {
+  if (members.length === 0) return;
+  const t = now();
+  await getDb().batch(
+    members.map((m) => ({
+      sql: "INSERT OR REPLACE INTO dnd_solo_run_members (run_id, user_id, unit_id, role, joined_at) VALUES (?, ?, ?, ?, ?)",
+      args: [runId, m.userId, m.unitId, m.role, t],
+    })),
+    "write",
+  );
+}
+
+export async function listMembers(runId: string): Promise<MemberRow[]> {
+  const r = await getDb().execute({
+    sql: `SELECT m.user_id, m.unit_id, m.role, u.name FROM dnd_solo_run_members m
+          LEFT JOIN "user" u ON u.id = m.user_id WHERE m.run_id = ? ORDER BY m.joined_at`,
+    args: [runId],
+  });
+  return parseRows(MemberRowSchema, r.rows, "dnd_solo_run_members");
+}
+
+/* ------------------------------------------------------ lobbies (Multiplayer) */
+
+export const LobbySeatSchema = z.object({
+  userId: z.string(),
+  /** The hero this member will play (premade or quick), null until picked. */
+  hero: z.unknown().nullable(),
+});
+
+const LobbyRowSchema = z.object({
+  id: z.string(),
+  host_id: z.string(),
+  invite_code: z.string(),
+  pack_id: z.string(),
+  options_json: jsonColumn(z.unknown()),
+  seats_json: jsonColumn(z.array(LobbySeatSchema)),
+  companions_json: jsonColumn(z.array(z.string())),
+  status: z.enum(["open", "started", "closed"]),
+  run_id: z.string().nullable(),
+  updated_at: z.string(),
+});
+export type LobbyRow = z.infer<typeof LobbyRowSchema>;
+
+const LOBBY_COLS =
+  "id, host_id, invite_code, pack_id, options_json, seats_json, companions_json, status, run_id, updated_at";
+
+/** 6 characters with no 0/O/1/I — read aloud across a table without mistakes. */
+export function newInviteCode(): string {
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let out = "";
+  for (let i = 0; i < 6; i++) out += alphabet[Math.floor(Math.random() * alphabet.length)];
+  return out;
+}
+
+export async function createLobby(args: {
+  hostId: string;
+  packId: string;
+  options: unknown;
+}): Promise<LobbyRow> {
+  const t = now();
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const id = randomUUID();
+    const code = newInviteCode();
+    try {
+      await getDb().execute({
+        sql: `INSERT INTO dnd_solo_lobbies (id, host_id, invite_code, pack_id, options_json, seats_json, status, created_at, updated_at)
+              VALUES (?, ?, ?, ?, ?, ?, 'open', ?, ?)`,
+        args: [
+          id,
+          args.hostId,
+          code,
+          args.packId,
+          JSON.stringify(args.options),
+          JSON.stringify([{ userId: args.hostId, hero: null }]),
+          t,
+          t,
+        ],
+      });
+      const row = await getLobby(id);
+      if (row) return row;
+    } catch (err) {
+      if (!/UNIQUE/i.test(String(err))) throw err;
+    }
+  }
+  throw new Error("couldn't find a free invite code");
+}
+
+export async function getLobby(id: string): Promise<LobbyRow | null> {
+  const r = await getDb().execute({
+    sql: `SELECT ${LOBBY_COLS} FROM dnd_solo_lobbies WHERE id = ?`,
+    args: [id],
+  });
+  const row = r.rows[0];
+  return row ? parseRow(LobbyRowSchema, row, "dnd_solo_lobbies") : null;
+}
+
+export async function getLobbyByCode(code: string): Promise<LobbyRow | null> {
+  const r = await getDb().execute({
+    sql: `SELECT ${LOBBY_COLS} FROM dnd_solo_lobbies WHERE invite_code = ? AND status = 'open'`,
+    args: [code.trim().toUpperCase()],
+  });
+  const row = r.rows[0];
+  return row ? parseRow(LobbyRowSchema, row, "dnd_solo_lobbies") : null;
+}
+
+export async function listOpenLobbies(userId: string): Promise<LobbyRow[]> {
+  const r = await getDb().execute({
+    sql: `SELECT ${LOBBY_COLS} FROM dnd_solo_lobbies WHERE status = 'open' AND seats_json LIKE ? ORDER BY updated_at DESC LIMIT 10`,
+    args: [`%"userId":"${userId}"%`],
+  });
+  return parseRows(LobbyRowSchema, r.rows, "dnd_solo_lobbies");
+}
+
+export async function updateLobby(
+  id: string,
+  patch: {
+    seats?: unknown[];
+    companions?: string[];
+    status?: LobbyRow["status"];
+    runId?: string;
+    options?: unknown;
+  },
+): Promise<void> {
+  const sets: string[] = [];
+  const args: (string | null)[] = [];
+  if (patch.seats) {
+    sets.push("seats_json = ?");
+    args.push(JSON.stringify(patch.seats));
+  }
+  if (patch.companions) {
+    sets.push("companions_json = ?");
+    args.push(JSON.stringify(patch.companions));
+  }
+  if (patch.options !== undefined) {
+    sets.push("options_json = ?");
+    args.push(JSON.stringify(patch.options));
+  }
+  if (patch.status) {
+    sets.push("status = ?");
+    args.push(patch.status);
+  }
+  if (patch.runId) {
+    sets.push("run_id = ?");
+    args.push(patch.runId);
+  }
+  sets.push("updated_at = ?");
+  args.push(now());
+  args.push(id);
+  await getDb().execute({
+    sql: `UPDATE dnd_solo_lobbies SET ${sets.join(", ")} WHERE id = ?`,
+    args,
+  });
+}
+
+/* -------------------------------------------- queued lines (Multiplayer) */
+
+const QueueRowSchema = z.object({
+  user_id: z.string(),
+  unit_id: z.string(),
+  text: z.string(),
+  created_at: z.string(),
+});
+export type QueueRow = z.infer<typeof QueueRowSchema>;
+
+/** A member's line while the DM speaks; a newer line replaces their older one. */
+export async function queueLine(
+  runId: string,
+  userId: string,
+  unitId: string,
+  text: string,
+): Promise<void> {
+  await getDb().execute({
+    sql: `INSERT INTO dnd_solo_queue (run_id, user_id, unit_id, text, created_at) VALUES (?, ?, ?, ?, ?)
+          ON CONFLICT(run_id, user_id) DO UPDATE SET text = excluded.text, unit_id = excluded.unit_id, created_at = excluded.created_at`,
+    args: [runId, userId, unitId, text, now()],
+  });
+}
+
+export async function listQueue(runId: string): Promise<QueueRow[]> {
+  const r = await getDb().execute({
+    sql: "SELECT user_id, unit_id, text, created_at FROM dnd_solo_queue WHERE run_id = ? ORDER BY created_at",
+    args: [runId],
+  });
+  return parseRows(QueueRowSchema, r.rows, "dnd_solo_queue");
+}
+
+export async function clearQueue(runId: string, userIds: readonly string[]): Promise<void> {
+  if (userIds.length === 0) return;
+  await getDb().execute({
+    sql: `DELETE FROM dnd_solo_queue WHERE run_id = ? AND user_id IN (${userIds.map(() => "?").join(", ")})`,
+    args: [runId, ...userIds],
+  });
 }

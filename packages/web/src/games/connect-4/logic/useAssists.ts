@@ -37,10 +37,11 @@ export function useAssists(view: Connect4PlayerView, myTurn: boolean): Assists {
   // worker's call (it holds the opening books), and it says so in its answer.
   const evalAvailable = available && !view.config.popOut;
   const here = `${view.gameIndex}:${view.moves.length}`;
+  const opening = view.openingStage !== null;
 
   const [evalOn, setEvalOn] = useState(false);
   const [hintAt, setHintAt] = useState<string | null>(null);
-  const hintWanted = available && myTurn && hintAt === here;
+  const hintWanted = available && myTurn && !opening && hintAt === here;
   const wantSolver = hintWanted || (evalAvailable && evalOn);
 
   const input = useMemo<PositionInput | null>(
@@ -51,10 +52,10 @@ export function useAssists(view: Connect4PlayerView, myTurn: boolean): Assists {
             rows: view.rows,
             popOut: view.config.popOut,
             board: view.board,
-            toMove: view.currentPlayer,
+            toMove: view.toMove,
           }
         : null,
-    [wantSolver, view.cols, view.rows, view.config.popOut, view.board, view.currentPlayer],
+    [wantSolver, view.cols, view.rows, view.config.popOut, view.board, view.toMove],
   );
   const evaluation = usePositionEval(input);
   const settled = evaluation.status === "ready" && evaluation.final;
@@ -65,9 +66,11 @@ export function useAssists(view: Connect4PlayerView, myTurn: boolean): Assists {
     evalOn: evalAvailable && evalOn,
     toggleEval: useCallback(() => setEvalOn((on) => !on), []),
     evaluation,
+    // No hints in the opening rule's stages: the opener places for balance,
+    // where the solver's "best" would be the move the other side then takes.
     requestHint: useMemo(
-      () => (available && myTurn ? () => setHintAt(here) : null),
-      [available, myTurn, here],
+      () => (available && myTurn && !opening ? () => setHintAt(here) : null),
+      [available, myTurn, opening, here],
     ),
     hint: hintWanted && settled ? evaluation.evaluation.best : [],
     hintBusy: hintWanted && !settled,

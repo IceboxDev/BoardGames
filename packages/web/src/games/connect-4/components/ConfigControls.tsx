@@ -5,7 +5,9 @@ import {
   type BoardSize,
   type Connect4Config,
   FIRST_PLAYER_CHOICES,
+  OPENING_RULES,
 } from "@boardgames/core/games/connect-4/manifest";
+import type { OpeningRule } from "@boardgames/core/games/connect-4/types";
 import { ControlGroup } from "../../../components/setup/ControlGroup";
 import { optionChoice } from "../../../components/setup/option-logic";
 import { OptionControl, type SetupOption } from "../../../components/setup/SetupOptions";
@@ -18,11 +20,39 @@ interface Props {
   openerLabels: { seat0: string; seat1: string };
 }
 
-const BOARD_LABELS: Record<BoardSize, string> = {
-  "7x6": "7×6 classic",
-  "6x5": "6×5",
-  "8x7": "8×7",
+/** Width × height; the big boards also carry BGA's name (rows × columns) as a hint. */
+const BOARD_LABELS: Record<BoardSize, { label: string; hint?: string }> = {
+  "7x6": { label: "7×6 classic", hint: "BGA 6×7" },
+  "6x5": { label: "6×5", hint: "Small and sharp" },
+  "8x7": { label: "8×7" },
+  "9x8": { label: "9×8", hint: "BGA 8×9" },
+  "8x9": { label: "8×9", hint: "BGA 9×8" },
+  "9x9": { label: "9×9", hint: "BGA 9×9" },
+  "10x10": { label: "10×10", hint: "BGA 10×10" },
 };
+
+const OPENING_LABELS: Record<OpeningRule, { label: string; hint: string }> = {
+  none: { label: "None", hint: "Red opens and keeps Red." },
+  pie: {
+    label: "Pie rule",
+    hint: "After Red's first disc, the other player may take Red for themselves.",
+  },
+  swap: {
+    label: "Swap rule",
+    hint: "The opener places Red, Yellow, Red; then the other player picks a colour.",
+  },
+};
+
+/** What a board size means for the solver's help. */
+function boardNote(board: BoardSize): string | null {
+  // 6×5 and 7×6 have opening books: exact from the first disc.
+  if (board === "7x6" || board === "6x5") return null;
+  // Past 64 bits (`(rows + 1) × cols`) the exact solver only takes over in the endgame.
+  const [cols, rows] = board.split("x").map(Number);
+  return (rows + 1) * cols > 64
+    ? "Too big to solve from the start: hints and grades are the search's estimate until the endgame."
+    : "Too big to solve from the start: hints are the AI's best guess until the middle game.";
+}
 const BEST_OF_LABELS: Record<BestOf, string> = { 1: "Single game", 3: "Best of 3", 5: "Best of 5" };
 
 /** The table's options as fields: the solo setup lays them out across its panel. */
@@ -38,18 +68,30 @@ export function connect4OptionFields({
     {
       id: "board",
       label: "Board",
-      summary: BOARD_LABELS[value.board],
-      about: "The grid's width × height. Four in a row wins on every size.",
+      summary: BOARD_LABELS[value.board].label,
+      about:
+        "The grid's width × height. Four in a row wins on every size; Board Game Arena names its sizes rows × columns.",
       choice: optionChoice(
         value.board,
-        BOARD_SIZES.map((b) => ({ value: b, label: BOARD_LABELS[b] })),
+        BOARD_SIZES.map((b) => ({ value: b, ...BOARD_LABELS[b] })),
         (board) => set({ board }),
         disabled,
       ),
-      note:
-        value.board === "8x7"
-          ? "Too big to solve from the start: hints are the AI's best guess until the middle game."
-          : null,
+      note: boardNote(value.board),
+    },
+    {
+      id: "opening",
+      label: "Opening rule",
+      summary: OPENING_LABELS[value.opening].label,
+      about:
+        "Red, moving first, has the edge. An opening rule lets the second player take Red's colour after the first disc (pie) or after a three-disc opening (swap), so the opener has to keep it even.",
+      choice: optionChoice(
+        value.opening,
+        OPENING_RULES.map((r) => ({ value: r, ...OPENING_LABELS[r] })),
+        (opening) => set({ opening }),
+        disabled,
+      ),
+      note: value.opening === "none" ? null : OPENING_LABELS[value.opening].hint,
     },
     {
       id: "match",

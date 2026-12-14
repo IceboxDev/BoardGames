@@ -919,7 +919,7 @@ static int cmdDuel(int argc, char** argv) {
     int score[MAX_PLAYERS];
     int burnt[MAX_PLAYERS];
   };
-  std::string cacheDir = flagValue(argc, argv, "--cache", "../../scratch/bench/hunger/cpp-cache");
+  std::string cacheDir = flagValue(argc, argv, "--cache", "../../scratch/cache/the-hunger/cpp");
   std::filesystem::create_directories(cacheDir);
   std::string cachePath = cacheDir + "/" + base.name + "_" + std::to_string(players) + "p_" +
                           (mode == MODE_ROOKIE ? "rookie" : "elder") + ".txt";

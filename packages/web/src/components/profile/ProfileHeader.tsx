@@ -1,6 +1,12 @@
-import type { ProfileEditable, ProfileStats, ProfileUserSummary } from "@boardgames/core/protocol";
+import type {
+  ProfileEditable,
+  ProfileStats,
+  ProfileUserSummary,
+  ProfileWrappedAward,
+} from "@boardgames/core/protocol";
 import type { CSSProperties } from "react";
 import { DEFAULT_ACCENT } from "../../lib/accent.ts";
+import { cn } from "../../lib/cn.ts";
 import { formatMonthYear } from "../../lib/date-format.ts";
 import { CameraIcon, EditIcon, PinIcon, SparkleIcon } from "../icons";
 import { Avatar } from "../ui/Avatar.tsx";
@@ -8,6 +14,7 @@ import { Badge } from "../ui/Badge.tsx";
 import { Button, ButtonLink } from "../ui/Button.tsx";
 import { StatTile } from "../ui/StatTile";
 import { Surface } from "../ui/Surface.tsx";
+import { WrappedAwardTokens } from "./WrappedAwardTokens.tsx";
 
 // Profile hero: accent-gradient banner, overlapping avatar, identity block,
 // quick-stat tiles, and derived badges. The banner accent comes from the
@@ -18,6 +25,8 @@ type ProfileHeaderProps = {
   user: ProfileUserSummary;
   profile: ProfileEditable;
   stats: ProfileStats;
+  /** Board Games Wrapped awards, newest year first — tokens on the banner. */
+  wrappedAwards?: ProfileWrappedAward[];
   isSelf: boolean;
   /** Whether the viewer may change this avatar (owner or admin). */
   canChangeAvatar: boolean;
@@ -27,6 +36,12 @@ type ProfileHeaderProps = {
   /** Go to the appearance settings — the other half of personalization. */
   onAppearance: () => void;
 };
+
+/** Room the identity block leaves on wider screens so a long name never runs under the award tokens. */
+function awardTokensInset(count: number): string {
+  if (count === 0) return "";
+  return count === 1 ? "sm:pr-32" : "sm:pr-60";
+}
 
 function formatPercent(value: number | null): string {
   return value === null ? "—" : `${Math.round(value * 100)}%`;
@@ -50,6 +65,7 @@ export function ProfileHeader({
   user,
   profile,
   stats,
+  wrappedAwards = [],
   isSelf,
   canChangeAvatar,
   onEdit,
@@ -100,6 +116,8 @@ export function ProfileHeader({
         </div>
       )}
 
+      <WrappedAwardTokens awards={wrappedAwards} />
+
       <div className="relative z-raised px-4 pb-5 sm:px-6">
         {/* Phones stack the name under the avatar: beside it, a long surname
             ("Kandratavičius") had ~150px and ran off the card. */}
@@ -120,7 +138,12 @@ export function ProfileHeader({
           ) : (
             <Avatar name={user.name} image={user.image} accentHex={accent} size="xl" ring />
           )}
-          <div className="w-full min-w-0 flex-1 pb-1 sm:w-auto">
+          <div
+            className={cn(
+              "w-full min-w-0 flex-1 pb-1 sm:w-auto",
+              awardTokensInset(Math.min(wrappedAwards.length, 3)),
+            )}
+          >
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <h1 className="break-words text-2xl font-bold tracking-tight text-fg-strong sm:text-3xl">
                 {user.name}

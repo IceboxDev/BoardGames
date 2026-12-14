@@ -17,9 +17,11 @@ import type { BagSetup, DemonSkill, Distribution } from "./schema.ts";
 export type { BagSetup, DemonSkill, Distribution } from "./schema.ts";
 
 export const MIN_PLAYERS = 5;
-export const MAX_PLAYERS = 15;
+// The sheet stops at 15; past it the rules add Travellers. Our tables run to
+// 16 dealt players (owner, 2026-12-14: 16 + 4 Travellers + the Storyteller).
+export const MAX_PLAYERS = 16;
 
-/** The setup-sheet table for 5–15 players. */
+/** The setup-sheet table for 5–15 players, plus a 16th: the 15 row and one more Townsfolk. */
 const DISTRIBUTIONS: Record<number, Distribution> = {
   5: { townsfolk: 3, outsiders: 0, minions: 1, demons: 1 },
   6: { townsfolk: 3, outsiders: 1, minions: 1, demons: 1 },
@@ -32,6 +34,7 @@ const DISTRIBUTIONS: Record<number, Distribution> = {
   13: { townsfolk: 9, outsiders: 0, minions: 3, demons: 1 },
   14: { townsfolk: 9, outsiders: 1, minions: 3, demons: 1 },
   15: { townsfolk: 9, outsiders: 2, minions: 3, demons: 1 },
+  16: { townsfolk: 10, outsiders: 2, minions: 3, demons: 1 },
 };
 
 export function baseDistribution(playerCount: number): Distribution {

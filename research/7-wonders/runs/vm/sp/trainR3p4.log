@@ -1,0 +1,20 @@
+WARNING: sp/r2n6.bin has no sp/r2n6.bin.json manifest: its settings are unrecorded
+WARNING: sp/r2n7.bin has no sp/r2n7.bin.json manifest: its settings are unrecorded
+DSP2 515844 records (515844 kept), 9310 games, 465 held out; seats {6: 276642, 7: 239202}; win rate 0.194, root value 0.137
+policy target power:4: entropy 1.179 nats, top share 0.569, top > 0.9 in 0.268
+  n=6: root value 0.150, won 0.211 (bias -0.061)
+  n=7: root value 0.122, won 0.174 (bias -0.052)
+policy initial: holdout loss 1.6934, top-1 0.565
+policy epoch 0: train 1.6946, holdout 1.7031, top-1 0.556, grad 0.479, 3 s
+policy epoch 1: train 1.6872, holdout 1.7062, top-1 0.554, grad 0.483, 3 s
+policy epoch 2: train 1.6814, holdout 1.7097, top-1 0.554, grad 0.476, 3 s
+policy epoch 3: train 1.6763, holdout 1.7103, top-1 0.551, grad 0.476, 3 s
+policy epoch 4: train 1.6718, holdout 1.7154, top-1 0.547, grad 0.481, 3 s
+policy epoch 5: train 1.6685, holdout 1.7196, top-1 0.548, grad 0.486, 3 s
+policy epoch 6: train 1.6640, holdout 1.7225, top-1 0.544, grad 0.480, 3 s
+policy epoch 7: train 1.6609, holdout 1.7240, top-1 0.542, grad 0.485, 3 s
+policy epoch 8: train 1.6564, holdout 1.7260, top-1 0.538, grad 0.476, 3 s
+policy epoch 9: train 1.6417, holdout 1.7182, top-1 0.546, grad 0.432, 3 s
+policy epoch 10: train 1.6399, holdout 1.7190, top-1 0.548, grad 0.437, 3 s
+policy epoch 11: train 1.6387, holdout 1.7193, top-1 0.545, grad 0.437, 3 s
+wrote sp/r3p4.*: policy epoch -1: holdout 1.6934 (KL to target 0.5054), top-1 0.565 in 37 s

@@ -1,0 +1,445 @@
+$ /home/mantas/Documents/Projects/Personal/BoardGames/cpp/the-hunger/build/hg gen scratch/hunger-lilith/runs/20260929_132412_loop1/g1/data --games 6000 --offset 1100000 --eps 0.02 --sample 0.25 --shard 20000 --mix lilith:net=0,temp=3,vmode=1,worlds=6;lilith:net=0,temp=3,vmode=1,worlds=6;lilith:net=1,vmode=1,worlds=6;dracula:rollouts=300;carmilla;heuristic --net scratch/hunger-lilith/runs/20260929_132412_loop1/best.bin --net1 scratch/hunger-lilith/runs/20260929_132412_loop1/best.bin
+gen: game 0, 1000 samples, 26s
+gen: game 500, 19318 samples, 397s
+gen: game 1000, 40235 samples, 1024s
+gen: game 1500, 61551 samples, 1694s
+gen: game 2000, 81705 samples, 2180s
+gen: game 2500, 102246 samples, 2501s
+gen: game 3000, 123935 samples, 2876s
+gen: game 3500, 145910 samples, 3289s
+gen: game 4000, 166495 samples, 3746s
+gen: game 4500, 186502 samples, 4198s
+gen: game 5000, 207440 samples, 4635s
+gen: game 5500, 228046 samples, 5072s
+gen: 6000 games, 250100 samples -> scratch/hunger-lilith/runs/20260929_132412_loop1/g1/data
+$ uv run --with torch --with numpy python /home/mantas/Documents/Projects/Personal/BoardGames/cpp/the-hunger/train/lilith.py train scratch/hunger-lilith/runs/20260929_132412_loop1/g1/data scratch/hunger-lilith/data/fast1 --out scratch/hunger-lilith/runs/20260929_132412_loop1/g1 --init scratch/hunger-lilith/runs/20260929_132412_loop1/best.bin --epochs 3
+loaded 1650936 samples (90514 held out, 5 shards) in 2s (cuda)
+init val {'win': 1.1465, 'surv': 0.5484, 'score': 0.0258, 'place': 0.1101, 'policy': 0.9521, 'win_acc': 0.5071, 'pol_acc': 0.679, 'me_win_mean': 0.2753}
+/home/mantas/Documents/Projects/Personal/BoardGames/cpp/the-hunger/train/lilith.py:302: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at /__w/pytorch/pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:820.)
+  print(f"ep {ep} step {step}/{steps} loss {float(loss):.4f} "
+ep 0 step 200/2283 loss 2.6182 win 1.144 pol 1.027 acc 0.509/0.654
+ep 0 step 400/2283 loss 2.6017 win 1.160 pol 0.999 acc 0.488/0.651
+ep 0 step 600/2283 loss 2.6036 win 1.124 pol 1.031 acc 0.514/0.646
+epoch 0 val {'win': 1.1863, 'surv': 0.5502, 'score': 0.0251, 'place': 0.1118, 'policy': 0.9258, 'win_acc': 0.4817, 'pol_acc': 0.6858, 'me_win_mean': 0.2703}
+  saved (held-out loss 2.5491)
+ep 1 step 800/2283 loss 2.3160 win 1.011 pol 0.874 acc 0.572/0.698
+ep 1 step 1000/2283 loss 2.3813 win 1.020 pol 0.936 acc 0.549/0.672
+ep 1 step 1200/2283 loss 2.3516 win 1.002 pol 0.918 acc 0.575/0.677
+ep 1 step 1400/2283 loss 2.3936 win 1.027 pol 0.934 acc 0.570/0.687
+epoch 1 val {'win': 1.2168, 'surv': 0.5496, 'score': 0.0249, 'place': 0.112, 'policy': 0.9096, 'win_acc': 0.4757, 'pol_acc': 0.6915, 'me_win_mean': 0.2758}
+ep 2 step 1600/2283 loss 2.3103 win 0.931 pol 0.958 acc 0.610/0.676
+ep 2 step 1800/2283 loss 2.1756 win 0.885 pol 0.879 acc 0.632/0.707
+ep 2 step 2000/2283 loss 2.2159 win 0.918 pol 0.884 acc 0.621/0.702
+ep 2 step 2200/2283 loss 2.1983 win 0.907 pol 0.872 acc 0.621/0.719
+epoch 2 val {'win': 1.2658, 'surv': 0.5512, 'score': 0.0248, 'place': 0.1126, 'policy': 0.9068, 'win_acc': 0.4733, 'pol_acc': 0.693, 'me_win_mean': 0.2723}
+wrote scratch/hunger-lilith/runs/20260929_132412_loop1/g1/weights.bin (48s)
+$ /home/mantas/Documents/Projects/Personal/BoardGames/cpp/the-hunger/build/hg duel lilith:net=0,vmode=1 lilith:net=1,vmode=1 3 300 --offset 3010000 --net scratch/hunger-lilith/runs/20260929_132412_loop1/g1/weights.bin --net1 scratch/hunger-lilith/runs/20260929_132412_loop1/best.bin --cache scratch/hunger-lilith/runs/20260929_132412_loop1/g1/cache
+3p 1vN  lilith:net=0,vmode=1 vs lilith:net=1,vmode=1 (elder, 300 deals, offset 3010000)
+  candidate wins 42.3%  same chair all-baseline 31.3%  (fair 33.3%)
+  paired dwin +11.0% +- 3.9%   dscore +9.48 +- 1.65
+  survival 83.7% (all-baseline 81.3%)   329s
+$ /home/mantas/Documents/Projects/Personal/BoardGames/cpp/the-hunger/build/hg duel lilith:net=0,vmode=1 lilith:net=1,vmode=1 5 300 --offset 3010000 --net scratch/hunger-lilith/runs/20260929_132412_loop1/g1/weights.bin --net1 scratch/hunger-lilith/runs/20260929_132412_loop1/best.bin --cache scratch/hunger-lilith/runs/20260929_132412_loop1/g1/cache
+5p 1vN  lilith:net=0,vmode=1 vs lilith:net=1,vmode=1 (elder, 300 deals, offset 3010000)
+  candidate wins 29.7%  same chair all-baseline 19.3%  (fair 20.0%)
+  paired dwin +10.3% +- 3.6%   dscore +12.18 +- 1.71
+  survival 83.7% (all-baseline 82.3%)   670s
+g1: {3: (11.0, 3.9), 5: (10.3, 3.6)} promoted=True
+$ /home/mantas/Documents/Projects/Personal/BoardGames/cpp/the-hunger/build/hg gen scratch/hunger-lilith/runs/20260929_132412_loop1/g2/data --games 6000 --offset 1200000 --eps 0.02 --sample 0.25 --shard 20000 --mix lilith:net=0,temp=3,vmode=1,worlds=6;lilith:net=0,temp=3,vmode=1,worlds=6;lilith:net=1,vmode=1,worlds=6;dracula:rollouts=300;carmilla;heuristic --net scratch/hunger-lilith/runs/20260929_132412_loop1/g1/weights.bin --net1 scratch/hunger-lilith/runs/20260929_132412_loop1/best.bin
+gen: game 0, 1366 samples, 35s
+gen: game 500, 23630 samples, 490s
+gen: game 1000, 45056 samples, 910s
+gen: game 1500, 67056 samples, 1364s
+gen: game 2000, 89947 samples, 1832s
+gen: game 2500, 112768 samples, 2277s
+gen: game 3000, 136130 samples, 2733s
+gen: game 3500, 157665 samples, 3178s
+gen: game 4000, 182101 samples, 3674s
+gen: game 4500, 204993 samples, 4180s
+gen: game 5000, 227361 samples, 4633s
+gen: game 5500, 250246 samples, 5050s
+gen: 6000 games, 273366 samples -> scratch/hunger-lilith/runs/20260929_132412_loop1/g2/data
+$ uv run --with torch --with numpy python /home/mantas/Documents/Projects/Personal/BoardGames/cpp/the-hunger/train/lilith.py train scratch/hunger-lilith/runs/20260929_132412_loop1/g1/data scratch/hunger-lilith/runs/20260929_132412_loop1/g2/data scratch/hunger-lilith/data/fast1 --out scratch/hunger-lilith/runs/20260929_132412_loop1/g2 --init scratch/hunger-lilith/runs/20260929_132412_loop1/g1/weights.bin --epochs 3
+loaded 1924302 samples (102506 held out, 6 shards) in 1s (cuda)
+init val {'win': 1.076, 'surv': 0.5493, 'score': 0.0249, 'place': 0.1073, 'policy': 0.973, 'win_acc': 0.5401, 'pol_acc': 0.6752, 'me_win_mean': 0.2756}
+/home/mantas/Documents/Projects/Personal/BoardGames/cpp/the-hunger/train/lilith.py:302: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at /__w/pytorch/pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:820.)
+  print(f"ep {ep} step {step}/{steps} loss {float(loss):.4f} "
+ep 0 step 200/2667 loss 2.4732 win 1.094 pol 0.936 acc 0.517/0.684
+ep 0 step 400/2667 loss 2.5367 win 1.072 pol 1.035 acc 0.535/0.657
+ep 0 step 600/2667 loss 2.5609 win 1.087 pol 1.034 acc 0.534/0.656
+ep 0 step 800/2667 loss 2.4863 win 1.065 pol 0.989 acc 0.546/0.658
+epoch 0 val {'win': 1.1413, 'surv': 0.5536, 'score': 0.0251, 'place': 0.1097, 'policy': 0.9728, 'win_acc': 0.5031, 'pol_acc': 0.6749, 'me_win_mean': 0.2689}
+  saved (held-out loss 2.5508)
+ep 1 step 1000/2667 loss 2.3714 win 0.964 pol 0.979 acc 0.602/0.675
+ep 1 step 1200/2667 loss 2.3964 win 0.980 pol 0.990 acc 0.588/0.662
+ep 1 step 1400/2667 loss 2.3588 win 0.961 pol 0.971 acc 0.595/0.681
+ep 1 step 1600/2667 loss 2.2789 win 0.918 pol 0.944 acc 0.613/0.698
+epoch 1 val {'win': 1.1878, 'surv': 0.5544, 'score': 0.0248, 'place': 0.1105, 'policy': 0.9618, 'win_acc': 0.4939, 'pol_acc': 0.6806, 'me_win_mean': 0.2928}
+ep 2 step 1800/2667 loss 2.1976 win 0.852 pol 0.927 acc 0.647/0.682
+ep 2 step 2000/2667 loss 2.1719 win 0.849 pol 0.907 acc 0.641/0.693
+ep 2 step 2200/2667 loss 2.1781 win 0.861 pol 0.903 acc 0.638/0.693
+ep 2 step 2400/2667 loss 2.2006 win 0.868 pol 0.911 acc 0.643/0.708
+ep 2 step 2600/2667 loss 2.1920 win 0.862 pol 0.917 acc 0.635/0.681
+epoch 2 val {'win': 1.2382, 'surv': 0.5562, 'score': 0.0247, 'place': 0.1109, 'policy': 0.9608, 'win_acc': 0.4914, 'pol_acc': 0.6822, 'me_win_mean': 0.2749}
+wrote scratch/hunger-lilith/runs/20260929_132412_loop1/g2/weights.bin (17s)
+$ /home/mantas/Documents/Projects/Personal/BoardGames/cpp/the-hunger/build/hg duel lilith:net=0,vmode=1 lilith:net=1,vmode=1 3 300 --offset 3020000 --net scratch/hunger-lilith/runs/20260929_132412_loop1/g2/weights.bin --net1 scratch/hunger-lilith/runs/20260929_132412_loop1/best.bin --cache scratch/hunger-lilith/runs/20260929_132412_loop1/g2/cache
+3p 1vN  lilith:net=0,vmode=1 vs lilith:net=1,vmode=1 (elder, 300 deals, offset 3020000)
+  candidate wins 37.3%  same chair all-baseline 32.0%  (fair 33.3%)
+  paired dwin +5.3% +- 3.8%   dscore +2.98 +- 1.20
+  survival 66.0% (all-baseline 74.0%)   315s
+$ /home/mantas/Documents/Projects/Personal/BoardGames/cpp/the-hunger/build/hg duel lilith:net=0,vmode=1 lilith:net=1,vmode=1 5 300 --offset 3020000 --net scratch/hunger-lilith/runs/20260929_132412_loop1/g2/weights.bin --net1 scratch/hunger-lilith/runs/20260929_132412_loop1/best.bin --cache scratch/hunger-lilith/runs/20260929_132412_loop1/g2/cache
+5p 1vN  lilith:net=0,vmode=1 vs lilith:net=1,vmode=1 (elder, 300 deals, offset 3020000)
+  candidate wins 22.3%  same chair all-baseline 20.3%  (fair 20.0%)
+  paired dwin +2.0% +- 3.3%   dscore +2.89 +- 1.08
+  survival 65.3% (all-baseline 75.0%)   599s
+$ /home/mantas/Documents/Projects/Personal/BoardGames/cpp/the-hunger/build/hg duel lilith:net=0,vmode=1 dracula 3 200 --offset 5000000 --net scratch/hunger-lilith/runs/20260929_132412_loop1/best.bin --cache scratch/hunger-lilith/runs/20260929_132412_loop1/cache-dracula
+3p 1vN  lilith:net=0,vmode=1 vs dracula (elder, 200 deals, offset 5000000)
+  candidate wins 5.0%  same chair all-baseline 30.5%  (fair 33.3%)
+  paired dwin -25.5% +- 3.5%   dscore -14.81 +- 1.53
+  survival 62.0% (all-baseline 89.5%)   1025s
+g2: {3: (5.3, 3.8), 5: (2.0, 3.3)} promoted=True
+$ /home/mantas/Documents/Projects/Personal/BoardGames/cpp/the-hunger/build/hg gen scratch/hunger-lilith/runs/20260929_132412_loop1/g3/data --games 6000 --offset 1300000 --eps 0.02 --sample 0.25 --shard 20000 --mix lilith:net=0,temp=3,vmode=1,worlds=6;lilith:net=0,temp=3,vmode=1,worlds=6;lilith:net=1,vmode=1,worlds=6;dracula:rollouts=300;carmilla;heuristic --net scratch/hunger-lilith/runs/20260929_132412_loop1/g2/weights.bin --net1 scratch/hunger-lilith/runs/20260929_132412_loop1/best.bin
+gen: game 0, 24 samples, 0s
+gen: game 500, 22999 samples, 356s
+gen: game 1000, 44547 samples, 690s
+gen: game 1500, 67936 samples, 1040s
+gen: game 2000, 91164 samples, 1397s
+gen: game 2500, 115996 samples, 1782s
+gen: game 3000, 137173 samples, 2101s
+gen: game 3500, 158475 samples, 2430s
+gen: game 4000, 183000 samples, 2815s
+gen: game 4500, 204531 samples, 3153s
+gen: game 5000, 227171 samples, 3480s
+gen: game 5500, 249197 samples, 3795s
+gen: 6000 games, 273274 samples -> scratch/hunger-lilith/runs/20260929_132412_loop1/g3/data
+$ uv run --with torch --with numpy python /home/mantas/Documents/Projects/Personal/BoardGames/cpp/the-hunger/train/lilith.py train scratch/hunger-lilith/runs/20260929_132412_loop1/g1/data scratch/hunger-lilith/runs/20260929_132412_loop1/g2/data scratch/hunger-lilith/runs/20260929_132412_loop1/g3/data scratch/hunger-lilith/data/fast1 --out scratch/hunger-lilith/runs/20260929_132412_loop1/g3 --init scratch/hunger-lilith/runs/20260929_132412_loop1/g2/weights.bin --epochs 3
+loaded 2197576 samples (103642 held out, 7 shards) in 1s (cuda)
+init val {'win': 1.013, 'surv': 0.5353, 'score': 0.0279, 'place': 0.1027, 'policy': 1.0498, 'win_acc': 0.5736, 'pol_acc': 0.654, 'me_win_mean': 0.2799}
+/home/mantas/Documents/Projects/Personal/BoardGames/cpp/the-hunger/train/lilith.py:302: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at /__w/pytorch/pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:820.)
+  print(f"ep {ep} step {step}/{steps} loss {float(loss):.4f} "
+ep 0 step 200/3066 loss 2.4630 win 0.986 pol 1.040 acc 0.588/0.656
+ep 0 step 400/3066 loss 2.4907 win 1.019 pol 1.038 acc 0.564/0.641
+ep 0 step 600/3066 loss 2.4351 win 0.991 pol 1.017 acc 0.584/0.655
+ep 0 step 800/3066 loss 2.4972 win 1.007 pol 1.057 acc 0.568/0.652
+ep 0 step 1000/3066 loss 2.5186 win 1.021 pol 1.067 acc 0.561/0.655
+epoch 0 val {'win': 1.0944, 'surv': 0.5395, 'score': 0.0276, 'place': 0.1057, 'policy': 1.0566, 'win_acc': 0.5267, 'pol_acc': 0.6516, 'me_win_mean': 0.2884}
+  saved (held-out loss 2.5816)
+ep 1 step 1200/3066 loss 2.3214 win 0.908 pol 0.993 acc 0.618/0.670
+ep 1 step 1400/3066 loss 2.3631 win 0.898 pol 1.048 acc 0.622/0.667
+ep 1 step 1600/3066 loss 2.3275 win 0.935 pol 0.971 acc 0.597/0.686
+ep 1 step 1800/3066 loss 2.3234 win 0.898 pol 1.005 acc 0.617/0.665
+ep 1 step 2000/3066 loss 2.3831 win 0.928 pol 1.031 acc 0.603/0.650
+epoch 1 val {'win': 1.1466, 'surv': 0.5415, 'score': 0.0275, 'place': 0.1067, 'policy': 1.049, 'win_acc': 0.5154, 'pol_acc': 0.655, 'me_win_mean': 0.2779}
+ep 2 step 2200/3066 loss 2.2070 win 0.814 pol 0.986 acc 0.669/0.670
+ep 2 step 2400/3066 loss 2.2303 win 0.819 pol 0.994 acc 0.660/0.664
+ep 2 step 2600/3066 loss 2.1021 win 0.761 pol 0.934 acc 0.681/0.681
+ep 2 step 2800/3066 loss 2.1673 win 0.790 pol 0.967 acc 0.664/0.687
+ep 2 step 3000/3066 loss 2.0876 win 0.791 pol 0.891 acc 0.679/0.702
+epoch 2 val {'win': 1.1931, 'surv': 0.5429, 'score': 0.0275, 'place': 0.1071, 'policy': 1.0472, 'win_acc': 0.5144, 'pol_acc': 0.6579, 'me_win_mean': 0.2802}
+wrote scratch/hunger-lilith/runs/20260929_132412_loop1/g3/weights.bin (19s)
+$ /home/mantas/Documents/Projects/Personal/BoardGames/cpp/the-hunger/build/hg duel lilith:net=0,vmode=1 lilith:net=1,vmode=1 3 300 --offset 3030000 --net scratch/hunger-lilith/runs/20260929_132412_loop1/g3/weights.bin --net1 scratch/hunger-lilith/runs/20260929_132412_loop1/best.bin --cache scratch/hunger-lilith/runs/20260929_132412_loop1/g3/cache
+3p 1vN  lilith:net=0,vmode=1 vs lilith:net=1,vmode=1 (elder, 300 deals, offset 3030000)
+  candidate wins 26.0%  same chair all-baseline 32.0%  (fair 33.3%)
+  paired dwin -6.0% +- 3.5%   dscore +0.06 +- 1.25
+  survival 69.0% (all-baseline 73.3%)   309s
+$ /home/mantas/Documents/Projects/Personal/BoardGames/cpp/the-hunger/build/hg duel lilith:net=0,vmode=1 lilith:net=1,vmode=1 5 300 --offset 3030000 --net scratch/hunger-lilith/runs/20260929_132412_loop1/g3/weights.bin --net1 scratch/hunger-lilith/runs/20260929_132412_loop1/best.bin --cache scratch/hunger-lilith/runs/20260929_132412_loop1/g3/cache
+5p 1vN  lilith:net=0,vmode=1 vs lilith:net=1,vmode=1 (elder, 300 deals, offset 3030000)
+  candidate wins 17.7%  same chair all-baseline 19.3%  (fair 20.0%)
+  paired dwin -1.7% +- 3.1%   dscore +1.88 +- 1.05
+  survival 57.0% (all-baseline 60.3%)   603s
+g3: {3: (-6.0, 3.5), 5: (-1.7, 3.1)} promoted=False
+$ /home/mantas/Documents/Projects/Personal/BoardGames/cpp/the-hunger/build/hg gen scratch/hunger-lilith/runs/20260929_132412_loop1/g4/data --games 6000 --offset 1400000 --eps 0.02 --sample 0.25 --shard 20000 --mix lilith:net=0,temp=3,vmode=1,worlds=6;lilith:net=0,temp=3,vmode=1,worlds=6;lilith:net=1,vmode=1,worlds=6;dracula:rollouts=300;carmilla;heuristic --net scratch/hunger-lilith/runs/20260929_132412_loop1/g3/weights.bin --net1 scratch/hunger-lilith/runs/20260929_132412_loop1/best.bin
+gen: game 0, 492 samples, 12s
+gen: game 500, 21784 samples, 336s
+gen: game 1000, 45139 samples, 693s
+gen: game 1500, 72525 samples, 1120s
+gen: game 2000, 90275 samples, 1376s
+gen: game 2500, 112929 samples, 1706s
+gen: game 3000, 136092 samples, 2043s
+gen: game 3500, 160144 samples, 2409s
+gen: game 4000, 181031 samples, 2725s
+gen: game 4500, 206905 samples, 3123s
+gen: game 5000, 227216 samples, 3419s
+gen: game 5500, 250595 samples, 3778s
+gen: 6000 games, 273227 samples -> scratch/hunger-lilith/runs/20260929_132412_loop1/g4/data
+$ uv run --with torch --with numpy python /home/mantas/Documents/Projects/Personal/BoardGames/cpp/the-hunger/train/lilith.py train scratch/hunger-lilith/runs/20260929_132412_loop1/g1/data scratch/hunger-lilith/runs/20260929_132412_loop1/g2/data scratch/hunger-lilith/runs/20260929_132412_loop1/g3/data scratch/hunger-lilith/runs/20260929_132412_loop1/g4/data scratch/hunger-lilith/data/fast1 --out scratch/hunger-lilith/runs/20260929_132412_loop1/g4 --init scratch/hunger-lilith/runs/20260929_132412_loop1/g3/weights.bin --epochs 3
+loaded 2470803 samples (96268 held out, 8 shards) in 1s (cuda)
+init val {'win': 0.9426, 'surv': 0.5204, 'score': 0.0311, 'place': 0.0952, 'policy': 1.2447, 'win_acc': 0.6094, 'pol_acc': 0.6004, 'me_win_mean': 0.2963}
+/home/mantas/Documents/Projects/Personal/BoardGames/cpp/the-hunger/train/lilith.py:302: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at /__w/pytorch/pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:820.)
+  print(f"ep {ep} step {step}/{steps} loss {float(loss):.4f} "
+ep 0 step 200/3477 loss 2.4111 win 0.965 pol 1.021 acc 0.593/0.662
+ep 0 step 400/3477 loss 2.4645 win 0.943 pol 1.097 acc 0.603/0.638
+ep 0 step 600/3477 loss 2.4471 win 0.979 pol 1.037 acc 0.580/0.655
+ep 0 step 800/3477 loss 2.4962 win 0.983 pol 1.087 acc 0.578/0.636
+ep 0 step 1000/3477 loss 2.4805 win 0.977 pol 1.075 acc 0.593/0.645
+epoch 0 val {'win': 1.0223, 'surv': 0.5243, 'score': 0.0314, 'place': 0.0984, 'policy': 1.25, 'win_acc': 0.5617, 'pol_acc': 0.5996, 'me_win_mean': 0.2778}
+  saved (held-out loss 2.6956)
+ep 1 step 1200/3477 loss 2.2722 win 0.839 pol 1.015 acc 0.642/0.655
+ep 1 step 1400/3477 loss 2.3269 win 0.885 pol 1.022 acc 0.619/0.658
+ep 1 step 1600/3477 loss 2.3578 win 0.893 pol 1.044 acc 0.621/0.643
+ep 1 step 1800/3477 loss 2.3310 win 0.887 pol 1.025 acc 0.625/0.657
+ep 1 step 2000/3477 loss 2.2960 win 0.857 pol 1.018 acc 0.635/0.667
+ep 1 step 2200/3477 loss 2.3427 win 0.895 pol 1.027 acc 0.622/0.648
+epoch 1 val {'win': 1.0667, 'surv': 0.5254, 'score': 0.0314, 'place': 0.0988, 'policy': 1.2436, 'win_acc': 0.5527, 'pol_acc': 0.6044, 'me_win_mean': 0.289}
+ep 2 step 2400/3477 loss 2.1653 win 0.766 pol 0.990 acc 0.683/0.665
+ep 2 step 2600/3477 loss 2.1928 win 0.797 pol 0.985 acc 0.668/0.662
+ep 2 step 2800/3477 loss 2.2120 win 0.807 pol 0.993 acc 0.669/0.678
+ep 2 step 3000/3477 loss 2.1571 win 0.773 pol 0.969 acc 0.680/0.659
+ep 2 step 3200/3477 loss 2.1598 win 0.765 pol 0.988 acc 0.673/0.671
+ep 2 step 3400/3477 loss 2.1931 win 0.800 pol 0.979 acc 0.665/0.677
+epoch 2 val {'win': 1.1109, 'surv': 0.5265, 'score': 0.0313, 'place': 0.0992, 'policy': 1.2455, 'win_acc': 0.5501, 'pol_acc': 0.6054, 'me_win_mean': 0.2902}
+wrote scratch/hunger-lilith/runs/20260929_132412_loop1/g4/weights.bin (22s)
+$ /home/mantas/Documents/Projects/Personal/BoardGames/cpp/the-hunger/build/hg duel lilith:net=0,vmode=1 lilith:net=1,vmode=1 3 300 --offset 3040000 --net scratch/hunger-lilith/runs/20260929_132412_loop1/g4/weights.bin --net1 scratch/hunger-lilith/runs/20260929_132412_loop1/best.bin --cache scratch/hunger-lilith/runs/20260929_132412_loop1/g4/cache
+3p 1vN  lilith:net=0,vmode=1 vs lilith:net=1,vmode=1 (elder, 300 deals, offset 3040000)
+  candidate wins 34.0%  same chair all-baseline 32.7%  (fair 33.3%)
+  paired dwin +1.3% +- 3.9%   dscore -1.53 +- 1.23
+  survival 76.0% (all-baseline 69.0%)   313s
+$ /home/mantas/Documents/Projects/Personal/BoardGames/cpp/the-hunger/build/hg duel lilith:net=0,vmode=1 lilith:net=1,vmode=1 5 300 --offset 3040000 --net scratch/hunger-lilith/runs/20260929_132412_loop1/g4/weights.bin --net1 scratch/hunger-lilith/runs/20260929_132412_loop1/best.bin --cache scratch/hunger-lilith/runs/20260929_132412_loop1/g4/cache
+5p 1vN  lilith:net=0,vmode=1 vs lilith:net=1,vmode=1 (elder, 300 deals, offset 3040000)
+  candidate wins 21.3%  same chair all-baseline 20.0%  (fair 20.0%)
+  paired dwin +1.3% +- 3.2%   dscore +1.29 +- 1.21
+  survival 69.3% (all-baseline 72.3%)   604s
+$ /home/mantas/Documents/Projects/Personal/BoardGames/cpp/the-hunger/build/hg duel lilith:net=0,vmode=1 dracula 3 200 --offset 5000000 --net scratch/hunger-lilith/runs/20260929_132412_loop1/best.bin --cache scratch/hunger-lilith/runs/20260929_132412_loop1/cache-dracula
+3p 1vN  lilith:net=0,vmode=1 vs dracula (elder, 200 deals, offset 5000000)
+  candidate wins 5.0%  same chair all-baseline 30.5%  (fair 33.3%)
+  paired dwin -25.5% +- 3.5%   dscore -15.23 +- 1.55
+  survival 71.0% (all-baseline 89.5%)   427s
+g4: {3: (1.3, 3.9), 5: (1.3, 3.2)} promoted=True
+$ /home/mantas/Documents/Projects/Personal/BoardGames/cpp/the-hunger/build/hg gen scratch/hunger-lilith/runs/20260929_132412_loop1/g5/data --games 6000 --offset 1500000 --eps 0.02 --sample 0.25 --shard 20000 --mix lilith:net=0,temp=3,vmode=1,worlds=6;lilith:net=0,temp=3,vmode=1,worlds=6;lilith:net=1,vmode=1,worlds=6;dracula:rollouts=300;carmilla;heuristic --net scratch/hunger-lilith/runs/20260929_132412_loop1/g4/weights.bin --net1 scratch/hunger-lilith/runs/20260929_132412_loop1/best.bin
+gen: game 0, 380 samples, 7s
+gen: game 500, 25222 samples, 416s
+gen: game 1000, 45949 samples, 743s
+gen: game 1500, 67387 samples, 1073s
+gen: game 2000, 90197 samples, 1422s
+gen: game 2500, 112017 samples, 1761s
+gen: game 3000, 135081 samples, 2108s
+gen: game 3500, 157755 samples, 2469s
+gen: game 4000, 179889 samples, 2829s
+gen: game 4500, 202497 samples, 3183s
+gen: game 5000, 225123 samples, 3558s
+gen: game 5500, 250409 samples, 3944s
+gen: 6000 games, 271004 samples -> scratch/hunger-lilith/runs/20260929_132412_loop1/g5/data
+$ uv run --with torch --with numpy python /home/mantas/Documents/Projects/Personal/BoardGames/cpp/the-hunger/train/lilith.py train scratch/hunger-lilith/runs/20260929_132412_loop1/g2/data scratch/hunger-lilith/runs/20260929_132412_loop1/g3/data scratch/hunger-lilith/runs/20260929_132412_loop1/g4/data scratch/hunger-lilith/runs/20260929_132412_loop1/g5/data scratch/hunger-lilith/data/fast1 --out scratch/hunger-lilith/runs/20260929_132412_loop1/g5 --init scratch/hunger-lilith/runs/20260929_132412_loop1/g4/weights.bin --epochs 3
+loaded 2491707 samples (99592 held out, 8 shards) in 1s (cuda)
+init val {'win': 0.9595, 'surv': 0.5297, 'score': 0.031, 'place': 0.0975, 'policy': 1.2431, 'win_acc': 0.5956, 'pol_acc': 0.6038, 'me_win_mean': 0.2806}
+/home/mantas/Documents/Projects/Personal/BoardGames/cpp/the-hunger/train/lilith.py:302: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at /__w/pytorch/pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:820.)
+  print(f"ep {ep} step {step}/{steps} loss {float(loss):.4f} "
+ep 0 step 200/3504 loss 2.4374 win 0.974 pol 1.029 acc 0.573/0.649
+ep 0 step 400/3504 loss 2.4249 win 0.961 pol 1.035 acc 0.594/0.656
+ep 0 step 600/3504 loss 2.3686 win 0.936 pol 1.009 acc 0.614/0.677
+ep 0 step 800/3504 loss 2.4383 win 0.960 pol 1.050 acc 0.592/0.661
+ep 0 step 1000/3504 loss 2.4354 win 0.949 pol 1.061 acc 0.601/0.649
+epoch 0 val {'win': 1.0331, 'surv': 0.5359, 'score': 0.0314, 'place': 0.1008, 'policy': 1.249, 'win_acc': 0.5534, 'pol_acc': 0.6006, 'me_win_mean': 0.286}
+  saved (held-out loss 2.7136)
+ep 1 step 1200/3504 loss 2.2522 win 0.846 pol 0.988 acc 0.635/0.674
+ep 1 step 1400/3504 loss 2.3415 win 0.890 pol 1.030 acc 0.624/0.653
+ep 1 step 1600/3504 loss 2.3028 win 0.864 pol 1.026 acc 0.634/0.663
+ep 1 step 1800/3504 loss 2.3015 win 0.866 pol 1.016 acc 0.630/0.669
+ep 1 step 2000/3504 loss 2.3611 win 0.865 pol 1.083 acc 0.636/0.634
+ep 1 step 2200/3504 loss 2.3045 win 0.849 pol 1.037 acc 0.635/0.660
+epoch 1 val {'win': 1.076, 'surv': 0.5362, 'score': 0.0314, 'place': 0.1008, 'policy': 1.2446, 'win_acc': 0.5479, 'pol_acc': 0.6066, 'me_win_mean': 0.2823}
+ep 2 step 2400/3504 loss 2.1904 win 0.769 pol 1.011 acc 0.675/0.676
+ep 2 step 2600/3504 loss 2.1986 win 0.810 pol 0.980 acc 0.649/0.684
+ep 2 step 2800/3504 loss 2.1950 win 0.792 pol 0.988 acc 0.663/0.679
+ep 2 step 3000/3504 loss 2.1324 win 0.736 pol 0.996 acc 0.685/0.674
+ep 2 step 3200/3504 loss 2.1336 win 0.775 pol 0.951 acc 0.683/0.681
+ep 2 step 3400/3504 loss 2.1934 win 0.763 pol 1.016 acc 0.687/0.675
+epoch 2 val {'win': 1.1183, 'surv': 0.5377, 'score': 0.0312, 'place': 0.101, 'policy': 1.2445, 'win_acc': 0.5459, 'pol_acc': 0.6082, 'me_win_mean': 0.2893}
+wrote scratch/hunger-lilith/runs/20260929_132412_loop1/g5/weights.bin (22s)
+$ /home/mantas/Documents/Projects/Personal/BoardGames/cpp/the-hunger/build/hg duel lilith:net=0,vmode=1 lilith:net=1,vmode=1 3 300 --offset 3050000 --net scratch/hunger-lilith/runs/20260929_132412_loop1/g5/weights.bin --net1 scratch/hunger-lilith/runs/20260929_132412_loop1/best.bin --cache scratch/hunger-lilith/runs/20260929_132412_loop1/g5/cache
+3p 1vN  lilith:net=0,vmode=1 vs lilith:net=1,vmode=1 (elder, 300 deals, offset 3050000)
+  candidate wins 34.0%  same chair all-baseline 30.8%  (fair 33.3%)
+  paired dwin +3.2% +- 3.8%   dscore +1.20 +- 1.15
+  survival 67.3% (all-baseline 68.7%)   299s
+$ /home/mantas/Documents/Projects/Personal/BoardGames/cpp/the-hunger/build/hg duel lilith:net=0,vmode=1 lilith:net=1,vmode=1 5 300 --offset 3050000 --net scratch/hunger-lilith/runs/20260929_132412_loop1/g5/weights.bin --net1 scratch/hunger-lilith/runs/20260929_132412_loop1/best.bin --cache scratch/hunger-lilith/runs/20260929_132412_loop1/g5/cache
+5p 1vN  lilith:net=0,vmode=1 vs lilith:net=1,vmode=1 (elder, 300 deals, offset 3050000)
+  candidate wins 17.7%  same chair all-baseline 16.3%  (fair 20.0%)
+  paired dwin +1.3% +- 2.9%   dscore +4.38 +- 1.23
+  survival 51.7% (all-baseline 65.7%)   631s
+g5: {3: (3.2, 3.8), 5: (1.3, 2.9)} promoted=True
+$ /home/mantas/Documents/Projects/Personal/BoardGames/cpp/the-hunger/build/hg gen scratch/hunger-lilith/runs/20260929_132412_loop1/g6/data --games 6000 --offset 1600000 --eps 0.02 --sample 0.25 --shard 20000 --mix lilith:net=0,temp=3,vmode=1,worlds=6;lilith:net=0,temp=3,vmode=1,worlds=6;lilith:net=1,vmode=1,worlds=6;dracula:rollouts=300;carmilla;heuristic --net scratch/hunger-lilith/runs/20260929_132412_loop1/g5/weights.bin --net1 scratch/hunger-lilith/runs/20260929_132412_loop1/best.bin
+gen: game 0, 3749 samples, 57s
+gen: game 500, 23068 samples, 349s
+gen: game 1000, 45337 samples, 672s
+gen: game 1500, 67155 samples, 1007s
+gen: game 2000, 90424 samples, 1363s
+gen: game 2500, 113381 samples, 1716s
+gen: game 3000, 136364 samples, 2066s
+gen: game 3500, 160085 samples, 2412s
+gen: game 4000, 182046 samples, 2735s
+gen: game 4500, 206711 samples, 3135s
+gen: game 5000, 228075 samples, 3464s
+gen: game 5500, 251648 samples, 3833s
+gen: 6000 games, 274987 samples -> scratch/hunger-lilith/runs/20260929_132412_loop1/g6/data
+$ uv run --with torch --with numpy python /home/mantas/Documents/Projects/Personal/BoardGames/cpp/the-hunger/train/lilith.py train scratch/hunger-lilith/runs/20260929_132412_loop1/g3/data scratch/hunger-lilith/runs/20260929_132412_loop1/g4/data scratch/hunger-lilith/runs/20260929_132412_loop1/g5/data scratch/hunger-lilith/runs/20260929_132412_loop1/g6/data scratch/hunger-lilith/data/fast1 --out scratch/hunger-lilith/runs/20260929_132412_loop1/g6 --init scratch/hunger-lilith/runs/20260929_132412_loop1/g5/weights.bin --epochs 3
+loaded 2493328 samples (100812 held out, 8 shards) in 1s (cuda)
+init val {'win': 1.0099, 'surv': 0.5442, 'score': 0.0299, 'place': 0.0997, 'policy': 1.236, 'win_acc': 0.574, 'pol_acc': 0.6053, 'me_win_mean': 0.2852}
+/home/mantas/Documents/Projects/Personal/BoardGames/cpp/the-hunger/train/lilith.py:302: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at /__w/pytorch/pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:820.)
+  print(f"ep {ep} step {step}/{steps} loss {float(loss):.4f} "
+ep 0 step 200/3504 loss 2.4203 win 0.942 pol 1.055 acc 0.604/0.650
+ep 0 step 400/3504 loss 2.3952 win 0.919 pol 1.050 acc 0.614/0.652
+ep 0 step 600/3504 loss 2.3259 win 0.908 pol 0.994 acc 0.618/0.664
+ep 0 step 800/3504 loss 2.4048 win 0.941 pol 1.037 acc 0.591/0.669
+ep 0 step 1000/3504 loss 2.3933 win 0.939 pol 1.029 acc 0.605/0.658
+epoch 0 val {'win': 1.0731, 'surv': 0.5496, 'score': 0.0305, 'place': 0.1026, 'policy': 1.2389, 'win_acc': 0.5361, 'pol_acc': 0.6066, 'me_win_mean': 0.2655}
+  saved (held-out loss 2.7504)
+ep 1 step 1200/3504 loss 2.2627 win 0.854 pol 0.997 acc 0.645/0.678
+ep 1 step 1400/3504 loss 2.2991 win 0.838 pol 1.046 acc 0.644/0.646
+ep 1 step 1600/3504 loss 2.2519 win 0.855 pol 0.983 acc 0.636/0.673
+ep 1 step 1800/3504 loss 2.2922 win 0.863 pol 1.010 acc 0.634/0.663
+ep 1 step 2000/3504 loss 2.2755 win 0.849 pol 1.012 acc 0.643/0.668
+ep 1 step 2200/3504 loss 2.2123 win 0.814 pol 0.985 acc 0.665/0.669
+epoch 1 val {'win': 1.1219, 'surv': 0.5503, 'score': 0.0301, 'place': 0.1022, 'policy': 1.2366, 'win_acc': 0.5308, 'pol_acc': 0.6085, 'me_win_mean': 0.2846}
+ep 2 step 2400/3504 loss 2.1328 win 0.781 pol 0.942 acc 0.673/0.679
+ep 2 step 2600/3504 loss 2.2020 win 0.783 pol 1.005 acc 0.670/0.665
+ep 2 step 2800/3504 loss 2.1079 win 0.741 pol 0.959 acc 0.691/0.678
+ep 2 step 3000/3504 loss 2.1739 win 0.792 pol 0.974 acc 0.673/0.674
+ep 2 step 3200/3504 loss 2.1392 win 0.752 pol 0.980 acc 0.680/0.669
+ep 2 step 3400/3504 loss 2.1426 win 0.768 pol 0.967 acc 0.678/0.688
+epoch 2 val {'win': 1.1729, 'surv': 0.552, 'score': 0.0301, 'place': 0.1028, 'policy': 1.2373, 'win_acc': 0.5281, 'pol_acc': 0.6116, 'me_win_mean': 0.2872}
+wrote scratch/hunger-lilith/runs/20260929_132412_loop1/g6/weights.bin (22s)
+$ /home/mantas/Documents/Projects/Personal/BoardGames/cpp/the-hunger/build/hg duel lilith:net=0,vmode=1 lilith:net=1,vmode=1 3 300 --offset 3060000 --net scratch/hunger-lilith/runs/20260929_132412_loop1/g6/weights.bin --net1 scratch/hunger-lilith/runs/20260929_132412_loop1/best.bin --cache scratch/hunger-lilith/runs/20260929_132412_loop1/g6/cache
+3p 1vN  lilith:net=0,vmode=1 vs lilith:net=1,vmode=1 (elder, 300 deals, offset 3060000)
+  candidate wins 29.3%  same chair all-baseline 33.3%  (fair 33.3%)
+  paired dwin -4.0% +- 3.6%   dscore -0.23 +- 1.20
+  survival 67.7% (all-baseline 68.3%)   291s
+$ /home/mantas/Documents/Projects/Personal/BoardGames/cpp/the-hunger/build/hg duel lilith:net=0,vmode=1 lilith:net=1,vmode=1 5 300 --offset 3060000 --net scratch/hunger-lilith/runs/20260929_132412_loop1/g6/weights.bin --net1 scratch/hunger-lilith/runs/20260929_132412_loop1/best.bin --cache scratch/hunger-lilith/runs/20260929_132412_loop1/g6/cache
+5p 1vN  lilith:net=0,vmode=1 vs lilith:net=1,vmode=1 (elder, 300 deals, offset 3060000)
+  candidate wins 17.0%  same chair all-baseline 19.0%  (fair 20.0%)
+  paired dwin -2.0% +- 3.1%   dscore -2.27 +- 1.27
+  survival 60.3% (all-baseline 54.0%)   641s
+$ /home/mantas/Documents/Projects/Personal/BoardGames/cpp/the-hunger/build/hg duel lilith:net=0,vmode=1 dracula 3 200 --offset 5000000 --net scratch/hunger-lilith/runs/20260929_132412_loop1/best.bin --cache scratch/hunger-lilith/runs/20260929_132412_loop1/cache-dracula
+3p 1vN  lilith:net=0,vmode=1 vs dracula (elder, 200 deals, offset 5000000)
+  candidate wins 1.5%  same chair all-baseline 30.5%  (fair 33.3%)
+  paired dwin -29.0% +- 3.4%   dscore -17.44 +- 1.60
+  survival 65.0% (all-baseline 89.5%)   434s
+g6: {3: (-4.0, 3.6), 5: (-2.0, 3.1)} promoted=False
+$ /home/mantas/Documents/Projects/Personal/BoardGames/cpp/the-hunger/build/hg gen scratch/hunger-lilith/runs/20260929_132412_loop1/g7/data --games 6000 --offset 1700000 --eps 0.02 --sample 0.25 --shard 20000 --mix lilith:net=0,temp=3,vmode=1,worlds=6;lilith:net=0,temp=3,vmode=1,worlds=6;lilith:net=1,vmode=1,worlds=6;dracula:rollouts=300;carmilla;heuristic --net scratch/hunger-lilith/runs/20260929_132412_loop1/g6/weights.bin --net1 scratch/hunger-lilith/runs/20260929_132412_loop1/best.bin
+gen: game 0, 237 samples, 5s
+gen: game 500, 22452 samples, 357s
+gen: game 1000, 45644 samples, 689s
+gen: game 1500, 68791 samples, 1045s
+gen: game 2000, 91345 samples, 1387s
+gen: game 2500, 113988 samples, 1727s
+gen: game 3000, 137139 samples, 2095s
+gen: game 3500, 161283 samples, 2445s
+gen: game 4000, 182144 samples, 2762s
+gen: game 4500, 205644 samples, 3126s
+gen: game 5000, 228752 samples, 3480s
+gen: game 5500, 251891 samples, 3847s
+gen: 6000 games, 274447 samples -> scratch/hunger-lilith/runs/20260929_132412_loop1/g7/data
+$ uv run --with torch --with numpy python /home/mantas/Documents/Projects/Personal/BoardGames/cpp/the-hunger/train/lilith.py train scratch/hunger-lilith/runs/20260929_132412_loop1/g4/data scratch/hunger-lilith/runs/20260929_132412_loop1/g5/data scratch/hunger-lilith/runs/20260929_132412_loop1/g6/data scratch/hunger-lilith/runs/20260929_132412_loop1/g7/data scratch/hunger-lilith/data/fast1 --out scratch/hunger-lilith/runs/20260929_132412_loop1/g7 --init scratch/hunger-lilith/runs/20260929_132412_loop1/g6/weights.bin --epochs 3
+loaded 2494501 samples (98834 held out, 8 shards) in 1s (cuda)
+init val {'win': 1.0088, 'surv': 0.5378, 'score': 0.0306, 'place': 0.1004, 'policy': 1.2292, 'win_acc': 0.5772, 'pol_acc': 0.6111, 'me_win_mean': 0.2686}
+/home/mantas/Documents/Projects/Personal/BoardGames/cpp/the-hunger/train/lilith.py:302: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at /__w/pytorch/pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:820.)
+  print(f"ep {ep} step {step}/{steps} loss {float(loss):.4f} "
+ep 0 step 200/3507 loss 2.3822 win 0.948 pol 1.011 acc 0.602/0.677
+ep 0 step 400/3507 loss 2.3655 win 0.913 pol 1.027 acc 0.617/0.658
+ep 0 step 600/3507 loss 2.3906 win 0.929 pol 1.038 acc 0.593/0.652
+ep 0 step 800/3507 loss 2.3542 win 0.923 pol 1.004 acc 0.621/0.669
+ep 0 step 1000/3507 loss 2.4143 win 0.930 pol 1.065 acc 0.605/0.660
+epoch 0 val {'win': 1.0675, 'surv': 0.5422, 'score': 0.0305, 'place': 0.1027, 'policy': 1.2358, 'win_acc': 0.5426, 'pol_acc': 0.6097, 'me_win_mean': 0.2861}
+  saved (held-out loss 2.7381)
+ep 1 step 1200/3507 loss 2.2413 win 0.834 pol 0.991 acc 0.648/0.673
+ep 1 step 1400/3507 loss 2.2022 win 0.814 pol 0.976 acc 0.653/0.664
+ep 1 step 1600/3507 loss 2.2683 win 0.837 pol 1.022 acc 0.657/0.659
+ep 1 step 1800/3507 loss 2.2442 win 0.831 pol 0.997 acc 0.647/0.667
+ep 1 step 2000/3507 loss 2.2889 win 0.833 pol 1.043 acc 0.650/0.644
+ep 1 step 2200/3507 loss 2.2758 win 0.862 pol 0.998 acc 0.643/0.666
+epoch 1 val {'win': 1.1166, 'surv': 0.5436, 'score': 0.0304, 'place': 0.1026, 'policy': 1.2368, 'win_acc': 0.5367, 'pol_acc': 0.6119, 'me_win_mean': 0.2899}
+ep 2 step 2400/3507 loss 2.1509 win 0.759 pol 0.977 acc 0.677/0.685
+ep 2 step 2600/3507 loss 2.1633 win 0.773 pol 0.976 acc 0.682/0.689
+ep 2 step 2800/3507 loss 2.1412 win 0.770 pol 0.966 acc 0.681/0.692
+ep 2 step 3000/3507 loss 2.1059 win 0.755 pol 0.944 acc 0.683/0.689
+ep 2 step 3200/3507 loss 2.1063 win 0.743 pol 0.957 acc 0.688/0.689
+ep 2 step 3400/3507 loss 2.0765 win 0.710 pol 0.969 acc 0.703/0.681
+epoch 2 val {'win': 1.1662, 'surv': 0.5453, 'score': 0.0305, 'place': 0.103, 'policy': 1.2386, 'win_acc': 0.5342, 'pol_acc': 0.613, 'me_win_mean': 0.2862}
+wrote scratch/hunger-lilith/runs/20260929_132412_loop1/g7/weights.bin (22s)
+$ /home/mantas/Documents/Projects/Personal/BoardGames/cpp/the-hunger/build/hg duel lilith:net=0,vmode=1 lilith:net=1,vmode=1 3 300 --offset 3070000 --net scratch/hunger-lilith/runs/20260929_132412_loop1/g7/weights.bin --net1 scratch/hunger-lilith/runs/20260929_132412_loop1/best.bin --cache scratch/hunger-lilith/runs/20260929_132412_loop1/g7/cache
+3p 1vN  lilith:net=0,vmode=1 vs lilith:net=1,vmode=1 (elder, 300 deals, offset 3070000)
+  candidate wins 34.7%  same chair all-baseline 37.7%  (fair 33.3%)
+  paired dwin -3.0% +- 4.0%   dscore -0.96 +- 1.22
+  survival 70.3% (all-baseline 74.7%)   293s
+$ /home/mantas/Documents/Projects/Personal/BoardGames/cpp/the-hunger/build/hg duel lilith:net=0,vmode=1 lilith:net=1,vmode=1 5 300 --offset 3070000 --net scratch/hunger-lilith/runs/20260929_132412_loop1/g7/weights.bin --net1 scratch/hunger-lilith/runs/20260929_132412_loop1/best.bin --cache scratch/hunger-lilith/runs/20260929_132412_loop1/g7/cache
+5p 1vN  lilith:net=0,vmode=1 vs lilith:net=1,vmode=1 (elder, 300 deals, offset 3070000)
+  candidate wins 23.3%  same chair all-baseline 19.5%  (fair 20.0%)
+  paired dwin +3.8% +- 3.2%   dscore -2.73 +- 1.27
+  survival 65.3% (all-baseline 54.7%)   641s
+g7: {3: (-3.0, 4.0), 5: (3.8, 3.2)} promoted=False
+$ /home/mantas/Documents/Projects/Personal/BoardGames/cpp/the-hunger/build/hg gen scratch/hunger-lilith/runs/20260929_132412_loop1/g8/data --games 6000 --offset 1800000 --eps 0.02 --sample 0.25 --shard 20000 --mix lilith:net=0,temp=3,vmode=1,worlds=6;lilith:net=0,temp=3,vmode=1,worlds=6;lilith:net=1,vmode=1,worlds=6;dracula:rollouts=300;carmilla;heuristic --net scratch/hunger-lilith/runs/20260929_132412_loop1/g7/weights.bin --net1 scratch/hunger-lilith/runs/20260929_132412_loop1/best.bin
+gen: game 0, 1094 samples, 29s
+gen: game 500, 22202 samples, 357s
+gen: game 1000, 44695 samples, 690s
+gen: game 1500, 69376 samples, 1075s
+gen: game 2000, 90152 samples, 1392s
+gen: game 2500, 113568 samples, 1763s
+gen: game 3000, 136422 samples, 2100s
+gen: game 3500, 159609 samples, 2471s
+gen: game 4000, 181555 samples, 2822s
+gen: game 4500, 203896 samples, 3166s
+gen: game 5000, 227603 samples, 3511s
+gen: game 5500, 250942 samples, 3855s
+gen: 6000 games, 274348 samples -> scratch/hunger-lilith/runs/20260929_132412_loop1/g8/data
+$ uv run --with torch --with numpy python /home/mantas/Documents/Projects/Personal/BoardGames/cpp/the-hunger/train/lilith.py train scratch/hunger-lilith/runs/20260929_132412_loop1/g5/data scratch/hunger-lilith/runs/20260929_132412_loop1/g6/data scratch/hunger-lilith/runs/20260929_132412_loop1/g7/data scratch/hunger-lilith/runs/20260929_132412_loop1/g8/data scratch/hunger-lilith/data/fast1 --out scratch/hunger-lilith/runs/20260929_132412_loop1/g8 --init scratch/hunger-lilith/runs/20260929_132412_loop1/g7/weights.bin --epochs 3
+Installed 30 packages in 245ms
+loaded 2495622 samples (99606 held out, 8 shards) in 1s (cuda)
+init val {'win': 1.0262, 'surv': 0.5382, 'score': 0.0308, 'place': 0.101, 'policy': 1.2323, 'win_acc': 0.5701, 'pol_acc': 0.6112, 'me_win_mean': 0.29}
+/home/mantas/Documents/Projects/Personal/BoardGames/cpp/the-hunger/train/lilith.py:302: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at /__w/pytorch/pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:820.)
+  print(f"ep {ep} step {step}/{steps} loss {float(loss):.4f} "
+ep 0 step 200/3507 loss 2.3050 win 0.891 pol 0.993 acc 0.626/0.677
+ep 0 step 400/3507 loss 2.3816 win 0.901 pol 1.056 acc 0.619/0.648
+ep 0 step 600/3507 loss 2.3411 win 0.900 pol 1.017 acc 0.620/0.670
+ep 0 step 800/3507 loss 2.3290 win 0.914 pol 0.987 acc 0.612/0.672
+ep 0 step 1000/3507 loss 2.3562 win 0.912 pol 1.022 acc 0.612/0.657
+epoch 0 val {'win': 1.0801, 'surv': 0.5432, 'score': 0.0311, 'place': 0.1025, 'policy': 1.243, 'win_acc': 0.5398, 'pol_acc': 0.6069, 'me_win_mean': 0.2861}
+  saved (held-out loss 2.7594)
+ep 1 step 1200/3507 loss 2.2306 win 0.818 pol 0.995 acc 0.651/0.682
+ep 1 step 1400/3507 loss 2.2395 win 0.846 pol 0.974 acc 0.649/0.676
+ep 1 step 1600/3507 loss 2.1906 win 0.831 pol 0.951 acc 0.651/0.681
+ep 1 step 1800/3507 loss 2.2451 win 0.847 pol 0.976 acc 0.634/0.678
+ep 1 step 2000/3507 loss 2.2766 win 0.874 pol 0.987 acc 0.626/0.684
+ep 1 step 2200/3507 loss 2.1936 win 0.805 pol 0.973 acc 0.660/0.667
+epoch 1 val {'win': 1.1334, 'surv': 0.5448, 'score': 0.0309, 'place': 0.103, 'policy': 1.2398, 'win_acc': 0.5334, 'pol_acc': 0.6107, 'me_win_mean': 0.292}
+ep 2 step 2400/3507 loss 2.1284 win 0.741 pol 0.981 acc 0.694/0.668
+ep 2 step 2600/3507 loss 2.1122 win 0.739 pol 0.971 acc 0.690/0.675
+ep 2 step 2800/3507 loss 2.1267 win 0.774 pol 0.943 acc 0.670/0.685
+ep 2 step 3000/3507 loss 2.1194 win 0.770 pol 0.943 acc 0.679/0.688
+ep 2 step 3200/3507 loss 2.1124 win 0.757 pol 0.951 acc 0.683/0.676
+ep 2 step 3400/3507 loss 2.1143 win 0.751 pol 0.958 acc 0.695/0.683
+epoch 2 val {'win': 1.1833, 'surv': 0.5464, 'score': 0.0309, 'place': 0.1034, 'policy': 1.2432, 'win_acc': 0.5299, 'pol_acc': 0.6127, 'me_win_mean': 0.2888}
+wrote scratch/hunger-lilith/runs/20260929_132412_loop1/g8/weights.bin (23s)
+$ /home/mantas/Documents/Projects/Personal/BoardGames/cpp/the-hunger/build/hg duel lilith:net=0,vmode=1 lilith:net=1,vmode=1 3 300 --offset 3080000 --net scratch/hunger-lilith/runs/20260929_132412_loop1/g8/weights.bin --net1 scratch/hunger-lilith/runs/20260929_132412_loop1/best.bin --cache scratch/hunger-lilith/runs/20260929_132412_loop1/g8/cache
+3p 1vN  lilith:net=0,vmode=1 vs lilith:net=1,vmode=1 (elder, 300 deals, offset 3080000)
+  candidate wins 31.7%  same chair all-baseline 33.0%  (fair 33.3%)
+  paired dwin -1.3% +- 3.8%   dscore -7.37 +- 1.23
+  survival 78.3% (all-baseline 69.0%)   293s
+$ /home/mantas/Documents/Projects/Personal/BoardGames/cpp/the-hunger/build/hg duel lilith:net=0,vmode=1 lilith:net=1,vmode=1 5 300 --offset 3080000 --net scratch/hunger-lilith/runs/20260929_132412_loop1/g8/weights.bin --net1 scratch/hunger-lilith/runs/20260929_132412_loop1/best.bin --cache scratch/hunger-lilith/runs/20260929_132412_loop1/g8/cache
+5p 1vN  lilith:net=0,vmode=1 vs lilith:net=1,vmode=1 (elder, 300 deals, offset 3080000)
+  candidate wins 20.0%  same chair all-baseline 23.7%  (fair 20.0%)
+  paired dwin -3.7% +- 3.3%   dscore -4.81 +- 1.23
+  survival 67.3% (all-baseline 58.7%)   646s
+$ /home/mantas/Documents/Projects/Personal/BoardGames/cpp/the-hunger/build/hg duel lilith:net=0,vmode=1 dracula 3 200 --offset 5000000 --net scratch/hunger-lilith/runs/20260929_132412_loop1/best.bin --cache scratch/hunger-lilith/runs/20260929_132412_loop1/cache-dracula
+3p 1vN  lilith:net=0,vmode=1 vs dracula (elder, 200 deals, offset 5000000)
+  candidate wins 1.5%  same chair all-baseline 30.5%  (fair 33.3%)
+  paired dwin -29.0% +- 3.4%   dscore -17.44 +- 1.60
+  survival 65.0% (all-baseline 89.5%)   433s
+g8: {3: (-1.3, 3.8), 5: (-3.7, 3.3)} promoted=False
+$ /home/mantas/Documents/Projects/Personal/BoardGames/cpp/the-hunger/build/hg gen scratch/hunger-lilith/runs/20260929_132412_loop1/g9/data --games 6000 --offset 1900000 --eps 0.02 --sample 0.25 --shard 20000 --mix lilith:net=0,temp=3,vmode=1,worlds=6;lilith:net=0,temp=3,vmode=1,worlds=6;lilith:net=1,vmode=1,worlds=6;dracula:rollouts=300;carmilla;heuristic --net scratch/hunger-lilith/runs/20260929_132412_loop1/g8/weights.bin --net1 scratch/hunger-lilith/runs/20260929_132412_loop1/best.bin
+gen: game 0, 1711 samples, 28s
+gen: game 500, 22558 samples, 366s
+gen: game 1000, 44346 samples, 707s
+gen: game 1500, 67742 samples, 1064s
+gen: game 2000, 90111 samples, 1409s
+gen: game 2500, 115296 samples, 1816s
+gen: game 3000, 135396 samples, 2139s
+gen: game 3500, 158747 samples, 2497s
+gen: game 4000, 180447 samples, 2857s
+gen: game 4500, 203357 samples, 3184s
+gen: game 5000, 226589 samples, 3558s

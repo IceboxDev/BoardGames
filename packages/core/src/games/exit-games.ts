@@ -517,7 +517,7 @@ export const EXIT_GAMES: readonly ExitGame[] = [
     titleEn: "Fourth Wing: The First Year",
     titleDe: "Fourth Wing – Das erste Jahr",
     bggId: 475427,
-    year: 2026,
+    year: 2027,
     difficulty: "beginner",
     series: "main",
   },

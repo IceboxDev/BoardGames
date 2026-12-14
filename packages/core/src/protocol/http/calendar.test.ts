@@ -415,7 +415,7 @@ describe("mkOptimisticLock", () => {
     expect(lock.isPrivate).toBe(true);
     expect(lock.expectedUserIds).toEqual(["user-1", "user-2", "user-3"]);
     expect(lock.seatedUserIds).toEqual(["user-1"]);
-    expect(lock.seats).toEqual({ total: 5, taken: 1, waitlisted: 0 });
+    expect(lock.seats).toEqual({ total: 5, taken: 1, waitlisted: 0, held: 0 });
     expect(lock.pickMode).toBe("host");
     expect(lock.title).toBe("TI4 marathon");
     expect(lock.redacted).toBe(false);
@@ -436,7 +436,7 @@ describe("mkOptimisticLock", () => {
     });
     const lock = mkOptimisticLock(form, existing, "admin");
     expect(lock.expectedUserIds).toEqual(sampleLocked.expectedUserIds);
-    expect(lock.seats).toEqual({ total: 6, taken: 2, waitlisted: 0 });
+    expect(lock.seats).toEqual({ total: 6, taken: 2, waitlisted: 0, held: 0 });
   });
 
   it("clears the seat tally when a night is switched back to open", () => {

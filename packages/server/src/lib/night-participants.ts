@@ -3,8 +3,10 @@
 // Open nights: whoever marked "can" or RSVP'd yes is coming, minus explicit
 // "no"s; "maybe"s are tentative. Private nights: availability marks mean
 // nothing — only the guest list (`expected_user_ids_json`) and its explicit
-// RSVPs count, the host holds seat 1, the remaining seats go to "yes"
-// answers in the order they arrived, and the overflow is a waitlist. Nothing
+// RSVPs count, the host holds seat 1, invitees with a saved seat
+// (`reserved_user_ids_json`) hold theirs until they decline, the remaining
+// seats go to the others' "yes" answers in the order they arrived, and the
+// overflow is a waitlist. Nothing
 // about seating is stored, so a freed seat promotes the next in line by
 // construction.
 //
@@ -23,7 +25,7 @@ import { jsonColumn, parseRow, parseRows } from "./db-rows.ts";
 export const NIGHT_LOCK_COLUMNS =
   "date_key, locked_by, locked_at, expected_user_ids_json, host_user_id, host_name, " +
   "event_time, address, picks_locked_at, host_at_home, unlocked_at, private, seat_count, " +
-  "pick_mode, admin_picks, title, fixed_game_slug, " +
+  "pick_mode, admin_picks, title, fixed_game_slug, reserved_user_ids_json, extra_guests, " +
   // Admins may pick on every private night (see `derivePrivate`), so each
   // lock carries the current admin list — one subquery, no extra round trip.
   `(SELECT json_group_array(id) FROM "user" WHERE role = 'admin') AS admin_ids_json`;
@@ -46,6 +48,10 @@ export const NightLockRowSchema = z.object({
   admin_picks: z.union([z.number(), z.boolean()]),
   title: z.string().nullable(),
   fixed_game_slug: z.string().nullable(),
+  // NULL on every row from before migration 0079: nobody's seat is saved.
+  reserved_user_ids_json: jsonColumn(z.array(z.string())).nullable(),
+  // NULL on every row from before migration 0081: no unnamed guests.
+  extra_guests: z.number().nullable(),
   admin_ids_json: jsonColumn(z.array(z.string())),
 });
 
@@ -70,6 +76,18 @@ export type NightLock = {
   adminUserIds: string[];
   /** The game set in advance (migration 0067), or null when the night votes. */
   fixedGameSlug: string | null;
+  /**
+   * Private night: invitees whose seat is saved (migration 0079) — seated
+   * when they say yes, their seat held while they haven't answered, freed
+   * only by a "no". Always a subset of the guest list, never the host.
+   */
+  reservedUserIds: string[];
+  /**
+   * Open night: unnamed guests (migration 0081) — people with no account an
+   * admin counts in without naming them. They widen the headcount window and
+   * nothing else. Ignored on a private night, whose table size is the count.
+   */
+  extraGuests: number;
 };
 
 /**
@@ -110,6 +128,8 @@ export function nightLockFromRow(row: z.infer<typeof NightLockRowSchema>): Night
     title: row.title,
     adminUserIds: row.admin_ids_json,
     fixedGameSlug: row.fixed_game_slug,
+    reservedUserIds: row.reserved_user_ids_json ?? [],
+    extraGuests: Math.max(0, row.extra_guests ?? 0),
   };
 }
 
@@ -159,7 +179,10 @@ export type NightParticipants = {
   invitedNoAnswer: string[];
   /** Invited, said no (private only). */
   declined: string[];
-  seats: { total: number; taken: number; waitlisted: number } | null;
+  /** Saved-seat invitees who haven't answered: their seat waits for them. */
+  held: string[];
+  /** `held`: saved seats whose guest hasn't answered — not open to anyone else. */
+  seats: { total: number; taken: number; waitlisted: number; held: number } | null;
   /** Headcount window a game must cover to be playable. */
   window: { lo: number; hi: number };
   /** Whose reactions count toward the lineup. */
@@ -173,19 +196,26 @@ export type NightParticipants = {
 type LockInputs = Pick<
   NightLock,
   "isPrivate" | "seatCount" | "pickMode" | "hostUserId" | "expectedUserIds"
-> & { adminUserIds?: readonly string[] };
+> & {
+  adminUserIds?: readonly string[];
+  reservedUserIds?: readonly string[];
+  extraGuests?: number;
+};
 
 export function deriveNightParticipants(
   lock: LockInputs,
   rsvps: readonly NightRsvpRow[],
   availability: readonly NightAvailabilityRow[],
 ): NightParticipants {
-  return lock.isPrivate ? derivePrivate(lock, rsvps) : deriveOpen(rsvps, availability);
+  return lock.isPrivate
+    ? derivePrivate(lock, rsvps)
+    : deriveOpen(rsvps, availability, Math.max(0, lock.extraGuests ?? 0));
 }
 
 function deriveOpen(
   rsvps: readonly NightRsvpRow[],
   availability: readonly NightAvailabilityRow[],
+  extraGuests: number,
 ): NightParticipants {
   const can = new Set<string>();
   const maybe = new Set<string>();
@@ -209,8 +239,13 @@ function deriveOpen(
     waitlisted: [],
     invitedNoAnswer: [],
     declined: [],
+    held: [],
     seats: null,
-    window: { lo: definiteIds.length, hi: definiteIds.length + tentative.length },
+    // Unnamed guests are coming for sure: both ends move by them.
+    window: {
+      lo: definiteIds.length + extraGuests,
+      hi: definiteIds.length + tentative.length + extraGuests,
+    },
     voters: definite,
     seatOf: () => null,
     canView: () => true,
@@ -228,6 +263,11 @@ function derivePrivate(lock: LockInputs, rsvps: readonly NightRsvpRow[]): NightP
   // Seat 1 is the host's; the rest are for invitees.
   const total = Math.max(1, lock.seatCount ?? 1);
 
+  // Saved seats: only invitees count, never the host (seat 1 is theirs anyway).
+  const reserved = new Set(
+    (lock.reservedUserIds ?? []).filter((id) => invited.has(id) && id !== host),
+  );
+
   const yesRows: NightRsvpRow[] = [];
   const declined: string[] = [];
   for (const r of rsvps) {
@@ -243,23 +283,40 @@ function derivePrivate(lock: LockInputs, rsvps: readonly NightRsvpRow[]): NightP
   yesRows.sort((a, b) =>
     a.rsvped_at < b.rsvped_at ? -1 : a.rsvped_at > b.rsvped_at ? 1 : a.user_id < b.user_id ? -1 : 1,
   );
-  const queue = yesRows.map((r) => r.user_id);
   const guestSeats = Math.max(0, total - (host ? 1 : 0));
-  const seated = [...(host ? [host] : []), ...queue.slice(0, guestSeats)];
-  const waitlisted = queue.slice(guestSeats);
-  const answered = new Set([...queue, ...declined, ...(host ? [host] : [])]);
+  const declinedSet = new Set(declined);
+  // A saved seat is the guest's while they say yes or haven't answered; a
+  // "no" gives it to the first-come seats. Saved seats past the table's size
+  // (the host shrank it) seat in answer order like everyone else's.
+  const reservedYes = yesRows.filter((r) => reserved.has(r.user_id)).map((r) => r.user_id);
+  const answeredYes = new Set(reservedYes);
+  const heldAll = [...reserved].filter((id) => !declinedSet.has(id) && !answeredYes.has(id));
+  const reservedSeated = reservedYes.slice(0, guestSeats);
+  const held = heldAll.slice(0, Math.max(0, guestSeats - reservedSeated.length));
+  const openSeats = Math.max(0, guestSeats - reservedSeated.length - held.length);
+  const queue = [
+    ...reservedYes.slice(reservedSeated.length),
+    ...yesRows.filter((r) => !reserved.has(r.user_id)).map((r) => r.user_id),
+  ];
+  const seated = [...(host ? [host] : []), ...reservedSeated, ...queue.slice(0, openSeats)];
+  const waitlisted = queue.slice(openSeats);
+  const answered = new Set([
+    ...yesRows.map((r) => r.user_id),
+    ...declined,
+    ...(host ? [host] : []),
+  ]);
   const invitedNoAnswer = [...invited].filter((id) => !answered.has(id));
 
   const seatedSet = new Set(seated);
   const waitSet = new Set(waitlisted);
-  const declinedSet = new Set(declined);
   // Whose picks count. Admins may always pick, and their picks count in every
   // mode: with the seated players (group), beside the host (host picks), or
-  // on their own — the host's own picks left out — in admin picks.
+  // on their own in admin picks — where a host who is an admin picks as an
+  // admin (a host who isn't one doesn't pick).
   const admins = lock.adminUserIds ?? [];
   const voters =
     lock.pickMode === "admin"
-      ? new Set(admins.filter((id) => id !== host))
+      ? new Set(admins)
       : lock.pickMode === "host"
         ? new Set([...(host ? [host] : []), ...admins])
         : new Set([...seatedSet, ...admins]);
@@ -272,7 +329,8 @@ function derivePrivate(lock: LockInputs, rsvps: readonly NightRsvpRow[]): NightP
     waitlisted,
     invitedNoAnswer,
     declined,
-    seats: { total, taken: seated.length, waitlisted: waitlisted.length },
+    held,
+    seats: { total, taken: seated.length, waitlisted: waitlisted.length, held: held.length },
     // The host plans for the table they set, not for whoever has answered.
     window: { lo: total, hi: total },
     voters,

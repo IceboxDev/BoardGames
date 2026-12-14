@@ -1,0 +1,25 @@
+{
+  "$comment": "Tracked files allowed over 1 MiB (scripts/assets/cli.ts policy). Generated source, fixtures and engine weights only; images, PDFs and archives go to the assets bucket (docs/assets.md).",
+  "files": [
+    "cpp/seven-wonders/nets/policy-r2p4.bin",
+    "cpp/seven-wonders/nets/value-net4.bin",
+    "cpp/seven-wonders/nets/value-v2.bin",
+    "cpp/seven-wonders/tests/fixtures/traces.txt",
+    "cpp/the-hunger/tests/canon/states.txt",
+    "cpp/the-hunger/tests/fixtures/games-000000.txt",
+    "packages/core/src/games/7-wonders/ai/learned/nets/learned.gen.ts",
+    "packages/core/src/games/connect-4/solver/books/7x6.gen.ts",
+    "packages/core/src/quiz/content/index.json",
+    "packages/core/src/quiz/content/timeline.json",
+    "packages/core/src/trainers/geography/content/world.lod.bin",
+    "packages/quiz-archive/assets.lock.json",
+    "packages/quiz-archive/runs/quiztopia-enrich/tools/dedupe2_worklist.json",
+    "packages/web/art-src.lock.json",
+    "packages/web/assets.lock.json",
+    "packages/web/src/assets/playing-cards/king_of_clubs.svg",
+    "packages/web/src/assets/playing-cards/queen_of_clubs.svg",
+    "packages/web/src/assets/wrapped/audio/tune-bossa.mp3",
+    "packages/web/src/assets/wrapped/audio/tune-kings-feast.mp3",
+    "packages/web/src/games/7-wonders/assets/cards.webp"
+  ]
+}

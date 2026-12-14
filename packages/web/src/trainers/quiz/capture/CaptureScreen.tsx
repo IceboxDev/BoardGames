@@ -81,7 +81,7 @@ function SlotRow({
         variant="plain"
         align="start"
         block
-        className="items-start gap-3 py-2 text-left"
+        className={cn("items-start gap-3 text-left", mode === "music" ? "py-1" : "py-2")}
         onPointerDown={slot ? start : undefined}
         onPointerUp={stop}
         onPointerLeave={stop}
@@ -95,19 +95,20 @@ function SlotRow({
           {i + 1}
         </span>
         {mode === "music" ? (
-          <span className="flex min-w-0 flex-1 flex-col gap-1">
-            <Waveform bars={slot?.bars ?? slot?.liveBars ?? []} />
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            {/* Twelve songs must fit: once revealed, the answer takes the waveform's place. */}
+            {!slot?.answer && <Waveform bars={slot?.bars ?? slot?.liveBars ?? []} />}
             {slot?.answer && (
               <>
                 {/* The round's own question (e.g. the film) leads; the song is its evidence. */}
                 {slot.answer.answer ? (
-                  <span className="text-base font-semibold text-fg-strong">
+                  <span className="leading-tight font-semibold break-words text-fg-strong">
                     {slot.answer.answer}
                   </span>
                 ) : null}
                 <span
                   className={cn(
-                    "truncate text-sm",
+                    "text-[0.8em] leading-tight break-words",
                     slot.answer.answer ? "text-fg-muted" : "text-accent-300",
                   )}
                 >
@@ -238,20 +239,22 @@ export function CaptureScreen({
   mode,
   slots,
   pictureAfter = 3,
+  musicAfter = 6,
 }: {
   mode: CaptureMode;
   slots: number;
   pictureAfter?: number;
+  musicAfter?: number;
 }) {
   const [engine, setEngine] = useState<CaptureEngine | null>(null);
   useEffect(() => {
-    const e = new CaptureEngine(mode, slots, pictureAfter);
+    const e = new CaptureEngine(mode, slots, pictureAfter, musicAfter);
     setEngine(e);
     return () => {
       e.dispose();
       setEngine(null);
     };
-  }, [mode, slots, pictureAfter]);
+  }, [mode, slots, pictureAfter, musicAfter]);
   return engine ? <CaptureView engine={engine} /> : null;
 }
 
@@ -265,10 +268,12 @@ function CaptureView({ engine }: { engine: CaptureEngine }) {
   // smallest) until they do — measured, never clamped (2026-12-07: questions were cut off with "…").
   const slotList = useRef<HTMLOListElement>(null);
   const [fontPx, setFontPx] = useState(18);
-  const slotTexts = s.view.slots.map((x) => x?.text ?? "").join("\n");
+  const slotTexts = s.view.slots
+    .map((x) => `${x?.text ?? ""}|${x?.answer?.answer ?? ""}|${x?.answer?.title ?? ""}`)
+    .join("\n");
   // biome-ignore lint/correctness/useExhaustiveDependencies: refit whenever the questions change
   useLayoutEffect(() => {
-    const fit = () => {
+    const fitText = () => {
       const el = slotList.current;
       if (!el) return;
       let size = 18;
@@ -279,9 +284,9 @@ function CaptureView({ engine }: { engine: CaptureEngine }) {
       }
       setFontPx(size);
     };
-    fit();
-    window.addEventListener("resize", fit);
-    return () => window.removeEventListener("resize", fit);
+    fitText();
+    window.addEventListener("resize", fitText);
+    return () => window.removeEventListener("resize", fitText);
   }, [slotTexts]);
 
   useEffect(() => {
@@ -310,6 +315,11 @@ function CaptureView({ engine }: { engine: CaptureEngine }) {
   const toggle = async () => {
     setError(null);
     try {
+      if (s.musicNext) {
+        // The music round is its own screen (one mic, a recording kept on the phone): open it as round N.
+        window.location.search = `?mode=music&musicAfter=${s.roundNo - 1}`;
+        return;
+      }
       if (s.paused || !s.listening) await engine.listen();
       else if (s.mode === "music") {
         // A music round is never paused: the footer ends it and saves the recording (2026-11-30 lost a
@@ -323,7 +333,11 @@ function CaptureView({ engine }: { engine: CaptureEngine }) {
   };
   const footer = (() => {
     if (s.starting) return "opening the microphones…";
+    // The picture round has no microphone: its screen ends with "Continue to round N".
+    if (s.pictureScreen) return null;
     if (s.mode === "music" && s.music.phase !== "idle" && !s.listening) return null;
+    if (s.musicNext)
+      return `${s.finishedShown ? `Round ${view.n} saved · ` : ""}▶ Music round ${s.roundNo}`;
     if ((s.paused || !s.listening) && s.finishedShown)
       return `Round ${view.n} saved · mic muted · ▶ Listen for round ${s.roundNo}`;
     if (s.paused || !s.listening) return `▶ Listen · round ${s.roundNo}`;
@@ -539,7 +553,7 @@ function CaptureView({ engine }: { engine: CaptureEngine }) {
         )}
         <div className="flex items-center justify-between text-xs text-fg-muted">
           <a
-            href={`?mode=${s.mode === "music" ? "quiz" : "music"}`}
+            href={s.mode === "music" ? "?mode=quiz" : `?mode=music&musicAfter=${s.roundNo - 1}`}
             className="hover:text-fg-secondary"
           >
             switch to {s.mode === "music" ? "questions" : "music round"}

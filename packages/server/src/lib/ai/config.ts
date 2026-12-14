@@ -27,6 +27,7 @@ export type AiFeature =
   | "dnd-extract"
   | "dnd-dm"
   | "dnd-summary"
+  | "dnd-art"
   | "avatar"
   | "descriptions"
   | "skills"
@@ -49,6 +50,8 @@ const FEATURE_ROLES: Record<AiFeature, AiRole> = {
   // Singleplayer: the Dungeon Master agent, and the chronicle folding that keeps its memory short.
   "dnd-dm": "smart",
   "dnd-summary": "fast",
+  // The adventure pipeline's scene art, battle maps, portraits and covers.
+  "dnd-art": "image",
   avatar: "image",
   descriptions: "smart",
   skills: "smart",
@@ -64,6 +67,7 @@ const MODEL_ENV: Partial<Record<AiFeature, string>> = {
   "dnd-extract": "AI_MODEL_DND_EXTRACT",
   "dnd-dm": "AI_MODEL_DND_DM",
   "dnd-summary": "AI_MODEL_DND_SUMMARY",
+  "dnd-art": "AI_MODEL_DND_ART",
   avatar: "AI_MODEL_AVATAR",
   descriptions: "AI_MODEL_DESCRIPTIONS",
   skills: "AI_MODEL_SKILLS",
@@ -80,8 +84,8 @@ export function featureModelPin(feature: AiFeature): string | undefined {
   const featureVar = MODEL_ENV[feature];
   const pinned = featureVar ? env(featureVar) : undefined;
   if (pinned) return pinned;
-  // Avatar must stay on an image-output model — never the global text pin.
-  return feature === "avatar" ? undefined : env("AI_MODEL");
+  // Image features must stay on an image-output model — never the global text pin.
+  return FEATURE_ROLES[feature] === "image" ? undefined : env("AI_MODEL");
 }
 
 /** A role's model in the active profile; throws when the profile has none. */

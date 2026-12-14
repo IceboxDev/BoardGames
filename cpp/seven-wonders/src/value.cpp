@@ -1,5 +1,6 @@
 #include "sw/value.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -100,10 +101,20 @@ void valueFeatures(const GameState& st, int seat, float* out) {
 bool Mlp::load(const char* path, const char* magicWanted, int outputs) {
   FILE* f = std::fopen(path, "rb");
   if (!f) return false;
+  bool ok = load(f, magicWanted, outputs);
+  std::fclose(f);
+  return ok;
+}
+
+bool Mlp::load(FILE* f, const char* magicWanted, int outputs) {
   char magic[4];
+  if (std::fread(magic, 1, 4, f) != 4 || std::memcmp(magic, magicWanted, 4) != 0) return false;
+  return loadBody(f, outputs);
+}
+
+bool Mlp::loadBody(FILE* f, int outputs) {
   int32_t layers = 0, inDim = 0;
-  bool ok = std::fread(magic, 1, 4, f) == 4 && std::memcmp(magic, magicWanted, 4) == 0 &&
-            std::fread(&inDim, 4, 1, f) == 1 && std::fread(&layers, 4, 1, f) == 1 && inDim == VAL_FEATS &&
+  bool ok = std::fread(&inDim, 4, 1, f) == 1 && std::fread(&layers, 4, 1, f) == 1 && inDim == VAL_FEATS &&
             layers >= 1 && layers <= 8;
   sizes.clear();
   W.clear();
@@ -121,7 +132,6 @@ bool Mlp::load(const char* path, const char* magicWanted, int outputs) {
          std::fread(b.back().data(), 4, b.back().size(), f) == b.back().size();
     prev = sizes[l];
   }
-  std::fclose(f);
   ok = ok && !sizes.empty() && (outputs <= 0 || sizes.back() == outputs);
   in = ok ? inDim : 0;
   // Transposed copies: each layer is then "z += x_i * row_i" over the outputs,
@@ -172,6 +182,44 @@ double netValue(const ValueNet& net, const GameState& st, int seat) {
   float x[VAL_FEATS];
   valueFeatures(st, seat, x);
   return net.eval(x);
+}
+
+}  // namespace sw
+
+namespace sw {
+
+void hideOtherHands(float* x) {
+  for (int k = 1; k < MAX_N; k++)
+    std::fill(x + k * VAL_SEAT_FEATS + VAL_HAND_OFFSET, x + k * VAL_SEAT_FEATS + VAL_HAND_OFFSET + VAL_HAND_WIDTH,
+              0.0f);
+}
+
+bool PolicyNet::load(const char* path) {
+  FILE* f = std::fopen(path, "rb");
+  if (!f) return false;
+  bool ok = load(f);
+  std::fclose(f);
+  return ok;
+}
+
+bool PolicyNet::load(FILE* f) {
+  char magic[4];
+  if (std::fread(magic, 1, 4, f) != 4) return false;
+  if (std::memcmp(magic, "SWP1", 4) == 0) trainedHidden = hidden = false;
+  else if (std::memcmp(magic, "SWP2", 4) == 0) trainedHidden = hidden = true;
+  else return false;
+  return loadBody(f, POLICY_OUT);
+}
+
+void PolicyNet::features(const GameState& st, int seat, float* x) const {
+  valueFeatures(st, seat, x);
+  if (hidden) hideOtherHands(x);
+}
+
+void PolicyNet::logits(const GameState& st, int seat, float* out) const {
+  float x[VAL_FEATS];
+  features(st, seat, x);
+  forward(x, out);
 }
 
 }  // namespace sw

@@ -1,0 +1,86 @@
+{
+ "family": "H3O",
+ "set": "G-H2",
+ "base": "iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin",
+ "base_ckey": "7f15273571",
+ "finished": "2026-12-10T16:39:11Z",
+ "block": 128,
+ "aa_floor": 1.2375966910186262,
+ "aa_source": "2 earlier control(s) on G-H2 (H3S)",
+ "primary": [
+  "arch"
+ ],
+ "guards": [],
+ "goal": {
+  "base": {
+   "6": {
+    "wins": 102,
+    "deals": 128,
+    "rate": 0.7969,
+    "ci": [
+     0.719,
+     0.8574
+    ]
+   },
+   "7": {
+    "wins": 78,
+    "deals": 128,
+    "rate": 0.6094,
+    "ci": [
+     0.5228,
+     0.6895
+    ]
+   }
+  },
+  "obs1": {
+   "6": {
+    "wins": 93,
+    "deals": 128,
+    "rate": 0.7266,
+    "ci": [
+     0.6436,
+     0.7963
+    ]
+   },
+   "7": {
+    "wins": 70,
+    "deals": 128,
+    "rate": 0.5469,
+    "ci": [
+     0.4605,
+     0.6305
+    ]
+   }
+  }
+ },
+ "provenance": {
+  "sw7": "b33/build/sw7",
+  "sw7_sha1": "fb153b9561fcb9fd",
+  "src_hash": "83a82c541b104ec7",
+  "git": "none",
+  "git_tree": "clean"
+ },
+ "arms": [
+  {
+   "arm": "obs1",
+   "verdict": "NULL",
+   "skipped": null,
+   "pooled": {
+    "deals": 256,
+    "base_wins": 180,
+    "arm_wins": 163,
+    "only_base": 48,
+    "only_arm": 31,
+    "discordant_rate": 0.3086,
+    "sign_p": 0.07116,
+    "z": -1.913,
+    "margin_diff": -1.645,
+    "margin_ci": [
+     -2.652,
+     -0.637
+    ],
+    "sign_p_holm": 0.07116
+   }
+  }
+ ]
+}

@@ -17,7 +17,10 @@ describe("tournament results", () => {
     expect(results.slug).toBe(slug);
     const manifest = getManifest(slug);
     expect(manifest, `${slug} has no manifest`).toBeDefined();
-    const known = new Set(manifest?.strategies.map((s) => s.id));
+    // A retired AI still names the games it played, as in replays and match history.
+    const known = new Set(
+      [...(manifest?.strategies ?? []), ...(manifest?.retiredStrategies ?? [])].map((s) => s.id),
+    );
     if (isBenchmark(results)) {
       for (const run of results.tables.flatMap((t) => t.runs)) {
         expect(known.has(run.strategy), `${slug}: ${run.strategy}`).toBe(true);

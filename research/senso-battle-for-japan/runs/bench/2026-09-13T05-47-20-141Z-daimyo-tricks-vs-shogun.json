@@ -1,0 +1,70 @@
+{
+  "a": "daimyo-tricks",
+  "b": "shogun",
+  "protocol": "5p",
+  "budgetMs": 200,
+  "mirror": true,
+  "cfg": null,
+  "tenka": null,
+  "node": "v25.9.0",
+  "git": "2f7b247",
+  "perTable": [
+    {
+      "players": 5,
+      "games": 800,
+      "a": {
+        "id": "daimyo-tricks",
+        "wins": 251,
+        "rate": 0.31375,
+        "ci": [
+          0.2825500028067844,
+          0.3467301936896397
+        ],
+        "latency": {
+          "p50": 0.018605000001116423,
+          "p95": 2.310844999999972,
+          "n": 20000
+        },
+        "work": {
+          "n": 154320,
+          "iterations": 95291
+        }
+      },
+      "b": {
+        "id": "shogun",
+        "wins": 549,
+        "rate": 0.68625,
+        "ci": [
+          0.6532698063103604,
+          0.7174499971932156
+        ],
+        "latency": {
+          "p50": 8.581862999999885,
+          "p95": 108.48878500000001,
+          "n": 20000
+        },
+        "work": {
+          "n": 155970,
+          "iterations": 2464419
+        }
+      },
+      "draws": 0,
+      "seatShareA": 0.4999999999999967,
+      "scoreDeltaA": -0.7672916666666673,
+      "parity": {
+        "evenRate": 0.3825,
+        "oddRate": 0.245,
+        "gap": 0.1375,
+        "sigma": 0.035355339059327376,
+        "flagged": false
+      },
+      "mirror": true,
+      "paired": {
+        "delta": -0.3725,
+        "se": 0.03080961629329955,
+        "pairs": 400
+      },
+      "wallMs": 211604.068486
+    }
+  ]
+}

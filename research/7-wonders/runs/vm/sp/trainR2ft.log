@@ -1,0 +1,21 @@
+DSP2 412416 records (412416 kept), 2036 games, 101 held out; seats {6: 219888, 7: 192528}; win rate 0.156, root value 0.132
+policy target visits: entropy 1.829 nats, top share 0.319, top > 0.9 in 0.038
+  n=6: root value 0.144, won 0.167 (bias -0.022)
+  n=7: root value 0.119, won 0.143 (bias -0.024)
+value initial: holdout loss 0.3830, test 0.4085
+value epoch 0: train 0.3738, holdout 0.3733, test 0.4083, grad 0.152, 2 s  (best)
+value epoch 1: train 0.3671, holdout 0.3729, test 0.4095, grad 0.137, 2 s  (best)
+value epoch 2: train 0.3632, holdout 0.3731, test 0.4112, grad 0.140, 2 s
+value epoch 3: train 0.3596, holdout 0.3738, test 0.4123, grad 0.140, 2 s
+value test val/test64.bin: loss 0.4095
+  predicted ~0.05: actual 0.035 (5347)
+  predicted ~0.15: actual 0.136 (5017)
+  predicted ~0.25: actual 0.221 (3569)
+  predicted ~0.35: actual 0.313 (2116)
+  predicted ~0.45: actual 0.430 (1252)
+  predicted ~0.55: actual 0.535 (638)
+  predicted ~0.65: actual 0.643 (391)
+  predicted ~0.75: actual 0.788 (227)
+  predicted ~0.85: actual 0.850 (104)
+  predicted ~0.95: actual 0.965 (30)
+wrote sp/r2ft.*: value epoch 1: holdout 0.3729, test 0.4095 in 13 s

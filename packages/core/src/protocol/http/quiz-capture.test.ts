@@ -4,6 +4,7 @@ import {
   MUSIC_CHUNK_BYTES,
   MusicConfirmRequestSchema,
   MusicJobSchema,
+  MusicListenResponseSchema,
   MusicRevealRequestSchema,
   MusicUploadChunkRequestSchema,
   MusicUploadStartRequestSchema,
@@ -164,6 +165,23 @@ describe("quiz capture protocol", () => {
     expect(CaptureRoundSchema.parse(round)).toMatchObject({ category: null, categorySource: null });
     expect(path(CaptureRoundSchema.safeParse({ ...round, categorySource: "guess" }))).toBe(
       "categorySource",
+    );
+  });
+
+  it("music listening carries the host's category and task; the reveal takes the live task", () => {
+    const heard = {
+      starts: [{ at: 3.2, number: 1 }],
+      category: "Film Songs",
+      task: "the film",
+      ms: 900,
+    };
+    expect(MusicListenResponseSchema.parse(heard).task).toBe("the film");
+    expect(MusicListenResponseSchema.parse({ starts: [], ms: 1 }).task).toBeUndefined();
+    expect(path(MusicListenResponseSchema.safeParse({ ...heard, task: 7 }))).toBe("task");
+    const reveal = { seg: "s1", upload: "up-12345678", task: "the film" };
+    expect(MusicRevealRequestSchema.parse(reveal).task).toBe("the film");
+    expect(path(MusicRevealRequestSchema.safeParse({ ...reveal, task: "x".repeat(201) }))).toBe(
+      "task",
     );
   });
 });

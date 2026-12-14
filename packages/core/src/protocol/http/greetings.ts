@@ -56,6 +56,8 @@ export const NightInviteGreetingSchema = z.object({
   eventTime: TimeOfDaySchema.nullable(),
   seats: NightSeatsSchema,
   pickMode: PickModeSchema,
+  /** The viewer's seat is saved for them (they need only say yes). */
+  sureSeat: z.boolean().default(false),
 });
 export type NightInviteGreeting = z.infer<typeof NightInviteGreetingSchema>;
 

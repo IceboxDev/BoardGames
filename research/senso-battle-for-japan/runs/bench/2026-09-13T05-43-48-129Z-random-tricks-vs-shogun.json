@@ -1,0 +1,70 @@
+{
+  "a": "random-tricks",
+  "b": "shogun",
+  "protocol": "5p",
+  "budgetMs": 200,
+  "mirror": true,
+  "cfg": null,
+  "tenka": null,
+  "node": "v25.9.0",
+  "git": "2f7b247",
+  "perTable": [
+    {
+      "players": 5,
+      "games": 800,
+      "a": {
+        "id": "random-tricks",
+        "wins": 264,
+        "rate": 0.33,
+        "ci": [
+          0.29829616225210315,
+          0.36332871508691494
+        ],
+        "latency": {
+          "p50": 0.013826000002154615,
+          "p95": 2.238662000000204,
+          "n": 20000
+        },
+        "work": {
+          "n": 153986,
+          "iterations": 94462
+        }
+      },
+      "b": {
+        "id": "shogun",
+        "wins": 536,
+        "rate": 0.67,
+        "ci": [
+          0.6366712849130851,
+          0.701703837747897
+        ],
+        "latency": {
+          "p50": 8.467173000000003,
+          "p95": 110.9637359999997,
+          "n": 20000
+        },
+        "work": {
+          "n": 155872,
+          "iterations": 2452979
+        }
+      },
+      "draws": 0,
+      "seatShareA": 0.4999999999999973,
+      "scoreDeltaA": -0.738750000000001,
+      "parity": {
+        "evenRate": 0.4075,
+        "oddRate": 0.2525,
+        "gap": 0.15499999999999997,
+        "sigma": 0.035355339059327376,
+        "flagged": false
+      },
+      "mirror": true,
+      "paired": {
+        "delta": -0.34,
+        "se": 0.03183604615190875,
+        "pairs": 400
+      },
+      "wallMs": 192317.448816
+    }
+  ]
+}

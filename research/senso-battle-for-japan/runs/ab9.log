@@ -1,0 +1,7 @@
+=== tenka shogun --protocol 2p --budget-ms 100 --workers 12 --tenka {"cheat":true,"maxNodes":1,"leaf":"tier","rewardsSearch":false} ===
+2p 400 games: tenka 28.0% [23.8%, 32.6%] · shogun 70.0% [65.3%, 74.3%] · draws 8 · Δscore A−B -4.24
+    latency ms p50/p95: tenka 1.1/100.1 · shogun 1.8/29.0 · parity gap 0.0% · 138 s wall
+=== tenka shogun --protocol 2p --budget-ms 100 --workers 12 --tenka {"cheat":true,"maxNodes":1,"leaf":"tier","rewardsSearch":false,"solvePlies":10} ===
+2p 400 games: tenka 31.3% [26.9%, 36.0%] · shogun 66.5% [61.7%, 70.9%] · draws 9 · Δscore A−B -3.29
+    latency ms p50/p95: tenka 1.4/100.1 · shogun 2.0/32.1 · parity gap 6.5% · 137 s wall
+ALL-DONE

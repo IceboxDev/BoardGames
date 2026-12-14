@@ -29,18 +29,19 @@ function seededRng(seed: number): () => number {
 const names = (n: number) => Array.from({ length: n }, (_, i) => `Player ${i + 1}`);
 
 describe("baseDistribution", () => {
-  it("matches the setup sheet for 5–15 players", () => {
+  it("matches the setup sheet for 5–15 players, and 16 = the 15 row plus a Townsfolk", () => {
     expect(baseDistribution(5)).toEqual({ townsfolk: 3, outsiders: 0, minions: 1, demons: 1 });
     expect(baseDistribution(7)).toEqual({ townsfolk: 5, outsiders: 0, minions: 1, demons: 1 });
     expect(baseDistribution(9)).toEqual({ townsfolk: 5, outsiders: 2, minions: 1, demons: 1 });
     expect(baseDistribution(10)).toEqual({ townsfolk: 7, outsiders: 0, minions: 2, demons: 1 });
     expect(baseDistribution(13)).toEqual({ townsfolk: 9, outsiders: 0, minions: 3, demons: 1 });
     expect(baseDistribution(15)).toEqual({ townsfolk: 9, outsiders: 2, minions: 3, demons: 1 });
+    expect(baseDistribution(16)).toEqual({ townsfolk: 10, outsiders: 2, minions: 3, demons: 1 });
   });
 
-  it("throws outside 5–15", () => {
+  it("throws outside 5–16", () => {
     expect(() => baseDistribution(4)).toThrow();
-    expect(() => baseDistribution(16)).toThrow();
+    expect(() => baseDistribution(17)).toThrow();
   });
 
   it("every distribution sums to the player count", () => {
@@ -551,8 +552,8 @@ describe("editing a rolled bag", () => {
       expect(next.bagTokens).not.toContain("librarian");
     });
 
-    it("throws at the 15-player cap", () => {
-      expect(() => addResidentToBag(dealBag(15, seededRng(1)), { rng: seededRng(1) })).toThrow();
+    it("throws at the 16-player cap", () => {
+      expect(() => addResidentToBag(dealBag(16, seededRng(1)), { rng: seededRng(1) })).toThrow();
     });
   });
 });

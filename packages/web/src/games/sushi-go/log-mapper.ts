@@ -17,10 +17,10 @@ import type {
 // Card image resolution
 // ---------------------------------------------------------------------------
 
-const cardImages = import.meta.glob<{ default: string }>("./assets/cards/*.png", { eager: true });
+const cardImages = import.meta.glob<{ default: string }>("./assets/cards/*.webp", { eager: true });
 
 function getCardImageUrl(type: CardType): string {
-  const key = `./assets/cards/${type}.png`;
+  const key = `./assets/cards/${type}.webp`;
   return cardImages[key]?.default ?? "";
 }
 

@@ -17,12 +17,10 @@
 //
 //   cd packages/server
 //   pnpm exec tsx src/scripts/codenames-duet-calibrate.ts --labels=p9,p9x,p9c,p9cx,p9v --tokens=9
-//   ... --write=../../scratch/bench/codenames/duet-pick-model.json
+//   ... --write=../../research/codenames/data/duet-pick-model.json
 //   --tokens: timer tokens of v1 rows (v2 rows carry their own); --holdout=odd|even seeds held out
 
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { buildDuetGuessInput } from "@boardgames/core/games/codenames-duet/machine";
 import {
   agentsFound,
@@ -35,6 +33,7 @@ import {
   judgedSide,
 } from "@boardgames/core/games/codenames-duet/rules";
 import type { DuetState } from "@boardgames/core/games/codenames-duet/types";
+import { researchData } from "@boardgames/core/lib/research";
 import {
   type DuetPickModel,
   PICK_FEATURES,
@@ -50,8 +49,7 @@ import {
 import { quietPipe, runMeta } from "./codenames-duet-arms.ts";
 
 quietPipe();
-const HERE = dirname(fileURLToPath(import.meta.url));
-const GAMES = resolve(HERE, "../../../../scratch/bench/codenames/duet-games.jsonl");
+const GAMES = researchData("codenames", "duet-games.jsonl");
 const args = process.argv.slice(2);
 const flag = (name: string) => args.find((a) => a.startsWith(`--${name}=`))?.split("=")[1];
 const LABELS = (flag("labels") ?? "p9,p9x,p9c,p9cx,p9v").split(",");

@@ -1,0 +1,23 @@
+# Build context of the server images — Railway's railpack build and
+# docker/katago/Dockerfile both build from the repo root and copy it in.
+# The server runs packages/server/dist with node_modules and reads only
+# packages/core (quiz content), packages/quiz-archive (manifests, transcripts)
+# and cpp/seven-wonders (its search binary) at runtime; it builds with tsup.
+# Nothing below is read by either image. Workspace package.json files stay:
+# pnpm needs every one of them to install from the lockfile.
+node_modules
+.git
+packages/web/src
+packages/web/public
+packages/web/dist
+packages/web/art-src
+packages/web/build
+packages/web/scripts
+packages/quiz-archive/photos
+packages/quiz-archive/snapshots
+research
+docs
+tools
+scratch
+cpp/the-hunger
+cpp/shelf-packer

@@ -57,10 +57,12 @@ function stackedGame(): GameRecord {
   const moves: MoveRecord[] = columns.map((column, i) => {
     const row = heights[column] ?? 0;
     heights[column] = row + 1;
-    return { type: "drop", column, row, player: (i % 2) as Seat };
+    return { type: "drop", column, row, player: (i % 2) as Seat, colour: (i % 2) as Seat };
   });
   return {
     firstPlayer: 0,
+    opening: "none",
+    seatColour: [0, 1],
     moves,
     winner: 0,
     reason: "connect",
@@ -71,7 +73,7 @@ function stackedGame(): GameRecord {
 const boardGameOf = (game: GameRecord): BoardGame => ({
   cols: 6,
   rows: 5,
-  firstPlayer: game.firstPlayer,
+  seatColour: game.seatColour,
   moves: game.moves,
   endedInFour: true,
 });

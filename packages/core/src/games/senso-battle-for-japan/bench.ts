@@ -2,7 +2,7 @@
 //
 //   pnpm --filter @boardgames/core bench -- <A> <B> [--budget-ms 100] [--workers N]
 //        [--protocol quick|full|2p|3p|5p] [--games N] [--offset N] [--mirror] [--cfg '{"determinizations":48}']
-//        [--tenka '{"solvePlies":8}'] [--out scratch/bench]
+//        [--tenka '{"solvePlies":8}'] [--out research/senso-battle-for-japan/runs/bench]
 //
 // Seats alternate A,B,A,B… / B,A,B,A… per game so both strategies hold every
 // seat equally often; seeds are a pure function of the game index, so an
@@ -12,12 +12,13 @@
 // difference with its own standard error (about half the noise of the
 // unpaired rates at the same game count). Reports win rates with Wilson 95 %
 // intervals, seat fairness, seat share (3p+), mean score delta and
-// per-decision latency, and writes JSON under scratch/bench/.
+// per-decision latency, and writes JSON under research/senso-battle-for-japan/runs/bench/.
 import { execSync, fork } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { researchRuns } from "../../lib/research";
 
 interface Args {
   a: string;
@@ -84,7 +85,7 @@ function parseArgs(argv: string[]): Args {
     games: null,
     offset: 0,
     mirror: false,
-    out: "scratch/bench",
+    out: researchRuns("senso-battle-for-japan", "bench"),
   };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -315,7 +316,7 @@ async function main(): Promise<void> {
   } catch {
     // not a git checkout
   }
-  const outDir = join(REPO_ROOT, args.out);
+  const outDir = resolve(REPO_ROOT, args.out);
   if (!existsSync(outDir)) mkdirSync(outDir, { recursive: true });
   const file = join(
     outDir,

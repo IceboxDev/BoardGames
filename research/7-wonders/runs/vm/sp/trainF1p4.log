@@ -1,0 +1,28 @@
+DSP1 893700 records (893700 kept), 10000 games, 500 held out; seats {3: 114264, 4: 139392, 5: 186120, 6: 209736, 7: 244188}; win rate 0.201, root value 0.189
+policy target power:4: entropy 1.147 nats, top share 0.577, top > 0.9 in 0.275
+  n=3: root value 0.361, won 0.333 (bias +0.028)
+  n=4: root value 0.252, won 0.250 (bias +0.002)
+  n=5: root value 0.182, won 0.200 (bias -0.018)
+  n=6: root value 0.143, won 0.167 (bias -0.023)
+  n=7: root value 0.118, won 0.143 (bias -0.025)
+policy epoch 0: train 2.7280, holdout 2.1347, top-1 0.415, grad 0.802, 6 s  (best)
+policy epoch 1: train 2.0623, holdout 2.0072, top-1 0.439, grad 0.668, 5 s  (best)
+policy epoch 2: train 1.9560, holdout 1.9422, top-1 0.455, grad 0.621, 6 s  (best)
+policy epoch 3: train 1.8950, holdout 1.8993, top-1 0.465, grad 0.597, 5 s  (best)
+policy epoch 4: train 1.8566, holdout 1.8749, top-1 0.473, grad 0.577, 5 s  (best)
+policy epoch 5: train 1.8314, holdout 1.8613, top-1 0.470, grad 0.557, 5 s  (best)
+policy epoch 6: train 1.8114, holdout 1.8463, top-1 0.476, grad 0.532, 5 s  (best)
+policy epoch 7: train 1.7961, holdout 1.8377, top-1 0.479, grad 0.512, 5 s  (best)
+policy epoch 8: train 1.7836, holdout 1.8339, top-1 0.484, grad 0.500, 5 s  (best)
+policy epoch 9: train 1.7725, holdout 1.8273, top-1 0.487, grad 0.488, 5 s  (best)
+policy epoch 10: train 1.7624, holdout 1.8231, top-1 0.490, grad 0.478, 5 s  (best)
+policy epoch 11: train 1.7528, holdout 1.8246, top-1 0.482, grad 0.465, 5 s
+policy epoch 12: train 1.7437, holdout 1.8252, top-1 0.483, grad 0.456, 5 s
+policy epoch 13: train 1.7359, holdout 1.8267, top-1 0.486, grad 0.452, 5 s
+policy epoch 14: train 1.7283, holdout 1.8262, top-1 0.485, grad 0.447, 5 s
+policy epoch 15: train 1.7206, holdout 1.8310, top-1 0.481, grad 0.441, 5 s
+policy epoch 16: train 1.7133, holdout 1.8249, top-1 0.486, grad 0.435, 5 s
+policy epoch 17: train 1.6772, holdout 1.8147, top-1 0.491, grad 0.385, 5 s  (best)
+policy epoch 18: train 1.6711, holdout 1.8181, top-1 0.490, grad 0.392, 5 s
+policy epoch 19: train 1.6679, holdout 1.8178, top-1 0.490, grad 0.398, 5 s
+wrote sp/f1p4.*: policy epoch 17: holdout 1.8147 (KL to target 0.6762), top-1 0.4908 in 105 s

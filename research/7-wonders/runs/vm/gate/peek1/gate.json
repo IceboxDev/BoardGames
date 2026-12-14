@@ -1,0 +1,240 @@
+{
+ "name": "peek1",
+ "family": "H3C",
+ "verdict": "NULL",
+ "why": "Holm p 0, but no A/A floor to beat (none: no controls on this set and baseline, PROMOTE impossible)",
+ "arm": "iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin peek=1",
+ "arm_canon": "endgame=3 hybrid=1 iters=3000 net=sha1:906d9f964f6107f1 peek=1 worlds=1000",
+ "base": "iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin",
+ "set": "G-H2",
+ "sizes": [
+  6,
+  7
+ ],
+ "opps": [
+  "arch"
+ ],
+ "games": 384,
+ "block": 128,
+ "looks": 3,
+ "stopped": null,
+ "aa_floor": null,
+ "aa_source": "none: no controls on this set and baseline, PROMOTE impossible",
+ "primary": [
+  "arch"
+ ],
+ "guards": [],
+ "guard": null,
+ "all_cells": {
+  "deals": 768,
+  "base_wins": 530,
+  "arm_wins": 716,
+  "only_base": 24,
+  "only_arm": 210,
+  "discordant_rate": 0.3047,
+  "sign_p": 0.0,
+  "z": 12.159,
+  "margin_diff": 4.654,
+  "margin_ci": [
+   4.009,
+   5.298
+  ],
+  "margin_n": 768,
+  "margin_sum": 3574,
+  "margin_sumsq": 80270
+ },
+ "goal": {
+  "6": {
+   "wins": 364,
+   "deals": 384,
+   "rate": 0.9479,
+   "ci": [
+    0.9209,
+    0.966
+   ]
+  },
+  "7": {
+   "wins": 352,
+   "deals": 384,
+   "rate": 0.9167,
+   "ci": [
+    0.8847,
+    0.9404
+   ]
+  }
+ },
+ "goal_base": {
+  "6": {
+   "wins": 293,
+   "deals": 384,
+   "rate": 0.763,
+   "ci": [
+    0.718,
+    0.8028
+   ]
+  },
+  "7": {
+   "wins": 237,
+   "deals": 384,
+   "rate": 0.6172,
+   "ci": [
+    0.5676,
+    0.6644
+   ]
+  }
+ },
+ "provenance": {
+  "sw7": "b32/build/sw7",
+  "sw7_sha1": "f4ecd0aae30ea948",
+  "src_hash": "83a82c541b104ec7",
+  "git": "none",
+  "git_tree": "clean"
+ },
+ "cells": [
+  {
+   "deals": 384,
+   "base_wins": 293,
+   "arm_wins": 364,
+   "only_base": 15,
+   "only_arm": 86,
+   "discordant_rate": 0.263,
+   "sign_p": 0.0,
+   "margin_diff": 4.003,
+   "margin_ci": [
+    3.122,
+    4.883
+   ],
+   "ms_per_decision": [
+    2509,
+    473
+   ],
+   "ms_p50": [
+    2176,
+    536
+   ],
+   "ms_p95": [
+    4844,
+    782
+   ],
+   "close_share": [
+    0.6401,
+    0.3994
+   ],
+   "pred": [
+    {
+     "arch": {
+      "turns": 34560,
+      "model": 1.0,
+      "world": 0.6517,
+      "recall": 0.7025
+     }
+    },
+    {
+     "arch": {
+      "turns": 34560,
+      "model": 1.0,
+      "world": 0.6522,
+      "recall": 0.7016
+     }
+    }
+   ],
+   "n": 6,
+   "opp": "arch",
+   "identical": false,
+   "role": "primary"
+  },
+  {
+   "deals": 384,
+   "base_wins": 237,
+   "arm_wins": 352,
+   "only_base": 9,
+   "only_arm": 124,
+   "discordant_rate": 0.3464,
+   "sign_p": 0.0,
+   "margin_diff": 5.305,
+   "margin_ci": [
+    4.368,
+    6.242
+   ],
+   "ms_per_decision": [
+    3365,
+    551
+   ],
+   "ms_p50": [
+    2843,
+    618
+   ],
+   "ms_p95": [
+    6949,
+    917
+   ],
+   "close_share": [
+    0.6461,
+    0.423
+   ],
+   "pred": [
+    {
+     "arch": {
+      "turns": 41472,
+      "model": 1.0,
+      "world": 0.5791,
+      "recall": 0.636
+     }
+    },
+    {
+     "arch": {
+      "turns": 41472,
+      "model": 1.0,
+      "world": 0.5785,
+      "recall": 0.6367
+     }
+    }
+   ],
+   "n": 7,
+   "opp": "arch",
+   "identical": false,
+   "role": "primary"
+  }
+ ],
+ "pooled": {
+  "deals": 768,
+  "base_wins": 530,
+  "arm_wins": 716,
+  "only_base": 24,
+  "only_arm": 210,
+  "discordant_rate": 0.3047,
+  "sign_p": 0.0,
+  "z": 12.159,
+  "margin_diff": 4.654,
+  "margin_ci": [
+   4.009,
+   5.298
+  ],
+  "sign_p_holm": 0.0
+ },
+ "evidence": {
+  "discovery_set": "G-H2",
+  "all": {
+   "sets": [
+    "G-H2"
+   ],
+   "deals": 768,
+   "only_base": 24,
+   "only_arm": 210,
+   "sign_p": 0.0,
+   "margin_diff": 4.654,
+   "margin_ci": [
+    4.009,
+    5.298
+   ]
+  },
+  "legacy_rows": 0,
+  "confirmed": false
+ },
+ "latency": null,
+ "note": "ceiling vs Architect: peek=1 true state, peek=2 true hands+pile (diagnostic, not deployable)",
+ "finished": "2026-12-10T12:49:17Z",
+ "hours": 1.06,
+ "sw7": "b32/build/sw7",
+ "arms_in_family": 2
+}

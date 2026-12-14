@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createActor } from "xstate";
+import { createRng } from "../../lib/rng";
 import { BETWEEN_GAMES_MS, connect4Spec, withConnect4AiOffload } from "./machine";
+import { BOARD_SIZES, OPENING_RULES } from "./manifest";
 import { Connect4ReplayLogSchema } from "./replay-log";
 
 beforeEach(() => {
@@ -134,5 +136,49 @@ describe("connect4 machine", () => {
       return actor.getSnapshot().context.gameState.moves.map((m) => m.column);
     };
     expect(await play(3)).toEqual(await play(3));
+  });
+
+  it.each(
+    BOARD_SIZES.flatMap((board) => OPENING_RULES.map((opening) => [board, opening] as const)),
+  )("plays %s with opening %s to the end", async (board, opening) => {
+    const actor = start(["human", "blocker"], { board, opening, firstPlayer: "seat1" }, 11);
+    const rng = createRng(5);
+    for (let i = 0; i < 400 && !connect4Spec.isGameOver(actor.getSnapshot()); i++) {
+      const snap = actor.getSnapshot();
+      if (connect4Spec.getActivePlayer(snap) === 0) {
+        const legal = connect4Spec.getLegalActions(snap, 0).filter((a) => a.type !== "resign");
+        if (legal.length > 0) act(actor, 0, legal[Math.floor(rng() * legal.length)]);
+      }
+      await vi.advanceTimersByTimeAsync(500);
+    }
+    const snap = actor.getSnapshot();
+    expect(connect4Spec.isGameOver(snap)).toBe(true);
+    const log = Connect4ReplayLogSchema.parse(connect4Spec.getReplayLog(snap));
+    expect(log.games[0].opening).toBe(opening);
+    if (opening !== "none") expect(log.games[0].decision).toBeDefined();
+  });
+
+  it("plays a whole series with no person at the table", async () => {
+    const actor = start(["blocker", "blocker"], { bestOf: 3, board: "6x5" }, 2);
+    for (let i = 0; i < 400 && !connect4Spec.isGameOver(actor.getSnapshot()); i++) {
+      await vi.advanceTimersByTimeAsync(1_000);
+    }
+    expect(connect4Spec.isGameOver(actor.getSnapshot())).toBe(true);
+    expect(actor.getSnapshot().context.gameState.games.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("gives up on a failing AI after a few tries and lets Sentry move", async () => {
+    const offload = vi.fn(() => Promise.reject(new Error("pool down")));
+    const actor = createActor(withConnect4AiOffload(offload));
+    actor.start();
+    actor.send(
+      connect4Spec.buildStart({
+        seats: [{ kind: "human" }, { kind: "ai", strategy: "perfect" }],
+        config: connect4Spec.manifest.config.parse({ firstPlayer: "seat1" }),
+        seed: 1,
+      }),
+    );
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(actor.getSnapshot().context.gameState.moves).toHaveLength(1);
   });
 });

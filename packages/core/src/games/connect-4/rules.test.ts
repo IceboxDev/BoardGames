@@ -104,7 +104,13 @@ describe("PopOut", () => {
     drops(s, [1, 0, 2, 0, 6]);
     applyAction(s, { type: "pop", column: 0 }, 1);
     expect(s.board[0].slice(0, 2)).toEqual([1, null]);
-    expect(s.moves.at(-1)).toEqual({ type: "pop", column: 0, row: 0, player: 1 });
+    expect(s.moves.at(-1)).toEqual({
+      type: "pop",
+      column: 0,
+      row: 0,
+      player: 1,
+      colour: 1,
+    });
     expect(s.currentPlayer).toBe(0);
   });
 

@@ -10,8 +10,9 @@ import "./env.ts";
 
 import { setQuestionSource } from "@boardgames/core/games/quiztopia/question-source";
 import { serve } from "@hono/node-server";
-import { initDb } from "./db.ts";
+import { getDb, initDb } from "./db.ts";
 import { startGoReviewRunner } from "./games/go-reviews.ts";
+import { aiCallStore, createAiCallStore, installAiCallStore } from "./lib/ai/index.ts";
 import { startPopularityFiller } from "./lib/chess-trainer/farm-popularity.ts";
 import { markStaleProcessingCampaigns } from "./lib/dnd-campaigns-db.ts";
 import { markStaleProcessingCharacters } from "./lib/dnd-characters-db.ts";
@@ -30,9 +31,13 @@ const SHUTDOWN_GRACE_MS = 10_000;
 // defaults — not something a healthcheck can reason about.
 try {
   await initDb();
+  // Every AI call is kept in the database (migration 0077), read back by the admin routes.
+  installAiCallStore(createAiCallStore(() => getDb()));
+  void aiCallStore()?.prune();
   await markStaleProcessingCampaigns();
   await markStaleProcessingCharacters();
   await failStaleTurns();
+  setInterval(() => void failStaleTurns().catch(() => undefined), 3 * 60_000).unref();
   // Skill ratings self-heal at boot when the ENGINE moved — a deploy that
   // changed the config version or a catalog weight vector refits here, so the
   // hex charts never render numbers this build's maths disowns. A history
@@ -89,6 +94,8 @@ function shutdown(reason: string, code: number): void {
   const drained = shutdownAllSessions("The server is restarting — this game has ended.");
   if (drained > 0) console.log(`[shutdown] ended ${drained} live session(s)`);
 
+  // The last AI calls still queued for the database.
+  void aiCallStore()?.flush();
   server.close(() => process.exit(code));
   // Never let a hung socket hold the deploy open past the grace period.
   setTimeout(() => process.exit(code), SHUTDOWN_GRACE_MS).unref();

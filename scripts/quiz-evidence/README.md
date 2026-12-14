@@ -106,7 +106,7 @@ own (`s<max+1>`, `e<max+1>`) and `at` never earlier than the file's last assessm
 - **What is already done:** a source that has a `snapshot` is never fetched again, and one that has an `archiveUrl` is never archived again. Re-running `crawl` therefore continues where the last run stopped.
 - **The state file:** it records the outcome of every URL: status, reason (`http-404`, `http-403`,
   `timeout`, `network-…`, `wiki-missing`, `unsupported-type`, `empty-text`, `too-large`, `no-archive`), final URL, attempts and time.
-  - It lives outside `content/`, and outside the LFS-tracked snapshots folder.
+  - It lives outside `content/`, and outside the snapshots folder (whose files live in the assets bucket).
   - It is saved after every URL, and on Ctrl-C.
 - **Without `--resume`:** failed URLs are tried again.
 - **With `--resume`:** a URL the state file has already attempted is skipped, per lane. This is the way to continue a long crawl without retrying dead links each time.
@@ -117,7 +117,8 @@ own (`s<max+1>`, `e<max+1>`) and `at` never earlier than the file's last assessm
 
 ## Verify: what gets appended
 
-`verify` reads the snapshots. A snapshot that is only an LFS pointer counts as missing.
+`verify` reads the snapshots (`pnpm assets pull quiz-archive snapshots/` fetches them). A snapshot missing here, or only an old LFS pointer, counts as missing.
+After a crawl, `pnpm assets push quiz-archive` uploads the new snapshots and records them in the archive lockfile.
 It never edits an assessment. It only appends new ones, each with `by: "crawler"` and the run id.
 
 - **Clones** (`detectClones`). These rules set `cloneOf` only on a source that doesn't have it yet:

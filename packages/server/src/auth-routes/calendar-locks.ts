@@ -1,6 +1,7 @@
 import { isCatalogSlug } from "@boardgames/core/games/catalog";
 import { campaignBySlug } from "@boardgames/core/ical/campaign";
 import {
+  AdminNightExtraGuestsBodySchema,
   AdminNightGuestBodySchema,
   AvailableGamesQuerySchema,
   AvailableGamesSchema,
@@ -57,6 +58,11 @@ const ExpectedUserIdsSchema = z.array(z.string());
 /** `SELECT expected_user_ids_json FROM locked_dates WHERE date_key = ?`. */
 const ExpectedUserIdsRowSchema = z.object({
   expected_user_ids_json: jsonColumn(ExpectedUserIdsSchema),
+});
+
+/** The lock-in's revive read: the guest list and its saved seats (0079). */
+const PriorGuestListRowSchema = ExpectedUserIdsRowSchema.extend({
+  reserved_user_ids_json: jsonColumn(ExpectedUserIdsSchema).nullable(),
 });
 
 /** `SELECT user_id FROM rsvps WHERE date_key = ? AND status = 'yes'`. */
@@ -302,20 +308,36 @@ calendarLocksRoutes.post("/private-night", zJsonBody(PrivateNightUpdateBodySchem
   const seatCount = body.seatCount ?? lock.seatCount;
   const pickMode = body.pickMode ?? lock.pickMode;
   const title = body.title === undefined ? lock.title : body.title || null;
+  // Saved seats are for invitees only; a removed invitee drops off the list.
+  const nextReserved = [...new Set(body.reservedIds ?? lock.reservedUserIds)].filter(
+    (id) => id !== hostUserId && nextExpected.includes(id),
+  );
+  const guestSeats = Math.max(0, (seatCount ?? 1) - (hostUserId ? 1 : 0));
+  if (nextReserved.length > guestSeats) {
+    return errorResponse(
+      c,
+      400,
+      `${nextReserved.length} saved seats don't fit ${guestSeats} guest seats — add seats first`,
+      "RESERVED_OVER_SEATS",
+    );
+  }
 
-  // Seats can't drop below the people already sitting in them; the host
-  // kicks first, then shrinks.
-  if (body.seatCount !== undefined) {
-    const current = deriveNightParticipants(
-      { ...lock, expectedUserIds: nextExpected },
-      rsvps.filter((r) => !removals.has(r.user_id)),
+  // Nobody already sitting loses their seat: not to fewer seats, not to a
+  // newly saved one. The host kicks first, then shrinks or saves.
+  if (body.seatCount !== undefined || body.reservedIds !== undefined) {
+    const keptRsvps = rsvps.filter((r) => !removals.has(r.user_id));
+    const before = deriveNightParticipants(lock, keptRsvps, []);
+    const after = deriveNightParticipants(
+      { ...lock, expectedUserIds: nextExpected, seatCount, reservedUserIds: nextReserved },
+      keptRsvps,
       [],
     );
-    if (body.seatCount < current.seated.length) {
+    const unseated = before.seated.filter((id) => !removals.has(id) && !after.seated.includes(id));
+    if (unseated.length > 0) {
       return errorResponse(
         c,
         400,
-        `${current.seated.length} people are already seated — kick someone before lowering the seats`,
+        `${before.seated.length} people are already seated — kick someone or add seats first`,
         "SEATS_BELOW_SEATED",
       );
     }
@@ -325,7 +347,7 @@ calendarLocksRoutes.post("/private-night", zJsonBody(PrivateNightUpdateBodySchem
     {
       sql: `UPDATE locked_dates
                 SET expected_user_ids_json = ?, seat_count = ?, pick_mode = ?, admin_picks = ?,
-                    title = ?
+                    title = ?, reserved_user_ids_json = ?
               WHERE date_key = ? AND unlocked_at IS NULL`,
       args: [
         JSON.stringify(nextExpected),
@@ -333,6 +355,7 @@ calendarLocksRoutes.post("/private-night", zJsonBody(PrivateNightUpdateBodySchem
         storedPickMode(pickMode),
         pickMode === "admin" ? 1 : 0,
         title,
+        JSON.stringify(nextReserved),
         date,
       ],
     },
@@ -465,6 +488,7 @@ calendarLocksRoutes.get("/locks", async (c) => {
         seats,
         seatedUserIds: [],
         waitlistUserIds: [],
+        reservedUserIds: [],
         redacted: true,
       };
       continue;
@@ -494,8 +518,9 @@ calendarLocksRoutes.get("/locks", async (c) => {
       hostAtHome: lock.hostAtHome,
       eventTime: lock.eventTime,
       address: lock.address,
+      // A headcount: unnamed guests count as coming.
       attendance: {
-        definite: participants.definite.length,
+        definite: participants.definite.length + (lock.isPrivate ? 0 : lock.extraGuests),
         tentative: participants.tentative.length,
       },
       topGameSlug,
@@ -506,6 +531,10 @@ calendarLocksRoutes.get("/locks", async (c) => {
       seats,
       seatedUserIds: participants.seated,
       waitlistUserIds: participants.waitlisted,
+      reservedUserIds: lock.isPrivate
+        ? lock.reservedUserIds.filter((id) => invited.has(id) && id !== lock.hostUserId)
+        : [],
+      extraGuests: lock.isPrivate ? 0 : lock.extraGuests,
       redacted: false,
     };
   }
@@ -572,7 +601,7 @@ adminCalendarLocksRoutes.post("/lock", zJsonBody(LockInRequestBodySchema), async
     // already committed would be dropped on the way back. The upsert below
     // clears the mark.
     getDb().execute({
-      sql: "SELECT expected_user_ids_json FROM locked_dates WHERE date_key = ?",
+      sql: "SELECT expected_user_ids_json, reserved_user_ids_json FROM locked_dates WHERE date_key = ?",
       args: [date],
     }),
     getDb().execute({
@@ -593,13 +622,12 @@ adminCalendarLocksRoutes.post("/lock", zJsonBody(LockInRequestBodySchema), async
   // list the row already had). Availability marks and stray "yes" rows never
   // make anyone an invitee.
   let priorExpected: string[] = [];
+  let priorReserved: string[] = [];
   if (lockRow.rows[0]) {
     try {
-      priorExpected = parseRow(
-        ExpectedUserIdsRowSchema,
-        lockRow.rows[0],
-        "locked_dates",
-      ).expected_user_ids_json;
+      const prior = parseRow(PriorGuestListRowSchema, lockRow.rows[0], "locked_dates");
+      priorExpected = prior.expected_user_ids_json;
+      priorReserved = prior.reserved_user_ids_json ?? [];
     } catch (err) {
       if (!(err instanceof RowParseError)) throw err;
     }
@@ -622,6 +650,21 @@ adminCalendarLocksRoutes.post("/lock", zJsonBody(LockInRequestBodySchema), async
     }
   }
   const expected = [...expectedSet];
+  // Saved seats: invitees only, and no more than the guest seats.
+  const reserved = isPrivate
+    ? [...new Set(body.reservedIds ?? priorReserved)].filter(
+        (id) => id !== hostUserId && expectedSet.has(id),
+      )
+    : [];
+  const guestSeats = Math.max(0, (body.seatCount ?? 1) - (hostUserId ? 1 : 0));
+  if (isPrivate && reserved.length > guestSeats) {
+    return errorResponse(
+      c,
+      400,
+      `${reserved.length} saved seats don't fit ${guestSeats} guest seats`,
+      "RESERVED_OVER_SEATS",
+    );
+  }
 
   // Auto-RSVP "yes" for every can. They've already committed via availability
   // — the lock just confirms the date — so no separate click is required for
@@ -640,8 +683,8 @@ adminCalendarLocksRoutes.post("/lock", zJsonBody(LockInRequestBodySchema), async
               (date_key, locked_by, locked_at, expected_user_ids_json,
                host_user_id, host_name, event_time, address, host_at_home,
                private, seat_count, pick_mode, admin_picks, title, fixed_game_slug,
-               picks_locked_at)
-            VALUES (?, ?, datetime('now'), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+               reserved_user_ids_json, picks_locked_at)
+            VALUES (?, ?, datetime('now'), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
                     CASE WHEN ? IS NOT NULL THEN datetime('now') END)
             ON CONFLICT(date_key) DO UPDATE SET
               locked_by = excluded.locked_by,
@@ -657,6 +700,7 @@ adminCalendarLocksRoutes.post("/lock", zJsonBody(LockInRequestBodySchema), async
               pick_mode = excluded.pick_mode,
               admin_picks = excluded.admin_picks,
               title = excluded.title,
+              reserved_user_ids_json = excluded.reserved_user_ids_json,
               -- Omitted on an edit (flag 0): the night keeps its fixed game.
               fixed_game_slug = CASE WHEN ? THEN excluded.fixed_game_slug
                                      ELSE locked_dates.fixed_game_slug END,
@@ -678,6 +722,7 @@ adminCalendarLocksRoutes.post("/lock", zJsonBody(LockInRequestBodySchema), async
         body.pickMode === "admin" ? 1 : 0,
         isPrivate ? body.title || null : null,
         body.fixedGameSlug ?? null,
+        isPrivate && reserved.length > 0 ? JSON.stringify(reserved) : null,
         body.fixedGameSlug ?? null,
         body.fixedGameSlug !== undefined ? 1 : 0,
       ],
@@ -887,3 +932,39 @@ adminCalendarLocksRoutes.post("/night-guest", zJsonBody(AdminNightGuestBodySchem
 
   return c.json(OkResponseSchema.parse({ ok: true }));
 });
+
+// ── Admin: unnamed guests on an open night ────────────────────────────
+//
+// A night with many people who have no account: instead of naming each as a
+// guest stub, the admin sets a bare count ("+12"). It widens the headcount
+// window (`deriveNightParticipants`), so the playable games, the votes'
+// headcount stamps and every count fit the real group. A private night's
+// table size already is its headcount, so it takes none.
+
+adminCalendarLocksRoutes.post(
+  "/night-extra-guests",
+  zJsonBody(AdminNightExtraGuestsBodySchema),
+  async (c) => {
+    const admin = c.get("user");
+    const { date, count } = c.req.valid("json");
+    const db = getDb();
+    const lock = await loadNightLock(db, date);
+    if (!lock) return errorResponse(c, 400, "date is not locked");
+    if (lock.isPrivate && count > 0) {
+      return errorResponse(
+        c,
+        400,
+        "a private night's table size is its headcount — raise the seats instead",
+        "PRIVATE_NIGHT",
+      );
+    }
+    if (count !== lock.extraGuests) {
+      await db.execute({
+        sql: "UPDATE locked_dates SET extra_guests = ? WHERE date_key = ? AND unlocked_at IS NULL",
+        args: [count === 0 ? null : count, date],
+      });
+      logActivity(admin.id, "night-extra-guests", { date, count, from: lock.extraGuests });
+    }
+    return c.json(OkResponseSchema.parse({ ok: true }));
+  },
+);

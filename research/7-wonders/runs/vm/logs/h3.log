@@ -1,0 +1,167 @@
+2026-12-10 11:45:59 start H3C
+== look 1/3: deals 0..127 per cell; arms peek1, peek2
+base n=6 opp=arch
+  reuse gate/base/7f15273571-G-H2-n6-arch-b0x128.jsonl
+base n=7 opp=arch
+  reuse gate/base/7f15273571-G-H2-n7-arch-b0x128.jsonl
+arm peek1 n=6 opp=arch
+  b32/build/sw7 arena n=6 set=G-H2 games=128 threads=12 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin peek=1 [block 0: deals 0..127]
+  done in 101 s
+arm peek1 n=7 opp=arch
+  b32/build/sw7 arena n=7 set=G-H2 games=128 threads=12 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin peek=1 [block 0: deals 0..127]
+  done in 118 s
+  peek1 after 256 deals: only base 6, only arm 69, p 0.0, z +7.28
+arm peek2 n=6 opp=arch
+  b32/build/sw7 arena n=6 set=G-H2 games=128 threads=12 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin peek=2 [block 0: deals 0..127]
+  done in 432 s
+arm peek2 n=7 opp=arch
+  b32/build/sw7 arena n=7 set=G-H2 games=128 threads=12 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin peek=2 [block 0: deals 0..127]
+  done in 608 s
+  peek2 after 256 deals: only base 10, only arm 69, p 0.0, z +6.64
+== look 2/3: deals 128..255 per cell; arms peek1, peek2
+base n=6 opp=arch
+  reuse gate/base/7f15273571-G-H2-n6-arch-b1x128.jsonl
+base n=7 opp=arch
+  reuse gate/base/7f15273571-G-H2-n7-arch-b1x128.jsonl
+arm peek1 n=6 opp=arch
+  b32/build/sw7 arena n=6 set=G-H2 games=128 threads=12 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin peek=1 [block 1: deals 128..255]
+  done in 102 s
+arm peek1 n=7 opp=arch
+  b32/build/sw7 arena n=7 set=G-H2 games=128 threads=12 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin peek=1 [block 1: deals 128..255]
+  done in 122 s
+  peek1 after 512 deals: only base 13, only arm 136, p 0.0, z +10.08
+arm peek2 n=6 opp=arch
+  b32/build/sw7 arena n=6 set=G-H2 games=128 threads=12 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin peek=2 [block 1: deals 128..255]
+  done in 443 s
+arm peek2 n=7 opp=arch
+  b32/build/sw7 arena n=7 set=G-H2 games=128 threads=12 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin peek=2 [block 1: deals 128..255]
+  done in 620 s
+  peek2 after 512 deals: only base 17, only arm 140, p 0.0, z +9.82
+== look 3/3: deals 256..383 per cell; arms peek1, peek2
+base n=6 opp=arch
+  reuse gate/base/7f15273571-G-H2-n6-arch-b2x128.jsonl
+base n=7 opp=arch
+  reuse gate/base/7f15273571-G-H2-n7-arch-b2x128.jsonl
+arm peek1 n=6 opp=arch
+  b32/build/sw7 arena n=6 set=G-H2 games=128 threads=12 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin peek=1 [block 2: deals 256..383]
+  done in 99 s
+arm peek1 n=7 opp=arch
+  b32/build/sw7 arena n=7 set=G-H2 games=128 threads=12 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin peek=1 [block 2: deals 256..383]
+  done in 121 s
+  peek1 after 768 deals: only base 24, only arm 210, p 0.0, z +12.16
+arm peek2 n=6 opp=arch
+  b32/build/sw7 arena n=6 set=G-H2 games=128 threads=12 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin peek=2 [block 2: deals 256..383]
+  done in 433 s
+arm peek2 n=7 opp=arch
+  b32/build/sw7 arena n=7 set=G-H2 games=128 threads=12 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin peek=2 [block 2: deals 256..383]
+  done in 599 s
+  peek2 after 768 deals: only base 27, only arm 211, p 0.0, z +11.93
+A/A floor |z| n/a from none: no controls on this set and baseline, PROMOTE impossible
+decision: primary arch
+goal vs arch: base: 6p 293/384 = 76.3% [71.8-80.3], 7p 237/384 = 61.7% [56.8-66.4]
+goal vs arch: peek1: 6p 364/384 = 94.8% [92.1-96.6], 7p 352/384 = 91.7% [88.5-94.0]
+goal vs arch: peek2: 6p 365/384 = 95.0% [92.4-96.8], 7p 349/384 = 90.9% [87.6-93.4]
+peek1: NULL: Holm p 0, but no A/A floor to beat (none: no controls on this set and baseline, PROMOTE impossible)
+  pooled over 768 deals (3 look(s)): base 530, arm 716; only base 24, only arm 210, p 0.0 (Holm 0.0), z +12.16; discordant 30%; margin +4.65 [+4.01, +5.30]
+    n=6 arch: base 293 / arm 364 of 384; only base 15, only arm 86, p 0.0; p95 ms 4844 -> 782
+    n=7 arch: base 237 / arm 352 of 384; only base 9, only arm 124, p 0.0; p95 ms 6949 -> 917
+peek2: NULL: Holm p 0, but no A/A floor to beat (none: no controls on this set and baseline, PROMOTE impossible)
+  pooled over 768 deals (3 look(s)): base 530, arm 714; only base 27, only arm 211, p 0.0 (Holm 0.0), z +11.93; discordant 31%; margin +4.55 [+3.94, +5.17]
+    n=6 arch: base 293 / arm 365 of 384; only base 12, only arm 84, p 0.0; p95 ms 4844 -> 5128
+    n=7 arch: base 237 / arm 349 of 384; only base 15, only arm 127, p 0.0; p95 ms 6949 -> 7258
+prediction (base) n=6 arch: arch: model 1.000 world 0.652 recall 0.703
+prediction (base) n=7 arch: arch: model 1.000 world 0.579 recall 0.636
+2026-12-10 12:49:17 start H3S
+== look 1/3: deals 0..127 per cell; arms it6k, it9k, aa1, aa2
+base n=6 opp=arch
+  reuse gate/base/7f15273571-G-H2-n6-arch-b0x128.jsonl
+base n=7 opp=arch
+  reuse gate/base/7f15273571-G-H2-n7-arch-b0x128.jsonl
+arm it6k n=6 opp=arch
+  b32/build/sw7 arena n=6 set=G-H2 games=128 threads=12 opp=arch ... iters=6000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 0: deals 0..127]
+  done in 798 s
+arm it6k n=7 opp=arch
+  b32/build/sw7 arena n=7 set=G-H2 games=128 threads=12 opp=arch ... iters=6000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 0: deals 0..127]
+  done in 1023 s
+  it6k after 256 deals: only base 21, only arm 27, p 0.47088, z +0.87
+arm it9k n=6 opp=arch
+  b32/build/sw7 arena n=6 set=G-H2 games=128 threads=12 opp=arch ... iters=9000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 0: deals 0..127]
+  done in 1052 s
+arm it9k n=7 opp=arch
+  b32/build/sw7 arena n=7 set=G-H2 games=128 threads=12 opp=arch ... iters=9000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 0: deals 0..127]
+  done in 1331 s
+  it9k after 256 deals: only base 25, only arm 39, p 0.10342, z +1.75
+arm aa1 n=6 opp=arch
+  reuse gate/aa1/2e0ec45f6e-G-H2-n6-arch-b0x128.jsonl
+arm aa1 n=7 opp=arch
+  reuse gate/aa1/2e0ec45f6e-G-H2-n7-arch-b0x128.jsonl
+  aa1 after 256 deals: only base 45, only arm 34, p 0.26043, z -1.24
+arm aa2 n=6 opp=arch
+  reuse gate/aa2/20f20e1be4-G-H2-n6-arch-b0x128.jsonl
+arm aa2 n=7 opp=arch
+  reuse gate/aa2/20f20e1be4-G-H2-n7-arch-b0x128.jsonl
+  aa2 after 256 deals: only base 27, only arm 30, p 0.79137, z +0.40
+== look 2/3: deals 128..255 per cell; arms it6k, it9k
+base n=6 opp=arch
+  reuse gate/base/7f15273571-G-H2-n6-arch-b1x128.jsonl
+base n=7 opp=arch
+  reuse gate/base/7f15273571-G-H2-n7-arch-b1x128.jsonl
+arm it6k n=6 opp=arch
+  b32/build/sw7 arena n=6 set=G-H2 games=128 threads=12 opp=arch ... iters=6000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 1: deals 128..255]
+  done in 792 s
+arm it6k n=7 opp=arch
+  b32/build/sw7 arena n=7 set=G-H2 games=128 threads=12 opp=arch ... iters=6000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 1: deals 128..255]
+  done in 1030 s
+  it6k after 512 deals: only base 43, only arm 56, p 0.22763, z +1.31
+arm it9k n=6 opp=arch
+  b32/build/sw7 arena n=6 set=G-H2 games=128 threads=12 opp=arch ... iters=9000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 1: deals 128..255]
+  done in 1060 s
+arm it9k n=7 opp=arch
+  b32/build/sw7 arena n=7 set=G-H2 games=128 threads=12 opp=arch ... iters=9000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 1: deals 128..255]
+  done in 1333 s
+  it9k after 512 deals: only base 54, only arm 71, p 0.15212, z +1.52
+== look 3/3: deals 256..383 per cell; arms it6k, it9k
+base n=6 opp=arch
+  reuse gate/base/7f15273571-G-H2-n6-arch-b2x128.jsonl
+base n=7 opp=arch
+  reuse gate/base/7f15273571-G-H2-n7-arch-b2x128.jsonl
+arm it6k n=6 opp=arch
+  b32/build/sw7 arena n=6 set=G-H2 games=128 threads=12 opp=arch ... iters=6000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 2: deals 256..383]
+  done in 801 s
+arm it6k n=7 opp=arch
+  b32/build/sw7 arena n=7 set=G-H2 games=128 threads=12 opp=arch ... iters=6000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 2: deals 256..383]
+  done in 1028 s
+  it6k after 768 deals: only base 66, only arm 89, p 0.07688, z +1.85
+arm it9k n=6 opp=arch
+  b32/build/sw7 arena n=6 set=G-H2 games=128 threads=12 opp=arch ... iters=9000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 2: deals 256..383]
+  done in 1023 s
+arm it9k n=7 opp=arch
+  b32/build/sw7 arena n=7 set=G-H2 games=128 threads=12 opp=arch ... iters=9000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 2: deals 256..383]
+  done in 1324 s
+  it9k after 768 deals: only base 85, only arm 115, p 0.04004, z +2.12
+A/A floor |z| 1.24 from 2 control(s) in this run
+decision: primary arch
+goal vs arch: base: 6p 293/384 = 76.3% [71.8-80.3], 7p 237/384 = 61.7% [56.8-66.4]
+goal vs arch: it6k: 6p 300/384 = 78.1% [73.7-82.0], 7p 253/384 = 65.9% [61.0-70.5]
+goal vs arch: it9k: 6p 298/384 = 77.6% [73.2-81.5], 7p 262/384 = 68.2% [63.4-72.7]
+goal vs arch: aa1: 6p 93/128 = 72.7% [64.4-79.6], 7p 76/128 = 59.4% [50.7-67.5]
+goal vs arch: aa2: 6p 102/128 = 79.7% [71.9-85.7], 7p 81/128 = 63.3% [54.7-71.1]
+it6k: NULL: no significant change in wins (Holm p 0.08008)
+  pooled over 768 deals (3 look(s)): base 530, arm 553; only base 66, only arm 89, p 0.07688 (Holm 0.08008), z +1.85; discordant 20%; margin +0.63 [+0.14, +1.11]
+    n=6 arch: base 293 / arm 300 of 384; only base 35, only arm 42, p 0.49438; p95 ms 4844 -> 7326
+    n=7 arch: base 237 / arm 253 of 384; only base 31, only arm 47, p 0.08878; p95 ms 6949 -> 8494
+it9k: NULL: no significant change in wins (Holm p 0.08008)
+  pooled over 768 deals (3 look(s)): base 530, arm 560; only base 85, only arm 115, p 0.04004 (Holm 0.08008), z +2.12; discordant 26%; margin +0.99 [+0.45, +1.53]
+    n=6 arch: base 293 / arm 298 of 384; only base 43, only arm 48, p 0.67522; p95 ms 4844 -> 9792
+    n=7 arch: base 237 / arm 262 of 384; only base 42, only arm 67, p 0.02109; p95 ms 6949 -> 10573
+aa1: CONTROL: A/A: only base 45, only arm 34, z -1.24
+  pooled over 256 deals (1 look(s)): base 180, arm 169; only base 45, only arm 34, p 0.26043 (Holm 0.26043), z -1.24; discordant 31%; margin -0.20 [-1.24, +0.85]
+    n=6 arch: base 102 / arm 93 of 128; only base 25, only arm 16, p 0.21102; p95 ms 4656 -> 5224
+    n=7 arch: base 78 / arm 76 of 128; only base 20, only arm 18, p 0.87141; p95 ms 7197 -> 7249
+aa2: CONTROL: A/A: only base 27, only arm 30, z +0.40
+  pooled over 256 deals (1 look(s)): base 180, arm 183; only base 27, only arm 30, p 0.79137 (Holm 0.79137), z +0.40; discordant 22%; margin +0.24 [-0.69, +1.17]
+    n=6 arch: base 102 / arm 102 of 128; only base 13, only arm 13, p 1.0; p95 ms 4656 -> 4654
+    n=7 arch: base 78 / arm 81 of 128; only base 14, only arm 17, p 0.7201; p95 ms 7197 -> 6891
+prediction (base) n=6 arch: arch: model 1.000 world 0.652 recall 0.703
+prediction (base) n=7 arch: arch: model 1.000 world 0.579 recall 0.636
+2026-12-10 16:19:13 done

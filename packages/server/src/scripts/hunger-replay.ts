@@ -7,12 +7,11 @@
 //   pnpm --filter @boardgames/server exec tsx src/scripts/hunger-replay.ts [replayId|latest] [--prod]
 //   make -C cpp/the-hunger agent && cpp/the-hunger/build/hg probe <position file> dracula
 //
-// Output: scratch/bench/hunger/replays/<id>/ — behaviour.json, decisions.tsv,
+// Output: research/the-hunger/data/replays/<id>/ — behaviour.json, decisions.tsv,
 // positions/t<turn>-s<seat>-<n>.txt.
 import "dotenv/config";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { resolve } from "node:path";
 import { applyActionPure } from "@boardgames/core/games/the-hunger/game-engine";
 import {
   behaviourOf,
@@ -20,6 +19,7 @@ import {
   type StoredReplay,
 } from "@boardgames/core/games/the-hunger/replay";
 import { canonicalAction, canonicalState } from "@boardgames/core/games/the-hunger/search/canon";
+import { researchData } from "@boardgames/core/lib/research";
 import { createClient } from "@libsql/client";
 import { z } from "zod";
 import { resolveDbTarget } from "../lib/db-target.ts";
@@ -57,8 +57,7 @@ console.log(
   `[hunger-replay] replay ${row.id}: ${steps.length} actions rebuilt in ${Date.now() - t0} ms`,
 );
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
-const out = resolve(root, "scratch/bench/hunger/replays", String(row.id));
+const out = researchData("the-hunger", "replays", String(row.id));
 mkdirSync(resolve(out, "positions"), { recursive: true });
 const lines = ["turn\tseat\tstrategy\toptions\taction\tposition"];
 const counters = new Map<string, number>();

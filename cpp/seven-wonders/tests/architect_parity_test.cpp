@@ -4,6 +4,9 @@
 
 #include "helpers.hpp"
 #include "sw/architect.hpp"
+#include "sw/rl.hpp"
+#include "sw/value.hpp"
+#include "sw/tuned.hpp"
 #include "sw/engine.hpp"
 #include "sw/rules.hpp"
 #include "sw/scoring.hpp"
@@ -19,8 +22,11 @@ using tsw::canonMove;
 // Replays all-Architect games played by the TS heuristic (fixtures/architect.txt,
 // from scripts/dump-7wonders-parity.ts): the C++ port must choose the same move —
 // same card slot, same payment — at every decision, and the games end level.
-TEST_CASE("architect: C++ port chooses exactly as the TS Architect (3-7 seats)") {
-  std::ifstream in("tests/fixtures/architect.txt");
+// `tuned`: every seat plays the tuned Architect (tuned.hpp = tuned.gen.ts).
+// `scholar`: every seat plays the learned policy (rlPolicyMove, hidden hands) with the net the
+// TS module embeds; outside selections that is Architect, as in TS.
+static void replayArchitect(const char* file, bool tuned, const PolicyNet* scholar = nullptr) {
+  std::ifstream in(file);
   if (!in.good()) {
     std::fprintf(stderr, "  [skipped: run `pnpm tsx scripts/dump-7wonders-parity.ts` first]\n");
     return;
@@ -44,7 +50,9 @@ TEST_CASE("architect: C++ port chooses exactly as the TS Architect (3-7 seats)")
       for (int k = 0; k < 5; k++) in >> ts[k];
       in >> slot;
       decisions++;
-      Move mine = architectMove(st, player);
+      Move mine = scholar  ? rlPolicyMove(st, player, *scholar, 0.0, nullptr)
+                  : tuned ? architectMove(st, player, tunedWeights(n))
+                          : architectMove(st, player);
       bool same = canonMove(mine, st, player) == ts &&
                   (slot < 0 || mine.kind == MoveKind::PickDiscard || mine.card == slot);
       if (!same && differ++ == 0) {
@@ -154,7 +162,63 @@ TEST_CASE("architect: C++ port chooses exactly as the TS Architect (3-7 seats)")
   std::fprintf(stderr, "  bridge wire: %d positions read back, %d differ\n", wireChecks, wireBad);
   CHECK(wireChecks > 50);
   CHECK_EQ(wireBad, 0);
-  std::fprintf(stderr, "  architect parity: %d decisions, %d differ\n", decisions, differ);
+  std::fprintf(stderr, "  %s parity%s: %d decisions, %d differ\n", scholar ? "scholar" : "architect",
+               tuned ? " (tuned)" : "", decisions,
+               differ);
   CHECK_EQ(differ, 0);
   CHECK_EQ(scoreMismatch, 0);
+}
+
+TEST_CASE("architect: C++ port chooses exactly as the TS Architect (3-7 seats)") {
+  replayArchitect("tests/fixtures/architect.txt", false);
+}
+
+TEST_CASE("architect: the tuned Architect is the same player in TS and C++ (3-7 seats)") {
+  replayArchitect("tests/fixtures/architect_tuned.txt", true);
+}
+
+// The TS module's base64 net (packages/core/.../ai/learned/nets/learned.gen.ts), decoded.
+static bool loadScholar(PolicyNet& net) {
+  std::ifstream in("../../packages/core/src/games/7-wonders/ai/learned/nets/learned.gen.ts");
+  if (!in.good()) return false;
+  std::stringstream ss;
+  ss << in.rdbuf();
+  std::string text = ss.str();
+  size_t at = text.find("NET_BASE64 =");
+  if (at == std::string::npos) return false;
+  size_t q0 = text.find('"', at), q1 = text.find('"', q0 + 1);
+  std::string b64 = text.substr(q0 + 1, q1 - q0 - 1);
+  auto val = [](char c) -> int {
+    if (c >= 'A' && c <= 'Z') return c - 'A';
+    if (c >= 'a' && c <= 'z') return c - 'a' + 26;
+    if (c >= '0' && c <= '9') return c - '0' + 52;
+    return c == '+' ? 62 : c == '/' ? 63 : -1;
+  };
+  std::vector<unsigned char> bytes;
+  int acc = 0, bits = 0;
+  for (char c : b64) {
+    int v = val(c);
+    if (v < 0) continue;  // padding
+    acc = (acc << 6) | v;
+    bits += 6;
+    if (bits >= 8) {
+      bits -= 8;
+      bytes.push_back((unsigned char)((acc >> bits) & 0xFF));
+    }
+  }
+  std::FILE* f = fmemopen(bytes.data(), bytes.size(), "rb");
+  if (!f) return false;
+  bool ok = net.load(f);
+  std::fclose(f);
+  return ok;
+}
+
+TEST_CASE("learned: the TS Scholar plays exactly as the C++ policy with hidden hands (3-7 seats)") {
+  static PolicyNet net;
+  if (!loadScholar(net)) {
+    std::fprintf(stderr, "  [skipped: no learned.gen.ts net]\n");
+    return;
+  }
+  if (!net.trainedHidden) net.hideHands();  // the TS port feeds only the own hand, whatever the file
+  replayArchitect("tests/fixtures/scholar.txt", false, &net);
 }

@@ -1,0 +1,8 @@
+=== tenka shogun --protocol 2p --budget-ms 100 --workers 12 --tenka {"maxNodes":1,"leaf":"tier","playout":"learned","rewardsSearch":false,"inference":3} ===
+2p 400 games: tenka 60.0% [55.1%, 64.7%] · shogun 38.0% [33.4%, 42.8%] · draws 8 · Δscore A−B 1.95
+    latency ms p50/p95: tenka 100.0/100.3 · shogun 1.6/26.8 · parity gap 2.0% · 216 s wall
+=== tenka heuristic-v1 --protocol 2p --budget-ms 100 --workers 12 --games 200 --tenka {"maxNodes":1,"leaf":"tier","playout":"learned","rewardsSearch":false,"inference":3} ===
+2p 200 games: tenka 87.0% [81.6%, 91.0%] · heuristic-v1 13.0% [9.0%, 18.4%] · draws 0 · Δscore A−B 7.63
+    latency ms p50/p95: tenka 100.0/100.3 · heuristic-v1 0.0/0.1 · parity gap 2.0% · 104 s wall
+restored default opponent model
+ALL-DONE

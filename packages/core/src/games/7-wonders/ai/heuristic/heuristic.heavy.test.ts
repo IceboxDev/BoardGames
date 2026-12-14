@@ -1,7 +1,7 @@
 // Architect's strength: paired deals (each played twice with the seats
 // swapped) against Random and against the review's greedy "build the first
 // affordable card" baseline. Numbers measured 2026-12-02 are in
-// scratch/bench/7-wonders/NOTES.md.
+// research/7-wonders/NOTES.md.
 import { describe, expect, it } from "vitest";
 import { botFor, pairedMatch } from "./self-play";
 

@@ -15,7 +15,7 @@ import { scoreFinal } from "../../scoring";
 import type { GameState, SevenWondersAction } from "../../types";
 import { randomLegalAction } from "../random";
 import { heuristicAction } from "./choose";
-import { type HeuristicWeights, WEIGHTS } from "./weights";
+import { type HeuristicWeights, tunedWeights, WEIGHTS } from "./weights";
 
 export type Bot = (state: GameState, seat: number) => SevenWondersAction | null;
 
@@ -34,6 +34,8 @@ export const greedyFirstBuild: Bot = (state, seat) => {
 
 export function botFor(id: string, seed: number, weights: HeuristicWeights = WEIGHTS): Bot {
   if (id === "heuristic") return (s, i) => heuristicAction(s, i, weights);
+  // The tuned Architect: its own weights for the table size (overrides ignored).
+  if (id === "tuned") return (s, i) => heuristicAction(s, i, tunedWeights(s.playerCount));
   if (id === "greedy") return greedyFirstBuild;
   if (id === "random") {
     const rng = createRng(seed ^ 0x5eed);

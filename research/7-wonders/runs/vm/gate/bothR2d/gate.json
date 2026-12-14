@@ -1,0 +1,139 @@
+{
+ "name": "bothR2d",
+ "verdict": "NULL",
+ "why": "no cell worse, no significant gain",
+ "arm": "iters=3000 worlds=1000 hybrid=1 endgame=3 net=sp/r2ft.value.bin policy=sp/r2p4.policy.bin puct=1 netcands=1",
+ "base": "iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin",
+ "set": "G-R2d",
+ "sizes": [
+  3,
+  4,
+  5
+ ],
+ "opps": [
+  "arch",
+  "tuned"
+ ],
+ "games": 128,
+ "cells": [
+  {
+   "deals": 128,
+   "base_wins": 128,
+   "arm_wins": 128,
+   "only_base": 0,
+   "only_arm": 0,
+   "sign_p": 1.0,
+   "margin_diff": -1.078,
+   "margin_ci": [
+    -2.485,
+    0.329
+   ],
+   "n": 3,
+   "opp": "arch",
+   "base_file": "gate/base/962409f350-G-R2d-n3-arch-128.jsonl",
+   "arm_file": "gate/bothR2d/arm-n3-arch.jsonl"
+  },
+  {
+   "deals": 128,
+   "base_wins": 98,
+   "arm_wins": 101,
+   "only_base": 17,
+   "only_arm": 20,
+   "sign_p": 0.7428,
+   "margin_diff": -1.32,
+   "margin_ci": [
+    -3.095,
+    0.454
+   ],
+   "n": 3,
+   "opp": "tuned",
+   "base_file": "gate/base/962409f350-G-R2d-n3-tuned-128.jsonl",
+   "arm_file": "gate/bothR2d/arm-n3-tuned.jsonl"
+  },
+  {
+   "deals": 128,
+   "base_wins": 122,
+   "arm_wins": 124,
+   "only_base": 4,
+   "only_arm": 6,
+   "sign_p": 0.7539,
+   "margin_diff": 0.672,
+   "margin_ci": [
+    -0.672,
+    2.016
+   ],
+   "n": 4,
+   "opp": "arch",
+   "base_file": "gate/base/962409f350-G-R2d-n4-arch-128.jsonl",
+   "arm_file": "gate/bothR2d/arm-n4-arch.jsonl"
+  },
+  {
+   "deals": 128,
+   "base_wins": 93,
+   "arm_wins": 102,
+   "only_base": 18,
+   "only_arm": 27,
+   "sign_p": 0.2327,
+   "margin_diff": 0.398,
+   "margin_ci": [
+    -1.384,
+    2.181
+   ],
+   "n": 4,
+   "opp": "tuned",
+   "base_file": "gate/base/962409f350-G-R2d-n4-tuned-128.jsonl",
+   "arm_file": "gate/bothR2d/arm-n4-tuned.jsonl"
+  },
+  {
+   "deals": 128,
+   "base_wins": 115,
+   "arm_wins": 107,
+   "only_base": 17,
+   "only_arm": 9,
+   "sign_p": 0.1686,
+   "margin_diff": -0.453,
+   "margin_ci": [
+    -2.039,
+    1.132
+   ],
+   "n": 5,
+   "opp": "arch",
+   "base_file": "gate/base/962409f350-G-R2d-n5-arch-128.jsonl",
+   "arm_file": "gate/bothR2d/arm-n5-arch.jsonl"
+  },
+  {
+   "deals": 128,
+   "base_wins": 89,
+   "arm_wins": 98,
+   "only_base": 12,
+   "only_arm": 21,
+   "sign_p": 0.1628,
+   "margin_diff": 0.234,
+   "margin_ci": [
+    -1.18,
+    1.649
+   ],
+   "n": 5,
+   "opp": "tuned",
+   "base_file": "gate/base/962409f350-G-R2d-n5-tuned-128.jsonl",
+   "arm_file": "gate/bothR2d/arm-n5-tuned.jsonl"
+  }
+ ],
+ "pooled": {
+  "deals": 768,
+  "base_wins": 645,
+  "arm_wins": 660,
+  "only_base": 68,
+  "only_arm": 83,
+  "sign_p": 0.2545,
+  "margin_diff": -0.258,
+  "margin_ci": [
+   -0.895,
+   0.38
+  ]
+ },
+ "note": "R2 policy + value at 3-5 seats",
+ "finished": "2026-12-07T13:20:28Z",
+ "hours": 0.83,
+ "sw7": "b28/build/sw7"
+}

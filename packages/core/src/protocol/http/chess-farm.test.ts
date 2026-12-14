@@ -66,6 +66,21 @@ describe("queue places", () => {
       avgSeconds: 410,
     });
     expect(ok.places[fen]?.ahead).toBe(12);
+    const running = EvalQueueResponseSchema.parse({
+      places: { [fen]: { status: "running", ahead: 0, runningSeconds: 3600 } },
+      lanes: 24,
+      longLanes: 5,
+      avgSeconds: 410,
+    });
+    expect(running.places[fen]?.runningSeconds).toBe(3600);
+    expect(running.longLanes).toBe(5);
+    expect(() =>
+      EvalQueueResponseSchema.parse({
+        places: { [fen]: { status: "running", ahead: 0, runningSeconds: -1 } },
+        lanes: 1,
+        avgSeconds: null,
+      }),
+    ).toThrow();
     expect(() =>
       EvalQueueResponseSchema.parse({
         places: { [fen]: { status: "done", ahead: 0 } },

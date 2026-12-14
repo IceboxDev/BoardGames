@@ -439,7 +439,12 @@ export async function polishQuestions(
 export async function musicListen(
   body: { wav: string; seconds: number },
   opts: { run?: string; client?: GeminiClient } = {},
-): Promise<{ starts: { at: number; number: number | null }[]; ms: number }> {
+): Promise<{
+  starts: { at: number; number: number | null }[];
+  category: string | null;
+  task: string | null;
+  ms: number;
+}> {
   const r = await (opts.client ?? geminiClient()).call({
     model: QUIZ_MODELS.audio,
     run: opts.run ?? null,
@@ -451,7 +456,8 @@ export async function musicListen(
         text:
           `About ${Math.round(body.seconds)} s of audio from a pub quiz MUSIC round: the host plays short song clips one after another, sometimes announcing them ("number six"), with table chatter in between.\n` +
           "List every point where a NEW song clip starts — the music switches to a different song, or music begins after a pause or talk. at = seconds from the start of THIS audio; number = the host's announced number for that clip if you hear it, else 0. " +
-          "A song already playing when the audio begins is not a new start. Chatter, a pause inside one song or the host talking over it are not new starts.",
+          "A song already playing when the audio begins is not a new start. Chatter, a pause inside one song or the host talking over it are not new starts.\n" +
+          'Also, if the HOST (in English, over the PA — not the table) says so in this audio: category = the round\'s title as announced ("the music round" is not a title), and task = what the teams must name for each clip, in the host\'s words ("the film each song is from"); empty strings otherwise.',
       },
       { inlineData: { mimeType: "audio/wav", data: body.wav } },
     ],
@@ -466,8 +472,10 @@ export async function musicListen(
             required: ["at", "number"],
           },
         },
+        category: { type: "string" },
+        task: { type: "string" },
       },
-      required: ["starts"],
+      required: ["starts", "category", "task"],
     },
     validate: (d) => {
       const list = (d as { starts?: { at?: unknown; number?: unknown }[] } | null)?.starts;
@@ -480,7 +488,15 @@ export async function musicListen(
         }))
         .sort((a, b) => a.at - b.at)
         .filter((x, i, all) => i === 0 || x.at - (all[i - 1]?.at ?? 0) > 5);
-      return { starts };
+      const o = d as { category?: unknown; task?: unknown };
+      const text = (v: unknown) =>
+        typeof v === "string" && v.trim()
+          ? v
+              .trim()
+              .replace(/^["'“]|["'”]$/g, "")
+              .slice(0, 160)
+          : null;
+      return { starts, category: cleanCategory(text(o.category)), task: text(o.task) };
     },
   });
   return { ...r.data, ms: r.ms };

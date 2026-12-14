@@ -1,13 +1,17 @@
 import type { GameRecord } from "@boardgames/core/games/connect-4/types";
 import { describe, expect, it } from "vitest";
-import { moveStory } from "./analysis-model";
+import { decisionStory, moveStory } from "./analysis-model";
 import {
   bestText,
   chipText,
   columnsText,
+  decisionText,
+  decisionVerdict,
   endWords,
   flawCount,
+  namesByColour,
   ordinal,
+  outcomeText,
   practiceFeedback,
   practicePrompt,
   seatName,
@@ -18,6 +22,8 @@ import {
 
 const game = (patch: Partial<GameRecord>): GameRecord => ({
   firstPlayer: 0,
+  opening: "none",
+  seatColour: [0, 1],
   moves: [],
   winner: null,
   reason: "full",
@@ -94,7 +100,13 @@ describe("Connect 4 words", () => {
 
   it("tells what a move did", () => {
     const names = ["You", "Perfect"];
-    const base = { index: 6, player: 0 as const, column: 1, bestColumns: [2, 4] };
+    const base = {
+      index: 6,
+      player: 0 as const,
+      colour: 0 as const,
+      column: 1,
+      bestColumns: [2, 4],
+    };
     const thrown = moveStory({
       ...base,
       grade: "mistake",
@@ -155,6 +167,7 @@ describe("Connect 4 words", () => {
     const story = moveStory({
       index: 6,
       player: 0,
+      colour: 0,
       column: 1,
       grade: "mistake",
       before: { kind: "win", discs: 9 },
@@ -179,6 +192,7 @@ describe("Connect 4 words", () => {
     const story = moveStory({
       index: 36,
       player: 1,
+      colour: 1,
       column: 4,
       grade: "best",
       before: { kind: "win", discs: 1 },
@@ -186,5 +200,46 @@ describe("Connect 4 words", () => {
       bestColumns: [4],
     });
     expect(storyText(story, ["You", "Perfect"])).toBe("Connects four — the game is won.");
+  });
+});
+
+describe("opening rules", () => {
+  it("names each colour by whoever held it", () => {
+    expect(namesByColour(["Ann", "Bo"], [0, 1])).toEqual(["Ann", "Bo"]);
+    expect(namesByColour(["Ann", "Bo"], [1, 0])).toEqual(["Bo", "Ann"]);
+  });
+
+  it("words the colour choice and its verdict", () => {
+    const names = ["Ann", "You"];
+    expect(decisionText({ after: 1, seat: 1, switched: true }, 1, names)).toBe("You switch to Red");
+    expect(decisionText({ after: 3, seat: 0, switched: false }, 1, ["Ann", "Bo"])).toBe(
+      "Ann kept Yellow",
+    );
+    expect(decisionVerdict(decisionStory({ kind: "win", winner: 0, discs: 12 }, 1))).toBe(
+      "Yellow loses with best play — Red would have won.",
+    );
+    expect(decisionVerdict(decisionStory({ kind: "draw" }, 0))).toBe(
+      "The right call — Red draws with best play.",
+    );
+    expect(decisionVerdict(decisionStory({ kind: "estimate", lead: -0.5 }, 1))).toMatch(
+      /prefers Yellow/,
+    );
+  });
+
+  it("words an estimate as a lean, never a result", () => {
+    expect(outcomeText({ kind: "estimate", lead: 0.3 }, ["Ann", "Bo"])).toBe(
+      "Ann is better (search estimate)",
+    );
+    expect(outcomeText({ kind: "estimate", lead: -0.7 }, ["Ann", "You"])).toBe(
+      "You are clearly better (search estimate)",
+    );
+    expect(chipText({ kind: "estimate", lead: 0.02 })).toBe("≈");
+    expect(chipText({ kind: "estimate", lead: 0.5 })).toBe("75%");
+  });
+
+  it("calls a PopOut move-cap draw by its name", () => {
+    expect(endWords(game({ reason: "move-cap" }), ["Ann", "Bo"]).brief).toBe(
+      "Drawn at the move limit",
+    );
   });
 });

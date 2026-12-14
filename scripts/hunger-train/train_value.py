@@ -1,7 +1,7 @@
 """Train The Hunger's value net on shards from search/gen-value.ts.
 
   uv run --with torch --with numpy python scripts/hunger-train/train_value.py \
-      scratch/hunger-value/gen0 --out scratch/hunger-value/v0 [--epochs 8]
+      research/the-hunger/data/value/gen0 --out research/the-hunger/data/value/v0 [--epochs 8]
 
 Heads (sigmoid): utility, win, placement, margin, survived. Exports
 weights.json (float32 lists) for search/weights codegen, plus a report.

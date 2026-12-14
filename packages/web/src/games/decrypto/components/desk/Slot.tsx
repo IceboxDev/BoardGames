@@ -1,13 +1,16 @@
+import { deckWordFor } from "@boardgames/core/games/decrypto/deck";
 import type {
+  DecryptoLanguage,
   DecryptoPlayerView,
   Digit,
   DraftCode,
   TransmissionView,
 } from "@boardgames/core/games/decrypto/types";
-import { MAX_CLUE_LENGTH } from "@boardgames/core/games/decrypto/types";
+import { MAX_CLUE_LENGTH, MAX_KEYWORD_GUESS_LENGTH } from "@boardgames/core/games/decrypto/types";
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
 import { clueProblem, fmtCode, type LampState, type LastReveal, teamName } from "../../logic/desk";
 import { verdictFor } from "../../logic/verdict";
+import { DeckInput } from "./DeckInput";
 import { Lamp } from "./Instruments";
 import { VerdictLines, VerdictStamp } from "./Verdict";
 
@@ -486,59 +489,195 @@ export function AdviceCard({
 
 /**
  * The keyword tiebreak: four lines for the rival's keywords, pre-filled from
- * the team's pencilled guesses. The transmit key submits this form by its id.
+ * the team's pencilled guesses, each headed by that column's clues and
+ * suggesting deck words as you type. A name that isn't a deck word can't
+ * score, so sending one asks once more. The transmit key submits this form by
+ * its id.
  */
 export function TiebreakSheet({
   formId,
-  prefill,
+  language,
+  words,
+  onWords,
+  columns,
   sent,
+  error,
   onSubmit,
 }: {
   formId: string;
-  prefill: readonly string[];
+  language: DecryptoLanguage;
+  words: readonly string[];
+  onWords: (words: string[]) => void;
+  /** Per digit, the rival's revealed clues for that keyword (oldest first). */
+  columns: readonly (readonly string[])[];
   sent: readonly string[] | null;
+  /** The server's last refusal, shown until the next edit. */
+  error: string | null;
   onSubmit: (words: [string, string, string, string]) => void;
 }) {
-  const [words, setWords] = useState<string[]>(() => [0, 1, 2, 3].map((i) => prefill[i] ?? ""));
+  const [confirming, setConfirming] = useState<number[] | null>(null);
+  const r0 = useRef<HTMLInputElement>(null);
+  const r1 = useRef<HTMLInputElement>(null);
+  const r2 = useRef<HTMLInputElement>(null);
+  const r3 = useRef<HTMLInputElement>(null);
+  const refs = [r0, r1, r2, r3];
+  const offDeck = words
+    .map((w, i) => (w.trim() && !deckWordFor(w, language) ? i : -1))
+    .filter((i) => i >= 0);
+
+  const edit = (i: number, value: string) => {
+    const next = [...words];
+    next[i] = value;
+    onWords(next);
+    setConfirming(null);
+  };
+
+  let foot: ReactNode;
+  if (sent) foot = <span className="dc-stamp green">Named</span>;
+  else if (confirming)
+    foot = (
+      <span className="dc-stamp red" title="A name that isn't a deck word can't score">
+        ✕ Line {confirming.map((i) => i + 1).join(", ")} not in the deck — send again to keep it
+      </span>
+    );
+  else if (error)
+    foot = (
+      <span className="dc-stamp red" role="alert" title={error}>
+        ✕ {error}
+      </span>
+    );
+  else
+    foot = (
+      <span className="dc-ty-hint">
+        Points are level: the team that names more of the other's keywords wins.
+      </span>
+    );
+
   return (
     <form
       id={formId}
-      className="dc-typer"
+      className="dc-typer dc-tiebreak"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!sent) onSubmit(words.map((w) => w.trim()) as [string, string, string, string]);
+        if (sent) return;
+        // One more press keeps names that can't score; any edit asks again.
+        if (offDeck.length > 0 && confirming === null) {
+          setConfirming(offDeck);
+          return;
+        }
+        onSubmit(words.map((w) => w.trim()) as [string, string, string, string]);
       }}
     >
-      {[0, 1, 2, 3].map((i) => (
-        <div key={i} className="dc-ty-line">
-          <span className="dc-ty-head">
-            <b>{i + 1}</b>their keyword
-          </span>
-          {sent ? (
-            <span className="dc-ty-in">{sent[i] || "—"}</span>
-          ) : (
-            // biome-ignore lint/correctness/noRestrictedElements: a typewriter line on the painted sheet, not a form field
-            <input
-              className="dc-ty-in"
-              value={words[i] ?? ""}
-              maxLength={40}
-              placeholder="your guess"
-              aria-label={`Their keyword ${i + 1}`}
-              autoComplete="off"
-              onChange={(e) => {
-                const next = [...words];
-                next[i] = e.target.value;
-                setWords(next);
-              }}
-            />
-          )}
-        </div>
-      ))}
-      <div className="dc-ty-foot">
-        <span className="dc-ty-hint">
-          Points are level. Name their four keywords: the team that names more wins.
-        </span>
+      {[0, 1, 2, 3].map((i) => {
+        const clues = columns[i] ?? [];
+        const word = words[i] ?? "";
+        const deck = word.trim() ? deckWordFor(word, language) : null;
+        return (
+          <div key={i} className={`dc-ty-line${confirming?.includes(i) ? " bad" : ""}`}>
+            <span className="dc-ty-head" title={clues.join(" · ") || undefined}>
+              <b>{i + 1}</b>
+              {clues.length ? clues.slice(-3).join(" · ") : "no clues"}
+            </span>
+            {sent ? (
+              <span className="dc-ty-in">{sent[i] || "—"}</span>
+            ) : (
+              <DeckInput
+                inputRef={refs[i]}
+                className="dc-ty-in"
+                placement="up"
+                language={language}
+                value={word}
+                onChange={(v) => edit(i, v)}
+                // A deck word taken: on to the next empty line.
+                onTake={() => {
+                  const next = [i + 1, i + 2, i + 3].find((k) => k < 4 && !words[k]?.trim());
+                  if (next !== undefined) refs[next]?.current?.focus();
+                }}
+                maxLength={MAX_KEYWORD_GUESS_LENGTH}
+                placeholder="their keyword"
+                aria-label={`Their keyword ${i + 1}`}
+                onKeyDown={(e) => {
+                  if (e.key !== "Enter" || i === 3) return;
+                  e.preventDefault();
+                  refs[i + 1]?.current?.focus();
+                }}
+              />
+            )}
+            <span
+              className={`dc-ty-mark${deck ? " ok" : word.trim() ? " off" : ""}`}
+              title={
+                deck
+                  ? `${deck.toUpperCase()} — a deck word`
+                  : word.trim()
+                    ? "Not a deck word: it can't score"
+                    : undefined
+              }
+              aria-hidden
+            >
+              {deck ? "✓" : word.trim() ? "?" : ""}
+            </span>
+          </div>
+        );
+      })}
+      <div className="dc-ty-foot" aria-live="polite">
+        {foot}
       </div>
     </form>
+  );
+}
+
+/**
+ * The AI teammate's names for the rival's keywords, asked for in the
+ * tiebreak: a suggestion the person may take whole — they still send.
+ */
+export function TiebreakAdviceCard({
+  name,
+  words,
+  onUse,
+}: {
+  name: string;
+  words: readonly string[] | null;
+  onUse: (() => void) | null;
+}) {
+  return (
+    <div className="dc-last dc-advice" aria-live="polite">
+      <span className="dc-engr">{name}'s names</span>
+      {words ? (
+        <>
+          <ul className="dc-advice-why">
+            {[0, 1, 2, 3].map((i) => (
+              <li key={i}>
+                <b>{i + 1}</b> {words[i]?.trim() ? words[i]?.toUpperCase() : "—"}
+              </li>
+            ))}
+          </ul>
+          {onUse && (
+            // biome-ignore lint/correctness/noRestrictedElements: a small brass key on the desk's card, a game piece
+            <button type="button" className="dc-advice-use" onClick={onUse}>
+              Write them in
+            </button>
+          )}
+        </>
+      ) : (
+        <span>Thinking it over…</span>
+      )}
+    </div>
+  );
+}
+
+/**
+ * One line of coaching, the first time the player meets a step. Shown once
+ * per device; "Got it" puts it away for good.
+ */
+export function CoachCard({ text, onDismiss }: { text: string; onDismiss: () => void }) {
+  return (
+    <div className="dc-last dc-coach" role="note">
+      <span className="dc-engr">First time · tip</span>
+      <span className="dc-coach-text">{text}</span>
+      {/* biome-ignore lint/correctness/noRestrictedElements: a small brass key on the desk's card, a game piece */}
+      <button type="button" className="dc-advice-use" onClick={onDismiss}>
+        Got it
+      </button>
+    </div>
   );
 }

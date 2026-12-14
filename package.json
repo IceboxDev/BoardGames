@@ -18,7 +18,7 @@
     "dump-hunger-parity": "tsx scripts/dump-hunger-parity.ts",
     "build-hunger-wasm": "tsx scripts/gen-hunger-wasm.ts",
     "prebuild": "pnpm extract-accents",
-    "lint": "biome check packages/ && node scripts/lint-styles.mjs && node scripts/lint-tests.mjs",
+    "lint": "biome check packages/ && node scripts/lint-styles.mjs && node scripts/lint-tests.mjs && tsx scripts/research/cli.ts policy && tsx scripts/assets/cli.ts policy",
     "lint:styles": "node scripts/lint-styles.mjs",
     "lint:tests": "node scripts/lint-tests.mjs",
     "lint:styles:baseline": "node scripts/lint-styles.mjs --check-baseline",
@@ -30,7 +30,9 @@
     "test:heavy": "pnpm --filter @boardgames/core test:heavy",
     "geography-import": "tsx scripts/geography-import.ts",
     "quiz-ingest": "tsx scripts/quiz-ingest/cli.ts",
-    "quiz-evidence": "tsx scripts/quiz-evidence/cli.ts"
+    "quiz-evidence": "tsx scripts/quiz-evidence/cli.ts",
+    "research": "tsx scripts/research/cli.ts",
+    "assets": "tsx scripts/assets/cli.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.4.8",

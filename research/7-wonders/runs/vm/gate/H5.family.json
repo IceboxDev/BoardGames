@@ -1,0 +1,276 @@
+{
+ "family": "H5",
+ "set": "G-H5",
+ "base": "iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin",
+ "base_ckey": "7f15273571",
+ "finished": "2026-12-12T04:51:37Z",
+ "block": 128,
+ "aa_floor": 0.333,
+ "aa_source": "1 control(s) in this run",
+ "primary": [
+  "arch"
+ ],
+ "guards": [],
+ "goal": {
+  "base": {
+   "3": {
+    "wins": 255,
+    "deals": 256,
+    "rate": 0.9961,
+    "ci": [
+     0.9782,
+     0.9993
+    ]
+   },
+   "4": {
+    "wins": 247,
+    "deals": 256,
+    "rate": 0.9648,
+    "ci": [
+     0.9345,
+     0.9814
+    ]
+   },
+   "5": {
+    "wins": 228,
+    "deals": 256,
+    "rate": 0.8906,
+    "ci": [
+     0.8465,
+     0.9232
+    ]
+   },
+   "6": {
+    "wins": 212,
+    "deals": 256,
+    "rate": 0.8281,
+    "ci": [
+     0.7771,
+     0.8694
+    ]
+   },
+   "7": {
+    "wins": 164,
+    "deals": 256,
+    "rate": 0.6406,
+    "ci": [
+     0.5802,
+     0.6969
+    ]
+   }
+  },
+  "mine": {
+   "3": {
+    "wins": 255,
+    "deals": 256,
+    "rate": 0.9961,
+    "ci": [
+     0.9782,
+     0.9993
+    ]
+   },
+   "4": {
+    "wins": 246,
+    "deals": 256,
+    "rate": 0.9609,
+    "ci": [
+     0.9296,
+     0.9786
+    ]
+   },
+   "5": {
+    "wins": 226,
+    "deals": 256,
+    "rate": 0.8828,
+    "ci": [
+     0.8376,
+     0.9167
+    ]
+   },
+   "6": {
+    "wins": 206,
+    "deals": 256,
+    "rate": 0.8047,
+    "ci": [
+     0.7518,
+     0.8486
+    ]
+   },
+   "7": {
+    "wins": 167,
+    "deals": 256,
+    "rate": 0.6523,
+    "ci": [
+     0.5921,
+     0.708
+    ]
+   }
+  },
+  "all": {
+   "3": {
+    "wins": 128,
+    "deals": 128,
+    "rate": 1.0,
+    "ci": [
+     0.9709,
+     1.0
+    ]
+   },
+   "4": {
+    "wins": 123,
+    "deals": 128,
+    "rate": 0.9609,
+    "ci": [
+     0.9118,
+     0.9832
+    ]
+   },
+   "5": {
+    "wins": 109,
+    "deals": 128,
+    "rate": 0.8516,
+    "ci": [
+     0.7798,
+     0.9029
+    ]
+   },
+   "6": {
+    "wins": 103,
+    "deals": 128,
+    "rate": 0.8047,
+    "ci": [
+     0.7276,
+     0.8641
+    ]
+   },
+   "7": {
+    "wins": 75,
+    "deals": 128,
+    "rate": 0.5859,
+    "ci": [
+     0.4993,
+     0.6675
+    ]
+   }
+  },
+  "aa1": {
+   "3": {
+    "wins": 127,
+    "deals": 128,
+    "rate": 0.9922,
+    "ci": [
+     0.9571,
+     0.9986
+    ]
+   },
+   "4": {
+    "wins": 124,
+    "deals": 128,
+    "rate": 0.9688,
+    "ci": [
+     0.9224,
+     0.9878
+    ]
+   },
+   "5": {
+    "wins": 112,
+    "deals": 128,
+    "rate": 0.875,
+    "ci": [
+     0.8066,
+     0.9216
+    ]
+   },
+   "6": {
+    "wins": 109,
+    "deals": 128,
+    "rate": 0.8516,
+    "ci": [
+     0.7798,
+     0.9029
+    ]
+   },
+   "7": {
+    "wins": 80,
+    "deals": 128,
+    "rate": 0.625,
+    "ci": [
+     0.5386,
+     0.7041
+    ]
+   }
+  }
+ },
+ "provenance": {
+  "sw7": "b38/build/sw7",
+  "sw7_sha1": "bc5787355cafd8d0",
+  "src_hash": "7fec84ea96389c54",
+  "git": "none",
+  "git_tree": "unknown"
+ },
+ "arms": [
+  {
+   "arm": "mine",
+   "verdict": "NULL",
+   "skipped": null,
+   "pooled": {
+    "deals": 1280,
+    "base_wins": 1106,
+    "arm_wins": 1100,
+    "only_base": 57,
+    "only_arm": 51,
+    "discordant_rate": 0.0844,
+    "sign_p": 0.63063,
+    "z": -0.577,
+    "margin_diff": 0.405,
+    "margin_ci": [
+     0.07,
+     0.741
+    ],
+    "sign_p_holm": 0.68516
+   }
+  },
+  {
+   "arm": "all",
+   "verdict": "NULL",
+   "skipped": null,
+   "pooled": {
+    "deals": 640,
+    "base_wins": 549,
+    "arm_wins": 538,
+    "only_base": 61,
+    "only_arm": 50,
+    "discordant_rate": 0.1734,
+    "sign_p": 0.34258,
+    "z": -1.044,
+    "margin_diff": -0.098,
+    "margin_ci": [
+     -0.772,
+     0.575
+    ],
+    "sign_p_holm": 0.68516
+   }
+  },
+  {
+   "arm": "aa1",
+   "verdict": "CONTROL",
+   "skipped": null,
+   "pooled": {
+    "deals": 640,
+    "base_wins": 549,
+    "arm_wins": 552,
+    "only_base": 39,
+    "only_arm": 42,
+    "discordant_rate": 0.1266,
+    "sign_p": 0.82431,
+    "z": 0.333,
+    "margin_diff": 0.163,
+    "margin_ci": [
+     -0.385,
+     0.71
+    ],
+    "sign_p_holm": 0.82431
+   }
+  }
+ ]
+}

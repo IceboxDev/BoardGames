@@ -1,3 +1,4 @@
+import { asRecord, extractNotifs, num, type RawNotif } from "../../../bga/envelope";
 import { CARD_BY_NAME } from "../cards";
 import type { ScienceSymbol } from "../types";
 import type { CardTypeInfo, HandTrackState } from "./hand-tracker";
@@ -21,9 +22,7 @@ import type { BgaEdificeStatus, BgaEdificeView, BgaPlayerView, BgaSpectatorView 
  * BGA versions, expansions and wonders (Ur/Carthage) our engine doesn't model.
  *
  * Notifications arrive twice (a WebSocket tee superset + the notifqueue
- * subset); every game notif carries a `uid`, so we dedup on it. Envelope
- * shapes handled: notifqueue `{data:[{type,args,uid}]}` and Centrifugo push
- * `{push:{pub:{data:{data:[...]}}}}`.
+ * subset); the envelopes are unwrapped by `bga/envelope.ts`.
  */
 
 // ── BGA resource letters (confirmed against card_types: Lumber Yard=W …) ─────
@@ -45,15 +44,6 @@ function formatCost(cost: unknown, coinCost?: number): string {
     for (const r of cost) parts.push(RESOURCE_GLYPH[String(r)] ?? String(r));
   }
   return parts.join("") || "free";
-}
-
-function asRecord(value: unknown): Record<string, unknown> {
-  return value && typeof value === "object" ? (value as Record<string, unknown>) : {};
-}
-
-function num(value: unknown): number | null {
-  const n = typeof value === "string" ? Number(value) : typeof value === "number" ? value : NaN;
-  return Number.isFinite(n) ? n : null;
 }
 
 /** Format one effect bag (a wonder stage, a Carthage sub-option, or edifice reward). */
@@ -215,45 +205,6 @@ export function initBgaFold(): BgaFoldState {
     unknownTypes: new Set(),
     handTrack: initHandTrack(),
   };
-}
-
-// ── Notif extraction ────────────────────────────────────────────────────────
-
-interface RawNotif {
-  type: string;
-  args: Record<string, unknown>;
-  uid?: string;
-}
-
-/** Pull game notifs out of either envelope shape a bridge event may carry. */
-function extractNotifs(payload: unknown): RawNotif[] {
-  const p = asRecord(payload);
-  const data = asRecord(p.data);
-  const out: RawNotif[] = [];
-
-  const collect = (list: unknown) => {
-    if (!Array.isArray(list)) return;
-    for (const n of list) {
-      const rec = asRecord(n);
-      if (typeof rec.type === "string") {
-        out.push({
-          type: rec.type,
-          args: asRecord(rec.args),
-          uid: typeof rec.uid === "string" ? rec.uid : undefined,
-        });
-      }
-    }
-  };
-
-  // notifqueue: { packet_type, channel, data: [ {type,args,uid} ] }
-  collect(data.data);
-
-  // Centrifugo WebSocket push: { push: { pub: { data: { data: [...] } } } }
-  const pub = asRecord(asRecord(data.push).pub);
-  const pubData = asRecord(pub.data);
-  collect(pubData.data);
-
-  return out;
 }
 
 // ── gamedatas checkpoint ────────────────────────────────────────────────────

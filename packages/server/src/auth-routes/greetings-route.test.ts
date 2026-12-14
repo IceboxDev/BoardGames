@@ -263,7 +263,7 @@ describe("GET /api/greetings ladder", () => {
     expect(served.greeting.hostUserId).toBe(M1);
     expect(served.greeting.title).toBe("TI4 marathon");
     expect(served.greeting.eventTime).toBe("19:30");
-    expect(served.greeting.seats).toEqual({ total: 4, taken: 1, waitlisted: 0 });
+    expect(served.greeting.seats).toEqual({ total: 4, taken: 1, waitlisted: 0, held: 0 });
     expect(served.greeting.pickMode).toBe("host");
     expect(Object.keys(served.players)).toEqual([M1]);
 

@@ -74,7 +74,15 @@ export interface PlayerBrief {
   readonly when: string;
   /** What part of the day it is ("discussion", "nominations", …), or null at night. */
   readonly dayPart: string | null;
+  /** Everyone at the table, in seating order (clockwise round the circle). */
   readonly town: readonly TownSeatBrief[];
+  /** Your nearest living neighbours, one each side (names; one or none in a tiny town). */
+  readonly neighbours: readonly string[];
+  /**
+   * Evil only: good characters you might claim. The Demon's are the ones not
+   * in play; a Minion, who isn't told those, gets a few Townsfolk off the script.
+   */
+  readonly bluffIdeas: readonly string[];
   /** Your team, if you're evil and were shown it. */
   readonly evilTeam: {
     readonly demon: string | null;

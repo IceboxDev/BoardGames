@@ -310,18 +310,7 @@ export function quietPipe() {
   });
 }
 
-/**
- * Wald's SPRT on the discordant pairs (one arm won, the other lost): H0 the
- * new arm wins half of them, H1 it wins `p1`. Stops when the evidence for
- * either side reaches α / β.
- */
-export function sprt(better: number, worse: number, p1 = 0.7, alpha = 0.05, beta = 0.05) {
-  const llr = better * Math.log(p1 / 0.5) + worse * Math.log((1 - p1) / 0.5);
-  const upper = Math.log((1 - beta) / alpha);
-  const lower = Math.log(beta / (1 - alpha));
-  const decision = llr >= upper ? "better" : llr <= lower ? "not better" : "continue";
-  return { llr, upper, lower, decision } as const;
-}
+export { sprt } from "./bench-stats.ts";
 
 /** Straight wins needed to show the loss rate is under `rate` at 95 %: (1 − rate)^n ≤ 0.05. */
 export const straightWinsFor = (rate: number) => Math.ceil(Math.log(0.05) / Math.log(1 - rate));

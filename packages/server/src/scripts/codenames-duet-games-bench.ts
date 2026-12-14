@@ -28,10 +28,9 @@
 
 import "../env.ts";
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import type { CodenamesAiModel } from "@boardgames/core/games/codenames/ai/models";
 import { createDuet } from "@boardgames/core/games/codenames-duet/rules";
+import { researchData } from "@boardgames/core/lib/research";
 import {
   assassinExposure,
   parseArms,
@@ -43,8 +42,7 @@ import {
 } from "./codenames-duet-arms.ts";
 
 quietPipe();
-const HERE = dirname(fileURLToPath(import.meta.url));
-const OUT = resolve(HERE, "../../../../scratch/bench/codenames/duet-games.jsonl");
+const OUT = researchData("codenames", "duet-games.jsonl");
 const args = process.argv.slice(2);
 const flag = (name: string) => args.find((a) => a.startsWith(`--${name}=`))?.split("=")[1];
 const label = flag("label") ?? "duet-games";

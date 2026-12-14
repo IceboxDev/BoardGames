@@ -1,0 +1,9 @@
+=== 00:59:22 tenka shogun --protocol 5p --budget-ms 200 --workers 12 --games 240 --tenka {"cheat":true,"playout":"daimyo","epsilon":0.3} ===
+5p 240 games: tenka 47.1% [40.9%, 53.4%] · shogun 52.9% [46.6%, 59.1%] · draws 0 · Δscore A−B -0.21 · A seat-share 50.0% → win-share 47.1%
+    latency ms p50/p95: tenka 176.9/201.8 · shogun 4.7/68.2 · parity gap 19.2% · 534 s wall
+wrote /home/mantas/Documents/Projects/Personal/BoardGames/scratch/bench/2026-09-12T23-08-16-579Z-tenka-vs-shogun.json
+=== 01:08:16 tenka shogun --protocol 5p --budget-ms 200 --workers 12 --games 240 --tenka {"cheat":true,"playout":"learned","epsilon":0.3,"leaf":"exact"} ===
+5p 240 games: tenka 44.2% [38.0%, 50.5%] · shogun 55.8% [49.5%, 62.0%] · draws 0 · Δscore A−B -0.12 · A seat-share 50.0% → win-share 44.2%
+    latency ms p50/p95: tenka 200.0/201.4 · shogun 4.6/70.3 · parity gap 25.0% · 549 s wall
+wrote /home/mantas/Documents/Projects/Personal/BoardGames/scratch/bench/2026-09-12T23-17-25-922Z-tenka-vs-shogun.json
+PHASE0B-DONE 01:17:28

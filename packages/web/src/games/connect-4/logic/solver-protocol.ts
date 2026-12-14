@@ -14,8 +14,14 @@ import type { MoveRecord } from "@boardgames/core/games/connect-4/types";
 
 export type SolverRequest =
   | { id: number; kind: "evaluate"; input: PositionInput; nodeBudget: number }
-  /** Every column's outcome; `nodeBudget` is per column. */
-  | { id: number; kind: "columns"; input: PositionInput; nodeBudget: number }
+  /** Every column's outcome (or `only` some); `nodeBudget` is per column. */
+  | {
+      id: number;
+      kind: "columns";
+      input: PositionInput;
+      nodeBudget: number;
+      only?: readonly number[];
+    }
   /** Grade moves `from` (inclusive) to `to` (exclusive): one slice of a game. */
   | {
       id: number;

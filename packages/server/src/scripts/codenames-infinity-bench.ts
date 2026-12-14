@@ -10,12 +10,11 @@
 //   … --team=ai          our operative is the tier's own AI (else the three "people" profiles)
 //   … --table            summarise every run
 //
-// Results: scratch/bench/codenames/infinity.jsonl (one row per ∞ event).
+// Results: research/codenames/data/infinity.jsonl (one row per ∞ event).
 
 import "../env.ts";
 import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { resolve } from "node:path";
 import type { ClueInput } from "@boardgames/core/games/codenames/ai/agent";
 import { fallbackClue } from "@boardgames/core/games/codenames/ai/fallback";
 import type { CodenamesAiModel } from "@boardgames/core/games/codenames/ai/models";
@@ -34,6 +33,7 @@ import {
   createGame,
 } from "@boardgames/core/games/codenames/rules";
 import type { CodenamesState } from "@boardgames/core/games/codenames/types";
+import { researchData } from "@boardgames/core/lib/research";
 import {
   type GuessProfile,
   guessWith,
@@ -42,8 +42,7 @@ import {
   profileOf,
 } from "../games/codenames-agent.ts";
 
-const HERE = dirname(fileURLToPath(import.meta.url));
-const OUT_DIR = resolve(HERE, "../../../../scratch/bench/codenames");
+const OUT_DIR = researchData("codenames");
 const OUT = resolve(OUT_DIR, "infinity.jsonl");
 const args = process.argv.slice(2);
 const flag = (name: string) => args.find((a) => a.startsWith(`--${name}=`))?.split("=")[1];

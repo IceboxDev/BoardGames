@@ -2,21 +2,35 @@ import { describe, expect, it } from "vitest";
 import {
   BattleRequestSchema,
   CreateRunRequestSchema,
+  JoinLobbyRequestSchema,
+  LobbyCompanionsRequestSchema,
+  LobbyHeroSchema,
   PostTurnRequestSchema,
+  PostTurnResponseSchema,
   SoloStreamEventSchema,
 } from "./dnd-solo";
 
 describe("dnd-solo protocol", () => {
-  it("accepts a run with a premade hero and a sheet companion", () => {
+  it("accepts a run with a premade hero and a premade companion", () => {
     const r = CreateRunRequestSchema.parse({
       packId: "wound-of-the-forest",
       party: [
         { kind: "premade", premadeId: "brannoc", control: "player" },
-        { kind: "sheet", characterId: "c1", control: "companion" },
+        { kind: "premade", premadeId: "sela", control: "companion" },
       ],
       options: {},
     });
     expect(r.options.difficulty).toBe("standard");
+  });
+
+  it("never takes a tabletop character sheet", () => {
+    expect(() =>
+      CreateRunRequestSchema.parse({
+        packId: "x",
+        party: [{ kind: "sheet", characterId: "c1", control: "player" }],
+        options: {},
+      }),
+    ).toThrow();
   });
 
   it("rejects an empty or oversized party", () => {
@@ -53,5 +67,19 @@ describe("dnd-solo protocol", () => {
         .type,
     ).toBe("narration");
     expect(() => SoloStreamEventSchema.parse({ type: "nope" })).toThrow();
+  });
+
+  it("takes a lobby hero, a join code and a queued turn", () => {
+    expect(JoinLobbyRequestSchema.parse({ code: " abc234 " }).code).toBe("ABC234");
+    expect(() => JoinLobbyRequestSchema.parse({ code: "ABCD10" })).toThrow();
+    expect(LobbyHeroSchema.parse({ kind: "premade", premadeId: "brannoc" })).toEqual({
+      kind: "premade",
+      premadeId: "brannoc",
+    });
+    expect(() => LobbyHeroSchema.parse({ kind: "sheet", characterId: "x" })).toThrow();
+    expect(PostTurnResponseSchema.parse({ turn: null, queued: true }).queued).toBe(true);
+    expect(() =>
+      LobbyCompanionsRequestSchema.parse({ companions: ["a", "b", "c", "d", "e"] }),
+    ).toThrow();
   });
 });

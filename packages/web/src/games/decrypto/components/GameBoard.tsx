@@ -5,6 +5,8 @@ import type {
   GuessPurpose,
   Team,
 } from "@boardgames/core/games/decrypto/types";
+import { DecryptoRecordSchema } from "@boardgames/core/protocol";
+import { useQuery } from "@tanstack/react-query";
 import {
   type CSSProperties,
   type ReactNode,
@@ -17,7 +19,9 @@ import {
   useState,
 } from "react";
 import { GameScreen } from "../../../components/game-layout";
+import { jsonQuery } from "../../../lib/typed-query";
 import { artUrl, artVars } from "../logic/art";
+import { COACH_LINES, type CoachTip, coachShows, markCoachSeen, readCoach } from "../logic/coach";
 import {
   aiWait,
   draftComplete,
@@ -30,12 +34,20 @@ import {
   teamName,
   teamNames,
 } from "../logic/desk";
+import {
+  AUTO_CONTINUE_MS,
+  PACE_LABELS,
+  type RevealPace,
+  readRevealPace,
+  writeRevealPace,
+} from "../logic/reveal-pace";
 import { revealedOf, type Tone, verdictFor } from "../logic/verdict";
 import { CodeScreen } from "./desk/CodeScreen";
-import { Lamp, Nixie, TokenTray } from "./desk/Instruments";
+import { Lamp, Nixie, RoundCounter, TokenTray } from "./desk/Instruments";
 import { HandOver, History, Operators } from "./desk/Rails";
 import {
   AdviceCard,
+  CoachCard,
   CodeCard,
   DialRow,
   InfoCard,
@@ -43,6 +55,7 @@ import {
   LastCard,
   StatusLamps,
   Strip,
+  TiebreakAdviceCard,
   TiebreakSheet,
   TypingSheet,
 } from "./desk/Slot";
@@ -63,6 +76,8 @@ interface GameBoardProps {
   onAction: (action: DecryptoAction) => void;
   /** Last rule-rejection message from the server, if any. */
   error: string | null;
+  /** Forget `error` (the table moved on, so a refusal about the last step is stale). */
+  onClearError: () => void;
 }
 
 const ORDINALS = ["1st", "2nd", "3rd"];
@@ -116,18 +131,6 @@ function useElapsed(key: string): number {
   return Math.max(0, (now - since.current.at) / 1000);
 }
 
-const AUTO_CONTINUE_KEY = "decrypto.autoContinue";
-/** After this long a read reveal moves on by itself, when the player asked for that. */
-const AUTO_CONTINUE_MS = 4000;
-
-function readAutoContinue(): boolean {
-  try {
-    return window.localStorage.getItem(AUTO_CONTINUE_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
 function useCountdown(deadlineTs: number | null): number | null {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -138,7 +141,14 @@ function useCountdown(deadlineTs: number | null): number | null {
   return deadlineTs === null ? null : Math.max(0, Math.ceil((deadlineTs - now) / 1000));
 }
 
-export default function GameBoard({ view, playerNames, images, onAction, error }: GameBoardProps) {
+export default function GameBoard({
+  view,
+  playerNames,
+  images,
+  onAction,
+  error,
+  onClearError,
+}: GameBoardProps) {
   const formId = useId();
   const [deskRef, narrow] = useNarrowDesk();
   const [side, setSide] = useState<Team>(view.team);
@@ -148,7 +158,17 @@ export default function GameBoard({ view, playerNames, images, onAction, error }
   const guessSecs = useCountdown(view.guessDeadlineTs);
   const tieSecs = useCountdown(view.tiebreak?.deadlineTs ?? null);
   const touch = useCoarsePointer();
-  const [autoContinue, setAutoContinue] = useState(readAutoContinue);
+  const [pace, setPace] = useState<RevealPace>(readRevealPace);
+  // The tiebreak's four names, once the player edits them (else the team's pencilled notes).
+  const [tieWords, setTieWords] = useState<string[] | null>(null);
+  const [coach, setCoach] = useState(readCoach);
+  // The same query as the debrief's record line: coaching is for an account
+  // with no finished game (unknown while it loads, or for a guest: no lines).
+  const { data: record } = useQuery({
+    queryKey: ["decrypto", "record"],
+    queryFn: jsonQuery("/api/games/decrypto/record", DecryptoRecordSchema),
+    staleTime: 30_000,
+  });
   const waitingOn = aiWait(view);
   const elapsed = useElapsed(`${view.round}-${view.phase}-${view.txIdx}`);
   const idle = idleViewer(view);
@@ -171,6 +191,12 @@ export default function GameBoard({ view, playerNames, images, onAction, error }
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new transmission or phase starts on the first dial
   useEffect(() => setActive(0), [view.txIdx, view.round, view.phase]);
+  // A refusal is about the step it answered: once the table moves on it's stale.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: cleared per step, not per render
+  useEffect(() => {
+    onClearError();
+    if (view.phase !== "tiebreak") setTieWords(null);
+  }, [view.txIdx, view.round, view.phase]);
 
   // A narrow desk shows one screen: follow the transmission being worked on.
   useEffect(() => {
@@ -193,15 +219,14 @@ export default function GameBoard({ view, playerNames, images, onAction, error }
   };
 
   // The reveal stays up until everyone has read it: Continue (or Enter) moves on —
-  // or, for a player who turned it on, by itself after a few seconds.
+  // or, unless the player asked to stop on it, by itself after the reading beat.
   const continueReveal = () => onAction({ kind: "continue" });
-  const toggleAuto = (on: boolean) => {
-    setAutoContinue(on);
-    try {
-      window.localStorage.setItem(AUTO_CONTINUE_KEY, on ? "1" : "0");
-    } catch {
-      // Private mode: the choice lasts this page only.
-    }
+  const tokenReveal =
+    revealing && tx?.resolved != null && (tx.resolved.intercepted || tx.resolved.miscommunicated);
+  const autoContinue = pace === "never" || (pace === "tokens" && !tokenReveal);
+  const choosePace = (next: RevealPace) => {
+    setPace(next);
+    writeRevealPace(next);
   };
   // biome-ignore lint/correctness/useExhaustiveDependencies: one timer per reveal on screen
   useEffect(() => {
@@ -297,6 +322,7 @@ export default function GameBoard({ view, playerNames, images, onAction, error }
       }
       notesLocked={notesLocked}
       invite={idle}
+      language={view.language}
     />
   );
   const screenTeams: Team[] = interceptorOnly ? [0] : view.team === 0 ? [0, 1] : [1, 0];
@@ -500,14 +526,20 @@ export default function GameBoard({ view, playerNames, images, onAction, error }
           <button type="button" className="dc-key" onClick={continueReveal} title={next}>
             Continue <kbd>↵</kbd>
           </button>
-          <label className="dc-auto">
-            {/* biome-ignore lint/correctness/noRestrictedElements: a tiny toggle engraved under the key */}
-            <input
-              type="checkbox"
-              checked={autoContinue}
-              onChange={(e) => toggleAuto(e.target.checked)}
-            />
-            Move on by itself after {AUTO_CONTINUE_MS / 1000} s
+          <label
+            className="dc-auto"
+            title={`A code you don't stop on moves on by itself after ${AUTO_CONTINUE_MS / 1000} s`}
+          >
+            Stop on
+            {/* biome-ignore lint/correctness/noRestrictedElements: a tiny selector engraved under the key */}
+            <select value={pace} onChange={(e) => choosePace(e.target.value as RevealPace)}>
+              {(Object.keys(PACE_LABELS) as RevealPace[]).map((p) => (
+                <option key={p} value={p}>
+                  {PACE_LABELS[p]}
+                </option>
+              ))}
+            </select>
+            {autoContinue && <span className="dc-auto-note">· moving on</span>}
           </label>
         </div>
       ) : (
@@ -584,13 +616,38 @@ export default function GameBoard({ view, playerNames, images, onAction, error }
     }
   } else if (view.phase === "tiebreak" && view.tiebreak) {
     const tb = view.tiebreak;
-    left = <InfoCard eyebrow="Tiebreak" title="Points are level" text="Name their keywords" />;
+    const rival: Team = view.team === 0 ? 1 : 0;
+    const words = tieWords ?? [0, 1, 2, 3].map((i) => view.rivalNotes[i] ?? "");
+    const tieAdviser = tb.advice
+      ? operatorName(view, tb.advice.by, playerNames)
+      : (() => {
+          const ai = view.seats.find((x) => x.isAi && x.team === view.team);
+          return ai ? operatorName(view, ai.seat, playerNames) : "your AI teammate";
+        })();
+    const advised = tb.advice?.words ?? null;
+    left = tb.advice ? (
+      <TiebreakAdviceCard
+        name={tieAdviser}
+        words={advised}
+        onUse={
+          advised && view.myPending.nameKeywords
+            ? () => setTieWords(words.map((w, i) => advised[i]?.trim() || w))
+            : null
+        }
+      />
+    ) : (
+      <InfoCard eyebrow="Tiebreak" title="Points are level" text="Name their keywords" />
+    );
     mid = (
       <TiebreakSheet
         formId={formId}
-        prefill={view.rivalNotes}
+        language={view.language}
+        words={words}
+        onWords={setTieWords}
+        columns={(view.noteSheet[rival] ?? []).map((col) => col.map((e) => e.clue))}
         sent={tb.mine}
-        onSubmit={(words) => onAction({ kind: "name-keywords", words })}
+        error={error}
+        onSubmit={(named) => onAction({ kind: "name-keywords", words: named })}
       />
     );
     right = (
@@ -606,6 +663,16 @@ export default function GameBoard({ view, playerNames, images, onAction, error }
           <div className="dc-timer">
             <Nixie value={tieSecs} label="Seconds" hot={tieSecs <= 15} />
           </div>
+        )}
+        {tb.canAsk && view.myPending.nameKeywords && (
+          // biome-ignore lint/correctness/noRestrictedElements: a small brass key beside the transmit key, a game piece
+          <button
+            type="button"
+            className="dc-ask"
+            onClick={() => onAction({ kind: "ask-tiebreak" })}
+          >
+            Ask {tieAdviser} to name them
+          </button>
         )}
         {view.myPending.nameKeywords ? (
           // biome-ignore lint/correctness/noRestrictedElements: the desk's painted transmit key, a game piece
@@ -648,6 +715,27 @@ export default function GameBoard({ view, playerNames, images, onAction, error }
   }
 
   const litOther = (team: Team) => lit[team].some(Boolean) && side !== team;
+  const adviceOnTable =
+    (editable && tx?.myAdvice != null) ||
+    (view.phase === "tiebreak" && view.tiebreak?.advice != null);
+  // One line of coaching the first time the player writes, decodes, intercepts.
+  const tip: CoachTip | null =
+    encrypting && myTx && !myTx.clues ? "encrypt" : editable ? purpose : null;
+  const shownTip =
+    !adviceOnTable && coachShows(tip, coach, record ? record.games : null) ? tip : null;
+  // A tip is spent once shown: written down at once, gone from the desk when
+  // its step ends (or "Got it").
+  useEffect(() => {
+    if (!shownTip) return;
+    markCoachSeen(shownTip);
+    return () => setCoach(readCoach());
+  }, [shownTip]);
+
+  // The typing and tiebreak sheets show a refusal in their own foot.
+  const refusal =
+    error && view.phase !== "tiebreak" && !(view.phase === "clueWriting" && encrypting)
+      ? error
+      : null;
 
   return (
     <GameScreen
@@ -676,7 +764,7 @@ export default function GameBoard({ view, playerNames, images, onAction, error }
           <span className="dc-screw tr" aria-hidden />
           <div className="dc-instr">
             <TokenTray view={view} team={0} />
-            <Nixie value={Math.max(view.round, 1)} label={`Round · of ${view.maxRounds}`} />
+            <RoundCounter view={view} />
             <TokenTray view={view} team={1} />
           </div>
           {!interceptorOnly && (
@@ -724,9 +812,24 @@ export default function GameBoard({ view, playerNames, images, onAction, error }
             <div className="dc-slot-col left">
               {left}
               {/* The teammate's read takes the whole column while it's on the table. */}
-              {!revealing && !(editable && tx?.myAdvice) && <LastCard view={view} last={last} />}
+              {shownTip ? (
+                <CoachCard text={COACH_LINES[shownTip]} onDismiss={() => setCoach(readCoach())} />
+              ) : (
+                !revealing && !adviceOnTable && <LastCard view={view} last={last} />
+              )}
             </div>
-            <div className="dc-slot-col">{mid}</div>
+            <div className="dc-slot-col mid">
+              {mid}
+              {refusal && (
+                // The server refused the last move: say why where it was made,
+                // over the dials, until the next move or step.
+                <div className="dc-refusal" role="alert">
+                  <span className="dc-stamp red" title={refusal}>
+                    ✕ {refusal}
+                  </span>
+                </div>
+              )}
+            </div>
             <div className="dc-slot-col right">{right}</div>
           </div>
         </div>

@@ -98,7 +98,7 @@ export const captureApi = {
       response: MusicSegmentResponseSchema,
       signal: within(400000),
     }),
-  reveal: (body: { seg: string; upload: string; samples?: number }) =>
+  reveal: (body: { seg: string; upload: string; samples?: number; task?: string | null }) =>
     apiFetch(`${P}/music/reveal`, {
       method: "POST",
       body,

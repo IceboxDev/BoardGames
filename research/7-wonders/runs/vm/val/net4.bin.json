@@ -1,0 +1,130 @@
+{
+ "data": {
+  "path": "val/v4.bin",
+  "hash": "e0b39d986f221e32",
+  "records": 2523352,
+  "format": 2,
+  "features": 943
+ },
+ "split": "by game: 3997 of 79953 games held out",
+ "seed": 1,
+ "hidden": [
+  512,
+  256
+ ],
+ "epochs": 10,
+ "history": [
+  {
+   "epoch": 0,
+   "holdout_loss": 0.42305,
+   "lr": 0.001
+  },
+  {
+   "epoch": 1,
+   "holdout_loss": 0.41723,
+   "lr": 0.001
+  },
+  {
+   "epoch": 2,
+   "holdout_loss": 0.41559,
+   "lr": 0.001
+  },
+  {
+   "epoch": 3,
+   "holdout_loss": 0.41573,
+   "lr": 0.001
+  },
+  {
+   "epoch": 4,
+   "holdout_loss": 0.41458,
+   "lr": 0.001
+  },
+  {
+   "epoch": 5,
+   "holdout_loss": 0.41443,
+   "lr": 0.001
+  },
+  {
+   "epoch": 6,
+   "holdout_loss": 0.41429,
+   "lr": 0.001
+  },
+  {
+   "epoch": 7,
+   "holdout_loss": 0.41686,
+   "lr": 0.0003
+  },
+  {
+   "epoch": 8,
+   "holdout_loss": 0.41595,
+   "lr": 0.0003
+  },
+  {
+   "epoch": 9,
+   "holdout_loss": 0.41729,
+   "lr": 0.0003
+  }
+ ],
+ "best_epoch": 6,
+ "best_holdout_loss": 0.41429,
+ "test": {
+  "path": "val/test64.bin",
+  "hash": "5f67135740f51bb9",
+  "records": 18691,
+  "loss": 0.40848,
+  "calibration": [
+   {
+    "pred": 0.05,
+    "n": 5983,
+    "actual": 0.0419
+   },
+   {
+    "pred": 0.15,
+    "n": 5121,
+    "actual": 0.1475
+   },
+   {
+    "pred": 0.25,
+    "n": 3280,
+    "actual": 0.2377
+   },
+   {
+    "pred": 0.35,
+    "n": 1801,
+    "actual": 0.3256
+   },
+   {
+    "pred": 0.45,
+    "n": 951,
+    "actual": 0.4379
+   },
+   {
+    "pred": 0.55,
+    "n": 611,
+    "actual": 0.4859
+   },
+   {
+    "pred": 0.65,
+    "n": 413,
+    "actual": 0.6099
+   },
+   {
+    "pred": 0.75,
+    "n": 254,
+    "actual": 0.7047
+   },
+   {
+    "pred": 0.85,
+    "n": 189,
+    "actual": 0.7867
+   },
+   {
+    "pred": 0.95,
+    "n": 88,
+    "actual": 0.9217
+   }
+  ]
+ },
+ "note": "v4: self-play round 1 (net3 policy 60% / Architect 40%)",
+ "seconds": 186
+}

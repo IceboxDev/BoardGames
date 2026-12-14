@@ -1,0 +1,59 @@
+Installed 2 packages in 28ms
+/home/mantas/.cache/uv/archive-v0/2d5sKwGZLqgPO3H6/lib/python3.14/site-packages/cma/s.py:17: UserWarning: Could not import matplotlib.pyplot, therefore ``cma.plot()`` etc. is not available
+  _warnings.warn('Could not import matplotlib.pyplot, therefore'
+(5_w,10)-aCMA-ES (mu_w=3.2,w_1=45%) in dimension 14 (seed=1, Wed Sep 30 22:53:47 2026)
+start (the Rose run): win 27.0% dwin +10.0 surv 90.0%
+iter 0: best-in-gen 37.0% overall best 37.0%
+/home/mantas/.cache/uv/archive-v0/2d5sKwGZLqgPO3H6/lib/python3.14/site-packages/cma/s.py:17: UserWarning: Could not import matplotlib.pyplot, therefore ``cma.plot()`` etc. is not available
+  _warnings.warn('Could not import matplotlib.pyplot, therefore'
+resuming from scratch/hunger-lilith/exec/p5/best.txt
+(5_w,10)-aCMA-ES (mu_w=3.2,w_1=45%) in dimension 14 (seed=1, Wed Sep 30 23:12:54 2026)
+start (the Rose run): win 27.0% dwin +10.0 surv 90.0%
+iter 0: best-in-gen 35.0% overall best 35.0%
+iter 1: best-in-gen 39.0% overall best 39.0%
+iter 2: best-in-gen 40.5% overall best 40.5%
+iter 3: best-in-gen 39.0% overall best 40.5%
+iter 4: best-in-gen 42.0% overall best 42.0%
+iter 5: best-in-gen 44.0% overall best 44.0%
+iter 6: best-in-gen 44.0% overall best 44.0%
+iter 7: best-in-gen 43.0% overall best 44.0%
+iter 8: best-in-gen 43.0% overall best 44.0%
+iter 9: best-in-gen 47.0% overall best 47.0%
+iter 10: best-in-gen 39.0% overall best 47.0%
+iter 11: best-in-gen 43.0% overall best 47.0%
+iter 12: best-in-gen 41.0% overall best 47.0%
+iter 13: best-in-gen 43.0% overall best 47.0%
+iter 14: best-in-gen 45.0% overall best 47.0%
+iter 15: best-in-gen 46.0% overall best 47.0%
+iter 16: best-in-gen 43.0% overall best 47.0%
+iter 17: best-in-gen 46.0% overall best 47.0%
+iter 18: best-in-gen 44.0% overall best 47.0%
+iter 19: best-in-gen 43.0% overall best 47.0%
+holdout 300 deals: best win 38.0% dwin +18.7 surv 64.0% | Rose run win 19.3% dwin +0.0 surv 93.7%
+best: pace=0.928 margin=1.368 lastOut=8.181 lab=1.094 forest=1.838 chest=3.851 tavern=2.025 crypt=1.009 plains=0.287 outHumanVp=0.002 outNegSpeed=3.584 outPower=1.431 backForest=-2.184 huntMin=0.791
+/home/mantas/.cache/uv/archive-v0/2d5sKwGZLqgPO3H6/lib/python3.14/site-packages/cma/s.py:17: UserWarning: Could not import matplotlib.pyplot, therefore ``cma.plot()`` etc. is not available
+  _warnings.warn('Could not import matplotlib.pyplot, therefore'
+(5_w,10)-aCMA-ES (mu_w=3.2,w_1=45%) in dimension 14 (seed=1, Thu Oct  1 03:00:42 2026)
+start (the Rose run): win 14.0% dwin +2.0 surv 93.0%
+iter 0: best-in-gen 40.0% overall best 40.0%
+iter 1: best-in-gen 39.0% overall best 40.0%
+iter 2: best-in-gen 38.5% overall best 40.0%
+iter 3: best-in-gen 41.0% overall best 41.0%
+iter 4: best-in-gen 43.0% overall best 43.0%
+iter 5: best-in-gen 40.0% overall best 43.0%
+iter 6: best-in-gen 41.0% overall best 43.0%
+iter 7: best-in-gen 42.0% overall best 43.0%
+iter 8: best-in-gen 41.0% overall best 43.0%
+iter 9: best-in-gen 39.0% overall best 43.0%
+iter 10: best-in-gen 43.0% overall best 43.0%
+iter 11: best-in-gen 38.0% overall best 43.0%
+iter 12: best-in-gen 40.0% overall best 43.0%
+iter 13: best-in-gen 44.0% overall best 44.0%
+iter 14: best-in-gen 39.0% overall best 44.0%
+iter 15: best-in-gen 46.0% overall best 46.0%
+iter 16: best-in-gen 48.0% overall best 48.0%
+iter 17: best-in-gen 47.0% overall best 48.0%
+iter 18: best-in-gen 45.0% overall best 48.0%
+iter 19: best-in-gen 47.0% overall best 48.0%
+holdout 300 deals: best win 46.3% dwin +29.0 surv 73.0% | Rose run win 17.7% dwin +0.3 surv 94.3%
+best: pace=0.788 margin=0.603 lastOut=6.120 lab=1.667 forest=1.031 chest=5.086 tavern=4.411 crypt=1.162 plains=-1.775 outHumanVp=0.472 outNegSpeed=3.833 outPower=2.687 backForest=-1.247 huntMin=2.386
