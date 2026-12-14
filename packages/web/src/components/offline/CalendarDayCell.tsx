@@ -333,8 +333,10 @@ function SingleDayCell({
           <span>{monthLabel}</span>
           {newYearAfterglow && !compact && (
             <>
-              {/* Under the month, not beside it: the day number is centred on the top line. */}
-              <span className="inline-flex items-center gap-1">
+              {/* Under the month, not beside it: the day number is centred on the top line.
+                  A phone cell has no room for a second line (it ran into the day
+                  number): there the champagne month alone carries the new year. */}
+              <span className="inline-flex items-center gap-1 max-sm:hidden">
                 <NyeStar className="size-[0.95em]" />
                 <span className="nye-new-year">{NYE_NEW_YEAR}</span>
               </span>
@@ -384,6 +386,12 @@ function SingleDayCell({
           <span
             className={`flex items-baseline gap-1 font-extrabold leading-none drop-shadow ${showNye ? "nye-ink" : "text-warn-pale"} ${
               compact ? "text-base" : "text-lg sm:text-3xl md:text-4xl lg:text-5xl xl:text-6xl"
+            } ${
+              // Two two-digit counts ("20/20") overflowed a phone cell edge to edge.
+              !compact &&
+              `${attendance.definite}/${attendance.definite + attendance.tentative}`.length > 4
+                ? "max-sm:gap-0 max-sm:text-sm max-sm:tracking-tight"
+                : ""
             }`}
           >
             <span className="tabular-nums">{attendance.definite}</span>
