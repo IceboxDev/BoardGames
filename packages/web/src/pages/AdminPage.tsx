@@ -1,6 +1,6 @@
 import type { OnlineMode } from "@boardgames/core/protocol";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   ActivityDrawer,
@@ -348,24 +348,29 @@ export default function AdminPage() {
     <PageShell topNav={<TopNav back={<TopNavBackButton to="/" />} />}>
       <PageMain width="7xl" padding="dense">
         <PageHeader title="Admin" className="mb-4" />
-        <SegmentedControl<AdminTab>
-          aria-label="Admin sections"
-          options={[
-            { value: "users", label: "Users" },
-            { value: "vote", label: "Purchase vote" },
-            { value: "pre-register", label: "Pre-register" },
-            { value: "skills", label: "Skill ratings" },
-            { value: "guests", label: "Guests" },
-            { value: "reports", label: openReports ? `Reports (${openReports})` : "Reports" },
-            { value: "wrapped", label: "Wrapped" },
-            { value: "site", label: "Site" },
-          ]}
-          value={tab}
-          onChange={setTab}
-          shape="pill"
-          size="sm"
-          className="mb-6"
-        />
+        {/* Eight sections don't fit a phone: the strip scrolls sideways on one
+            line (labels used to wrap in two and still push the page 27px wider
+            than the screen, cutting off every drawer opened from here). */}
+        <AdminTabStrip tab={tab}>
+          <SegmentedControl<AdminTab>
+            aria-label="Admin sections"
+            options={[
+              { value: "users", label: "Users" },
+              { value: "vote", label: "Purchase vote" },
+              { value: "pre-register", label: "Pre-register" },
+              { value: "skills", label: "Skill ratings" },
+              { value: "guests", label: "Guests" },
+              { value: "reports", label: openReports ? `Reports (${openReports})` : "Reports" },
+              { value: "wrapped", label: "Wrapped" },
+              { value: "site", label: "Site" },
+            ]}
+            value={tab}
+            onChange={setTab}
+            shape="pill"
+            size="sm"
+            className="whitespace-nowrap"
+          />
+        </AdminTabStrip>
 
         {tab === "users" && (
           <>
@@ -488,5 +493,23 @@ export default function AdminPage() {
         />
       )}
     </PageShell>
+  );
+}
+
+/** The section tabs: one line that scrolls sideways when it doesn't fit, the chosen tab kept in view. */
+function AdminTabStrip({ tab, children }: { tab: AdminTab; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-centres the strip whenever the tab changes.
+  useEffect(() => {
+    const strip = ref.current;
+    const active = strip?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!strip || !active) return;
+    const left = active.offsetLeft - (strip.clientWidth - active.offsetWidth) / 2;
+    strip.scrollTo({ left: Math.max(0, left) });
+  }, [tab]);
+  return (
+    <div ref={ref} className="scrollbar-hide relative mb-6 max-w-full overflow-x-auto">
+      {children}
+    </div>
   );
 }
