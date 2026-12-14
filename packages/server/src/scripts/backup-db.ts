@@ -85,17 +85,17 @@ async function main(): Promise<void> {
   const tables = (sql.match(/^CREATE TABLE/gm) ?? []).length;
   const rows = (sql.match(/^INSERT INTO/gm) ?? []).length;
 
+  // Everything below works on the dump alone: the source is read exactly once.
+  db.close();
   if (verify) {
-    const verification = await verifyDump(sql, db);
+    const verification = await verifyDump(sql);
     if (!verification.ok) {
-      db.close();
       console.error("[backup] ❌ the dump does not restore to the source; nothing was written:");
       for (const problem of verification.problems) console.error(`  - ${problem}`);
       process.exit(1);
     }
     console.log("[backup] ✅ verified: the dump restores to an identical database");
   }
-  db.close();
 
   const outPath = resolve(
     outDir,

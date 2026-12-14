@@ -76,7 +76,7 @@ describe("logical backup", () => {
       restored.close();
     }
 
-    const verification = await verifyDump(sql, db);
+    const verification = await verifyDump(sql);
     expect(verification.problems).toEqual([]);
     expect(verification.ok).toBe(true);
   });
@@ -100,13 +100,16 @@ describe("logical backup", () => {
     } finally {
       restored.close();
     }
-    expect((await verifyDump(sql, db)).ok).toBe(true);
+    expect((await verifyDump(sql)).ok).toBe(true);
   });
 
-  it("reports a dump that does not match its source", async () => {
-    const sql = await dumpToString(db, META);
-    await db.execute("UPDATE rsvps SET status = 'no'");
-    const verification = await verifyDump(sql, db);
+  it("reports a dump whose values do not survive a restore", async () => {
+    // A literal that restores to something else than it says ('ye' || 's'
+    // is stored as 'yes') stands in for a quoting or encoding bug.
+    const good = await dumpToString(db, META);
+    const sql = good.replace("'u1', 'yes'", "'u1', 'ye' || 's'");
+    expect(sql).not.toBe(good);
+    const verification = await verifyDump(sql);
     expect(verification.ok).toBe(false);
     expect(verification.problems[0]).toMatch(/first difference at line/);
   });
