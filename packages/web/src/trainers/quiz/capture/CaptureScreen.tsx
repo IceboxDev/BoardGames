@@ -184,7 +184,7 @@ function History({
   onClose,
 }: {
   rounds: CaptureRound[];
-  live: { n: number; slots: (Slot | null)[] } | null;
+  live: { n: number; kind: CaptureMode; slots: (Slot | null)[] } | null;
   onClose: () => void;
 }) {
   const all = [
@@ -193,7 +193,10 @@ function History({
       title: `Round ${r.round}${r.kind === "music" ? " · music" : ""}${r.category ? ` · ${r.category}${r.categorySource === "questions" ? " (guessed)" : ""}` : ""}`,
       slots: r.slots,
     })),
-    ...(live ? [{ key: "now", title: `Round ${live.n} · now`, slots: live.slots }] : []),
+    // The round on screen, until it's saved (then the saved copy above stands for it).
+    ...(live && !rounds.some((r) => r.kind === live.kind && r.round === live.n)
+      ? [{ key: "now", title: `Round ${live.n} · now`, slots: live.slots }]
+      : []),
   ].reverse();
   return (
     <div className="fixed inset-0 z-overlay flex flex-col bg-surface-950 p-4">
@@ -205,7 +208,9 @@ function History({
               {r.slots.map((s, i) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: slots are fixed positions — the index IS the question number
                 <li key={`${r.key}-${i}`} className="flex gap-2 text-sm">
-                  <span className="w-5 text-right text-fg-muted">{i + 1}</span>
+                  <span className="w-5 shrink-0 text-right text-fg-muted tabular-nums">
+                    {i + 1}
+                  </span>
                   <span
                     className={cn(
                       s
@@ -315,6 +320,11 @@ function CaptureView({ engine }: { engine: CaptureEngine }) {
   const toggle = async () => {
     setError(null);
     try {
+      if (s.pictureNext) {
+        engine.openPictures();
+        return;
+      }
+      if (s.pictureNext) return `Round ${view.n} saved · ▶ Picture round`;
       if (s.musicNext) {
         // The music round is its own screen (one mic, a recording kept on the phone): open it as round N.
         window.location.search = `?mode=music&musicAfter=${s.roundNo - 1}`;
@@ -336,6 +346,7 @@ function CaptureView({ engine }: { engine: CaptureEngine }) {
     // The picture round has no microphone: its screen ends with "Continue to round N".
     if (s.pictureScreen) return null;
     if (s.mode === "music" && s.music.phase !== "idle" && !s.listening) return null;
+    if (s.pictureNext) return `Round ${view.n} saved · ▶ Picture round`;
     if (s.musicNext)
       return `${s.finishedShown ? `Round ${view.n} saved · ` : ""}▶ Music round ${s.roundNo}`;
     if ((s.paused || !s.listening) && s.finishedShown)
@@ -584,7 +595,7 @@ function CaptureView({ engine }: { engine: CaptureEngine }) {
       {history && (
         <History
           rounds={history}
-          live={view.slots.some(Boolean) ? { n: view.n, slots: view.slots } : null}
+          live={view.slots.some(Boolean) ? { n: view.n, kind: s.mode, slots: view.slots } : null}
           onClose={() => setHistory(null)}
         />
       )}

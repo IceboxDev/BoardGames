@@ -10,6 +10,7 @@ import type {
   QuizQuestionsResponse,
 } from "@boardgames/core/protocol";
 import { captureApi } from "./api";
+import { appendAudio, audioPieceCount } from "./audio-archive";
 import {
   appendChunk,
   deleteChunks,
@@ -39,6 +40,8 @@ export interface Round {
   /** The round's category: heard from the host, or guessed from the questions at the end. */
   category?: string | null;
   categorySource?: "host" | "questions" | null;
+  /** Which check named it: once the audio check has, the live check no longer overrides it. */
+  categoryBy?: "live" | "audio";
 }
 export type MusicPhase =
   | "idle"
@@ -87,6 +90,8 @@ export interface Snapshot {
   /** The picture round is the round after round `pictureAfter`: between rounds, its own screen. */
   pictureAfter: number;
   pictureScreen: boolean;
+  /** The finished round before the picture round is on screen; the footer opens the picture round. */
+  pictureNext: boolean;
   /** Quiz screen: the round about to start is the music round (the round after round `musicAfter`). */
   musicNext: boolean;
   log: string[];
@@ -242,6 +247,7 @@ export class CaptureEngine {
     );
     this.timers.push(setInterval(() => this.emit(), 1000));
     if (this.mode === "quiz") void this.checkPicturesTonight();
+    if (this.mode === "quiz") this.timers.push(setInterval(() => void this.flushAudio(), 15000));
     if (this.mode === "music") {
       this.timers.push(setInterval(() => void this.flushMusicChunk(), 15000));
       void this.checkRecoverable();
@@ -291,14 +297,19 @@ export class CaptureEngine {
       music: { ...this.music },
       pictures: { ...this.pictures },
       pictureAfter: this.pictureAfter,
+      // Round 3 stays on screen once it's over, like every round; the picture round opens from the footer
+      // ("Round 3 saved · ▶ Picture round", owner 2026-12-14). After a reload it opens by itself.
       pictureScreen:
         this.mode === "quiz" &&
         this.tracks.length === 0 &&
         (Boolean(this.pictures.result) ||
           this.pictures.phase === "working" ||
-          (!this.pictures.doneTonight &&
-            this.round.n === this.pictureAfter + 1 &&
-            !this.round.slots.some(Boolean))),
+          (this.picturesDue() && !this.shownPrev)),
+      pictureNext:
+        this.mode === "quiz" &&
+        this.tracks.length === 0 &&
+        this.picturesDue() &&
+        Boolean(this.shownPrev),
       musicNext:
         this.mode === "quiz" &&
         this.tracks.length === 0 &&
@@ -465,6 +476,7 @@ export class CaptureEngine {
 
   private closeTracks(): void {
     if (this.mode === "music") void this.flushMusicChunk();
+    else void this.flushAudio();
     for (const t of this.tracks) {
       t.recording = false;
       try {
@@ -1022,9 +1034,18 @@ export class CaptureEngine {
     }
     const round = this.round;
     if (round.done) return;
-    if (r.category && this.mode === "quiz" && round.category !== r.category) {
+    // The audio check hears the host's intro whole; the live check only sees the transcript so far and kept
+    // putting back a worse title over the audio's (2026-12-14, round 3: Technology ↔ Names from Mythology).
+    // So the audio's category wins, and the live one only fills in until the audio has spoken.
+    if (
+      r.category &&
+      this.mode === "quiz" &&
+      round.category !== r.category &&
+      (src === "audio" || round.categoryBy !== "audio")
+    ) {
       round.category = r.category;
       round.categorySource = "host";
+      round.categoryBy = src;
       this.note(`category heard: ${r.category}`);
       this.emit();
     }
@@ -1200,6 +1221,52 @@ export class CaptureEngine {
   private setMusic(patch: Partial<Snapshot["music"]>): void {
     this.music = { ...this.music, ...patch };
     this.emit();
+  }
+  /** A question round's audio, per mic, appended to the phone's archive (audio-archive.ts) every 15 s
+   *  and when the mics close. The round and night are taken NOW, before the round can move on. */
+  private archived = new Map<Track, { savedUpTo: number; seq: number | null; round: number }>();
+  private archiving: Promise<void> = Promise.resolve();
+  private flushAudio(): Promise<void> {
+    const night = nightOf(Date.now());
+    const jobs = this.tracks.map((t) => {
+      const a = this.archived.get(t) ?? { savedUpTo: 0, seq: null, round: this.round.n };
+      this.archived.set(t, a);
+      const fresh = Math.min(t.written - a.savedUpTo, t.ring.length);
+      const pcm =
+        fresh > 0 ? new Blob([tailOfRing(t.ring, t.written, fresh).buffer as ArrayBuffer]) : null;
+      if (t.written - a.savedUpTo > t.ring.length)
+        this.note(
+          `audio archive: ${t.label} lost ${Math.round((t.written - a.savedUpTo - t.ring.length) / 16000)} s`,
+        );
+      a.savedUpTo = t.written;
+      return { t, a, pcm, round: this.round.n };
+    });
+    this.archiving = this.archiving.then(async () => {
+      for (const { t, a, pcm, round } of jobs) {
+        if (!pcm) continue;
+        try {
+          if (a.seq === null || a.round !== round) {
+            a.round = round;
+            a.seq = await audioPieceCount(night, round, t.label).catch(() => 0);
+          }
+          await appendAudio({
+            night,
+            round,
+            mic: t.label,
+            seq: a.seq++,
+            pcm,
+            at: Date.now(),
+            sampleRate: 16000,
+          });
+        } catch (e) {
+          this.note(`audio archive: could not save ${t.label}: ${(e as Error).message}`);
+        }
+      }
+      // A closed mic's buffer (7.7 MB) is not kept alive by its bookkeeping.
+      for (const t of [...this.archived.keys()])
+        if (!this.tracks.includes(t)) this.archived.delete(t);
+    });
+    return this.archiving;
   }
   /** Appends what the mic has recorded since the last piece to IndexedDB (every 15 s and at the end). */
   private flushMusicChunk(): Promise<void> {
@@ -1536,6 +1603,18 @@ export class CaptureEngine {
         (await captureApi.pictureRounds(nightOf(Date.now())).catch(() => ({ pictures: [] })))
           .pictures.length > 0;
     if (done) this.setPictures({ doneTonight: true });
+  }
+  private picturesDue(): boolean {
+    return (
+      !this.pictures.doneTonight &&
+      this.round.n === this.pictureAfter + 1 &&
+      !this.round.slots.some(Boolean)
+    );
+  }
+  /** "▶ Picture round" under the finished round 3: round 3 leaves, the picture round's screen opens. */
+  openPictures(): void {
+    this.shownPrev = null;
+    this.emit();
   }
   /** "Continue to round N": the picture round is over for tonight. */
   closePictures(): void {
