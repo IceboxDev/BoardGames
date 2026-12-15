@@ -15,8 +15,8 @@
  *
  * Env: SW7_BIN (binary path; defaults to the repo build), SW7_ARGS (extra
  * `key=value` options for `sw7 move`, e.g. "profile=live-r2" or "iters=1500";
- * an unknown key makes it decline). On Railway, build the binary in the image
- * and set SW7_BIN — see the C++ README.
+ * an unknown key makes it decline). On Railway the server build makes the binary
+ * in the image (scripts/build-sw7-agent.mjs) and `findRepoSw7` finds it.
  */
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -33,12 +33,21 @@ import {
 } from "@boardgames/core/games/7-wonders/ai/cpp-bridge";
 import type { GameState, SevenWondersAction } from "@boardgames/core/games/7-wonders/types";
 
-// Default to the in-repo build (works in dev); prod should set SW7_BIN explicitly.
-const DEFAULT_BIN = resolve(
-  dirname(fileURLToPath(import.meta.url)),
-  "../../../../cpp/seven-wonders/build/sw7",
-);
-const SW7 = process.env.SW7_BIN ?? DEFAULT_BIN;
+/**
+ * The in-repo build (`scripts/build-sw7-agent.mjs` makes it on Railway). This module runs
+ * from `src/games/` in dev and from the tsup bundle `dist/` in prod, so the repo root is a
+ * different number of levels up: walk up until `cpp/seven-wonders/build/sw7` is there.
+ * (Until 2026-12-15 a fixed `../../../../` missed it from `dist/`, so every prod Oracle
+ * seat silently played as Scholar.)
+ */
+export function findRepoSw7(from = dirname(fileURLToPath(import.meta.url))): string | null {
+  for (let dir = from; ; dir = dirname(dir)) {
+    const bin = resolve(dir, "cpp/seven-wonders/build/sw7");
+    if (existsSync(bin)) return bin;
+    if (dirname(dir) === dir) return null;
+  }
+}
+const SW7 = process.env.SW7_BIN ?? findRepoSw7() ?? "cpp/seven-wonders/build/sw7 (not found)";
 const ARGS = (process.env.SW7_ARGS ?? "").split(/\s+/).filter(Boolean);
 /**
  * How long one search may think before the seat plays as Scholar instead. The live profile
@@ -103,8 +112,9 @@ export function sevenWondersSearchAgent(): SevenWondersAgent | null {
   if (process.env.SW7_ENABLE === "0") {
     resolved = null;
   } else if (!existsSync(SW7)) {
-    if (process.env.SW7_ENABLE === "1") {
-      console.warn(`[7w] SW7_ENABLE=1 but no binary at ${SW7} — search seats play as Scholar`);
+    // Loud wherever the binary was meant to exist (Railway builds it; SW7_ENABLE=1 asks).
+    if (process.env.SW7_ENABLE === "1" || process.env.RAILWAY_ENVIRONMENT) {
+      console.warn(`[7w] no sw7 binary at ${SW7} — search (Oracle) seats play as Scholar`);
     }
     resolved = null;
   } else {
