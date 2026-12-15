@@ -9,7 +9,9 @@ import { getWonderDef } from "@boardgames/core/games/7-wonders/wonders";
 import { motion, useReducedMotion } from "framer-motion";
 import { type ReactNode, useState } from "react";
 import { type GameOverAction, GameOverLayout } from "../../../components/game-over";
+import { ChevronDownIcon } from "../../../components/icons";
 import { Eyebrow, MicroLabel, Surface } from "../../../components/ui";
+import { useMediaQuery } from "../../../hooks/useMediaQuery";
 import { cn } from "../../../lib/cn";
 import {
   COLOR_HEX,
@@ -37,6 +39,9 @@ interface GameOverScreenProps {
 }
 
 type Category = (typeof SCORE_CATEGORIES)[number];
+
+/** Tailwind `md`: where every city's column is shown whole, two (then three) across. */
+const CITY_COLUMNS_QUERY = "(min-width: 48rem)";
 
 /**
  * The count, told on one wide screen. The cities stand in the victory
@@ -164,7 +169,12 @@ function Parade({
     else staged.unshift(seat);
   });
   const parade = artUrl("bg-victory");
-  const wreath = artUrl("frame-laurel");
+  const rest = order.filter((seat) => seat !== result.winner);
+  const enter = (k: number) => ({
+    initial: reduced ? false : { opacity: 0, y: 24 },
+    animate: { opacity: 1, y: 0 },
+    transition: { delay: reduced ? 0 : 0.15 + k * 0.08 },
+  });
   return (
     <div className="relative isolate overflow-hidden rounded-card-2xl shadow-2xl ring-1 ring-black/60">
       {parade && (
@@ -184,67 +194,65 @@ function Parade({
             "linear-gradient(0deg, rgb(10 8 6 / 0.96) 0%, rgb(10 8 6 / 0.55) 45%, rgb(10 8 6 / 0.15) 100%)",
         }}
       />
-      <div className="relative flex h-podium items-end justify-center gap-2 px-4 pb-6 lg:gap-6">
+
+      {/* A phone has no room for seven cities in a row: the winner stands alone
+          up top, the rest line up below in finishing order, three to a row. */}
+      <div className="relative flex flex-col items-center gap-5 px-3 pb-5 pt-5 md:hidden">
+        <motion.div {...enter(0)} className="flex flex-col items-center gap-1 text-center">
+          <Crest player={view.players[result.winner]} first className="h-36 w-36" />
+          <span className="flex items-center gap-2">
+            <PlaceBadge place={1} first />
+            <span className="text-lg font-semibold text-fg-strong drop-shadow">
+              {names[result.winner]}
+            </span>
+          </span>
+          {view.players[result.winner] && (
+            <span className="font-fantasy text-xs text-amber-100/80">
+              {getWonderDef(view.players[result.winner].wonderId).name}
+            </span>
+          )}
+          <Score vp={result.totals[result.winner]} first />
+        </motion.div>
+        {rest.length > 0 && (
+          <ol
+            className="grid w-full gap-x-2 gap-y-4"
+            style={{ gridTemplateColumns: `repeat(${Math.min(3, rest.length)}, minmax(0, 1fr))` }}
+          >
+            {rest.map((seat, k) => (
+              <motion.li
+                key={seat}
+                {...enter(k + 1)}
+                className="flex min-w-0 flex-col items-center gap-1 text-center"
+              >
+                <Crest player={view.players[seat]} className="h-14 w-14" />
+                <span className="flex max-w-full items-start justify-center gap-1">
+                  <PlaceBadge place={order.indexOf(seat) + 1} />
+                  <span className="line-clamp-2 min-w-0 hyphens-auto break-words text-xs font-semibold leading-tight text-fg-strong drop-shadow">
+                    {names[seat]}
+                  </span>
+                </span>
+                <Score vp={result.totals[seat]} />
+              </motion.li>
+            ))}
+          </ol>
+        )}
+      </div>
+
+      <div className="relative hidden h-podium items-end justify-center gap-2 px-4 pb-6 md:flex lg:gap-6">
         {staged.map((seat, k) => {
           const place = order.indexOf(seat) + 1;
           const p = view.players[seat];
           const first = seat === result.winner;
-          const crest = p ? crestArt(p.wonderId) : undefined;
           const size = first ? "h-44 w-44" : place === 2 ? "h-28 w-28" : "h-24 w-24";
           return (
             <motion.div
               key={seat}
-              initial={reduced ? false : { opacity: 0, y: 24 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: reduced ? 0 : 0.15 + Math.abs(k - staged.length / 2) * 0.1 }}
+              {...enter(Math.abs(k - staged.length / 2))}
               className="flex min-w-0 max-w-56 flex-1 flex-col items-center justify-end gap-2"
             >
-              <div className={cn("relative shrink-0", size)}>
-                {crest ? (
-                  <img
-                    src={crest}
-                    alt=""
-                    aria-hidden
-                    draggable={false}
-                    className={cn(
-                      "absolute select-none rounded-full object-contain drop-shadow-[0_10px_22px_rgb(0_0_0/0.75)]",
-                      first ? "inset-[20%] h-[60%] w-[60%]" : "inset-0 h-full w-full",
-                    )}
-                  />
-                ) : (
-                  p && (
-                    <WonderMedallion
-                      wonderId={p.wonderId}
-                      side={p.side}
-                      stagesBuilt={p.stagesBuilt}
-                      className="absolute inset-[20%] h-[60%] w-[60%]"
-                    />
-                  )
-                )}
-                {first && wreath && (
-                  <motion.img
-                    src={wreath}
-                    alt=""
-                    aria-hidden
-                    draggable={false}
-                    initial={reduced ? false : { scale: 0.7, opacity: 0, rotate: -10 }}
-                    animate={{ scale: 1, opacity: 1, rotate: 0 }}
-                    transition={{ type: "spring", stiffness: 150, damping: 13, delay: 0.5 }}
-                    className="absolute inset-0 h-full w-full select-none object-contain drop-shadow-[0_6px_14px_rgb(0_0_0/0.6)]"
-                  />
-                )}
-              </div>
+              <Crest player={p} first={first} className={size} />
               <div className="flex max-w-full flex-col items-center gap-1 text-center">
-                <span
-                  className={cn(
-                    "flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-xs font-bold tabular-nums ring-1",
-                    first
-                      ? "bg-amber-300 text-surface-950 ring-amber-200"
-                      : "bg-surface-950/80 text-fg-secondary ring-line-strong",
-                  )}
-                >
-                  {place}
-                </span>
+                <PlaceBadge place={place} first={first} />
                 <span className="max-w-full truncate text-base font-semibold text-fg-strong drop-shadow">
                   {names[seat]}
                 </span>
@@ -253,21 +261,97 @@ function Parade({
                     {getWonderDef(p.wonderId).name}
                   </span>
                 )}
-                <span
-                  className={cn(
-                    "font-bold tabular-nums drop-shadow-lg",
-                    first ? "text-5xl text-amber-200" : "text-3xl text-fg-strong",
-                  )}
-                >
-                  {result.totals[seat]}
-                  <span className="ml-1 text-sm font-medium text-fg-secondary">VP</span>
-                </span>
+                <Score vp={result.totals[seat]} first={first} />
               </div>
             </motion.div>
           );
         })}
       </div>
     </div>
+  );
+}
+
+/** A city's crest; the winner's sits inside the laurel wreath. */
+function Crest({
+  player,
+  first = false,
+  className,
+}: {
+  player: SevenWondersPlayerBoardView | undefined;
+  first?: boolean;
+  className: string;
+}) {
+  const reduced = useReducedMotion();
+  const crest = player ? crestArt(player.wonderId) : undefined;
+  const wreath = artUrl("frame-laurel");
+  return (
+    <div className={cn("relative shrink-0", className)}>
+      {crest ? (
+        <img
+          src={crest}
+          alt=""
+          aria-hidden
+          draggable={false}
+          className={cn(
+            "absolute select-none rounded-full object-contain drop-shadow-[0_10px_22px_rgb(0_0_0/0.75)]",
+            first ? "inset-[20%] h-[60%] w-[60%]" : "inset-0 h-full w-full",
+          )}
+        />
+      ) : (
+        player && (
+          <WonderMedallion
+            wonderId={player.wonderId}
+            side={player.side}
+            stagesBuilt={player.stagesBuilt}
+            className={cn(
+              "absolute",
+              first ? "inset-[20%] h-[60%] w-[60%]" : "inset-0 h-full w-full",
+            )}
+          />
+        )
+      )}
+      {first && wreath && (
+        <motion.img
+          src={wreath}
+          alt=""
+          aria-hidden
+          draggable={false}
+          initial={reduced ? false : { scale: 0.7, opacity: 0, rotate: -10 }}
+          animate={{ scale: 1, opacity: 1, rotate: 0 }}
+          transition={{ type: "spring", stiffness: 150, damping: 13, delay: 0.5 }}
+          className="absolute inset-0 h-full w-full select-none object-contain drop-shadow-[0_6px_14px_rgb(0_0_0/0.6)]"
+        />
+      )}
+    </div>
+  );
+}
+
+function PlaceBadge({ place, first = false }: { place: number; first?: boolean }) {
+  return (
+    <span
+      className={cn(
+        "flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full px-1.5 text-xs font-bold tabular-nums ring-1",
+        first
+          ? "bg-amber-300 text-surface-950 ring-amber-200"
+          : "bg-surface-950/80 text-fg-secondary ring-line-strong",
+      )}
+    >
+      {place}
+    </span>
+  );
+}
+
+function Score({ vp, first = false }: { vp: number; first?: boolean }) {
+  return (
+    <span
+      className={cn(
+        "whitespace-nowrap font-bold tabular-nums drop-shadow-lg",
+        first ? "text-5xl text-amber-200" : "text-2xl text-fg-strong md:text-3xl",
+      )}
+    >
+      {vp}
+      <span className="ml-1 text-sm font-medium text-fg-secondary">VP</span>
+    </span>
   );
 }
 
@@ -459,6 +543,10 @@ function CityColumn({
   b: ScoreBreakdown;
   categories: readonly Category[];
 }) {
+  // A phone shows seven cities as rows (yours open); a wider screen shows every one whole.
+  const wide = useMediaQuery(CITY_COLUMNS_QUERY);
+  const [open, setOpen] = useState(mine);
+  const expanded = wide || open;
   if (!player) return null;
   const def = getWonderDef(player.wonderId);
   const painting = wonderBoardArt(player.wonderId, player.side);
@@ -469,6 +557,60 @@ function CityColumn({
     byColor.set(c, [...(byColor.get(c) ?? []), id]);
   }
   const stages = def.sides[player.side].stages.length;
+  const header = (
+    <header className="relative isolate flex h-20 items-end gap-3 overflow-hidden px-4 pb-3 md:h-28">
+      {painting && (
+        <img
+          src={painting}
+          alt=""
+          aria-hidden
+          draggable={false}
+          className="absolute inset-0 h-full w-full select-none object-cover"
+          style={{ objectPosition: `${focus.x * 100}% ${focus.y * 100}%` }}
+        />
+      )}
+      <div
+        aria-hidden
+        className="absolute inset-0"
+        style={{
+          background: "linear-gradient(0deg, rgb(14 11 9 / 0.95) 5%, rgb(14 11 9 / 0.25) 100%)",
+        }}
+      />
+      <WonderMedallion
+        wonderId={player.wonderId}
+        side={player.side}
+        stagesBuilt={player.stagesBuilt}
+        className="relative h-11 w-11 md:h-14 md:w-14"
+      />
+      <div className="relative flex min-w-0 flex-1 flex-col">
+        <span className="flex min-w-0 items-center gap-2">
+          <span className="truncate text-base font-semibold text-fg-strong md:text-lg">{name}</span>
+          {winner && (
+            <span className="shrink-0 rounded-full bg-amber-300 px-2 py-px text-4xs font-bold uppercase tracking-label text-surface-950">
+              Winner
+            </span>
+          )}
+        </span>
+        <span className="truncate font-fantasy text-xs text-amber-100/85">
+          {def.name} · {player.side === "A" ? "☀ Day" : "☾ Night"}
+        </span>
+      </div>
+      <div className="relative flex flex-col items-end">
+        <span className="text-3xl font-bold tabular-nums text-fg-strong drop-shadow">
+          {b.total}
+        </span>
+        <MicroLabel>#{rank} · VP</MicroLabel>
+      </div>
+      {!wide && (
+        <ChevronDownIcon
+          className={cn(
+            "relative mb-1 h-5 w-5 shrink-0 text-fg-secondary transition-transform",
+            expanded && "rotate-180",
+          )}
+        />
+      )}
+    </header>
+  );
   return (
     <Surface
       variant="panel"
@@ -479,125 +621,98 @@ function CityColumn({
         mine && !winner && "ring-1 ring-accent-400/50",
       )}
     >
-      <header className="relative isolate flex h-28 items-end gap-3 overflow-hidden px-4 pb-3">
-        {painting && (
-          <img
-            src={painting}
-            alt=""
-            aria-hidden
-            draggable={false}
-            className="absolute inset-0 h-full w-full select-none object-cover"
-            style={{ objectPosition: `${focus.x * 100}% ${focus.y * 100}%` }}
-          />
-        )}
-        <div
-          aria-hidden
-          className="absolute inset-0"
-          style={{
-            background: "linear-gradient(0deg, rgb(14 11 9 / 0.95) 5%, rgb(14 11 9 / 0.25) 100%)",
-          }}
-        />
-        <WonderMedallion
-          wonderId={player.wonderId}
-          side={player.side}
-          stagesBuilt={player.stagesBuilt}
-          className="relative h-14 w-14"
-        />
-        <div className="relative flex min-w-0 flex-1 flex-col">
-          <span className="flex min-w-0 items-center gap-2">
-            <span className="truncate text-lg font-semibold text-fg-strong">{name}</span>
-            {winner && (
-              <span className="shrink-0 rounded-full bg-amber-300 px-2 py-px text-4xs font-bold uppercase tracking-label text-surface-950">
-                Winner
-              </span>
-            )}
-          </span>
-          <span className="truncate font-fantasy text-xs text-amber-100/85">
-            {def.name} · {player.side === "A" ? "☀ Day" : "☾ Night"}
-          </span>
-        </div>
-        <div className="relative flex flex-col items-end">
-          <span className="text-3xl font-bold tabular-nums text-fg-strong drop-shadow">
-            {b.total}
-          </span>
-          <MicroLabel>#{rank} · VP</MicroLabel>
-        </div>
-      </header>
-
-      <div className="flex flex-col gap-5 px-4 pb-5 pt-4">
-        <Section title="The tally">
-          <div className="flex flex-col gap-1.5 text-sm">
-            {categories.map((c) => (
-              <TallyRow key={c.key} category={c} vp={b[c.key]} />
-            ))}
-            <div className="mt-1 flex items-baseline justify-between border-t border-line-soft pt-2 font-semibold text-fg-strong">
-              <span>Total</span>
-              <span className="text-lg tabular-nums">{b.total}</span>
-            </div>
-          </div>
-        </Section>
-
-        <Section
-          title="The city"
-          note={`${player.tableau.length} cards · wonder ${player.stagesBuilt}/${stages}`}
+      {wide ? (
+        header
+      ) : (
+        // On a phone the painted header is the city's row: a tap opens its tally and cards.
+        // biome-ignore lint/correctness/noRestrictedElements: the painted header itself is the toggle; Button's chrome would cover the art
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-label={`${name}: ${b.total} VP, place ${rank} — ${expanded ? "hide" : "show"} the tally and cards`}
+          onClick={() => setOpen((o) => !o)}
+          className="block w-full text-left"
         >
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-fg-secondary">
-            <span className="flex items-center gap-1 font-semibold text-fg-primary">
-              <CoinToken className="h-5 w-5" />
-              {player.coins}
-              <span className="font-normal text-fg-muted">coins left</span>
-            </span>
-            <span className="flex items-center gap-1 font-semibold text-fg-primary">
-              <SevenIcon name="shield" className="h-4 w-4" />
-              {player.shields}
-              <span className="font-normal text-fg-muted">shields</span>
-            </span>
-            {player.militaryTokens.length > 0 && (
-              <span className="flex items-center gap-0.5">
-                {player.militaryTokens.map((t, i) =>
-                  t > 0 ? (
-                    <Amount
-                      // biome-ignore lint/suspicious/noArrayIndexKey: tokens in the order they were won
-                      key={i}
-                      kind="victory"
-                      value={t}
-                      className="h-5 w-5"
-                      textClass="text-6xs"
-                    />
-                  ) : (
-                    // biome-ignore lint/suspicious/noArrayIndexKey: tokens in the order they were won
-                    <SevenIcon key={i} name="defeat" className="h-5 w-5" />
-                  ),
-                )}
-              </span>
-            )}
-          </div>
-          {/* Every card, grouped by colour: the cards of a colour overlap like a held fan. */}
-          <div className="flex flex-wrap items-end gap-x-3 gap-y-2">
-            {TABLEAU_ORDER.filter((c) => byColor.has(c)).map((color) => (
-              <div
-                key={color}
-                className="flex border-b-2 pb-1"
-                style={{ borderColor: COLOR_HEX[color] }}
-                title={`${COLOR_LABEL[color]} · ${byColor.get(color)?.length ?? 0}`}
-              >
-                {(byColor.get(color) ?? []).map((id, i) => (
-                  <CardPreview
-                    key={id}
-                    cardId={id}
-                    className={cn("w-11 shrink-0", i > 0 && "-ml-6")}
-                  >
-                    <CardArt cardId={id} variant="mini" />
-                  </CardPreview>
-                ))}
+          {header}
+        </button>
+      )}
+
+      {expanded && (
+        <div className="flex flex-col gap-5 px-4 pb-5 pt-4">
+          <Section title="The tally">
+            <div className="flex flex-col gap-1.5 text-sm">
+              {categories.map((c) => (
+                <TallyRow key={c.key} category={c} vp={b[c.key]} />
+              ))}
+              <div className="mt-1 flex items-baseline justify-between border-t border-line-soft pt-2 font-semibold text-fg-strong">
+                <span>Total</span>
+                <span className="text-lg tabular-nums">{b.total}</span>
               </div>
-            ))}
-            {player.tableau.length === 0 && (
-              <span className="text-xs text-fg-muted">No cards built.</span>
-            )}
-          </div>
-        </Section>
-      </div>
+            </div>
+          </Section>
+
+          <Section
+            title="The city"
+            note={`${player.tableau.length} cards · wonder ${player.stagesBuilt}/${stages}`}
+          >
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-fg-secondary">
+              <span className="flex items-center gap-1 font-semibold text-fg-primary">
+                <CoinToken className="h-5 w-5" />
+                {player.coins}
+                <span className="font-normal text-fg-muted">coins left</span>
+              </span>
+              <span className="flex items-center gap-1 font-semibold text-fg-primary">
+                <SevenIcon name="shield" className="h-4 w-4" />
+                {player.shields}
+                <span className="font-normal text-fg-muted">shields</span>
+              </span>
+              {player.militaryTokens.length > 0 && (
+                <span className="flex items-center gap-0.5">
+                  {player.militaryTokens.map((t, i) =>
+                    t > 0 ? (
+                      <Amount
+                        // biome-ignore lint/suspicious/noArrayIndexKey: tokens in the order they were won
+                        key={i}
+                        kind="victory"
+                        value={t}
+                        className="h-5 w-5"
+                        textClass="text-6xs"
+                      />
+                    ) : (
+                      // biome-ignore lint/suspicious/noArrayIndexKey: tokens in the order they were won
+                      <SevenIcon key={i} name="defeat" className="h-5 w-5" />
+                    ),
+                  )}
+                </span>
+              )}
+            </div>
+            {/* Every card, grouped by colour: the cards of a colour overlap like a held fan. */}
+            <div className="flex flex-wrap items-end gap-x-3 gap-y-2">
+              {TABLEAU_ORDER.filter((c) => byColor.has(c)).map((color) => (
+                <div
+                  key={color}
+                  className="flex border-b-2 pb-1"
+                  style={{ borderColor: COLOR_HEX[color] }}
+                  title={`${COLOR_LABEL[color]} · ${byColor.get(color)?.length ?? 0}`}
+                >
+                  {(byColor.get(color) ?? []).map((id, i) => (
+                    <CardPreview
+                      key={id}
+                      cardId={id}
+                      className={cn("w-11 shrink-0", i > 0 && "-ml-6")}
+                    >
+                      <CardArt cardId={id} variant="mini" />
+                    </CardPreview>
+                  ))}
+                </div>
+              ))}
+              {player.tableau.length === 0 && (
+                <span className="text-xs text-fg-muted">No cards built.</span>
+              )}
+            </div>
+          </Section>
+        </div>
+      )}
     </Surface>
   );
 }
