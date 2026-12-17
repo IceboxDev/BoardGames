@@ -18,6 +18,7 @@
 #include "sw/rules.hpp"
 #include "sw/scoring.hpp"
 #include "sw/wonders.hpp"
+#include "sw/xarchitect.hpp"
 
 namespace sw {
 
@@ -703,6 +704,8 @@ const ArchitectWeights* namedPlan(const std::string& name) {
 
 int architectRank(const GameState& st, int seat, MoveBuffer& legal, double* values,
                   const ArchitectWeights& w) {
+  // Leaders / Cities / Armada with the expansion weights: expansion-eval.ts (xarchitect.cpp).
+  if (st.xflags && w.expansion) return xarchitectRank(st, seat, legal, values, w);
   legalActions(st, seat, legal);
   if (legal.count <= 1) {
     if (legal.count == 1) values[0] = 0;
@@ -776,6 +779,7 @@ constexpr int ARCH_SLOTS = 1 << 17;
 }  // namespace
 
 Move architectMove(const GameState& st, int seat, const ArchitectWeights& w) {
+  if (st.xflags && w.expansion) return xarchitectMove(st, seat, w);
   ArchHash h;
   h.val(seat);
   h.val(st.n);

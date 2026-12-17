@@ -1,5 +1,6 @@
 import { scoreFinal } from "../../scoring";
 import type { GameState } from "../../types";
+import { expansionParts } from "./expansion-eval";
 import {
   chainValue,
   economyValue,
@@ -23,6 +24,10 @@ export interface Evaluation {
   readonly chains: number;
   readonly specials: number;
   readonly edifice: number;
+  /** Leaders / Cities / Armada only (`expansion-eval.ts`): the Naval Conflicts ahead… */
+  readonly naval?: number;
+  /** …and what the expansion effects in play will still give. */
+  readonly effects?: number;
   readonly total: number;
 }
 
@@ -42,6 +47,10 @@ export function evaluateSeat(
   // Until the game ends a coin is worth a third of a point, not a step function.
   const vp =
     state.phase === "game-over" ? breakdown.total : breakdown.total - breakdown.coins + coins / 3;
+  if (state.expansions && w.expansion) {
+    const x = expansionParts(state, seat, vp, w, w.expansion, pricer);
+    return { ...x, total: Object.values(x).reduce((a, b) => a + b, 0) };
+  }
   const parts = {
     vp,
     liquidity: liquidityValue(state, seat, w),

@@ -6,6 +6,11 @@
  * reproduces the TS shuffle/deal for a seed. Emitted as plain whitespace ints
  * (CardType ids in [...CARDS, ...GUILDS] order) to tests/fixtures/deals.txt.
  * Phase 8 extends this with full move-by-move game traces.
+ *
+ * `--expansions` writes only tests/fixtures/xtraces.txt: random-legal-move games of
+ * Leaders / Cities / Armada (every combination, with and without Edifice, at 3, 5 and
+ * 7 seats), per decision the legal set's hash, the pick and the position's hash
+ * (tests/xparity_test.cpp). A plain run writes it too, after the base fixtures.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -13,6 +18,7 @@ import { dirname, resolve } from "node:path";
 import { CARDS, GUILDS } from "../packages/core/src/games/7-wonders/cards.ts";
 import { EDIFICES } from "../packages/core/src/games/7-wonders/edifice.ts";
 import {
+  actionKey,
   applyPendingAction,
   applyReveal,
   applySelection,
@@ -22,18 +28,246 @@ import { getActivePlayer, getLegalActions } from "../packages/core/src/games/7-w
 import { determineWinner, scoreFinal } from "../packages/core/src/games/7-wonders/scoring.ts";
 import { cardIdName, WONDER_IDS } from "../packages/core/src/games/7-wonders/types.ts";
 import type { CardId, GameState, SevenWondersAction } from "../packages/core/src/games/7-wonders/types.ts";
-import { serializePosition } from "../packages/core/src/games/7-wonders/ai/cpp-bridge.ts";
+import { positionInts, serializePosition } from "../packages/core/src/games/7-wonders/ai/cpp-bridge.ts";
+import { ARMADA_CARDS, ISLANDS } from "../packages/core/src/games/7-wonders/expansions/armada.ts";
+import { CITIES_CARDS } from "../packages/core/src/games/7-wonders/expansions/cities.ts";
+import { LEADERS } from "../packages/core/src/games/7-wonders/expansions/leaders.ts";
+import { FLEETS, isLeaderCardId, leaderNameOf } from "../packages/core/src/games/7-wonders/types.ts";
 import { heuristicAction } from "../packages/core/src/games/7-wonders/ai/heuristic/choose.ts";
 import {
   type HeuristicWeights,
   tunedWeights,
   WEIGHTS,
 } from "../packages/core/src/games/7-wonders/ai/heuristic/weights.ts";
+import {
+  EXPANSION_WEIGHTS,
+  type ExpansionWeights,
+} from "../packages/core/src/games/7-wonders/ai/heuristic/expansion-weights.ts";
 import { learnedAction, loadLearnedNet } from "../packages/core/src/games/7-wonders/ai/learned/index.ts";
 import { createRng } from "../packages/core/src/lib/rng.ts";
 
 const OUT = resolve(dirname(fileURLToPath(import.meta.url)), "../cpp/seven-wonders/tests/fixtures");
 mkdirSync(OUT, { recursive: true });
+if (process.argv.includes("--expansions")) {
+  dumpExpansions();
+  process.exit(0);
+}
+if (process.argv.includes("--xarchitect")) {
+  dumpExpansionMason();
+  process.exit(0);
+}
+
+// ── Mason (the tuned Architect) in Leaders / Cities / Armada games ───────────
+// `--xarchitect` writes only tests/fixtures/xarchitect.txt: every seat plays Mason
+// (tunedWeights, expansion block on) in every flag set (0–7, flags 0 = the base
+// game), with and without Edifice, at 3, 5 and 7 seats. Per decision: the seat,
+// the size of its legal list and the index Mason picked in it (the C++ legal list
+// is the same list, tests/xparity_test.cpp); then the final totals. The C++ port
+// (src/xarchitect.cpp) must pick the same index every time
+// (tests/xarchitect_parity_test.cpp).
+// A second file, xarchitect_var.txt, plays a perturbed expansion block (its numbers on the
+// first line, in the C++ ExpansionWeights field order) at 4 and 6 seats, so every weight
+// — not only the round defaults — is held to the last bit.
+function dumpExpansionMason(): void {
+  if (!process.argv.includes("--var-only"))
+    dumpMasonGames("xarchitect.txt", [0, 1, 2, 3, 4, 5, 6, 7], [3, 5, 7], null);
+  const XW_ORDER = [
+    "buildShare", "navalTauNow", "navalTauPerPick", "navalTauPerAge", "discountVP", "freeCardVP",
+    "growthShare", "chainRate", "gainRate", "buyRate", "advanceRate", "fleetStepVP", "commercialVP",
+    "immunityVP", "owedVP", "harmShare", "holdShare", "discardBuildVP", "mostTauPerPick",
+  ] as const;
+  const x = { ...EXPANSION_WEIGHTS } as Record<string, unknown>;
+  const values: number[] = [];
+  XW_ORDER.forEach((k, i) => {
+    x[k] = (EXPANSION_WEIGHTS[k] as number) * (1 + 0.37 * Math.sin(i + 1));
+    values.push(x[k] as number);
+  });
+  const island = { 1: 2.5 * 1.21, 2: 3.5 * 0.83, 3: 5 * 1.07 };
+  x.islandVP = island;
+  x.islandReach = 0.5 * 1.29;
+  values.push(island[1], island[2], island[3], x.islandReach as number);
+  dumpMasonGames("xarchitect_var.txt", [1, 2, 3, 4, 5, 6, 7], [4, 6], x as unknown as ExpansionWeights, values);
+}
+
+function dumpMasonGames(
+  name: string,
+  flagSets: readonly number[],
+  sizes: readonly number[],
+  variant: ExpansionWeights | null,
+  header: readonly number[] = [],
+): void {
+  const games: number[][] = [];
+  let id = variant ? 1000 : 0;
+  const t0 = Date.now();
+  for (const flags of flagSets) {
+    for (const edifice of [false, true]) {
+      for (const n of sizes) {
+        id++;
+        const seed = (id * 2246822519 + 0x3a5 + flags) >>> 0;
+        let st = createInitialState({
+          playerCount: n,
+          seed,
+          sideMode: "random",
+          edifice,
+          leaders: (flags & 1) !== 0,
+          cities: (flags & 2) !== 0,
+          armada: (flags & 4) !== 0,
+        });
+        const w = variant ? { ...tunedWeights(n), expansion: variant } : tunedWeights(n);
+        const decisions: number[] = [];
+        let dcount = 0;
+        const decide = (player: number): SevenWondersAction => {
+          const legal = getLegalActions(st, player);
+          const chosen = heuristicAction(st, player, w);
+          if (!chosen) throw new Error("Mason chose nothing");
+          const key = actionKey(chosen);
+          const pick = legal.findIndex((a) => actionKey(a) === key);
+          if (pick < 0) throw new Error("Mason's choice is not in the legal list");
+          decisions.push(player, legal.length, pick);
+          dcount++;
+          return legal[pick];
+        };
+        while (st.phase !== "game-over") {
+          if (st.phase === "selecting") {
+            for (let i = 0; i < n; i++)
+              if (st.selections[i] === null) st = applySelection(st, i, decide(i));
+            if (st.phase === "revealing") st = applyReveal(st);
+          } else if (st.phase === "revealing") {
+            st = applyReveal(st);
+          } else {
+            const ap = getActivePlayer(st);
+            st = applyPendingAction(st, ap, decide(ap));
+          }
+        }
+        games.push([seed, flags, edifice ? 1 : 0, n, dcount, ...decisions, ...scoreFinal(st).map((b) => b.total)]);
+        console.log(`game ${id}: flags ${flags} edifice ${edifice} n ${n}: ${dcount} decisions (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
+      }
+    }
+  }
+  const file = resolve(OUT, name);
+  const head = header.length ? [header.join(" ")] : [];
+  writeFileSync(file, [...head, games.length, ...games.map((g) => g.join(" "))].join("\n") + "\n");
+  console.log(`Wrote ${games.length} expansion Mason games -> ${file}`);
+}
+
+// ── Leaders / Cities / Armada traces ─────────────────────────────────────────
+// Canonical tuple [code, card, left, right, farLeft, farRight, bank, x1, x2, x3]
+// (C++ canonX in src/wire.cpp). Cards: CARD_TYPES ids ([...base, ...Cities, ...Armada]),
+// a Leader 200 + its LEADERS index; Islands their ISLANDS index.
+function dumpExpansions(): void {
+  const XALL: readonly { name: string; age: number }[] = [
+    ...CARDS,
+    ...GUILDS,
+    ...CITIES_CARDS,
+    ...ARMADA_CARDS,
+  ];
+  const leaderIdx = (name: string) => LEADERS.findIndex((l) => l.name === name);
+  const cardIdx = (id: CardId): number => {
+    if (isLeaderCardId(id)) return 200 + leaderIdx(leaderNameOf(id));
+    const name = cardIdName(id);
+    const age = Number.parseInt(id.slice(id.lastIndexOf("@") + 1), 10);
+    const idx = XALL.findIndex((c) => c.name === name && c.age === age);
+    if (idx < 0) throw new Error(`no CardType for ${id}`);
+    return idx;
+  };
+  const fleet = (f: string | undefined) => (f ? FLEETS.indexOf(f as (typeof FLEETS)[number]) : -1);
+  const canonX = (a: SevenWondersAction): number[] => {
+    const inner = (x: SevenWondersAction, off: number): number[] => {
+      const pay = (p: { kind: string; left?: number; right?: number; farLeft?: number; farRight?: number; bank?: number }) =>
+        p.kind === "resources"
+          ? [p.left ?? 0, p.right ?? 0, p.farLeft ?? 0, p.farRight ?? 0, p.bank ?? 0]
+          : [0, 0, 0, 0, 0];
+      if (x.type === "discard") return [0 + off, cardIdx(x.cardId), 0, 0, 0, 0, 0, x.sellFor === "yellow" ? 1 : 0, 0, 0];
+      if (x.type === "play-card") {
+        const code = x.payment.kind === "resources" ? 1 : x.payment.kind === "chain" ? 2 : 3;
+        const via = x.via === "chain" ? 1 : x.via === "free" ? 2 : 0;
+        return [code + off, cardIdx(x.cardId), ...pay(x.payment), fleet(x.fleet), via, 0];
+      }
+      if (x.type === "build-wonder")
+        return [4 + off, cardIdx(x.cardId), ...pay(x.payment), fleet(x.fleet), x.participate ? 1 : 0, x.stage ?? -1];
+      throw new Error(`no canon for ${x.type}`);
+    };
+    const z = (code: number, card = 0, x1 = 0) => [code, card, 0, 0, 0, 0, 0, x1, 0, 0];
+    switch (a.type) {
+      case "play-seventh": return inner(a.action, 10);
+      case "pick-discard": return z(5, cardIdx(a.cardId));
+      case "skip-pending": return z(6);
+      case "draft-leader": return z(20, 200 + leaderIdx(a.leader));
+      case "recruit": return z(21, 200 + leaderIdx(a.leader));
+      case "pay-loss": return z(22, 0, a.coins);
+      case "choose-fleet": return z(23, 0, fleet(a.fleet));
+      case "choose-fleets": return z(24, 0, a.fleets.reduce((m, f) => m | (1 << fleet(f)), 0));
+      case "pick-island": return z(25, ISLANDS.findIndex((i) => i.name === a.island));
+      case "give-victory": return z(26, 0, a.value);
+      case "entomb": return z(27, 200 + leaderIdx(a.leader));
+      default: return inner(a, 0);
+    }
+  };
+  const fnv = (ints: readonly number[]) => {
+    let h = 0x811c9dc5;
+    for (const x of ints) h = Math.imul(h ^ x, 0x01000193);
+    return h >>> 0;
+  };
+
+  const games: number[][] = [];
+  let id = 0;
+  for (let flags = 1; flags < 8; flags++) {
+    for (const edifice of [false, true]) {
+      for (const n of [3, 5, 7]) {
+        id++;
+        const seed = (id * 2654435761 + flags) >>> 0;
+        const config = {
+          playerCount: n,
+          seed,
+          sideMode: "random" as const,
+          edifice,
+          leaders: (flags & 1) !== 0,
+          cities: (flags & 2) !== 0,
+          armada: (flags & 4) !== 0,
+        };
+        let st = createInitialState(config);
+        const policy = createRng((seed ^ 0x5bd1e995) >>> 0);
+        const decisions: number[] = [];
+        let dcount = 0;
+        const decide = (player: number): SevenWondersAction => {
+          const legal = getLegalActions(st, player);
+          if (legal.length === 0) throw new Error("no legal action");
+          const pick = Math.floor(policy() * legal.length);
+          decisions.push(player, legal.length, fnv(legal.flatMap(canonX)), pick, fnv(positionInts(st, 0)));
+          dcount++;
+          return legal[pick];
+        };
+        while (st.phase !== "game-over") {
+          if (st.phase === "selecting") {
+            for (let i = 0; i < n; i++)
+              if (st.selections[i] === null) st = applySelection(st, i, decide(i));
+            if (st.phase === "revealing") st = applyReveal(st);
+          } else if (st.phase === "revealing") {
+            st = applyReveal(st);
+          } else {
+            const ap = getActivePlayer(st);
+            st = applyPendingAction(st, ap, decide(ap));
+          }
+        }
+        const breakdowns = scoreFinal(st);
+        games.push([
+          seed,
+          flags,
+          edifice ? 1 : 0,
+          n,
+          dcount,
+          ...decisions,
+          ...breakdowns.map((b) => b.total),
+          determineWinner(st, breakdowns),
+          fnv(positionInts(st, 0)),
+        ]);
+      }
+    }
+  }
+  const file = resolve(OUT, "xtraces.txt");
+  writeFileSync(file, [games.length, ...games.map((g) => g.join(" "))].join("\n") + "\n");
+  console.log(`Wrote ${games.length} expansion game traces -> ${file}`);
+}
 
 const ALL = [...CARDS, ...GUILDS];
 function cardTypeId(id: CardId): number {
@@ -217,6 +451,7 @@ const byWeights =
   };
 dumpArchitect("architect.txt", byWeights(() => WEIGHTS), 0);
 dumpArchitect("architect_tuned.txt", byWeights(tunedWeights), 0x7111ed);
+dumpExpansions();
 // The learned AI (Scholar) in every seat: the C++ rlPolicyMove (hidden hands) must agree.
 void loadLearnedNet().then((net) =>
   dumpArchitect("scholar.txt", () => (st, seat) => learnedAction(st, seat, net), 0x5c401a, "Scholar"),

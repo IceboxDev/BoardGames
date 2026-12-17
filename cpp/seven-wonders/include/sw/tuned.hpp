@@ -4,6 +4,7 @@
 #pragma once
 
 #include "sw/architect.hpp"
+#include "sw/xarchitect.hpp"
 
 namespace sw {
 
@@ -23,11 +24,36 @@ inline const double TUNED_X[MAX_N + 1][ARCHITECT_TUNABLES] = {
      -0.875, 0.986, -3.682, -2.714, 1.374, -2.574, -0.258, -0.434, -1.216, -5.437, 0.190, -0.984},
 };
 
+// Log-multipliers of Mason's Leaders / Cities / Armada weights (xarchitect.hpp
+// EXPANSION_TUNABLES; all 0 = expansion-weights.ts EXPANSION_WEIGHTS) — the
+// `expansion` block tunedWeights carries, as tuned.gen.ts TUNED_EXPANSION does.
+// `sw7 xtune <n>` (2026-12-16, research/7-wonders/data/2026-12-16-xtune): CMA-ES
+// over all 23 against the current tuned Mason, then only the Armada-only ones kept
+// (navalTau*, advanceRate, fleetStepVP, commercialVP, immunityVP, islandVP,
+// islandReach — the rest left Leaders / Cities games flat or worse at 5-6p), so a
+// game without Armada plays exactly as before. Held-out paired bench, one block v the
+// defaults, half the seats each (6000 deals): 3p 54.9 ±0.6 % · 4p 52.8 ±0.6 · 5p 52.5 ±0.6
+// · 6p 51.6 ±0.6 · 7p 52.0 ±0.6 of the wins (50 = even; Armada games alone ~53-58).
+// clang-format off
+inline const double TUNED_XX[MAX_N + 1][EXPANSION_TUNABLES] = {
+    {}, {}, {},
+    /* 3 */ {0, -1.593973, -1.144310, -0.313817, 0, 0, 0, 0, 0, 0, -0.571773, 0.141780, 1.102862, -0.671912, 0, 0, 0, 0, 0, 0.751574, 0.095198, 0.403016, -0.344267},
+    /* 4 */ {0, -1.710814, -0.243306, -0.784427, 0, 0, 0, 0, 0, 0, 0.322038, -0.128532, 1.048879, -0.542454, 0, 0, 0, 0, 0, 0.239127, 1.032545, 0.869262, -0.277256},
+    /* 5 */ {0, -3.036844, 0.363131, -0.831050, 0, 0, 0, 0, 0, 0, 0.525612, 0.835453, 1.311131, 0.501430, 0, 0, 0, 0, 0, 0.382530, 0.199341, 0.222265, -0.008855},
+    /* 6 */ {0, -1.819336, -0.879092, -0.737174, 0, 0, 0, 0, 0, 0, 1.040900, 0.259489, 1.055586, -0.071712, 0, 0, 0, 0, 0, -0.042237, -0.255238, 0.201900, -0.111540},
+    /* 7 */ {0, -0.881461, -0.313067, -0.913326, 0, 0, 0, 0, 0, 0, -0.074535, -1.816147, 0.167644, 0.673223, 0, 0, 0, 0, 0, 0.349832, -0.664143, 0.987547, -0.213215},
+};
+// clang-format on
+
 inline const ArchitectWeights& tunedWeights(int n) {
   struct Table {
     ArchitectWeights w[MAX_N + 1];
     Table() {
-      for (int k = 0; k <= MAX_N; k++) w[k] = architectWeightsFromLog(TUNED_X[k]);
+      for (int k = 0; k <= MAX_N; k++) {
+        w[k] = architectWeightsFromLog(TUNED_X[k]);
+        w[k].expansion = true;
+        w[k].x = expansionWeightsFromLog(TUNED_XX[k]);
+      }
     }
   };
   static const Table t;

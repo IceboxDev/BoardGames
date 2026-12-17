@@ -1,7 +1,7 @@
 import type { SevenWondersAction } from "@boardgames/core/games/7-wonders/types";
 import { cardIdName } from "@boardgames/core/games/7-wonders/types";
 import { Button } from "../../../components/ui";
-import { defOf, TABLEAU_ORDER } from "../card-utils";
+import { colorOf, TABLEAU_ORDER_CITIES } from "../card-utils";
 import { artBg } from "../logic/art";
 import CardArt from "./CardArt";
 import CardPreview from "./CardPreview";
@@ -12,6 +12,8 @@ interface DiscardPickerOverlayProps {
   pickActions: Extract<SevenWondersAction, { type: "pick-discard" }>[];
   onPick: (action: SevenWondersAction) => void;
   onSkip: () => void;
+  /** Whose free build: Halikarnassos's, or a Leader's / Cities card's (Solomon, Forging Agency). */
+  source?: "mausoleum" | "leader";
 }
 
 /**
@@ -22,15 +24,17 @@ export default function DiscardPickerOverlay({
   pickActions,
   onPick,
   onSkip,
+  source = "mausoleum",
 }: DiscardPickerOverlayProps) {
   // Grouped by colour, in the city's order.
   const sorted = [...pickActions].sort(
     (a, b) =>
-      TABLEAU_ORDER.indexOf(defOf(a.cardId).color) - TABLEAU_ORDER.indexOf(defOf(b.cardId).color),
+      TABLEAU_ORDER_CITIES.indexOf(colorOf(a.cardId)) -
+      TABLEAU_ORDER_CITIES.indexOf(colorOf(b.cardId)),
   );
   return (
     <ChoiceOverlay
-      eyebrow="Mausoleum of Halikarnassos"
+      eyebrow={source === "mausoleum" ? "Mausoleum of Halikarnassos" : "A free build"}
       title="Build a discarded card for free"
       subtitle={`${pickActions.length} card${pickActions.length === 1 ? "" : "s"} in the pile you can build — hover one to read it.`}
       returnLabel="Back to the discard pile"

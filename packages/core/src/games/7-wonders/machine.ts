@@ -11,6 +11,15 @@ import {
   type SevenWondersStrategyId,
 } from "./ai/agent";
 import { countShields, scienceProfile } from "./board";
+import { ownProductionSets } from "./expansions/payment";
+import {
+  type ExpansionBoardView,
+  type ExpansionMeView,
+  type ExpansionTableView,
+  expansionBoardView,
+  expansionMeView,
+  expansionTableView,
+} from "./expansions/view";
 import {
   applyPendingAction,
   applyReveal,
@@ -25,6 +34,7 @@ import type { ScoreBreakdown } from "./scoring";
 import { determineWinner, scoreFinal } from "./scoring";
 import type {
   Age,
+  AnyWonderId,
   CardId,
   EdificeSlot,
   GamePhase,
@@ -37,7 +47,6 @@ import type {
   Selection,
   SevenWondersAction,
   SideMode,
-  WonderId,
 } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -78,6 +87,10 @@ export type SevenWondersEvent =
       seed?: number;
       sideMode?: SideMode;
       edifice?: boolean;
+      /** The Leaders / Cities / Armada expansions (absent = off). */
+      leaders?: boolean;
+      cities?: boolean;
+      armada?: boolean;
     }
   | { type: "PLAYER_ACTION"; playerIndex: number; action: SevenWondersAction }
   | { type: "RESET" };
@@ -88,7 +101,8 @@ export type SevenWondersEvent =
 
 export interface SevenWondersPlayerBoardView {
   index: number;
-  wonderId: WonderId;
+  /** A base Wonder; with Leaders / Cities / Armada also an expansion board. */
+  wonderId: AnyWonderId;
   side: "A" | "B";
   stagesBuilt: number;
   coins: number;
@@ -103,6 +117,8 @@ export interface SevenWondersPlayerBoardView {
   score: ScoreBreakdown;
   /** Own production, one entry per unit; several resources = choose one. */
   production: ResourceType[][];
+  /** Leaders / Cities / Armada only (`expansions/view.ts`). */
+  expansion?: ExpansionBoardView;
 }
 
 export interface SevenWondersPlayerBoardEdifice {
@@ -118,7 +134,13 @@ export interface SevenWondersPlayerView {
   turn: number;
   playerCount: number;
   /** null = spectator (used by the BGA bridge); hands stay hidden. */
-  me: { index: number; hand: CardId[]; hasSelected: boolean } | null;
+  me: {
+    index: number;
+    hand: CardId[];
+    hasSelected: boolean;
+    /** Leaders / Cities / Armada only: this seat's hidden expansion holdings. */
+    expansion?: ExpansionMeView;
+  } | null;
   players: SevenWondersPlayerBoardView[];
   discardCount: number;
   /** Only present for the Halikarnassos player while their pick is pending. */
@@ -130,6 +152,8 @@ export interface SevenWondersPlayerView {
   playerEdifice?: SevenWondersPlayerBoardEdifice[];
   lastRevealed: RevealedPlay[];
   actionLog: LogEntry[];
+  /** Leaders / Cities / Armada only: the flags, the current step, Boardings, Island decks. */
+  expansion?: ExpansionTableView;
 }
 
 export interface SevenWondersResult {
@@ -155,7 +179,9 @@ async function computeAiSelections(
 ): Promise<(Selection | null)[]> {
   return Promise.all(
     strategies.map((strategy, i) =>
-      strategy !== null && gs.selections[i] === null && gs.hands[i].length > 0
+      strategy !== null &&
+      gs.selections[i] === null &&
+      (gs.step !== undefined || gs.hands[i].length > 0)
         ? chooseAiAction(gs, i, strategy, agent, undefined, strategies)
         : Promise.resolve(null),
     ),
@@ -294,6 +320,9 @@ export const sevenWondersMachine = setup({
           seed: event.seed ?? randomSeed(),
           sideMode,
           edifice: event.edifice,
+          ...(event.leaders && { leaders: true }),
+          ...(event.cities && { cities: true }),
+          ...(event.armada && { armada: true }),
         });
         const moves: SevenWondersMove[] = [];
         // With sideMode "choose", every seat picks in the choosingSides state:
@@ -601,7 +630,11 @@ export function buildPlayerView(ctx: SevenWondersContext, player: number): Seven
 export function buildPlayerViewOf(gs: GameState, player: number): SevenWondersPlayerView {
   const seated = player >= 0 && player < gs.playerCount;
   const pending = gs.pendingQueue[0] ?? null;
-  const showDiscard = seated && pending?.kind === "halikarnassos" && pending.playerIndex === player;
+  const showDiscard =
+    seated &&
+    (pending?.kind === "halikarnassos" || pending?.kind === "discard-build") &&
+    pending.playerIndex === player;
+  const flags = gs.expansions;
   const scores = scoreFinal(gs);
   // While sides are chosen, "selected" means "has chosen", and hands stay
   // face down — at the table they are dealt after the boards are set.
@@ -616,12 +649,37 @@ export function buildPlayerViewOf(gs: GameState, player: number): SevenWondersPl
     me: seated
       ? {
           index: player,
-          hand: choosing ? [] : gs.hands[player],
+          // Age I's hand is face down until the Leaders draft ends, as at the table.
+          hand: choosing || gs.step === "draft" ? [] : gs.hands[player],
           hasSelected: picked(player),
+          ...(flags && { expansion: expansionMeView(gs, player) }),
         }
       : null,
     players: gs.players.map((p, i) => {
       const science = scienceProfile(p);
+      if (flags) {
+        const { shields, scienceCounts, scienceWildcards, ...expansion } = expansionBoardView(
+          gs,
+          i,
+        );
+        return {
+          index: i,
+          wonderId: p.wonderId,
+          side: choosing ? "A" : p.side,
+          stagesBuilt: p.stagesBuilt,
+          coins: p.coins,
+          shields,
+          militaryTokens: p.militaryTokens,
+          tableau: p.tableau,
+          scienceCounts,
+          scienceWildcards,
+          handCount: gs.hands[i].length,
+          hasSelected: picked(i),
+          score: scores[i],
+          production: ownProductionSets(p),
+          expansion,
+        };
+      }
       return {
         index: i,
         wonderId: p.wonderId,
@@ -657,6 +715,7 @@ export function buildPlayerViewOf(gs: GameState, player: number): SevenWondersPl
       : {}),
     lastRevealed: gs.lastRevealed,
     actionLog: gs.actionLog,
+    ...(flags && { expansion: expansionTableView(gs, flags) }),
   };
 }
 
@@ -733,6 +792,9 @@ export const sevenWondersSpec: GameMachineSpec<
     seed,
     sideMode: config.sideMode,
     edifice: config.edifice,
+    ...(config.leaders && { leaders: true }),
+    ...(config.cities && { cities: true }),
+    ...(config.armada && { armada: true }),
   }),
 
   getPlayerView(snapshot, player) {
@@ -780,13 +842,17 @@ export const sevenWondersSpec: GameMachineSpec<
     return {
       // 2: the 2020 second edition's cards and boards (1 was the 2010 edition).
       // 3: the start config and every applied choice (`moves`), for exact replays.
-      formatVersion: 3,
+      // 4: + the Leaders / Cities / Armada flags.
+      formatVersion: 4,
       seed: gs.seed,
       strategies: snapshot.context.strategies,
       actionLog: gs.actionLog,
       playerCount: gs.playerCount,
       sideMode: snapshot.context.sideMode,
       edifice: gs.edifices !== undefined,
+      leaders: gs.expansions?.leaders ?? false,
+      cities: gs.expansions?.cities ?? false,
+      armada: gs.expansions?.armada ?? false,
       moves: snapshot.context.moves,
     };
   },

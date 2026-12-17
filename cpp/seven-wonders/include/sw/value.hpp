@@ -30,6 +30,7 @@ void valueFeatures(const GameState& st, int seat, float* out);
 // row-major) and biases, float32.
 struct Mlp {
   int in = 0;
+  int wantIn = VAL_FEATS;                  // the input count a file must have (SWP3: XFEATS)
   std::vector<int> sizes;                  // hidden layer widths, then the outputs
   std::vector<std::vector<float>> W, b;    // W[l] is out x in, row-major (as stored)
   std::vector<std::vector<float>> WT;      // W[l] transposed (in x out): the forward pass reads it
@@ -39,6 +40,9 @@ struct Mlp {
   bool loadBody(std::FILE* f, int outputs);
   // The last layer's raw outputs into `out` (sizes.back() floats).
   void forward(const float* x, float* out) const;
+  // Only the last layer's outputs idx[0..k): out[j] = forward's out[idx[j]], bit for bit
+  // (each output summed in the same order), without the other outputs' cost.
+  void forwardSome(const float* x, const int* idx, int k, float* out) const;
 };
 
 struct ValueNet : Mlp {

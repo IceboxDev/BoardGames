@@ -1,4 +1,5 @@
 import { getCardDef } from "@boardgames/core/games/7-wonders/cards";
+import type { ExpansionCardColor } from "@boardgames/core/games/7-wonders/expansions/types";
 import type { ScoreBreakdown } from "@boardgames/core/games/7-wonders/scoring";
 import type {
   CardColor,
@@ -16,7 +17,8 @@ export function defOf(cardId: CardId): CardDef {
   return getCardDef(cardIdName(cardId));
 }
 
-export const COLOR_HEX: Record<CardColor, string> = {
+/** Card colours, with the Cities expansion's Black cards. */
+export const COLOR_HEX: Record<ExpansionCardColor, string> = {
   brown: "#92603a",
   grey: "#8e9aa5",
   blue: "#3b82f6",
@@ -24,9 +26,10 @@ export const COLOR_HEX: Record<CardColor, string> = {
   red: "#dc4b4b",
   green: "#3fa860",
   purple: "#9d5bc0",
+  black: "#3a3a42",
 };
 
-export const COLOR_LABEL: Record<CardColor, string> = {
+export const COLOR_LABEL: Record<ExpansionCardColor, string> = {
   brown: "Raw material",
   grey: "Manufactured good",
   blue: "Civilian",
@@ -34,6 +37,7 @@ export const COLOR_LABEL: Record<CardColor, string> = {
   red: "Military",
   green: "Science",
   purple: "Guild",
+  black: "Black (Cities)",
 };
 
 export const RESOURCE_GLYPH: Record<ResourceType, string> = {
@@ -215,6 +219,74 @@ export const SCORE_CATEGORIES: readonly { key: ScoreCategory; label: string; hex
   { key: "edifice", label: "Edifice", hex: "#2bb3a3" },
 ];
 
+/** The rows the Leaders / Cities / Armada score pads add (present only in such a game). */
+export const EXPANSION_SCORE_CATEGORIES: readonly {
+  key: ScoreCategory;
+  label: string;
+  hex: string;
+}[] = [
+  { key: "naval", label: "Naval", hex: "#2f6f9e" },
+  { key: "debt", label: "Debt", hex: "#8a3b3b" },
+  { key: "black", label: "Cities", hex: "#5b5b66" },
+  { key: "leaders", label: "Leaders", hex: "#d8cfb8" },
+  { key: "fleet", label: "Fleet", hex: "#5aa0d8" },
+  { key: "islands", label: "Islands", hex: "#3aa39a" },
+];
+
+/** The printed pads' order with every expansion: each row after the one it sits under. */
+const PAD_ORDER: readonly ScoreCategory[] = [
+  "military",
+  "naval",
+  "coins",
+  "debt",
+  "wonder",
+  "civilian",
+  "commercial",
+  "guilds",
+  "science",
+  "black",
+  "leaders",
+  "fleet",
+  "islands",
+  "edifice",
+];
+
+/** Which expansions a game plays, as far as its score pad goes. */
+export interface ScoreFlags {
+  edifice: boolean;
+  leaders?: boolean;
+  cities?: boolean;
+  armada?: boolean;
+}
+
+const EXPANSION_OF: Partial<Record<ScoreCategory, keyof ScoreFlags>> = {
+  edifice: "edifice",
+  leaders: "leaders",
+  black: "cities",
+  debt: "cities",
+  naval: "armada",
+  fleet: "armada",
+  islands: "armada",
+};
+
+/** The score pad's rows for a game: the base seven plus each expansion's own. */
+export function scoreCategoriesFor(
+  flags: ScoreFlags,
+): readonly { key: ScoreCategory; label: string; hex: string }[] {
+  const all = [...SCORE_CATEGORIES, ...EXPANSION_SCORE_CATEGORIES];
+  return PAD_ORDER.flatMap((key) => {
+    const of = EXPANSION_OF[key];
+    if (of && !flags[of]) return [];
+    const c = all.find((x) => x.key === key);
+    return c ? [c] : [];
+  });
+}
+
+/** One row's points (expansion rows are absent from a base game's breakdown). */
+export function scoreValue(s: ScoreBreakdown, key: ScoreCategory): number {
+  return s[key] ?? 0;
+}
+
 /** Card colours in the order the city lays them out. */
 export const TABLEAU_ORDER: readonly CardColor[] = [
   "brown",
@@ -225,6 +297,14 @@ export const TABLEAU_ORDER: readonly CardColor[] = [
   "green",
   "purple",
 ];
+
+/** The city's columns in a Cities game: the Black cards last. */
+export const TABLEAU_ORDER_CITIES: readonly ExpansionCardColor[] = [...TABLEAU_ORDER, "black"];
+
+/** A card's colour, Black cards included (base `CardDef.color` is typed without them). */
+export function colorOf(cardId: CardId): ExpansionCardColor {
+  return defOf(cardId).color as ExpansionCardColor;
+}
 
 export const AGE_NUMERAL: Record<1 | 2 | 3, string> = { 1: "Ⅰ", 2: "Ⅱ", 3: "Ⅲ" };
 export const STAGE_NUMERAL = ["Ⅰ", "Ⅱ", "Ⅲ", "Ⅳ"] as const;

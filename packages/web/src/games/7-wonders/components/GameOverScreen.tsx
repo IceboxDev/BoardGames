@@ -1,10 +1,12 @@
+import type { ExpansionCardColor } from "@boardgames/core/games/7-wonders/expansions/types";
 import type {
   SevenWondersPlayerBoardView,
   SevenWondersPlayerView,
   SevenWondersResult,
 } from "@boardgames/core/games/7-wonders/machine";
 import type { ScoreBreakdown } from "@boardgames/core/games/7-wonders/scoring";
-import type { CardColor, CardId } from "@boardgames/core/games/7-wonders/types";
+import type { CardId } from "@boardgames/core/games/7-wonders/types";
+import { leaderCardId } from "@boardgames/core/games/7-wonders/types";
 import { getWonderDef } from "@boardgames/core/games/7-wonders/wonders";
 import { motion, useReducedMotion } from "framer-motion";
 import { type ReactNode, useState } from "react";
@@ -16,15 +18,20 @@ import { cn } from "../../../lib/cn";
 import {
   COLOR_HEX,
   COLOR_LABEL,
-  defOf,
-  SCORE_CATEGORIES,
+  colorOf,
   type ScoreCategory,
-  TABLEAU_ORDER,
+  scoreCategoriesFor,
+  scoreValue,
+  TABLEAU_ORDER_CITIES,
 } from "../card-utils";
 import { artUrl, crestArt, WONDER_FOCUS, wonderBoardArt } from "../logic/art";
+import { islandArt } from "../logic/expansion-art";
+import { islandText } from "../logic/expansion-text";
+import { scoreFlagsOf } from "../logic/expansions";
 import { seatLabels } from "../logic/table";
 import CardArt from "./CardArt";
 import CardPreview from "./CardPreview";
+import SpriteCard from "./expansions/SpriteCard";
 import SevenIcon, { Amount, CoinToken, ScoreIcon } from "./SevenIcon";
 import WonderMedallion from "./WonderMedallion";
 
@@ -38,7 +45,7 @@ interface GameOverScreenProps {
   actions: readonly GameOverAction[];
 }
 
-type Category = (typeof SCORE_CATEGORIES)[number];
+type Category = ReturnType<typeof scoreCategoriesFor>[number];
 
 /** Tailwind `md`: where every city's column is shown whole, two (then three) across. */
 const CITY_COLUMNS_QUERY = "(min-width: 48rem)";
@@ -72,9 +79,11 @@ export default function GameOverScreen({
       (view.players[b]?.coins ?? 0) - (view.players[a]?.coins ?? 0),
   );
   const rank = new Map(order.map((seat, k) => [seat, k + 1]));
-  const categories = SCORE_CATEGORIES.filter(
-    (c) => c.key !== "edifice" || result.breakdowns.some((b) => b.edifice !== 0),
-  );
+  // Edifice shows only when it scored; the other expansions' rows whenever they are played.
+  const categories = scoreCategoriesFor({
+    ...scoreFlagsOf(view),
+    edifice: result.breakdowns.some((b) => b.edifice !== 0),
+  });
   const myRank = rank.get(myIndex);
   const tiedOnTop = n > 1 && result.totals[order[0]] === result.totals[order[1]];
 
@@ -373,7 +382,8 @@ function Composition({
   categories: readonly Category[];
 }) {
   const [tip, setTip] = useState<string | null>(null);
-  const positive = (b: ScoreBreakdown) => categories.reduce((s, c) => s + Math.max(0, b[c.key]), 0);
+  const positive = (b: ScoreBreakdown) =>
+    categories.reduce((s, c) => s + Math.max(0, scoreValue(b, c.key)), 0);
   const max = Math.max(1, ...result.breakdowns.map(positive));
   return (
     <div className="flex flex-col gap-4">
@@ -411,7 +421,7 @@ function Composition({
                 aria-label={`${names[seat]}: ${b.total} VP`}
               >
                 {categories.map((c) => {
-                  const v = b[c.key];
+                  const v = scoreValue(b, c.key);
                   if (v <= 0) return null;
                   const text = `${names[seat]} · ${c.label}: ${v} VP`;
                   return (
@@ -471,7 +481,7 @@ function Crowns({
   return (
     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
       {categories.map((c) => {
-        const values = result.breakdowns.map((b) => b[c.key]);
+        const values = result.breakdowns.map((b) => scoreValue(b, c.key));
         const best = Math.max(...values);
         const leaders = values.flatMap((v, i) => (v === best ? [i] : []));
         const runnerUp = Math.max(-Infinity, ...values.filter((v) => v < best));
@@ -551,9 +561,9 @@ function CityColumn({
   const def = getWonderDef(player.wonderId);
   const painting = wonderBoardArt(player.wonderId, player.side);
   const focus = WONDER_FOCUS[player.wonderId];
-  const byColor = new Map<CardColor, CardId[]>();
+  const byColor = new Map<ExpansionCardColor, CardId[]>();
   for (const id of player.tableau) {
-    const c = defOf(id).color;
+    const c = colorOf(id);
     byColor.set(c, [...(byColor.get(c) ?? []), id]);
   }
   const stages = def.sides[player.side].stages.length;
@@ -642,7 +652,7 @@ function CityColumn({
           <Section title="The tally">
             <div className="flex flex-col gap-1.5 text-sm">
               {categories.map((c) => (
-                <TallyRow key={c.key} category={c} vp={b[c.key]} />
+                <TallyRow key={c.key} category={c} vp={scoreValue(b, c.key)} />
               ))}
               <div className="mt-1 flex items-baseline justify-between border-t border-line-soft pt-2 font-semibold text-fg-strong">
                 <span>Total</span>
@@ -688,7 +698,7 @@ function CityColumn({
             </div>
             {/* Every card, grouped by colour: the cards of a colour overlap like a held fan. */}
             <div className="flex flex-wrap items-end gap-x-3 gap-y-2">
-              {TABLEAU_ORDER.filter((c) => byColor.has(c)).map((color) => (
+              {TABLEAU_ORDER_CITIES.filter((c) => byColor.has(c)).map((color) => (
                 <div
                   key={color}
                   className="flex border-b-2 pb-1"
@@ -709,7 +719,30 @@ function CityColumn({
               {player.tableau.length === 0 && (
                 <span className="text-xs text-fg-muted">No cards built.</span>
               )}
+              {/* Leaders: recruited ones in the same row, under their own white rule. */}
+              {(player.expansion?.leaders ?? []).length > 0 && (
+                <div className="flex border-b-2 border-stone-300 pb-1" title="Leaders">
+                  {(player.expansion?.leaders ?? []).map((name, i) => (
+                    <CardPreview
+                      key={name}
+                      cardId={leaderCardId(name)}
+                      className={cn("w-11 shrink-0", i > 0 && "-ml-6")}
+                    >
+                      <CardArt cardId={leaderCardId(name)} variant="mini" />
+                    </CardPreview>
+                  ))}
+                </div>
+              )}
             </div>
+            {(player.expansion?.islands ?? []).length > 0 && (
+              <div className="flex flex-wrap gap-1.5" title="Islands">
+                {(player.expansion?.islands ?? []).map((name) => (
+                  <div key={name} className="w-20 shrink-0">
+                    <SpriteCard art={islandArt(name)} label={name} title={islandText(name)} />
+                  </div>
+                ))}
+              </div>
+            )}
           </Section>
         </div>
       )}

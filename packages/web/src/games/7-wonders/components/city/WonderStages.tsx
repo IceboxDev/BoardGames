@@ -1,3 +1,4 @@
+import type { ExpansionEffect } from "@boardgames/core/games/7-wonders/expansions/types";
 import type { SevenWondersPlayerBoardView } from "@boardgames/core/games/7-wonders/machine";
 import type { Age, WonderStage, WonderStageEffect } from "@boardgames/core/games/7-wonders/types";
 import { motion, useReducedMotion } from "framer-motion";
@@ -5,6 +6,7 @@ import type { CSSProperties } from "react";
 import { Button } from "../../../../components/ui";
 import { cn } from "../../../../lib/cn";
 import { AGE_NUMERAL, STAGE_NUMERAL } from "../../card-utils";
+import { anyEffectSentence } from "../../logic/expansion-text";
 import { CostIcons, EffectIcons } from "../CardBits";
 import SevenIcon from "../SevenIcon";
 
@@ -46,6 +48,27 @@ const SPECIAL: Partial<
   "play-seventh-card": { icon: "cards", caption: "Play your seventh card" },
 };
 
+/** The base game's effect kinds — the ones `EffectIcons` draws. */
+const BASE_KINDS: ReadonlySet<string> = new Set<WonderStageEffect["kind"]>([
+  "production",
+  "points",
+  "shields",
+  "science",
+  "coins",
+  "coins-per-card",
+  "coins-per-stage",
+  "points-per-card",
+  "points-per-stage",
+  "points-if-wonder-complete",
+  "trade-discount",
+  "science-wildcard",
+  "play-discarded",
+  "free-first-of-color",
+  "free-first-of-age",
+  "free-last-of-age",
+  "play-seventh-card",
+]);
+
 interface StageInfo {
   i: number;
   stage: WonderStage;
@@ -72,13 +95,18 @@ export default function WonderStages({
   compact = false,
 }: Props) {
   const reduced = useReducedMotion();
+  // Siracusa builds its stages in any order: `stageOrder` says which, in the order built.
+  const order = player.expansion?.stageOrder ?? [];
+  const isBuilt = (i: number) => (order.length > 0 ? order.includes(i) : i < player.stagesBuilt);
+  let next = 0;
+  while (next < stages.length && isBuilt(next)) next++;
   const info: StageInfo[] = stages.map((stage, i) => ({
     i,
     stage,
-    built: i < player.stagesBuilt,
-    isNext: i === player.stagesBuilt,
-    live: i === player.stagesBuilt && buildable,
-    age: stageAges[i],
+    built: isBuilt(i),
+    isNext: i === next,
+    live: i === next && buildable,
+    age: order.length > 0 ? stageAges[order.indexOf(i)] : stageAges[i],
   }));
 
   return (
@@ -166,7 +194,9 @@ function StageBody({ s, compact }: { s: StageInfo; compact: boolean }) {
     const sp = SPECIAL[e.kind];
     return sp ? [{ kind: e.kind, ...sp }] : [];
   });
-  const plain = s.stage.effects.filter((e) => !SPECIAL[e.kind]);
+  const plain = s.stage.effects.filter((e) => !SPECIAL[e.kind] && BASE_KINDS.has(e.kind));
+  // The expansion boards' powers (Leaders, Cities, Armada) have no icon here: their words.
+  const worded = s.stage.effects.filter((e) => !BASE_KINDS.has(e.kind));
   return (
     <>
       <div className="relative flex items-center justify-between gap-2">
@@ -219,6 +249,19 @@ function StageBody({ s, compact }: { s: StageInfo; compact: boolean }) {
             ))}
           </div>
         )}
+        {worded.map((e, k) => (
+          <span
+            // biome-ignore lint/suspicious/noArrayIndexKey: a stage's effects never reorder
+            key={`w${k}`}
+            className={cn(
+              "line-clamp-2 text-center font-fantasy font-bold leading-tight",
+              compact ? "text-4xs" : "text-3xs",
+            )}
+            style={GILT}
+          >
+            {anyEffectSentence(e as ExpansionEffect)}
+          </span>
+        ))}
         {special.map(({ kind, icon, caption }) => (
           <span
             key={kind}

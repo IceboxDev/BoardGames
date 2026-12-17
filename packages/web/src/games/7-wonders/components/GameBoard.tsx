@@ -1,5 +1,9 @@
 import type { SevenWondersPlayerView } from "@boardgames/core/games/7-wonders/machine";
-import type { CardId, SevenWondersAction, WonderId } from "@boardgames/core/games/7-wonders/types";
+import type {
+  AnyWonderId,
+  CardId,
+  SevenWondersAction,
+} from "@boardgames/core/games/7-wonders/types";
 import { leftOf, rightOf } from "@boardgames/core/games/7-wonders/types";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import ActionLog from "../../../components/action-log/ActionLog";
@@ -16,6 +20,7 @@ import CardArt from "./CardArt";
 import CardSheet from "./CardSheet";
 import CityNavigator from "./CityNavigator";
 import DiscardPickerOverlay from "./DiscardPickerOverlay";
+import ExpansionChoices from "./expansions/ExpansionChoices";
 import FinalStandings from "./FinalStandings";
 import HandActions, { HandCard } from "./HandActions";
 import PaymentModal from "./PaymentModal";
@@ -111,7 +116,7 @@ export default function GameBoard({
   // People by name; AI seats (whose names all read "… (AI)") by their wonder.
   const wonders = view.players.map((p) => p.wonderId).join("|");
   const names = useMemo(
-    () => seatLabels(wonders.split("|") as WonderId[], myIndex, seatNames),
+    () => seatLabels(wonders.split("|") as AnyWonderId[], myIndex, seatNames),
     [wonders, myIndex, seatNames],
   );
 
@@ -138,7 +143,7 @@ export default function GameBoard({
   // in play), then the cities, yours first (`navKeys`);
   // B / W / D act on the picked-up card, Esc puts it back.
   const { build, wonder, discard, cancel, selected } = ix;
-  const choosing = Boolean(ix.paymentPick || ix.halikarnassosMode);
+  const choosing = Boolean(ix.paymentPick || ix.halikarnassosMode || ix.stagePick);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -186,8 +191,11 @@ export default function GameBoard({
   const sheetCard = wide ? null : ix.selectable ? ix.selected : inspect;
   const openCard = (id: CardId) => (ix.selectable ? ix.select(id) : setInspect(id));
   const closeCard = () => (ix.selectable ? ix.cancel() : setInspect(null));
+  // The goods each way of paying buys: the base game's trade only (an expansion's far
+  // trades, the reserve and Fleet steps aren't in that sum, so it isn't shown there).
   const bought = useMemo(
-    () => (ix.paymentPick ? paymentPurchases(view, me, ix.paymentPick) : undefined),
+    () =>
+      ix.paymentPick && !view.expansion ? paymentPurchases(view, me, ix.paymentPick) : undefined,
     [view, me, ix.paymentPick],
   );
   const log = useMemo(
@@ -265,7 +273,7 @@ export default function GameBoard({
         {current === "chains" && <ChainsView ix={ix} />}
       </GameScreen>
 
-      {sheetCard && !ix.paymentPick && !ix.halikarnassosMode && (
+      {sheetCard && !ix.paymentPick && !ix.halikarnassosMode && !ix.stagePick && (
         <CardSheet ix={ix} cardId={sheetCard} onClose={closeCard} />
       )}
 
@@ -276,8 +284,11 @@ export default function GameBoard({
           options={ix.paymentPick.options}
           bought={bought}
           bankCoins={
-            ix.paymentPick.intent === "play" ? (defOf(ix.paymentPick.cardId).cost.coins ?? 0) : 0
+            ix.paymentPick.intent === "play" && !ix.paymentPick.fleet
+              ? (defOf(ix.paymentPick.cardId).cost.coins ?? 0)
+              : 0
           }
+          fleet={ix.paymentPick.fleet}
           leftName={names[leftOf(me, n)]}
           rightName={names[rightOf(me, n)]}
           onPick={ix.pay}
@@ -287,11 +298,19 @@ export default function GameBoard({
 
       {ix.halikarnassosMode && (
         <DiscardPickerOverlay
+          source={view.pending?.kind === "discard-build" ? "leader" : "mausoleum"}
           pickActions={ix.discardPicks}
           onPick={onAction}
           onSkip={() => onAction({ type: "skip-pending" })}
         />
       )}
+
+      <ExpansionChoices
+        ix={ix}
+        legalActions={legalActions}
+        onAction={onAction}
+        still={isGameOver || lookingBack}
+      />
 
       <WarReveal
         view={view}

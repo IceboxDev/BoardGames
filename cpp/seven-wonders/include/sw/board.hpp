@@ -65,7 +65,7 @@ inline int instantCoins(const Effect& e, const GameState& st, int pi) {
 
 // Rebuild the nameId dup-mask from the tableau (after an Edifice discard removes a card).
 inline void rebuildNameMask(PlayerState& p) {
-  p.nameMask[0] = p.nameMask[1] = 0;
+  p.nameMask[0] = p.nameMask[1] = p.nameMask[2] = 0;
   for (int t = 0; t < p.numTableau; t++) setName(p, cardType(p.tableau[t]).nameId);
 }
 

@@ -15,6 +15,31 @@
 
 namespace sw {
 
+// Mason's tunables for Leaders / Cities / Armada (expansion-weights.ts
+// ExpansionWeights, field for field), in VP-equivalents. Read only in a game with
+// expansions and only when ArchitectWeights::expansion is set (xarchitect.cpp).
+struct ExpansionWeights {
+  double buildShare = 0.7;
+  double navalTauNow = 0.6, navalTauPerPick = 0.35, navalTauPerAge = 2.5;
+  double discountVP = 0.6;
+  double freeCardVP = 1.5;
+  double growthShare = 0.6;
+  double chainRate = 0.12;
+  double gainRate = 0.5;
+  double buyRate = 0.35;
+  double advanceRate = 0.15;
+  double fleetStepVP = 1;
+  double commercialVP = 0.25;
+  double immunityVP = 0.6;
+  double owedVP = 0.45;
+  double harmShare = 0.5;
+  double holdShare = 0.7;
+  double discardBuildVP = 2.5;
+  double mostTauPerPick = 0.15;
+  double islandVP[4] = {0, 2.5, 3.5, 5};  // by level 1..3
+  double islandReach = 0.5;
+};
+
 struct ArchitectWeights {
   double coinPerVP[4];         // by age 1..3
   double liquidityPerCoin[4];  // by age 1..3
@@ -38,6 +63,11 @@ struct ArchitectWeights {
   // neighbours' cities (and Shipowners with my own purples), which the current
   // score does not see.
   double guildBoost = 0;
+  // Leaders / Cities / Armada (weights.ts `expansion`): off = the base features
+  // only (the TS stand-in, not ported); on = expansion-eval.ts / expansion-choose.ts
+  // (xarchitect.cpp) in a game with expansions. Never read in a base game.
+  bool expansion = false;
+  ExpansionWeights x{};
 };
 
 // The TS defaults (weights.ts WEIGHTS).

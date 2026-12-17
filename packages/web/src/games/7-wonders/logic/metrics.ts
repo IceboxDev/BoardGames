@@ -1,20 +1,20 @@
+import type { ExpansionCardColor } from "@boardgames/core/games/7-wonders/expansions/types";
 import type { SevenWondersPlayerView } from "@boardgames/core/games/7-wonders/machine";
 import { scoreScience } from "@boardgames/core/games/7-wonders/scoring";
-import type {
-  CardColor,
-  ResourceType,
-  ScienceSymbol,
-} from "@boardgames/core/games/7-wonders/types";
+import type { ResourceType, ScienceSymbol } from "@boardgames/core/games/7-wonders/types";
 import { RESOURCE_TYPES, SCIENCE_SYMBOLS } from "@boardgames/core/games/7-wonders/types";
 import { getWonderDef } from "@boardgames/core/games/7-wonders/wonders";
 import {
   COLOR_LABEL,
-  defOf,
-  SCORE_CATEGORIES,
+  colorOf,
   type ScoreCategory,
+  scoreCategoriesFor,
+  scoreValue,
   TABLEAU_ORDER,
+  TABLEAU_ORDER_CITIES,
 } from "../card-utils";
 import type { SevenIconName } from "../components/SevenIcon";
+import { scoreFlagsOf } from "./expansions";
 
 export interface MetricRow {
   label: string;
@@ -22,7 +22,7 @@ export interface MetricRow {
   /** A score-pad category: its painted emblem instead of an icon. */
   score?: ScoreCategory;
   /** Card colour swatch instead of an icon. */
-  swatch?: CardColor;
+  swatch?: ExpansionCardColor;
   hint?: string;
   /** One value per seat, in seat order. */
   values: number[];
@@ -67,14 +67,13 @@ export function scienceGains(
   return out;
 }
 
-export function colorCount(tableau: readonly string[], color: CardColor): number {
-  return tableau.filter((id) => defOf(id).color === color).length;
+export function colorCount(tableau: readonly string[], color: ExpansionCardColor): number {
+  return tableau.filter((id) => colorOf(id) === color).length;
 }
 
 export function overviewMetrics(view: SevenWondersPlayerView): MetricSection[] {
   const ps = view.players;
   const col = (f: (i: number) => number) => ps.map((_, i) => f(i));
-  const hasEdifice = Boolean(view.edifices);
 
   const score: MetricRow[] = [
     {
@@ -83,10 +82,10 @@ export function overviewMetrics(view: SevenWondersPlayerView): MetricSection[] {
       hint: "Points if the game ended now",
       values: col((i) => ps[i].score.total),
     },
-    ...SCORE_CATEGORIES.filter((c) => c.key !== "edifice" || hasEdifice).map((c) => ({
+    ...scoreCategoriesFor(scoreFlagsOf(view)).map((c) => ({
       label: c.label,
       score: c.key,
-      values: col((i) => ps[i].score[c.key]),
+      values: col((i) => scoreValue(ps[i].score, c.key)),
     })),
   ];
 
@@ -125,7 +124,7 @@ export function overviewMetrics(view: SevenWondersPlayerView): MetricSection[] {
   ];
 
   const cards: MetricRow[] = [
-    ...TABLEAU_ORDER.map((c) => ({
+    ...(view.expansion?.expansions.cities ? TABLEAU_ORDER_CITIES : TABLEAU_ORDER).map((c) => ({
       label: COLOR_LABEL[c],
       swatch: c,
       values: col((i) => colorCount(ps[i].tableau, c)),

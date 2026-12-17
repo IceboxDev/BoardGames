@@ -5,7 +5,7 @@
  * by paired all-Architect self-play (`sw7 sidetable`, the same numbers as
  * cpp/seven-wonders/src/sides.gen.cpp). No entry → the dealt side.
  */
-import type { GameState } from "../../types";
+import type { GameState, WonderId } from "../../types";
 import { WONDER_IDS } from "../../types";
 import { SIDE_TABLE } from "./sides.gen";
 
@@ -29,7 +29,8 @@ export function architectSide(state: GameState, seat: number): "A" | "B" {
   return tableSide(
     state.playerCount,
     state.edifices !== undefined,
-    WONDER_IDS.indexOf(p.wonderId),
+    // An expansion board has no entry (index -1): it keeps the dealt side.
+    WONDER_IDS.indexOf(p.wonderId as WonderId),
     p.side,
   );
 }

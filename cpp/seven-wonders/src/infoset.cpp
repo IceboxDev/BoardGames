@@ -7,6 +7,7 @@
 #include "sw/cards.hpp"
 #include "sw/rules.hpp"
 #include "sw/prof.hpp"
+#include "sw/xengine.hpp"
 
 namespace sw {
 
@@ -21,8 +22,20 @@ HistPlay playOf(const Move& m, uint8_t card) {
     case MoveKind::Discard: p.kind = 2; break;
     case MoveKind::PickDiscard: p.kind = 0; break;  // taken from the pile face up
     case MoveKind::SkipPending: p.kind = 3; break;
+    case MoveKind::Recruit: p.kind = 0, p.card = m.arg, p.leader = true; break;  // face up
+    default: p.kind = 3, p.card = 0; break;  // the other expansion choices move no card
   }
+  if (m.leaderCard && (m.kind == MoveKind::BuildWonder || m.kind == MoveKind::Discard)) p.leader = true;
   return p;
+}
+
+// The card a selection or pending move uses (its LEADERS id for a Leader).
+uint8_t moveCard(const GameState& st, int seat, const Move& m) {
+  if (m.kind == MoveKind::PickDiscard) return st.discard[m.card];
+  if (m.kind == MoveKind::SkipPending) return 0;
+  if (m.leaderCard) return m.card;
+  if (m.kind != MoveKind::PlayCard && m.kind != MoveKind::BuildWonder && m.kind != MoveKind::Discard) return 0;
+  return st.hands[seat][m.card];
 }
 
 // Remove one `card` from a pile count table; false when none is left.
@@ -59,6 +72,21 @@ bool removeCard(std::vector<uint8_t>& v, uint8_t c) {
 }  // namespace
 
 void recordReveal(History& h, const GameState& st) {
+  if (st.xflags) {
+    // The draft: keep the deal (the truth; see History::hasDeal). The Coin-loss
+    // step moves no card. A Recruitment turn is turn 0.
+    if (st.step == XStep::Draft) {
+      bool first = true;
+      for (int i = 0; i < st.n; i++) first = first && st.draftCount[i] == DRAFT_HAND;
+      if (first && !h.hasDeal) {
+        h.hasDeal = true;
+        for (int i = 0; i < st.n; i++)
+          for (int k = 0; k < DRAFT_HAND; k++) h.deal[i][k] = st.leaderDraft[i][k];
+      }
+      return;
+    }
+    if (st.step == XStep::CoinLoss) return;
+  }
   GameState snap = st;  // the table before anyone picked this turn
   for (int i = 0; i < st.n; i++) snap.hasSelection[i] = false;
   snap.phase = Phase::Selecting;
@@ -68,7 +96,7 @@ void recordReveal(History& h, const GameState& st) {
   t.turn = st.turn;
   for (int i = 0; i < st.n; i++) {
     const Move& m = st.selections[i];
-    t.plays[i] = playOf(m, st.hands[i][m.card]);
+    t.plays[i] = playOf(m, st.xflags ? moveCard(st, i, m) : st.hands[i][m.card]);
   }
   h.turns.push_back(t);
 }
@@ -78,7 +106,8 @@ void recordPending(History& h, const GameState& st, int seat, const Move& m) {
   p.age = st.age;
   p.seat = uint8_t(seat);
   p.halikarnassos = st.pendingQueue[0].kind == PendingKind::Halikarnassos;
-  uint8_t card = m.kind == MoveKind::PickDiscard  ? st.discard[m.card]
+  uint8_t card = st.xflags                           ? moveCard(st, seat, m)
+                 : m.kind == MoveKind::PickDiscard  ? st.discard[m.card]
                  : m.kind == MoveKind::SkipPending ? 0
                                                     : st.hands[seat][m.card];
   p.play = playOf(m, card);
@@ -89,9 +118,14 @@ InfoSet buildInfoSet(const GameState& st, const History& h, int me) {
   InfoSet info;
   info.me = me;
   const int n = st.n, a = st.age;
+  const bool x = st.xflags != 0;
+  const int T = x ? turnsPerAge(st) : TURNS_PER_AGE;
   info.keepPile = st.phase == Phase::Pending && st.pendingCount > 0 &&
-                  st.pendingQueue[0].kind == PendingKind::Halikarnassos &&
+                  (st.pendingQueue[0].kind == PendingKind::Halikarnassos ||
+                   st.pendingQueue[0].kind == PendingKind::DiscardBuild) &&
                   st.pendingQueue[0].player == me;
+  // Leaders: during the draft the Age I hands are face down, the seat's own too.
+  const bool drafting = x && st.step == XStep::Draft;
 
   // Pile entries still there, by type, for checking that a face-down sale is
   // still in the pile (a Halikarnassos pick may have taken it out, face up).
@@ -99,16 +133,17 @@ InfoSet buildInfoSet(const GameState& st, const History& h, int me) {
   for (int i = 0; i < st.discardCount; i++) pileCount[st.discard[i]]++;
 
   // This Age's reveals, by turn.
-  const HistTurn* R[TURNS_PER_AGE + 1] = {};
+  const HistTurn* R[MAX_AGE_TURNS + 1] = {};
   int lastTurn = 0;
   for (const HistTurn& t : h.turns)
-    if (t.age == a && t.turn >= 1 && t.turn <= TURNS_PER_AGE) {
+    if (t.age == a && t.turn >= 1 && t.turn <= T) {
       R[t.turn] = &t;
       lastTurn = std::max(lastTurn, int(t.turn));
     }
   // While selecting, the hands have moved on since the last reveal; in a
   // pending action they haven't yet.
-  const bool passed = st.phase == Phase::Selecting && lastTurn >= 1;
+  // (Expansions: a Coin-loss step comes between a reveal and the pass.)
+  const bool passed = st.phase == Phase::Selecting && lastTurn >= 1 && !(x && st.step == XStep::CoinLoss);
   auto up = [&](int s) { return passLeft(a) ? rightOf(s, n) : leftOf(s, n); };
 
   // Inference needs the table at every turn of this Age so far.
@@ -120,7 +155,8 @@ InfoSet buildInfoSet(const GameState& st, const History& h, int me) {
   AgeInference& A = info.age;
   // (After an Age's last reveal the leftovers are already sold, unrecorded:
   // nothing is left in the hands to infer.)
-  A.on = !info.keepPile && allTurns && snapsHere >= lastTurn &&
+  // (Not with expansions: the Architect evidence and the hand walk are base-only.)
+  A.on = !x && !info.keepPile && allTurns && snapsHere >= lastTurn &&
          !(st.phase == Phase::Pending && st.turn == TURNS_PER_AGE);
   if (A.on) {
     // Which of this Age's sales are still in the pile (a Halikarnassos pick can
@@ -215,10 +251,16 @@ InfoSet buildInfoSet(const GameState& st, const History& h, int me) {
   }
 
   InfoGroup unseen;
-  unseen.guilds = a == 3;
+  unseen.guilds = a == 3 && !x;
+  unseen.subst = x;
+  if (drafting)
+    for (int i = 0; i < st.handCount[me]; i++) {
+      unseen.cards.push_back(st.hands[me][i]);
+      unseen.hand.push_back({uint8_t(me), uint8_t(i)});
+    }
   for (int k = 0; k < n && !A.on; k++) {
     // Who held the hand now at seat k on each turn of this Age.
-    int holder[TURNS_PER_AGE + 1] = {};
+    int holder[MAX_AGE_TURNS + 1] = {};
     int s = passed ? up(k) : k;
     for (int t = lastTurn; t >= 1; t--) {
       holder[t] = s;
@@ -249,13 +291,44 @@ InfoSet buildInfoSet(const GameState& st, const History& h, int me) {
       g.cards.push_back(p.card);
     }
     if (k != me) {
-      InfoGroup& g = seenAt >= 1 ? seen : unseen;
+      InfoGroup& g = seenAt >= 1 && !drafting ? seen : unseen;
       for (int i = 0; i < st.handCount[k]; i++) {
         g.cards.push_back(st.hands[k][i]);
         g.hand.push_back({uint8_t(k), uint8_t(i)});
       }
     }
     if (!seen.cards.empty()) info.groups.push_back(seen);
+  }
+  // Expansions: this Age's face-down plays made in a pending step (a seventh card,
+  // a Recruitment extra) — from a hand the seat may never have held — pooled too.
+  for (const HistPending& p : h.pendings) {
+    if (!x || p.age != a || p.seat == me || p.play.leader || (p.play.kind != 1 && p.play.kind != 2)) continue;
+    if (p.play.kind == 2) {
+      if (info.keepPile || !takeFrom(pileCount, p.play.card)) continue;
+      unseen.pileTrue.push_back(p.play.card);
+    }
+    unseen.cards.push_back(p.play.card);
+  }
+  // Expansions: this Age's pile entries still unexplained — a hand's last card
+  // discarded at the Age's end (an expansion pending step can still follow it) —
+  // pooled with the unseen cards (coarse but sound: the seat may have seen it).
+  if (x && !info.keepPile) {
+    int left[256] = {};
+    for (int i = 0; i < st.discardCount; i++)
+      if (cardType(st.discard[i]).age == a) left[st.discard[i]]++;
+    for (const InfoGroup& g : info.groups)
+      for (uint8_t c : g.pileTrue) left[c] = std::max(0, left[c] - 1);
+    for (uint8_t c : unseen.pileTrue) left[c] = std::max(0, left[c] - 1);
+    for (const HistTurn& t : h.turns)
+      if (t.age == a && t.plays[me].kind == 2 && !t.plays[me].leader) left[t.plays[me].card] = std::max(0, left[t.plays[me].card] - 1);
+    for (const HistPending& p : h.pendings)
+      if (p.age == a && p.seat == me && p.play.kind == 2 && !p.play.leader)
+        left[p.play.card] = std::max(0, left[p.play.card] - 1);
+    for (int c = 0; c < 256; c++)
+      for (int k = 0; k < left[c]; k++) {
+        unseen.pileTrue.push_back(uint8_t(c));
+        unseen.cards.push_back(uint8_t(c));
+      }
   }
   if (!unseen.cards.empty()) info.groups.push_back(unseen);
 
@@ -264,11 +337,12 @@ InfoSet buildInfoSet(const GameState& st, const History& h, int me) {
   if (!info.keepPile) {
     for (int b = 1; b < a; b++) {
       InfoGroup past;
+      past.subst = x;
       int mine[256] = {};
       for (const HistTurn& t : h.turns)
-        if (t.age == b && t.plays[me].kind == 2) mine[t.plays[me].card]++;
+        if (t.age == b && t.plays[me].kind == 2 && !t.plays[me].leader) mine[t.plays[me].card]++;
       for (const HistPending& p : h.pendings)
-        if (p.age == b && p.seat == me && p.play.kind == 2) mine[p.play.card]++;
+        if (p.age == b && p.seat == me && p.play.kind == 2 && !p.play.leader) mine[p.play.card]++;
       for (int i = 0; i < st.discardCount; i++) {
         uint8_t c = st.discard[i];
         if (cardType(c).age != b) continue;
@@ -282,9 +356,9 @@ InfoSet buildInfoSet(const GameState& st, const History& h, int me) {
       for (const HistTurn& t : h.turns)
         if (t.age == b)
           for (int s = 0; s < n; s++)
-            if (s != me && t.plays[s].kind == 1) past.cards.push_back(t.plays[s].card);
+            if (s != me && t.plays[s].kind == 1 && !t.plays[s].leader) past.cards.push_back(t.plays[s].card);
       for (const HistPending& p : h.pendings)
-        if (p.age == b && p.seat != me && p.play.kind == 1) past.cards.push_back(p.play.card);
+        if (p.age == b && p.seat != me && p.play.kind == 1 && !p.play.leader) past.cards.push_back(p.play.card);
       if (!past.cards.empty()) info.groups.push_back(past);
     }
   }
@@ -316,6 +390,7 @@ InfoSet buildInfoSet(const GameState& st, const History& h, int me) {
     std::sort(g.cards.begin(), g.cards.end());
     std::sort(g.pileTrue.begin(), g.pileTrue.end());
   }
+  if (x) buildXKnowledge(info, st, h, me);
   return info;
 }
 
@@ -557,8 +632,13 @@ GameState sampleWorld(const GameState& st, const InfoSet& info, Rng& rng) {
           break;
         }
   std::vector<uint8_t> cards, pool;
+  std::vector<uint8_t*> substSlots;  // expansions: places dealt a card of a random kind
   for (const InfoGroup& g : info.groups) {
     cards = g.cards;
+    if (g.subst && info.x.on) {
+      markKinds(cards, info.x);
+      std::sort(cards.begin(), cards.end());
+    }
     if (g.guilds) {
       int m = 0;
       for (uint8_t c : cards)
@@ -573,9 +653,36 @@ GameState sampleWorld(const GameState& st, const InfoSet& info, Rng& rng) {
     }
     shuffle(cards.data(), int(cards.size()), rng);
     size_t idx = 0;
-    for (const HandSlot& s : g.hand) d.hands[s.seat][s.idx] = cards[idx++];
-    for (size_t k = 0; k < g.pileTrue.size(); k++) d.discard[d.discardCount++] = cards[idx++];
+    for (const HandSlot& s : g.hand) {
+      d.hands[s.seat][s.idx] = cards[idx++];
+      if (g.subst) substSlots.push_back(&d.hands[s.seat][s.idx]);
+    }
+    for (size_t k = 0; k < g.pileTrue.size(); k++) {
+      if (g.subst) substSlots.push_back(&d.discard[d.discardCount]);
+      d.discard[d.discardCount++] = cards[idx++];
+    }
     // the rest are buried under wonders
+  }
+  if (info.x.on) {
+    // Expansions: the hidden cards of a random kind (guilds, each Age's Black and
+    // Armada draw) redrawn, the later Ages' decks with them; the pile sorted, the
+    // decks shuffled; then the Leaders, the Islands and the mid-game RNG.
+    auto redraw = [&](uint8_t* deck, int count) {
+      std::vector<uint8_t> v(deck, deck + count);
+      markKinds(v, info.x);
+      std::sort(v.begin(), v.end());
+      shuffle(v.data(), count, rng);
+      for (int i = 0; i < count; i++) {
+        deck[i] = v[i];
+        substSlots.push_back(&deck[i]);
+      }
+    };
+    if (st.age < 2) redraw(d.deck2, d.deck2Count);
+    if (st.age < 3) redraw(d.deck3, d.deck3Count);
+    fillKinds(substSlots, st, info.x, rng);
+    if (!info.keepPile) std::sort(d.discard, d.discard + d.discardCount);
+    sampleXWorld(d, st, info, rng);
+    return d;
   }
   // The pile's order would tell which entries were redealt: sort it.
   if (!info.keepPile) std::sort(d.discard, d.discard + d.discardCount);

@@ -59,4 +59,28 @@ describe("7 Wonders AI seats", () => {
     await chooseAiAction(gs, 0, "learned", agent);
     expect(called).toBe(1);
   });
+
+  it("asks the agent in an expansion game too, and falls back to a legal move when it declines", async () => {
+    const gs = createInitialState({
+      playerCount: 4,
+      seed: 5,
+      sideMode: "random",
+      leaders: true,
+      cities: true,
+      armada: true,
+    });
+    const legal = getLegalActions(gs, 2);
+    const chosen = legal[legal.length - 1];
+    let called = 0;
+    const agent = async () => {
+      called++;
+      return chosen;
+    };
+    expect(await chooseAiAction(gs, 2, "search", agent)).toEqual(chosen);
+    expect(await chooseAiAction(gs, 2, "learned", agent)).not.toBeNull();
+    expect(called).toBe(1);
+    const fallback = await chooseAiAction(gs, 2, "search", async () => null);
+    const key = (a: unknown) => JSON.stringify(a);
+    expect(legal.map(key)).toContain(key(fallback));
+  });
 });

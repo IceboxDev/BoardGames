@@ -4,6 +4,7 @@ import { type ReactNode, useMemo } from "react";
 import { MicroLabel } from "../../../../components/ui";
 import { useMediaQuery, WIDE_BOARD_QUERY } from "../../../../hooks/useMediaQuery";
 import { cn } from "../../../../lib/cn";
+import { expansionFlagsOf } from "../../logic/expansions";
 import { neighbourOf, seatStatus, stageAges } from "../../logic/table";
 import type { DraftInteraction } from "../../logic/useDraftInteraction";
 import { StatusDot } from "../CityNavigator";
@@ -11,6 +12,8 @@ import CitySummary from "../city/CitySummary";
 import Tableau from "../city/Tableau";
 import TableauTiles from "../city/TableauTiles";
 import WonderBoard from "../city/WonderBoard";
+import CityShelf from "../expansions/CityShelf";
+import Shipyard, { FleetTracks } from "../expansions/Shipyard";
 import SevenIcon, { CoinToken } from "../SevenIcon";
 
 /**
@@ -52,6 +55,9 @@ export default function CityView({
   if (!p) return <p className="text-sm text-fg-muted">Nobody sits there.</p>;
 
   const stages = getWonderDef(p.wonderId).sides[p.side].stages.length;
+  const flags = expansionFlagsOf(view);
+  const anyExpansion = flags.leaders || flags.cities || flags.armada;
+  const x = p.expansion;
   const sel = mine ? ix.current : null;
   const stageLive = Boolean(sel && sel.wonder.length > 0 && ix.selectable);
   const ghost =
@@ -148,6 +154,12 @@ export default function CityView({
           pawns={view.playerEdifice?.[seat]?.participation}
           stageAges={stageAges(view.actionLog, seat)}
         />
+        {x?.fleets && (
+          <div className="rounded-card-xl bg-surface-950/45 px-2.5 py-2 shadow-inner ring-1 ring-black/50">
+            <FleetTracks fleets={x.fleets} />
+          </div>
+        )}
+        {anyExpansion && <CityShelf player={p} flags={flags} mine={mine} compact />}
         <div className="rounded-card-xl bg-surface-950/45 px-2.5 py-2 shadow-inner ring-1 ring-black/50">
           <TableauTiles key={seat} tableau={p.tableau} fresh={fresh} ghost={ghost} />
         </div>
@@ -170,12 +182,20 @@ export default function CityView({
           pawns={view.playerEdifice?.[seat]?.participation}
           stageAges={stageAges(view.actionLog, seat)}
         />
+        {/* Armada: the Shipyard stands beside the wonder, as at the table. */}
+        {x?.fleets && x.shipyard !== undefined && (
+          <Shipyard shipyard={x.shipyard} fleets={x.fleets} className="h-full" />
+        )}
         <CitySummary view={view} seat={seat} names={names} className="h-full w-[30rem] shrink-0" />
       </div>
+      {anyExpansion && (
+        <CityShelf player={p} flags={flags} mine={mine} className="h-[8.5rem] shrink-0" />
+      )}
 
       <div className="flex min-h-0 flex-1 flex-col rounded-card-xl bg-surface-950/45 px-3 py-2 shadow-inner ring-1 ring-black/50">
         <Tableau
           key={seat}
+          black={flags.cities}
           tableau={p.tableau}
           fresh={fresh}
           ghost={ghost}

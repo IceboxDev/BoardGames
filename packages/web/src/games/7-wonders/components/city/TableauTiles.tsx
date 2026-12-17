@@ -1,11 +1,21 @@
-import type { CardColor, CardId } from "@boardgames/core/games/7-wonders/types";
+import type { ExpansionCardColor } from "@boardgames/core/games/7-wonders/expansions/types";
+import type { CardId } from "@boardgames/core/games/7-wonders/types";
 import { cardIdName } from "@boardgames/core/games/7-wonders/types";
 import { useState } from "react";
 import { CardPreview } from "../../../../components/card-fan";
 import { cn } from "../../../../lib/cn";
-import { COLOR_HEX, COLOR_LABEL, defOf, TABLEAU_ORDER } from "../../card-utils";
-import { EFFECT_BAND, EFFECT_BAND_ASPECT, spriteCell, spriteStyle } from "../../logic/card-art";
-import CardArt from "../CardArt";
+import { COLOR_HEX, COLOR_LABEL, colorOf, TABLEAU_ORDER_CITIES } from "../../card-utils";
+import {
+  HEAD_BAND,
+  HEAD_BAND_ASPECT,
+  scrollInsets,
+  spriteCell,
+  spriteStyle,
+} from "../../logic/card-art";
+import { expansionCardArt, sheetStyle } from "../../logic/expansion-art";
+import CardArt, { ScrollName } from "../CardArt";
+
+const TILE_SCROLL = scrollInsets(HEAD_BAND);
 
 interface Props {
   tableau: readonly CardId[];
@@ -19,22 +29,22 @@ interface Props {
 /**
  * A city's built cards on a phone. Seven colour columns can't fit 360px
  * without a sideways scroll inside the board's own scroll, so here every
- * card is a tile of its printed band and its name, in colour order (the
- * colour runs as the band itself), three to a row — nothing scrolls sideways
+ * card is a tile of its top — the name on its scroll and the band below —
+ * in colour order (the colour runs as the band itself), three to a row — nothing scrolls sideways
  * and a whole late-game city is a few rows. A tap shows the full card.
  */
 export default function TableauTiles({ tableau, fresh, ghost, className }: Props) {
   const [preview, setPreview] = useState<CardId | null>(null);
   const items: { id: CardId; ghost: boolean }[] = tableau.map((id) => ({ id, ghost: false }));
   if (ghost) items.push({ id: ghost, ghost: true });
-  const rank = (c: CardColor) => TABLEAU_ORDER.indexOf(c);
+  const rank = (c: ExpansionCardColor) => TABLEAU_ORDER_CITIES.indexOf(c);
   // Stable sort: colour order, build order within a colour, the ghost last of its colour.
   const sorted = items
     .map((item, k) => ({ ...item, k }))
-    .sort((a, b) => rank(defOf(a.id).color) - rank(defOf(b.id).color) || a.k - b.k);
-  const counts = TABLEAU_ORDER.map((c) => ({
+    .sort((a, b) => rank(colorOf(a.id)) - rank(colorOf(b.id)) || a.k - b.k);
+  const counts = TABLEAU_ORDER_CITIES.map((c) => ({
     c,
-    n: tableau.filter((id) => defOf(id).color === c).length,
+    n: tableau.filter((id) => colorOf(id) === c).length,
   })).filter(({ n }) => n > 0);
 
   return (
@@ -66,7 +76,9 @@ export default function TableauTiles({ tableau, fresh, ghost, className }: Props
         <ul className="grid grid-cols-3 gap-1.5">
           {sorted.map(({ id, ghost: isGhost }) => {
             const name = cardIdName(id);
-            const cell = spriteCell(name);
+            // Cities / Armada cards: their printed head, name included.
+            const printed = expansionCardArt(name);
+            const cell = printed ? undefined : spriteCell(name);
             const glow = !isGhost && (fresh?.has(id) ?? false);
             return (
               <li key={isGhost ? `ghost-${id}` : id} className="min-w-0">
@@ -74,9 +86,9 @@ export default function TableauTiles({ tableau, fresh, ghost, className }: Props
                 <button
                   type="button"
                   onClick={() => setPreview(id)}
-                  aria-label={`${name}, ${COLOR_LABEL[defOf(id).color]}${isGhost ? " — would go here" : ""}`}
+                  aria-label={`${name}, ${COLOR_LABEL[colorOf(id)]}${isGhost ? " — would go here" : ""}`}
                   className={cn(
-                    "flex w-full flex-col overflow-hidden rounded-card-md bg-surface-900 text-left shadow ring-1 ring-black/50",
+                    "block w-full overflow-hidden rounded-card-md bg-surface-900 text-left shadow ring-1 ring-black/50",
                     glow && "ring-2 ring-amber-300 shadow-glow-amber",
                     isGhost &&
                       "opacity-60 outline-2 outline-offset-1 outline-amber-300/80 outline-dashed saturate-50",
@@ -84,16 +96,24 @@ export default function TableauTiles({ tableau, fresh, ghost, className }: Props
                 >
                   <span
                     aria-hidden
-                    className="block w-full"
+                    className="relative block w-full"
                     style={{
-                      aspectRatio: `${EFFECT_BAND_ASPECT}`,
-                      ...(cell !== undefined
-                        ? spriteStyle(cell, EFFECT_BAND_ASPECT, EFFECT_BAND)
-                        : { backgroundColor: COLOR_HEX[defOf(id).color] }),
+                      aspectRatio: `${HEAD_BAND_ASPECT}`,
+                      containerType: "inline-size",
+                      ...(printed
+                        ? sheetStyle(printed, HEAD_BAND_ASPECT, HEAD_BAND)
+                        : cell !== undefined
+                          ? spriteStyle(cell, HEAD_BAND_ASPECT, HEAD_BAND)
+                          : { backgroundColor: COLOR_HEX[colorOf(id)] }),
                     }}
-                  />
-                  <span className="truncate px-1 py-0.5 text-3xs font-semibold text-fg-primary">
-                    {name}
+                  >
+                    {printed ? null : cell !== undefined ? (
+                      <ScrollName name={name} insets={TILE_SCROLL} />
+                    ) : (
+                      <span className="absolute inset-x-1 top-1 truncate text-3xs font-semibold text-white">
+                        {name}
+                      </span>
+                    )}
                   </span>
                 </button>
               </li>

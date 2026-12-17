@@ -5,6 +5,7 @@
 #include "sw/cards.hpp"
 #include "sw/edifice.hpp"
 #include "sw/rng.hpp"
+#include "sw/xengine.hpp"
 
 namespace sw {
 
@@ -22,7 +23,7 @@ static int ageCardIds(int age, int N, uint8_t* out) {
 }
 
 // Shuffled deck for an age; age III mixes in (N+2) shuffled guilds first.
-static int buildAgeDeck(int age, int N, uint8_t* out, Rng& rng) {
+int buildAgeDeck(int age, int N, uint8_t* out, Rng& rng) {
   int n = ageCardIds(age, N, out);
   if (age == 3) {
     uint8_t guilds[16];
@@ -36,8 +37,9 @@ static int buildAgeDeck(int age, int N, uint8_t* out, Rng& rng) {
   return n;
 }
 
-GameState createInitialState(uint32_t seed, SideMode sideMode, bool edifice, int N) {
+GameState createInitialState(uint32_t seed, SideMode sideMode, bool edifice, int N, uint8_t xflags) {
   assert(N >= MIN_N && N <= MAX_N);
+  if (xflags) return xCreateInitialState(seed, int(sideMode), edifice, N, xflags);
   Rng rng(seed);
   GameState st;
   st.seed = seed;

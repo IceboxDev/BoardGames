@@ -13,18 +13,26 @@ import type { GameComponentProps } from "../types";
 import GameBoard from "./components/GameBoard";
 import GameOverScreen from "./components/GameOverScreen";
 import LostGameModal from "./components/LostGameModal";
-import SetupScreen from "./components/SetupScreen";
+import SetupScreen, { type SevenWondersSetup } from "./components/SetupScreen";
 import SidePicker from "./components/SidePicker";
 
-interface SevenWondersSetup {
-  playerCount: number;
-  strategy: string;
-  edifice: boolean;
-}
-
 // Sides are chosen in the game itself, once each player has seen their wonder.
-const toSoloStart = ({ playerCount, strategy, edifice }: SevenWondersSetup): SoloStart => {
-  const config: Partial<SevenWondersConfig> = { edifice, sideMode: "choose" };
+const toSoloStart = ({
+  playerCount,
+  strategy,
+  edifice,
+  leaders,
+  cities,
+  armada,
+}: SevenWondersSetup): SoloStart => {
+  // Leaders / Cities / Armada travel only when on, so a base start stays byte-for-byte the same.
+  const config: Partial<SevenWondersConfig> = {
+    edifice,
+    sideMode: "choose",
+    ...(leaders && { leaders: true }),
+    ...(cities && { cities: true }),
+    ...(armada && { armada: true }),
+  };
   return { seats: againstAi(playerCount, strategy), config };
 };
 

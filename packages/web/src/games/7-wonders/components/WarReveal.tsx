@@ -6,11 +6,12 @@ import { Button, Modal, ModalBody, ModalFooter } from "../../../components/ui";
 import { cn } from "../../../lib/cn";
 import { AGE_NUMERAL } from "../card-utils";
 import { ageBackArt, artUrl } from "../logic/art";
-import { passDirection, warBorders } from "../logic/table";
+import { passDirection, warRows } from "../logic/table";
 import SevenIcon, { Amount } from "./SevenIcon";
 import WonderMedallion from "./WonderMedallion";
 
 type War = Extract<LogEntry, { type: "military" }>;
+type Naval = Extract<LogEntry, { type: "naval" }>;
 
 const AUTO_CLOSE_MS = 9000;
 
@@ -58,7 +59,11 @@ export default function WarReveal({
   if (!war) return null;
   const n = view.playerCount;
   const close = () => setWar(null);
-  const rows = warBorders(war.outcomes, n);
+  const rows = warRows(war, n);
+  // Armada: the same Age's Naval Conflict, shown with its war.
+  const naval = [...view.actionLog]
+    .reverse()
+    .find((e): e is Naval => e.type === "naval" && e.age === war.age);
   const nextAge = war.age < 3 ? ((war.age + 1) as 2 | 3) : null;
   const label = (seat: number) => (seat === myIndex ? "You" : names[seat]);
 
@@ -68,7 +73,11 @@ export default function WarReveal({
       size="lg"
       eyebrow={`End of Age ${AGE_NUMERAL[war.age]}`}
       title="War on every border"
-      subheader="Shields are compared with both neighbours"
+      subheader={
+        war.diplomats?.length
+          ? `Shields are compared with both neighbours · sitting out by Diplomacy: ${war.diplomats.map(label).join(", ")}`
+          : "Shields are compared with both neighbours"
+      }
     >
       <ModalBody>
         {artUrl("bg-war") && (
@@ -102,7 +111,7 @@ export default function WarReveal({
         <ul className="flex flex-col gap-2 py-1">
           {rows.map((r, i) => (
             <motion.li
-              key={`${r.a}-${r.b}`}
+              key={`${r.boarding ? "b" : ""}${r.a}-${r.b}`}
               initial={reduced ? false : { opacity: 0, x: -16 }}
               animate={{ opacity: 1, x: 0 }}
               transition={{ delay: reduced ? 0 : 0.15 + i * 0.18 }}
@@ -112,7 +121,15 @@ export default function WarReveal({
               )}
             >
               <Side view={view} seat={r.a} name={label(r.a)} token={r.ta} align="end" />
-              <span className="flex items-center gap-1.5 font-bold tabular-nums">
+              <span
+                className="flex items-center gap-1.5 font-bold tabular-nums"
+                title={r.boarding ? "Boarding: across the table" : undefined}
+              >
+                {r.boarding && (
+                  <span className="text-4xs font-semibold uppercase tracking-label text-sky-300">
+                    Boarding
+                  </span>
+                )}
                 <span className={r.ta > 0 ? "text-amber-200" : "text-fg-muted"}>
                   {view.players[r.a].shields}
                 </span>
@@ -125,6 +142,7 @@ export default function WarReveal({
             </motion.li>
           ))}
         </ul>
+        {naval && <NavalSection naval={naval} view={view} label={label} />}
       </ModalBody>
       <ModalFooter
         start={
@@ -152,6 +170,60 @@ export default function WarReveal({
         </Button>
       </ModalFooter>
     </Modal>
+  );
+}
+
+/** Armada: the Age's Naval Conflict — naval strength ranked, the tokens it paid. */
+function NavalSection({
+  naval,
+  view,
+  label,
+}: {
+  naval: Naval;
+  view: SevenWondersPlayerView;
+  label: (seat: number) => string | undefined;
+}) {
+  const order = naval.strengths
+    .map((strength, seat) => ({ seat, strength }))
+    .sort((x, y) => y.strength - x.strength);
+  const token = (seat: number) => naval.outcomes.find((o) => o.playerIndex === seat)?.token ?? 0;
+  return (
+    <section className="mt-3 flex flex-col gap-2">
+      <h3 className="font-fantasy text-sm font-bold text-sky-200">Naval Conflict</h3>
+      <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+        {order.map(({ seat, strength }) => {
+          const t = token(seat);
+          const p = view.players[seat];
+          return (
+            <li
+              key={seat}
+              className="flex items-center gap-2 rounded-card-lg bg-fill px-2 py-1.5 ring-1 ring-line"
+            >
+              <WonderMedallion
+                wonderId={p.wonderId}
+                side={p.side}
+                stagesBuilt={p.stagesBuilt}
+                className="h-7 w-7 shrink-0"
+              />
+              <span className="min-w-0 flex-1 truncate text-xs font-semibold text-fg-strong">
+                {label(seat)}
+              </span>
+              <span className="text-2xs tabular-nums text-fg-secondary">
+                {strength < 0 ? "sat out" : `⚓ ${strength}`}
+              </span>
+              <span
+                className={cn(
+                  "w-10 text-right text-xs font-bold tabular-nums",
+                  t > 0 ? "text-emerald-300" : t < 0 ? "text-rose-300" : "text-fg-muted",
+                )}
+              >
+                {t > 0 ? `+${t}` : t < 0 ? `−${-t}` : "—"}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 

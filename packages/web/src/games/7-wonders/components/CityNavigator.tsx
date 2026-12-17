@@ -6,7 +6,7 @@ import { motion, useReducedMotion } from "framer-motion";
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import { Button } from "../../../components/ui";
 import { cn } from "../../../lib/cn";
-import { COLOR_HEX, TABLEAU_ORDER } from "../card-utils";
+import { COLOR_HEX, TABLEAU_ORDER_CITIES } from "../card-utils";
 import { artUrl, WONDER_FOCUS, wonderBoardArt } from "../logic/art";
 import { colorCount } from "../logic/metrics";
 import {
@@ -252,6 +252,31 @@ function CityStats({ p, small = false }: { p: SevenWondersPlayerBoardView; small
         <SevenIcon name="shield" className={icon} />
         {p.shields}
       </span>
+      {/* Cities: Debt taken (−1 VP each); Armada: naval strength. */}
+      {p.expansion?.debt !== undefined && (
+        <span
+          className={cn("flex items-center gap-0.5", p.expansion.debt > 0 && "text-rose-300")}
+          title={`Debt: ${p.expansion.debt} (−1 VP each)${p.expansion.diplomacy ? ` · ${p.expansion.diplomacy} Diplomacy` : ""}`}
+        >
+          <span aria-hidden className="text-3xs">
+            ⛓
+          </span>
+          {p.expansion.debt}
+          {(p.expansion.diplomacy ?? 0) > 0 && (
+            <span aria-hidden className="text-3xs text-sky-300">
+              🕊
+            </span>
+          )}
+        </span>
+      )}
+      {p.expansion?.navalStrength !== undefined && (
+        <span className="flex items-center gap-0.5 text-sky-200" title="Naval strength">
+          <span aria-hidden className="text-3xs">
+            ⚓
+          </span>
+          {p.expansion.navalStrength}
+        </span>
+      )}
     </span>
   );
 }
@@ -270,7 +295,7 @@ export function ColourBar({
       className={cn("flex h-1.5 w-full overflow-hidden rounded-full bg-fill", className)}
       title={`${total} card${total === 1 ? "" : "s"} built`}
     >
-      {TABLEAU_ORDER.map((c) => {
+      {TABLEAU_ORDER_CITIES.map((c) => {
         const k = colorCount(tableau, c);
         return k > 0 ? (
           <span key={c} style={{ flexGrow: k, backgroundColor: COLOR_HEX[c] }} className="h-full" />

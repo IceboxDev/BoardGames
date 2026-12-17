@@ -1,8 +1,15 @@
-import type { CardColor, CardId } from "@boardgames/core/games/7-wonders/types";
+import type { ExpansionCardColor } from "@boardgames/core/games/7-wonders/expansions/types";
+import type { CardId } from "@boardgames/core/games/7-wonders/types";
 import { motion, useReducedMotion } from "framer-motion";
 import { useRef } from "react";
 import { cn } from "../../../../lib/cn";
-import { COLOR_HEX, COLOR_LABEL, defOf, TABLEAU_ORDER } from "../../card-utils";
+import {
+  COLOR_HEX,
+  COLOR_LABEL,
+  colorOf,
+  TABLEAU_ORDER,
+  TABLEAU_ORDER_CITIES,
+} from "../../card-utils";
 import { BAND_SHARE, CARD_ASPECT } from "../../logic/card-art";
 import CardArt from "../CardArt";
 import CardPreview from "../CardPreview";
@@ -13,6 +20,8 @@ interface Props {
   fresh?: ReadonlySet<CardId>;
   /** The selected hand card, shown translucent where it would go. */
   ghost?: CardId | null;
+  /** Cities: an eighth column for the Black cards. */
+  black?: boolean;
   className?: string;
 }
 
@@ -29,23 +38,24 @@ const TUCKED = 0.86;
  * deeper (flexbox does it), so nothing scrolls or moves the board. Only a card built while
  * you watch drops in; the cards a city already had are simply there.
  */
-export default function Tableau({ tableau, fresh, ghost, className }: Props) {
+export default function Tableau({ tableau, fresh, ghost, black = false, className }: Props) {
   // Mount it per city (`key`): what it shows first never animates.
   const known = useRef<ReadonlySet<CardId> | null>(null);
   known.current ??= new Set(tableau);
-  const byColor = new Map<CardColor, CardId[]>();
+  const order = black ? TABLEAU_ORDER_CITIES : TABLEAU_ORDER;
+  const byColor = new Map<ExpansionCardColor, CardId[]>();
   for (const id of tableau) {
-    const c = defOf(id).color;
+    const c = colorOf(id);
     byColor.set(c, [...(byColor.get(c) ?? []), id]);
   }
-  const ghostColor = ghost ? defOf(ghost).color : null;
+  const ghostColor = ghost ? colorOf(ghost) : null;
 
   return (
     <div
       className={cn("grid min-h-0 gap-2", className)}
-      style={{ gridTemplateColumns: `repeat(${TABLEAU_ORDER.length}, minmax(0, 1fr))` }}
+      style={{ gridTemplateColumns: `repeat(${order.length}, minmax(0, 1fr))` }}
     >
-      {TABLEAU_ORDER.map((color) => (
+      {order.map((color) => (
         <Column
           key={color}
           color={color}
@@ -66,7 +76,7 @@ function Column({
   ghost,
   known,
 }: {
-  color: CardColor;
+  color: ExpansionCardColor;
   cards: CardId[];
   fresh?: ReadonlySet<CardId>;
   ghost?: CardId | null;

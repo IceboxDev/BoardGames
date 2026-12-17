@@ -9,6 +9,10 @@
  * float32 (the C++ build disables fused multiply-add), zero inputs skipped.
  */
 import { FEATS } from "./features";
+import { XFEATS } from "./x-features";
+
+/** SWP3 outputs: the action indexes of `x-policy.ts` (cpp include/sw/xpolicy.hpp). */
+export const XPOLICY_OUT = 1488;
 
 /** Card type x (play, wonder stage, sell). */
 export const POLICY_OUT = 80 * 3;
@@ -22,18 +26,33 @@ export interface PolicyNet {
 }
 
 export function decodePolicyNet(bytes: Uint8Array): PolicyNet {
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const magic = String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]);
   // SWP1 = trained on every seat's hand, SWP2 = trained without the other hands; Scholar feeds
   // only its own hand either way (features.ts), so both decode alike.
-  if (magic !== "SWP1" && magic !== "SWP2") throw new Error(`policy net: bad magic ${magic}`);
+  return decodeNet(bytes, ["SWP1", "SWP2"], FEATS, POLICY_OUT);
+}
+
+/** An SWP3 net (Leaders / Cities / Armada, `x-features.ts` -> `x-policy.ts` actions). */
+export function decodeXPolicyNet(bytes: Uint8Array): PolicyNet {
+  return decodeNet(bytes, ["SWP3"], XFEATS, XPOLICY_OUT);
+}
+
+function decodeNet(
+  bytes: Uint8Array,
+  magics: readonly string[],
+  wantIn: number,
+  wantOut: number,
+): PolicyNet {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const magic = String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]);
+  if (!magics.includes(magic)) throw new Error(`policy net: bad magic ${magic}`);
   const inputs = view.getInt32(4, true);
   const layers = view.getInt32(8, true);
-  if (inputs !== FEATS) throw new Error(`policy net: ${inputs} inputs, the features are ${FEATS}`);
+  if (inputs !== wantIn)
+    throw new Error(`policy net: ${inputs} inputs, the features are ${wantIn}`);
   let at = 12;
   const sizes: number[] = [];
   for (let l = 0; l < layers; l++, at += 4) sizes.push(view.getInt32(at, true));
-  if (sizes[sizes.length - 1] !== POLICY_OUT) throw new Error("policy net: wrong output count");
+  if (sizes[sizes.length - 1] !== wantOut) throw new Error("policy net: wrong output count");
   const wt: Float32Array[] = [];
   const bias: Float32Array[] = [];
   let prev = inputs;
@@ -73,7 +92,7 @@ export function forward(net: PolicyNet, x: Float32Array): Float32Array {
   return a;
 }
 
-function fromBase64(b64: string): Uint8Array {
+export function fromBase64(b64: string): Uint8Array {
   if (typeof Buffer !== "undefined") return new Uint8Array(Buffer.from(b64, "base64"));
   const bin = atob(b64);
   const out = new Uint8Array(bin.length);
@@ -87,4 +106,14 @@ let loading: Promise<PolicyNet> | null = null;
 export function loadLearnedNet(): Promise<PolicyNet> {
   loading ??= import("./nets/learned.gen").then((m) => decodePolicyNet(fromBase64(m.NET_BASE64)));
   return loading;
+}
+
+let loadingX: Promise<PolicyNet> | null = null;
+
+/** The Leaders / Cities / Armada net (nets/learned-x.gen.ts), decoded once, on first use. */
+export function loadLearnedXNet(): Promise<PolicyNet> {
+  loadingX ??= import("./nets/learned-x.gen").then((m) =>
+    decodeXPolicyNet(fromBase64(m.NET_BASE64)),
+  );
+  return loadingX;
 }

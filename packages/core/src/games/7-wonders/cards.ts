@@ -1,3 +1,4 @@
+import { expansionCardAsBase } from "./expansions/defs";
 import type { CardDef } from "./types";
 
 /**
@@ -744,7 +745,8 @@ export const CARD_BY_NAME: ReadonlyMap<string, CardDef> = new Map(
 );
 
 export function getCardDef(name: string): CardDef {
-  const def = CARD_BY_NAME.get(name);
+  // Expansion cards (Cities' Black cards: color "black") resolve too — see expansions/defs.
+  const def = CARD_BY_NAME.get(name) ?? expansionCardAsBase(name);
   if (!def) throw new Error(`Unknown card: ${name}`);
   return def;
 }

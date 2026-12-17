@@ -1,17 +1,25 @@
-import type { CardId, Payment } from "@boardgames/core/games/7-wonders/types";
-import { cardIdName } from "@boardgames/core/games/7-wonders/types";
+import { getLeaderDef, LEADER_BY_NAME } from "@boardgames/core/games/7-wonders/expansions/defs";
+import type {
+  BuildWonderAction,
+  CardId,
+  DiscardAction,
+  Fleet,
+  Payment,
+  PlayCardAction,
+} from "@boardgames/core/games/7-wonders/types";
+import { cardIdName, isLeaderCardId, leaderNameOf } from "@boardgames/core/games/7-wonders/types";
 import { defOf } from "../card-utils";
 
-/** The build and wonder moves of one turn, already unwrapped from Babylon's `play-seventh`. */
+/**
+ * The build and wonder moves of one turn, already unwrapped from Babylon's
+ * `play-seventh`; with Leaders also a Recruitment turn's `recruit` (as
+ * `leader:<name>`, so a Leader in the hand is a card like any other).
+ */
 export type InnerAction =
-  | { type: "play-card"; cardId: CardId; payment: Payment }
-  | {
-      type: "build-wonder";
-      cardId: CardId;
-      payment: { kind: "resources"; left: number; right: number };
-      participate?: boolean;
-    }
-  | { type: "discard"; cardId: CardId };
+  | PlayCardAction
+  | BuildWonderAction
+  | DiscardAction
+  | { type: "recruit"; cardId: CardId; leader: string };
 
 /** How a card in your hand can be built right now — read off the legal moves only. */
 export type BuildPrice =
@@ -30,10 +38,32 @@ export interface CardOptions {
   wonder: Payment[];
   canDiscard: boolean;
   canParticipate: boolean;
+  // ── Leaders / Cities / Armada (empty / false / null in a base game) ──
+  /** Every move this card has (for the expansion extras: a Fleet, a stage, a sale for Yellow). */
+  actions: InnerAction[];
+  /** Armada: the Fleet a build of this card may also advance (its colour's). */
+  fleet: Fleet | null;
+  /** Armada: the ways to build it AND advance `fleet` (a chained / free card pays the step alone). */
+  fleetPlay: Payment[];
+  /** Armada: what building it with the Fleet step costs in all (trade + printed coins + the step's). */
+  fleetPrice: BuildPrice | null;
+  /** Armada: the Fleet a wonder stage may also advance (the Shipyard's wonder track). */
+  wonderFleet: Fleet | null;
+  /** Armada: the ways to build a stage AND advance `wonderFleet`. */
+  wonderFleetPay: Payment[];
+  /** Armada: it may be sold for a free Yellow Fleet step instead of 3 coins. */
+  canSellYellow: boolean;
+  /** Siracusa: the stages it can build, in any order (empty for a board built in order). */
+  stages: number[];
+  /** Leaders: a Leader that can be recruited this turn. */
+  recruit: boolean;
 }
 
+/** Coins a payment sends anywhere: the neighbours, two seats away, the reserve. */
 export function paymentTotal(p: Payment): number {
-  return p.kind === "resources" ? p.left + p.right : 0;
+  return p.kind === "resources"
+    ? p.left + p.right + (p.farLeft ?? 0) + (p.farRight ?? 0) + (p.bank ?? 0)
+    : 0;
 }
 
 /** Distinct payments, cheapest first (chains and free builds lead). */
@@ -41,13 +71,19 @@ export function sortPayments(payments: Payment[]): Payment[] {
   const seen = new Set<string>();
   const out: Payment[] = [];
   for (const p of payments) {
-    const key = p.kind === "resources" ? `r:${p.left}:${p.right}` : p.kind;
+    const key = paymentKey(p);
     if (seen.has(key)) continue;
     seen.add(key);
     out.push(p);
   }
   const rank = (p: Payment) => (p.kind === "chain" ? -2 : p.kind === "free-build" ? -1 : 0);
   return out.sort((a, b) => rank(a) - rank(b) || paymentTotal(a) - paymentTotal(b));
+}
+
+/** One payment's identity (the base split, plus the expansions' far and reserve coins). */
+export function paymentKey(p: Payment): string {
+  if (p.kind !== "resources") return p.kind;
+  return `r:${p.left}:${p.right}:${p.farLeft ?? 0}:${p.farRight ?? 0}:${p.bank ?? 0}`;
 }
 
 /**
@@ -73,24 +109,115 @@ export function cardOptions(
   hand: readonly CardId[],
   actions: readonly InnerAction[],
   tableau: readonly CardId[],
+  /** Armada: the coins printed on each Fleet's next step (0 when unknown). */
+  stepCoins: (fleet: Fleet) => number = () => 0,
+  /** Leaders: the Age, for a Leader whose printed cost is the Age. */
+  age = 1,
 ): Map<CardId, CardOptions> {
   const built = new Set(tableau.map(cardIdName));
   const out = new Map<CardId, CardOptions>();
   for (const id of hand) {
     const mine = actions.filter((a) => a.cardId === id);
-    const play = sortPayments(mine.flatMap((a) => (a.type === "play-card" ? [a.payment] : [])));
-    const wonder = sortPayments(
-      mine.flatMap((a) => (a.type === "build-wonder" ? [a.payment] : [])),
-    );
+    const plays = mine.flatMap((a) => (a.type === "play-card" ? [a] : []));
+    const builds = mine.flatMap((a) => (a.type === "build-wonder" ? [a] : []));
+    const play = sortPayments(plays.filter((a) => !a.fleet).map((a) => a.payment));
+    const wonder = sortPayments(builds.filter((a) => !a.fleet).map((a) => a.payment));
+    const fleetPlays = plays.filter((a) => a.fleet);
+    const fleet = fleetPlays[0]?.fleet ?? null;
+    const wonderFleet = builds.find((a) => a.fleet)?.fleet ?? null;
+    const bank = isLeaderCardId(id) ? 0 : (defOf(id).cost.coins ?? 0);
+    const stages = [
+      ...new Set(builds.flatMap((a) => (a.stage === undefined ? [] : [a.stage]))),
+    ].sort();
     out.set(id, {
-      price: priceOf(play, built.has(cardIdName(id)), defOf(id).cost.coins ?? 0),
+      price: isLeaderCardId(id)
+        ? leaderPrice(
+            id,
+            mine.some((a) => a.type === "recruit"),
+            age,
+          )
+        : priceOf(play, built.has(cardIdName(id)), bank),
       play,
       wonder,
-      canDiscard: mine.some((a) => a.type === "discard"),
+      canDiscard: mine.some((a) => a.type === "discard" && !a.sellFor),
       canParticipate: mine.some((a) => a.type === "build-wonder" && a.participate === true),
+      actions: mine,
+      fleet,
+      fleetPlay: sortPayments(fleetPlays.map((a) => a.payment)),
+      fleetPrice:
+        fleet && fleetPlays.length > 0 ? fleetPriceOf(fleetPlays, bank, stepCoins(fleet)) : null,
+      wonderFleet,
+      wonderFleetPay: sortPayments(builds.filter((a) => a.fleet).map((a) => a.payment)),
+      canSellYellow: mine.some((a) => a.type === "discard" && a.sellFor === "yellow"),
+      stages,
+      recruit: mine.some((a) => a.type === "recruit"),
     });
   }
   return out;
+}
+
+/** A Leader's printed price on a Recruitment turn (discounts are applied when recruited). */
+function leaderPrice(id: CardId, recruit: boolean, age: number): BuildPrice {
+  if (!recruit) return { kind: "none", reason: "Can't pay to recruit this Leader" };
+  const name = leaderNameOf(id);
+  const cost = LEADER_BY_NAME.has(name) ? getLeaderDef(name).cost : 0;
+  const coins = cost === "age" ? age : cost;
+  return coins === 0 ? { kind: "free" } : { kind: "coins", coins, bank: coins };
+}
+
+/** The cheapest way to build a card with its Fleet's step: trade, the card's coins (unless chained or free), the step's coins. */
+function fleetPriceOf(plays: readonly PlayCardAction[], bank: number, step: number): BuildPrice {
+  const totals = plays.map((a) => paymentTotal(a.payment) + (a.via ? 0 : bank) + step);
+  const coins = Math.min(...totals);
+  return coins === 0 ? { kind: "free" } : { kind: "coins", coins };
+}
+
+/**
+ * The move a build makes once its way of paying is known: the same card, the
+ * same intent, the Fleet step on or off, Edifice participation, Siracusa's stage.
+ */
+export function resolveBuild(
+  opts: CardOptions,
+  intent: "play" | "wonder",
+  payment: Payment,
+  extras: { fleet: boolean; participate?: boolean; stage?: number },
+): PlayCardAction | BuildWonderAction | null {
+  const key = paymentKey(payment);
+  // A chained or free card's step-only payment first: it skips the card's own coins.
+  const ordered = [...opts.actions].sort(
+    (a, b) => Number(a.type === "play-card" && !a.via) - Number(b.type === "play-card" && !b.via),
+  );
+  for (const a of ordered) {
+    if (paymentKey("payment" in a ? a.payment : { kind: "chain" }) !== key) continue;
+    if (intent === "play" && a.type === "play-card" && Boolean(a.fleet) === extras.fleet) return a;
+    if (
+      intent === "wonder" &&
+      a.type === "build-wonder" &&
+      Boolean(a.fleet) === extras.fleet &&
+      Boolean(a.participate) === Boolean(extras.participate) &&
+      (extras.stage === undefined || a.stage === extras.stage)
+    ) {
+      return a;
+    }
+  }
+  return null;
+}
+
+/** The ways to pay for a stage (Siracusa: of one stage), with or without its Fleet step. */
+export function wonderPayments(
+  opts: CardOptions,
+  extras: { fleet: boolean; participate?: boolean; stage?: number },
+): Payment[] {
+  return sortPayments(
+    opts.actions.flatMap((a) =>
+      a.type === "build-wonder" &&
+      Boolean(a.fleet) === extras.fleet &&
+      (!extras.participate || a.participate === true) &&
+      (extras.stage === undefined || a.stage === extras.stage)
+        ? [a.payment]
+        : [],
+    ),
+  );
 }
 
 /** "Free", "Chain", "3" — the short price a button or badge shows. */

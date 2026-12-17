@@ -1,9 +1,16 @@
-import type { WonderId } from "@boardgames/core/games/7-wonders/types";
+import { EDIFICES } from "@boardgames/core/games/7-wonders/edifice";
+import { isExpansionWonder } from "@boardgames/core/games/7-wonders/expansions/defs";
+import type { AnyWonderId } from "@boardgames/core/games/7-wonders/types";
 import manifest from "../assets/art/manifest.json" with { type: "json" };
+import edificeSheet from "../assets/edifice-cards.webp";
+import edificeBuiltSheet from "../assets/edifice-cards-built.webp";
+import { EDIFICE_SHEET } from "./card-art";
+// A cycle (expansion-art reads artUrl), safe: both sides use it only inside functions.
+import { expansionWonderBoard } from "./expansion-art";
 
 /**
  * 7 Wonders' painted art (ART-PROMPTS.md): wonder boards by day and night,
- * crests, Age backs, tokens, icons, Edifice plans and buildings, backdrops
+ * crests, Age backs, tokens, icons, backdrops
  * and ornaments. `manifest.json` names every image and the size the
  * optimiser (`card-art --game=7-wonders`) shrinks it to; a missing file
  * means that spot draws its drawn fallback.
@@ -37,11 +44,14 @@ export function artBg(name: string): string {
 }
 
 /** Side A is the wonder by day, side B by night — as on the printed boards. */
-export function wonderBoardArt(id: WonderId, side: "A" | "B"): string | undefined {
+export function wonderBoardArt(id: AnyWonderId, side: "A" | "B"): string | undefined {
+  // The expansions' boards: the painting once made, else the printed board stands in.
+  if (isExpansionWonder(id)) return expansionWonderBoard(id, side).url;
   return urlByName.get(`wonder-${id}-${side === "A" ? "day" : "night"}`);
 }
 
-export function crestArt(id: WonderId): string | undefined {
+/** A wonder's crest; the expansions' boards have none yet (their drawn medallion stands in). */
+export function crestArt(id: AnyWonderId): string | undefined {
   return urlByName.get(`crest-${id}`);
 }
 
@@ -49,11 +59,20 @@ export function ageBackArt(age: 1 | 2 | 3): string | undefined {
   return urlByName.get(`back-age-${age}`);
 }
 
-const slug = (name: string) => name.toLowerCase().replace(/\s+/g, "-");
-
-/** An Edifice project: its architect's plan, or the finished building. */
-export function edificeArt(name: string, built: boolean): string | undefined {
-  return urlByName.get(`edifice-${slug(name)}${built ? "" : "-blueprint"}`);
+/**
+ * An Edifice project's printed card: its sheet (the open project, or the
+ * finished building) and its cell there, by its place in core's `EDIFICES`.
+ */
+export function edificeCard(
+  name: string,
+  built: boolean,
+): { url: string; col: number; row: number } {
+  const i = EDIFICES.findIndex((e) => e.name === name);
+  return {
+    url: built ? edificeBuiltSheet : edificeSheet,
+    col: i % EDIFICE_SHEET.cols,
+    row: Math.floor(i / EDIFICE_SHEET.cols),
+  };
 }
 
 /**
@@ -61,7 +80,7 @@ export function edificeArt(name: string, built: boolean): string | undefined {
  * fraction), so a crop to a narrower frame keeps the wonder in view.
  * Day and night share one composition.
  */
-export const WONDER_FOCUS: Record<WonderId, { x: number; y: number }> = {
+export const WONDER_FOCUS: Record<AnyWonderId, { x: number; y: number }> = {
   giza: { x: 0.55, y: 0.45 },
   ephesos: { x: 0.68, y: 0.35 },
   olympia: { x: 0.62, y: 0.45 },
@@ -69,4 +88,10 @@ export const WONDER_FOCUS: Record<WonderId, { x: number; y: number }> = {
   alexandria: { x: 0.35, y: 0.4 },
   halikarnassos: { x: 0.32, y: 0.4 },
   rhodes: { x: 0.68, y: 0.35 },
+  // The expansions' printed boards centre their wonder.
+  roma: { x: 0.5, y: 0.4 },
+  "abu-simbel": { x: 0.5, y: 0.4 },
+  petra: { x: 0.5, y: 0.4 },
+  byzantium: { x: 0.5, y: 0.4 },
+  siracusa: { x: 0.5, y: 0.4 },
 };

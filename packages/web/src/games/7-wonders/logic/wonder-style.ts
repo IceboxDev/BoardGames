@@ -1,4 +1,4 @@
-import type { WonderId } from "@boardgames/core/games/7-wonders/types";
+import type { AnyWonderId } from "@boardgames/core/games/7-wonders/types";
 
 /**
  * Each wonder's look on the board: a two-stop palette, an accent for its
@@ -14,7 +14,7 @@ export interface WonderStyle {
   silhouette: string;
 }
 
-const STYLES: Record<WonderId, WonderStyle> = {
+const STYLES: Record<AnyWonderId, WonderStyle> = {
   giza: {
     short: "Giza",
     from: "#c99a52",
@@ -70,14 +70,55 @@ const STYLES: Record<WonderId, WonderStyle> = {
     silhouette:
       "M14 64V46h72v18Z M20 46V34h3v12Zm9 0V34h3v12Zm9 0V34h3v12Zm9 0V34h3v12Zm9 0V34h3v12Zm9 0V34h3v12Zm9 0V34h3v12Z M16 34v-3h68v3Z M22 31l28-17 28 17Z M44 14h12l-2-6h-8Z",
   },
+  // ── The expansions' boards (Leaders: Roma, Abu Simbel; Cities: Petra, Byzantium; Armada: Siracusa) ──
+  roma: {
+    short: "Roma",
+    from: "#a8423a",
+    to: "#2e1210",
+    accent: "#ffd0b8",
+    silhouette:
+      "M8 64V40h84v24Z M14 40V30h72v10Z M20 30V22h60v8Z M18 64V48c0-5 3-8 6-8s6 3 6 8v16Z M34 64V48c0-5 3-8 6-8s6 3 6 8v16Z M54 64V48c0-5 3-8 6-8s6 3 6 8v16Z M70 64V48c0-5 3-8 6-8s6 3 6 8v16Z",
+  },
+  "abu-simbel": {
+    short: "Abu Simbel",
+    from: "#c98a4a",
+    to: "#3a2010",
+    accent: "#ffe0a8",
+    silhouette:
+      "M4 64 14 14h72l10 50Z M18 64V40c0-6 3-10 7-10s7 4 7 10v24Z M36 64V40c0-6 3-10 7-10s7 4 7 10v24Z M54 64V40c0-6 3-10 7-10s7 4 7 10v24Z M72 64V40c0-6 3-10 7-10s7 4 7 10v24Z",
+  },
+  petra: {
+    short: "Petra",
+    from: "#c0705a",
+    to: "#3a1a14",
+    accent: "#ffd2c0",
+    silhouette:
+      "M0 64V0h100v64Z M26 64V36h48v28Z M30 36V28h40v8Z M40 28V12h20v16Z M44 12l6-8 6 8Z M32 64V40h4v24Zm10 0V40h4v24Zm12 0V40h4v24Zm10 0V40h4v24Z",
+  },
+  byzantium: {
+    short: "Byzantium",
+    from: "#5a6fa8",
+    to: "#161c36",
+    accent: "#e0e6ff",
+    silhouette:
+      "M14 64V40h72v24Z M24 40a26 22 0 0 1 52 0Z M48 18V8h4v10Z M44 10h12v2H44Z M6 64V24h6v40Z M88 64V24h6v40Z M5 24l4-8 4 8Z M87 24l4-8 4 8Z",
+  },
+  siracusa: {
+    short: "Siracusa",
+    from: "#3f86a0",
+    to: "#0f2430",
+    accent: "#bfeefa",
+    silhouette:
+      "M0 64c12-5 24-5 36 0s24 5 36 0 20-5 28-2v2Z M30 54V30h4v24Zm10 0V30h4v24Zm10 0V30h4v24Zm10 0V30h4v24Z M26 30v-4h42v4Z M24 26 47 12l23 14Z M72 52 82 30h2l8 22Z",
+  },
 };
 
-export function wonderStyle(id: WonderId): WonderStyle {
+export function wonderStyle(id: AnyWonderId): WonderStyle {
   return STYLES[id];
 }
 
 /** The board's backdrop: the wonder's light from above, its palette below. */
-export function wonderBackdrop(id: WonderId): string {
+export function wonderBackdrop(id: AnyWonderId): string {
   const s = STYLES[id];
   return `radial-gradient(ellipse 80% 90% at 30% 0%, ${s.from}cc, transparent 70%), linear-gradient(160deg, ${s.from} 0%, ${s.to} 85%)`;
 }

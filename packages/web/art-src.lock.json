@@ -2,6 +2,1594 @@
   "schemaVersion": 1,
   "area": "art-src",
   "files": {
+    "7-wonders-expansions/colour-models.json": {
+      "sha256": "30851f629084a16e88cdefb1a522e9dc52e156797f0fad995c61791b8a739004",
+      "bytes": 3354
+    },
+    "7-wonders-expansions/corrected/armada/ballista.png": {
+      "sha256": "b9837b10c1f5cd8ec4768031dd6f5589675c6a239faf9217f344e404f89c0dfc",
+      "bytes": 3607759
+    },
+    "7-wonders-expansions/corrected/armada/boathouse.png": {
+      "sha256": "46bb331be26997778eb309460adfa31fb8d45b177272b76111489eeb771f763d",
+      "bytes": 295497
+    },
+    "7-wonders-expansions/corrected/armada/cabinet-of-explorers.png": {
+      "sha256": "5cc6a383476769197c67e3859cb77d1d2bca202a1b0040e1961f74b11277117c",
+      "bytes": 260949
+    },
+    "7-wonders-expansions/corrected/armada/cartographers-office.png": {
+      "sha256": "d3a2e3a6a899d743aa9d756f51efe102e295ad1091070f10f56cec547a627ae3",
+      "bytes": 297347
+    },
+    "7-wonders-expansions/corrected/armada/circle-of-captains.png": {
+      "sha256": "9587573a87b84bf97d848734f8818b53b7c982c8e729e929f73f6293c2564dbc",
+      "bytes": 290357
+    },
+    "7-wonders-expansions/corrected/armada/coastal-defenses.png": {
+      "sha256": "a4f74b478e09f0937fb8eceb1a8fb63f8c6bb2b50620a9aaa232a58d304f3e29",
+      "bytes": 243610
+    },
+    "7-wonders-expansions/corrected/armada/coastal-fortifications.png": {
+      "sha256": "297d68748c98059743454b9f3bf70629c675b0284088555a464b583313a94a9d",
+      "bytes": 271752
+    },
+    "7-wonders-expansions/corrected/armada/construction-zone.png": {
+      "sha256": "d8fe455d5eb9f09da9c65dd7416c75e35fb087ec6d41d179ddcb0938dcf83d54",
+      "bytes": 258631
+    },
+    "7-wonders-expansions/corrected/armada/dry-hold.png": {
+      "sha256": "7c7d166b65ddc94f71b00e48f883ac86b083df67df74e28f9d3ecf259c07b582",
+      "bytes": 3768500
+    },
+    "7-wonders-expansions/corrected/armada/eastern-emporium.png": {
+      "sha256": "cbbdc126d20a3f9c5a6ffc8a53f9c09520cf6c34b199ca09afd6930e66b1ee0b",
+      "bytes": 3682898
+    },
+    "7-wonders-expansions/corrected/armada/fortified-port.png": {
+      "sha256": "df40825fa48516b43118c49617026dda6379c822a4ceb9be27af164d5c8c710f",
+      "bytes": 231274
+    },
+    "7-wonders-expansions/corrected/armada/harbor-master-s-office.png": {
+      "sha256": "fe997c3e75184650339c22e39cbdb23bb227bdbb65e05257235a4630f011ab5e",
+      "bytes": 309003
+    },
+    "7-wonders-expansions/corrected/armada/helmsman-s-rest.png": {
+      "sha256": "311654a421370f60baac03c0e38c4ae1a177d2155141e92cda62a6c6daf69062",
+      "bytes": 270188
+    },
+    "7-wonders-expansions/corrected/armada/nautical-archives.png": {
+      "sha256": "0baa4e024e7d4dc75e5a0b7684cb0d461f79636ebd3b6699436c06803b1d40ab",
+      "bytes": 317265
+    },
+    "7-wonders-expansions/corrected/armada/naval-headquarters.png": {
+      "sha256": "985f05e164c9630823d76055c7454ae16d3c038651ed69d36cfec359e8f1c07d",
+      "bytes": 324705
+    },
+    "7-wonders-expansions/corrected/armada/navigation-firm.png": {
+      "sha256": "ea713c5c40107169dbb2d43eef389ba93ee1ef899c9d3b5e8e90a0180c7cb3f2",
+      "bytes": 283431
+    },
+    "7-wonders-expansions/corrected/armada/pier.png": {
+      "sha256": "305891c79c9a538880500077179e0338be5604128b409008efcfa42a65c10f5f",
+      "bytes": 4628230
+    },
+    "7-wonders-expansions/corrected/armada/pirate-crew.png": {
+      "sha256": "481855d6f30fe8f755fa5b863c3297643258face50ba4628f4b3837dac92403d",
+      "bytes": 319894
+    },
+    "7-wonders-expansions/corrected/armada/pirate-hideout.png": {
+      "sha256": "87f0173a05c1963d208c0410575e26508604cdc72433e932ba43904ca118fcac",
+      "bytes": 261590
+    },
+    "7-wonders-expansions/corrected/armada/pirate-s-den.png": {
+      "sha256": "37a3b7d17316e17ffc85aad96194437ed4a636e0023070c9cd41d906fcd0d767",
+      "bytes": 260174
+    },
+    "7-wonders-expansions/corrected/armada/pontoon.png": {
+      "sha256": "b9cc0a6b7984d4ec6761f705494fac95d032f052ccf993bab3d2bc7286234c4d",
+      "bytes": 246241
+    },
+    "7-wonders-expansions/corrected/armada/port-customs.png": {
+      "sha256": "0a501eaaacb84108d59e92ceb81ebde471cac06bbeccb3414f8c6941494bc8be",
+      "bytes": 3960813
+    },
+    "7-wonders-expansions/corrected/armada/ship-repair.png": {
+      "sha256": "fd83d2ce68545521feacf0f3bff37b3347b9f00f5bee3f3ed02d4f79f8a3d6bd",
+      "bytes": 291180
+    },
+    "7-wonders-expansions/corrected/armada/western-emporium.png": {
+      "sha256": "922c0d823a2f84dce54d003148266e2121b9015f6c04fc6787012d22ac361fe0",
+      "bytes": 279219
+    },
+    "7-wonders-expansions/corrected/boards/wonder-abu-simbel-day.png": {
+      "sha256": "f7bf5c252744a6a03daefe6e1601da4e0004e216f83c511ec736458276bcbde4",
+      "bytes": 3795255
+    },
+    "7-wonders-expansions/corrected/boards/wonder-abu-simbel-night.png": {
+      "sha256": "b3f2662a543346eaf94e2d4daaab358647e392323cfbbf9167bc04fe50086fd3",
+      "bytes": 3720043
+    },
+    "7-wonders-expansions/corrected/boards/wonder-byzantium-day.png": {
+      "sha256": "769fec69435b200abf06b8d91e246e517568de734341c04431e217a5d47dd680",
+      "bytes": 3352708
+    },
+    "7-wonders-expansions/corrected/boards/wonder-byzantium-night.png": {
+      "sha256": "a4bf6031cc49f565dc1532fda6965ec605abe7088b76f047d498e76d923d45fa",
+      "bytes": 2797054
+    },
+    "7-wonders-expansions/corrected/boards/wonder-petra-day.png": {
+      "sha256": "3c5af1116c5c9fbaa5b337abd08a8c0d88dcd089a8d965c869b837eff67725db",
+      "bytes": 2941145
+    },
+    "7-wonders-expansions/corrected/boards/wonder-petra-night.png": {
+      "sha256": "a4f935b64c25de14813b32ec8570a39bd82c29a2f2f6980f7da864a495c70be2",
+      "bytes": 2652638
+    },
+    "7-wonders-expansions/corrected/boards/wonder-roma-day.png": {
+      "sha256": "79874dcacfbe7e3499cb22deba50bef27b468bb35d1240e190deb8f843fe5153",
+      "bytes": 2287263
+    },
+    "7-wonders-expansions/corrected/boards/wonder-roma-night.png": {
+      "sha256": "5d08e1b5c2df2bea3b454df7e91181b735bcdb3be8e712be02a6b80f35f1a502",
+      "bytes": 2569710
+    },
+    "7-wonders-expansions/corrected/boards/wonder-siracusa-day.png": {
+      "sha256": "2b556a5c82cc258c2d64390e3cc3caa849b8e28c160cd1c9b94012f792987619",
+      "bytes": 4483294
+    },
+    "7-wonders-expansions/corrected/boards/wonder-siracusa-night.png": {
+      "sha256": "55ea199a0e888eb45882cc7f1237f8320f6709af54a32b9390b5542af897d92b",
+      "bytes": 2715732
+    },
+    "7-wonders-expansions/corrected/cities/architect-firm.png": {
+      "sha256": "7950a83637ea4309cb6e74db3c79dc1f022cedcc59dca4253bf6afd98d7ad396",
+      "bytes": 265741
+    },
+    "7-wonders-expansions/corrected/cities/band-of-spies.png": {
+      "sha256": "66f21a38978e23ae467353e7b4090e820b6086ac68a1e1c85298cd9c6b104e54",
+      "bytes": 3424818
+    },
+    "7-wonders-expansions/corrected/cities/black-market.png": {
+      "sha256": "c072f873e9673fef41c31e7996ba73d4834c321fe7146bdf0babc6f013016c00",
+      "bytes": 257028
+    },
+    "7-wonders-expansions/corrected/cities/brotherhood.png": {
+      "sha256": "96c2414e92fed63ff187548f5fe65ee5b0e9d5649c6884ed8a07fc6475d123be",
+      "bytes": 290126
+    },
+    "7-wonders-expansions/corrected/cities/capitol.png": {
+      "sha256": "0089f6ce796e76283f9e881194afc3e63a6adaccf7bf348216b335fbaae8b4ba",
+      "bytes": 332785
+    },
+    "7-wonders-expansions/corrected/cities/cells.png": {
+      "sha256": "58b6dcde10413fec5c88eb20f7829fa49622c74b745a334d5be50bb72b67ca42",
+      "bytes": 255174
+    },
+    "7-wonders-expansions/corrected/cities/cenotaph.png": {
+      "sha256": "b5ef928a03ee3d4ecd1690c32711486f2d2c858c9e25c4d216ac590393c22ad2",
+      "bytes": 272803
+    },
+    "7-wonders-expansions/corrected/cities/chamber-of-builders.png": {
+      "sha256": "1f359bb386907e8a96ad51947938b23b1071dd3aecce2c20298b6f641114d876",
+      "bytes": 326797
+    },
+    "7-wonders-expansions/corrected/cities/city-gates.png": {
+      "sha256": "4167621d417dece3ecbf71902ebe62d6876fbe904be8e7b468d02001192f8510",
+      "bytes": 300350
+    },
+    "7-wonders-expansions/corrected/cities/consulate.png": {
+      "sha256": "ada42dae321d5e21acaee1f72894e343ed970501c553aa9fd395c00f3bc9d0f4",
+      "bytes": 285314
+    },
+    "7-wonders-expansions/corrected/cities/contingent.png": {
+      "sha256": "51542afc7a7f15e7ad636ef9716e82b1f1698d5814bdc4f618f0f0125909ce0d",
+      "bytes": 380092
+    },
+    "7-wonders-expansions/corrected/cities/customs.png": {
+      "sha256": "d97bad723ebd1090f6f528498525739fe9fb239799947a5071cbd75afed4a300",
+      "bytes": 301323
+    },
+    "7-wonders-expansions/corrected/cities/dive.png": {
+      "sha256": "af59b57136c88f89e6c2232f94212a03aa6af3be7a35f6576c61f5a35e85d874",
+      "bytes": 267035
+    },
+    "7-wonders-expansions/corrected/cities/east-clandestine-wharf.png": {
+      "sha256": "7df03e93baadfb38367da73f1354f208bff85b86712781f0c552761cc4c5de52",
+      "bytes": 268498
+    },
+    "7-wonders-expansions/corrected/cities/embassy.png": {
+      "sha256": "761dd0c43d0c3a9f4cbf0e1126d25d96f3807e9fb4921a3a5f9ca6a347609516",
+      "bytes": 3827893
+    },
+    "7-wonders-expansions/corrected/cities/forging-agency.png": {
+      "sha256": "c80626b0cf7673f41d422aadad91cbb99787b787b5b031280dbb60696bd0d5c5",
+      "bytes": 258386
+    },
+    "7-wonders-expansions/corrected/cities/gambling-den.png": {
+      "sha256": "bfa3dfadcd14ec302ac5fd2cbd89949ed1ff1a952e2edcdbbfa2e07837ad85c2",
+      "bytes": 249301
+    },
+    "7-wonders-expansions/corrected/cities/guardhouse.png": {
+      "sha256": "8a9f656aa61535646175df81daf8bcc984c9de8558f8baca5e21bca3ec767c15",
+      "bytes": 3488545
+    },
+    "7-wonders-expansions/corrected/cities/hideout.png": {
+      "sha256": "e50980d8a2b001876c53ea4e1942ad6ac266d45c77775b3207a94ee0f8110aef",
+      "bytes": 244893
+    },
+    "7-wonders-expansions/corrected/cities/lair.png": {
+      "sha256": "257b75b22adac01f9fad70b8ba38858cc1538da055dcac6c772d9d4a480757fb",
+      "bytes": 239166
+    },
+    "7-wonders-expansions/corrected/cities/memorial.png": {
+      "sha256": "ad372e3eb5aef02a74b09056f3de6dc7ca8cdce281692bf24951715f31c904c6",
+      "bytes": 3970642
+    },
+    "7-wonders-expansions/corrected/cities/mercenaries.png": {
+      "sha256": "8eab17c9c8ea3466d1a3616d41eb4445f4c5c5daeab6367ab4b1b79ec6b5de79",
+      "bytes": 333592
+    },
+    "7-wonders-expansions/corrected/cities/militia.png": {
+      "sha256": "a44d5fa355783b6af11c4719ec0d53424fea54a0fed9f66e133fb2cd504f51e0",
+      "bytes": 294956
+    },
+    "7-wonders-expansions/corrected/cities/mint.png": {
+      "sha256": "cd9e4cee2a7216413e1476b01efd02b218014157a1b76695c8d27d1ba9b4c8be",
+      "bytes": 4678588
+    },
+    "7-wonders-expansions/corrected/cities/opium-den.png": {
+      "sha256": "a87b82102e6742dd2ef954928e638465afba544816d01f738402d8f0f8fd1b55",
+      "bytes": 288544
+    },
+    "7-wonders-expansions/corrected/cities/opium-distillery.png": {
+      "sha256": "8509edaf03a12685860dfe5587938ad9ea5ebc57b75a9c1cf2879d2763f90c7b",
+      "bytes": 298260
+    },
+    "7-wonders-expansions/corrected/cities/opium-stash.png": {
+      "sha256": "ff754ece5041ec16fbb758eeaf7411e258c520dc65314293642bf9542966b395",
+      "bytes": 284136
+    },
+    "7-wonders-expansions/corrected/cities/pigeonhole.png": {
+      "sha256": "d4b878c1d137c20734e88cf5abf7893f09cf620a89c92237ceac215a7a6d4132",
+      "bytes": 248206
+    },
+    "7-wonders-expansions/corrected/cities/prison.png": {
+      "sha256": "975955f24393a7569ed5938822ef98b46443debdb4a0fe0f46ebdbcf4e24748b",
+      "bytes": 244181
+    },
+    "7-wonders-expansions/corrected/cities/raider-camp.png": {
+      "sha256": "be9b56f0f6786207a471c03e057d42ca6289767186ef57f2074a8cb67d62e7b1",
+      "bytes": 294875
+    },
+    "7-wonders-expansions/corrected/cities/raider-fort.png": {
+      "sha256": "3fdb18d3d1a734b2d8b94114f85703f05a9e1171a3a2708dee05f35cfe13e29a",
+      "bytes": 281497
+    },
+    "7-wonders-expansions/corrected/cities/raider-garrison.png": {
+      "sha256": "b1af29172e594a5b48688db3541d87e193ace15a6017182bc4e3f35b77ab4fa8",
+      "bytes": 344750
+    },
+    "7-wonders-expansions/corrected/cities/residence.png": {
+      "sha256": "c50cafd863ea56c5bb16b14fc381d6307b879c426810439db3e5a3625bdd1322",
+      "bytes": 4280910
+    },
+    "7-wonders-expansions/corrected/cities/secret-network.png": {
+      "sha256": "d778921cf89020dfee6d34fa3e7813292405ed0d84bb1259c657a1ad77e3c3ed",
+      "bytes": 310617
+    },
+    "7-wonders-expansions/corrected/cities/secret-warehouse.png": {
+      "sha256": "21cb2ebd54f8433a3e7ea10c5360cb9c800957d4e04b4c4418712ef7b625e791",
+      "bytes": 259984
+    },
+    "7-wonders-expansions/corrected/cities/sepulcher.png": {
+      "sha256": "dcb78c5ac9b5cd20dcd86a0fade109890e18ded15335208f1547760e2d6e32c3",
+      "bytes": 261622
+    },
+    "7-wonders-expansions/corrected/cities/slave-market.png": {
+      "sha256": "4f9bcaff394a59bef06f63e0cf6bd134ac13b997840e56eef60dc6413a9a2e99",
+      "bytes": 310862
+    },
+    "7-wonders-expansions/corrected/cities/smuggler-s-cache.png": {
+      "sha256": "09139fa4272932547e010bbbec9f35c9995d1737fd049d2610ffa42075640f05",
+      "bytes": 272390
+    },
+    "7-wonders-expansions/corrected/cities/tabularium.png": {
+      "sha256": "64d370973e02268bf7f14899d7d660c0d519953c56f05bac7c5454a9d89b8aaf",
+      "bytes": 3485739
+    },
+    "7-wonders-expansions/corrected/cities/torture-chamber.png": {
+      "sha256": "6dcd2324c6c085c44e9023a7c0974210adf0b4a92b30cfedb7281c9c3becb0e2",
+      "bytes": 292415
+    },
+    "7-wonders-expansions/corrected/cities/trade-center.png": {
+      "sha256": "995b1b04b56101725347bafc2b57be5ce4adacd6f72c71ab2cec0af1079c6097",
+      "bytes": 305263
+    },
+    "7-wonders-expansions/corrected/cities/west-clandestine-wharf.png": {
+      "sha256": "4af0fd381863f059d9573bf8dce9a63c561142c163a955833b2895e4fe1438c3",
+      "bytes": 259721
+    },
+    "7-wonders-expansions/corrected/islands/abandoned-oasis.png": {
+      "sha256": "a9be67e9d0b68a3495e2761779a1b27d286583bde542b5cd4a922e0686d46888",
+      "bytes": 314470
+    },
+    "7-wonders-expansions/corrected/islands/amber-island.png": {
+      "sha256": "16759df0de0826ac65ee7082f3227e04207e54356ae70da7d3d2c74105fe46e1",
+      "bytes": 221402
+    },
+    "7-wonders-expansions/corrected/islands/ancient-oasis.png": {
+      "sha256": "09baebc139a418770cb354f77ef542362543fb0db69a5cf90f63a86a5180a280",
+      "bytes": 246226
+    },
+    "7-wonders-expansions/corrected/islands/breezy-archipelago.png": {
+      "sha256": "6dcb821ea9f91596a79860f06d47523415ff91918ea746d2732e863830f9f50f",
+      "bytes": 221826
+    },
+    "7-wonders-expansions/corrected/islands/bronze-island.png": {
+      "sha256": "59ada2d4ca603fe1c48d2fee6cd58cb86b4b25ed8b792cad61c2b4baf0dcb031",
+      "bytes": 299762
+    },
+    "7-wonders-expansions/corrected/islands/emerald-archipelago.png": {
+      "sha256": "68f0370b3dc61695ece279e0609fd13c90000673e5e408b30f9cf2d894176b52",
+      "bytes": 3107265
+    },
+    "7-wonders-expansions/corrected/islands/foggy-island.png": {
+      "sha256": "a927a0a4d0a570c2843765d56681c255ebeb307ad7b1e5a9930d8eee427436d0",
+      "bytes": 213520
+    },
+    "7-wonders-expansions/corrected/islands/forgotten-oasis.png": {
+      "sha256": "567cf8ecdaa6dc9591a4e895a4645898f870e80d05ce6890c4c7734f3be8444a",
+      "bytes": 254432
+    },
+    "7-wonders-expansions/corrected/islands/golden-archipelago.png": {
+      "sha256": "e293bcb1311ef894610b663c3f180c382e3bff8c5f5f10c6fcc0edf9e258b84e",
+      "bytes": 314179
+    },
+    "7-wonders-expansions/corrected/islands/inhabited-island.png": {
+      "sha256": "b2d95207cc940cd94ea69780748f80596b454c5c2f21c35a0d1d77b18b100ac6",
+      "bytes": 229404
+    },
+    "7-wonders-expansions/corrected/islands/iron-oasis.png": {
+      "sha256": "e5e55ac38e8426a6db6279184b3cd0791e395e54054703990ef0bc85b5727c24",
+      "bytes": 354046
+    },
+    "7-wonders-expansions/corrected/islands/lost-island.png": {
+      "sha256": "64cdea14cf0d7ab53d2deea447b818c0988bcbe0447e473355874395b8498985",
+      "bytes": 222937
+    },
+    "7-wonders-expansions/corrected/islands/lush-archipelago.png": {
+      "sha256": "ebe232c9fc936141bea0bcd41fb4aea060d9e95fbdbe535af49c4fa0ded9a797",
+      "bytes": 186783
+    },
+    "7-wonders-expansions/corrected/islands/oasis-of-statues.png": {
+      "sha256": "59a1dde8dde638f62ba48a20aa6ae9aa7ba3e0c603430abe4465be37c139af2a",
+      "bytes": 230556
+    },
+    "7-wonders-expansions/corrected/islands/overgrown-island.png": {
+      "sha256": "486d1e0ed2ed0184d8225efdc2c42f6cd964e7eddf057b5869192b01030d5c95",
+      "bytes": 271907
+    },
+    "7-wonders-expansions/corrected/islands/pirate-oasis.png": {
+      "sha256": "43e83673d0d1b312b7e2664f31c4e916dcceafaf6cf4102afd5a78cc2297d816",
+      "bytes": 281489
+    },
+    "7-wonders-expansions/corrected/islands/rainbow-archipelago.png": {
+      "sha256": "27647cdd82ae7d1ba62a13e126fd4f15531a3756b03b2706b757812306b68199",
+      "bytes": 255301
+    },
+    "7-wonders-expansions/corrected/islands/royal-archipelago.png": {
+      "sha256": "f8307a05ba13083e7ea4ad8bfdcbacc5e0b1e3c9edf3b8b521d67072e18b4ec2",
+      "bytes": 305880
+    },
+    "7-wonders-expansions/corrected/islands/scarlet-archipelago.png": {
+      "sha256": "498a75f384d602d05e96410dfbe5f9c643a6c35ff9bcc66444b3828f03c1c23f",
+      "bytes": 326411
+    },
+    "7-wonders-expansions/corrected/islands/sheltered-archipelago.png": {
+      "sha256": "53f7d2f5a027e8de714298c7710040b45a671c1ab0b110cde3624d91c8ee1da8",
+      "bytes": 3266469
+    },
+    "7-wonders-expansions/corrected/islands/stormy-oasis.png": {
+      "sha256": "22cb36250fcc61fbf337847d3ebf44ffc412aff9902b347dc9122cf3f31a7879",
+      "bytes": 280879
+    },
+    "7-wonders-expansions/corrected/islands/topaz-island.png": {
+      "sha256": "46937dd22d815a0c0d99d3364d275a0850a2d0958fe1dbdc003d4e5fc63dd3f2",
+      "bytes": 2877229
+    },
+    "7-wonders-expansions/corrected/islands/torrential-archipelago.png": {
+      "sha256": "bdc16e76ebfc3ed1aefc214bf53334928cecfbf3d629e74e9ecff77fc87036c1",
+      "bytes": 303956
+    },
+    "7-wonders-expansions/corrected/islands/virgin-island.png": {
+      "sha256": "0195d7d5b1aa5c9dfb22ac79197094b552c311c9274d05cf659dc8aef7e60ebf",
+      "bytes": 197480
+    },
+    "7-wonders-expansions/corrected/islands/whistling-island.png": {
+      "sha256": "71c0b1f4480c52f02b8f5f8bce1ce2f27f6069e12c1a127352679d62095e3557",
+      "bytes": 234969
+    },
+    "7-wonders-expansions/corrected/islands/windy-oasis.png": {
+      "sha256": "a10eb206fba95e2f2d0b905110a366d45e223cd8fbfdcc12748e5b8e79ce1580",
+      "bytes": 4074681
+    },
+    "7-wonders-expansions/corrected/islands/wonderous-oasis.png": {
+      "sha256": "8e7e4554006b293168f64b463424d21cb6b491e2ea6c404d1c3b859aeec7bf09",
+      "bytes": 235479
+    },
+    "7-wonders-expansions/corrected/leaders/aganice.png": {
+      "sha256": "1358c69d6a38fed6c43daef57a81757ba263a196bdeeae59bc38c85f891289db",
+      "bytes": 243452
+    },
+    "7-wonders-expansions/corrected/leaders/agrippina.png": {
+      "sha256": "0eed728e6309f902e0cd9c255ce22ea6f123238c1cc388412db8fe0a2c15c97d",
+      "bytes": 265791
+    },
+    "7-wonders-expansions/corrected/leaders/alexander.png": {
+      "sha256": "ad50c22ec0df08be1b8ddf6b00030575851048d96a65c1b8da901259b65d7b86",
+      "bytes": 260030
+    },
+    "7-wonders-expansions/corrected/leaders/amytis.png": {
+      "sha256": "2a44690163de3de6a466c453d143b2d510cac9ded1d175d03b560ee0999debb8",
+      "bytes": 3757808
+    },
+    "7-wonders-expansions/corrected/leaders/archimedes.png": {
+      "sha256": "3ba8b080bf41fba5c1479ce1c60d47b3ba7c8cee630c31d9ce5a8f08d467cda4",
+      "bytes": 248711
+    },
+    "7-wonders-expansions/corrected/leaders/aristotle.png": {
+      "sha256": "80a400c9ed328cc4bc647dbdc9f24589d5733b1e1eda574bf77d05ea2463ace4",
+      "bytes": 250533
+    },
+    "7-wonders-expansions/corrected/leaders/arsinoe.png": {
+      "sha256": "fe50f0cf7a5bdc4fbdfa8cdfa3c125af4034725b04fa7e8d671b3c81c005981e",
+      "bytes": 4538914
+    },
+    "7-wonders-expansions/corrected/leaders/aspasia.png": {
+      "sha256": "ff2605266f0312f8fa81c1f70f59072cb790fb7702ddcfd862d1e528e9e2a464",
+      "bytes": 246580
+    },
+    "7-wonders-expansions/corrected/leaders/berenice.png": {
+      "sha256": "e0b4d4e80be47234643a8ac838fd829801aadc91d61f7ad9c0636f76b048fd78",
+      "bytes": 291635
+    },
+    "7-wonders-expansions/corrected/leaders/bilkis.png": {
+      "sha256": "3207fbf35c9fc8d34bcf14441c0f3a7cc9ba7e56c498d2414a0410aedf461de1",
+      "bytes": 303282
+    },
+    "7-wonders-expansions/corrected/leaders/caesar.png": {
+      "sha256": "9ba7c3abad14ded3859dc7977726e6f95f069d5f01a368d4d55b54d1e24efe25",
+      "bytes": 310676
+    },
+    "7-wonders-expansions/corrected/leaders/caligula.png": {
+      "sha256": "41f7e63cdfd54fb1b008db515b714db513fff3bc5094f7bb50bd7cd77bf285c1",
+      "bytes": 230723
+    },
+    "7-wonders-expansions/corrected/leaders/cleopatra.png": {
+      "sha256": "7cd91b80e16dab7df3e62c3ae812940e30e3f4f47e36cb54af070786c1b5b45b",
+      "bytes": 256231
+    },
+    "7-wonders-expansions/corrected/leaders/cornelia.png": {
+      "sha256": "ba02327866fbbe351e945aaccad110ffe826f8edf81459a08f90e98921036df8",
+      "bytes": 270309
+    },
+    "7-wonders-expansions/corrected/leaders/croesus.png": {
+      "sha256": "8a54ff6165ae7e1db12ad68567e03d5798be3d6ffe0d3e2bc5ff1853ca09f2dd",
+      "bytes": 291284
+    },
+    "7-wonders-expansions/corrected/leaders/cynisca.png": {
+      "sha256": "a334f583d200d355235ba2dcc25bd5f355ac97c8814ea475283b721176cc7f87",
+      "bytes": 4024659
+    },
+    "7-wonders-expansions/corrected/leaders/darius.png": {
+      "sha256": "b6d851b8051c761d925cc7bef96f828656ffb16fc9d8b9f3d9944ee24958fad4",
+      "bytes": 247506
+    },
+    "7-wonders-expansions/corrected/leaders/diocletian.png": {
+      "sha256": "5a3bf90a9ef41f1b4908b690a341f7c8016758b79e040610c26b21aec9718979",
+      "bytes": 226263
+    },
+    "7-wonders-expansions/corrected/leaders/enheduanna.png": {
+      "sha256": "663702eff9075311e18b48f9c4a5d2643cc0193ac91f411499925af287731f87",
+      "bytes": 293101
+    },
+    "7-wonders-expansions/corrected/leaders/euclid.png": {
+      "sha256": "4827037b784bb090a0c5f622bc39ef87746ce487b20f8d3cb30c2f76d55b03c0",
+      "bytes": 262718
+    },
+    "7-wonders-expansions/corrected/leaders/eurypyle.png": {
+      "sha256": "d2312f199a33d7e92283fb8e78bdd712cd59f67126d282a0445de3df2904db63",
+      "bytes": 279626
+    },
+    "7-wonders-expansions/corrected/leaders/gorgo.png": {
+      "sha256": "ce4a4f5f0a34e01bcac312dda96a4980bd28a531ded45dba82d75b81bb0f68b9",
+      "bytes": 330506
+    },
+    "7-wonders-expansions/corrected/leaders/hammurabi.png": {
+      "sha256": "8cad42b3b838d0092f0cae3947e2ba7442956c91ebf21842f7df87a856da0173",
+      "bytes": 259630
+    },
+    "7-wonders-expansions/corrected/leaders/hannibal.png": {
+      "sha256": "f0f4c5006522eae03811c854b6dff3cce5d980c83d774148f3165858b1aaff34",
+      "bytes": 233139
+    },
+    "7-wonders-expansions/corrected/leaders/hatshepsut.png": {
+      "sha256": "fff42f7adc18f3077789d8994789e68fe81a178e5739ed91be4d03fef0535e4c",
+      "bytes": 321089
+    },
+    "7-wonders-expansions/corrected/leaders/hiram.png": {
+      "sha256": "a7f7b3e265d6280bb8cefb51ded3c48c81a4d900de23081c14ff645a5fb88cbb",
+      "bytes": 300665
+    },
+    "7-wonders-expansions/corrected/leaders/hypatia.png": {
+      "sha256": "08271a4203bd6556d42eb7699da7cde0613f2820d5b66dbeafc3b84731ed4300",
+      "bytes": 243998
+    },
+    "7-wonders-expansions/corrected/leaders/imhotep.png": {
+      "sha256": "9e2c8ddff30b8473ba4d4bca6091ac8d69630fddd6408859a5243e99d8ef4f42",
+      "bytes": 3849671
+    },
+    "7-wonders-expansions/corrected/leaders/justinian.png": {
+      "sha256": "78fddd56e6fab63afeb9843d7d9b4ee4ee58adc38945858a7b2256d9182d2e9c",
+      "bytes": 287042
+    },
+    "7-wonders-expansions/corrected/leaders/leonidas.png": {
+      "sha256": "0d512c819656561c9f49cdd52d9c22d8a44dfd062ef3b96967711b7c65074777",
+      "bytes": 257402
+    },
+    "7-wonders-expansions/corrected/leaders/maecenas.png": {
+      "sha256": "736949b372731abc5b718357308d9c7420ddf8496ddc14b278b0501bdb7abb03",
+      "bytes": 3090740
+    },
+    "7-wonders-expansions/corrected/leaders/makeda.png": {
+      "sha256": "881fd4cbf219ea3e984372f853963d69f4a9035c611dd1ca0afaa6ecddf7671b",
+      "bytes": 295035
+    },
+    "7-wonders-expansions/corrected/leaders/midas.png": {
+      "sha256": "021a4aacc8c42a241e21dc8944928464332b00be596b7760e3903ef18087839a",
+      "bytes": 267165
+    },
+    "7-wonders-expansions/corrected/leaders/nebuchadnezzar.png": {
+      "sha256": "9f124b86ecb94a26d283896d86ba8f07c68d3a0ba49d2ccf6c815f974e4fcb2a",
+      "bytes": 236061
+    },
+    "7-wonders-expansions/corrected/leaders/nefertiti.png": {
+      "sha256": "f6fddce9757ff7c5976d550673feab5968f88b8335373e3017273aa3ecd39d91",
+      "bytes": 267690
+    },
+    "7-wonders-expansions/corrected/leaders/nero.png": {
+      "sha256": "77bf01b2ccfba4548c988f50f98822dd8268f0164587ec22a896fbbf5a498182",
+      "bytes": 287922
+    },
+    "7-wonders-expansions/corrected/leaders/nitocris.png": {
+      "sha256": "c6aa1eaba5b2802a3cae7fcf2cbe95958ee41fa7898b1e18a98a4c47a79d765e",
+      "bytes": 275168
+    },
+    "7-wonders-expansions/corrected/leaders/octavia.png": {
+      "sha256": "397a1c7980c5e2be6fa4b51ebacba1946d5d0aef1a6e73f88b124b5e0e4a9f07",
+      "bytes": 273178
+    },
+    "7-wonders-expansions/corrected/leaders/pericles.png": {
+      "sha256": "29294c5b0b0f80c2f56ac374ca431383fe84daaec3df101dfe29bed074099c4b",
+      "bytes": 301011
+    },
+    "7-wonders-expansions/corrected/leaders/phidias.png": {
+      "sha256": "a2d83833b74aa06dada8f633e72158dbeb95655acf1503f4c2a703e9ae933fc6",
+      "bytes": 260203
+    },
+    "7-wonders-expansions/corrected/leaders/phryne.png": {
+      "sha256": "3893f470c30bacfd78b2d3b79d594c7762b9c9fa7b3646e79d3620ba8f707494",
+      "bytes": 4788637
+    },
+    "7-wonders-expansions/corrected/leaders/plato.png": {
+      "sha256": "f846c15ca47deacdec3b182a710a8568a69c5a32a23169e314fd22c45fea3b38",
+      "bytes": 4359822
+    },
+    "7-wonders-expansions/corrected/leaders/praxiteles.png": {
+      "sha256": "1ca33764a72f71e377c4dd18726d0ac4b9b0fdb96a3dc8d5358036a4f9be873f",
+      "bytes": 247726
+    },
+    "7-wonders-expansions/corrected/leaders/ptolemy.png": {
+      "sha256": "ad2e22521a485937b378dc36ec0ac509bc5feb65c82335c3740aa5ef318ddda3",
+      "bytes": 258815
+    },
+    "7-wonders-expansions/corrected/leaders/pythagoras.png": {
+      "sha256": "59e27f43c1197b0e8729cb32a0014afa4bc75bd5e62848bd2316547a5f33b570",
+      "bytes": 283537
+    },
+    "7-wonders-expansions/corrected/leaders/ramses.png": {
+      "sha256": "bbbfc9cf57726a5d18833f8584760455e688cd601f0d7622e304cb8676b724c9",
+      "bytes": 264674
+    },
+    "7-wonders-expansions/corrected/leaders/sappho.png": {
+      "sha256": "6e8ccaa48a311c32e2327a07a69bdef5de358d249516c2bc8410415e240963ce",
+      "bytes": 269371
+    },
+    "7-wonders-expansions/corrected/leaders/solomon.png": {
+      "sha256": "2baabcc12bd5d12c085eced677c62a9e473e13dfe35d95731d8d1d435f7cc456",
+      "bytes": 325779
+    },
+    "7-wonders-expansions/corrected/leaders/telesilla.png": {
+      "sha256": "e1dd9a50b7f72206629301e2f5e15ac2e3c8ecc7976c8b049b74184a3e15899a",
+      "bytes": 259715
+    },
+    "7-wonders-expansions/corrected/leaders/theano.png": {
+      "sha256": "fcd0d95b205fea00a6088595c9801787eacfa98fe0cb2ccf1bbbab7a1c1e10cf",
+      "bytes": 279682
+    },
+    "7-wonders-expansions/corrected/leaders/tomyris.png": {
+      "sha256": "8a97c2bb69c2cd64b0ef6951c381cbb5a6c702b37519a88324de23898383d97c",
+      "bytes": 230753
+    },
+    "7-wonders-expansions/corrected/leaders/varro.png": {
+      "sha256": "1316adf88e5c8185511e9abbca994712161f7019f17d3e5c362325fc12a85989",
+      "bytes": 241495
+    },
+    "7-wonders-expansions/corrected/leaders/vitruvius.png": {
+      "sha256": "bf911d2147414ca824d9d6363be4139c4d3274357c50bd9e0a385a5f4d2ccd67",
+      "bytes": 266243
+    },
+    "7-wonders-expansions/corrected/leaders/xenophon.png": {
+      "sha256": "3607cbc650cd7d8aeb681664ca915f006d1ada29d5da8838f199892b1176bb7c",
+      "bytes": 256047
+    },
+    "7-wonders-expansions/corrected/leaders/zenobia.png": {
+      "sha256": "2f1e741e4fddb55b36c762806b8394540db27eb06a417c3c2f912e677dcde8ff",
+      "bytes": 265401
+    },
+    "7-wonders-expansions/corrected/shipyards/shipyard-1.png": {
+      "sha256": "652ca0c2ba035aa60ee82da838e301a2544452de84364466ba85fc0ab2e8ae9b",
+      "bytes": 5171920
+    },
+    "7-wonders-expansions/corrected/shipyards/shipyard-2.png": {
+      "sha256": "f5360b1b0caa0e5a3d170cd163ea22611a8690873529fed22a3334e00a4b46e2",
+      "bytes": 5322799
+    },
+    "7-wonders-expansions/corrected/shipyards/shipyard-3.png": {
+      "sha256": "7db6ff370237dd416a41086efac2e6cdd0fd42d758101595f93ac9f6a9a77bbc",
+      "bytes": 5289133
+    },
+    "7-wonders-expansions/corrected/shipyards/shipyard-4.png": {
+      "sha256": "7c48c0e8a88ad6db5e89bbe353f3b1d77677487b68fa049d9b1fc679f543e917",
+      "bytes": 5267136
+    },
+    "7-wonders-expansions/corrected/shipyards/shipyard-5.png": {
+      "sha256": "be4e22fe03c54dde68cf8dca9fb4986cb764f8f0f85d767fb9f61fb3ee867378",
+      "bytes": 5247390
+    },
+    "7-wonders-expansions/corrected/shipyards/shipyard-6.png": {
+      "sha256": "5f8bbc23f0a2c362b2c58380fb802b1e9ec02f7add7e4d87dd38cbc9f56e5a17",
+      "bytes": 5383987
+    },
+    "7-wonders-expansions/corrected/shipyards/shipyard-7.png": {
+      "sha256": "14925ad18718fbf5e9277a14d31b5635154e0647da7af9aa7230770a711c8cea",
+      "bytes": 5296950
+    },
+    "7-wonders-expansions/layout.json": {
+      "sha256": "5027d43fe74077ccae4d8ae5d257e0ba6a091899a9446124ac244dd9badc6e69",
+      "bytes": 7068
+    },
+    "7-wonders-expansions/originals/armada/ballista.png": {
+      "sha256": "4ecd267e104a58fc5e1353b4aa61fd2b783c68443185d8b1f9e5f15281355461",
+      "bytes": 3475983
+    },
+    "7-wonders-expansions/originals/armada/boathouse.png": {
+      "sha256": "096d905d93c736a4d054fddb4575b48349bd49f0c805cb9558f0b9ca54a400b1",
+      "bytes": 328526
+    },
+    "7-wonders-expansions/originals/armada/cabinet-of-explorers.png": {
+      "sha256": "51c9f658876b91e6f781c4b635a3cb2daba020cf7559065742cd3b91437a5492",
+      "bytes": 281625
+    },
+    "7-wonders-expansions/originals/armada/cartographers-office.png": {
+      "sha256": "10f2fe609a1e094a9fff9e9a53cb2a57234918bda10cba47505af7790a980f89",
+      "bytes": 354960
+    },
+    "7-wonders-expansions/originals/armada/circle-of-captains.png": {
+      "sha256": "d9c43410ed7f70f808fc11f63ec7bf683ed2d941f0cd82c38c2068f41e135bb1",
+      "bytes": 363770
+    },
+    "7-wonders-expansions/originals/armada/coastal-defenses.png": {
+      "sha256": "d933a6f7aef8c180f1f424b04daa1ca654c05046da0807d8d63d6cda72e5471e",
+      "bytes": 299024
+    },
+    "7-wonders-expansions/originals/armada/coastal-fortifications.png": {
+      "sha256": "b18190706abb73c9f225f99bb68abe9c375ffc8d078340ac56da5b5e490083c2",
+      "bytes": 338174
+    },
+    "7-wonders-expansions/originals/armada/construction-zone.png": {
+      "sha256": "231a281e4078c8b4c9a80fc5aae215debce406e2406bd7156f0ad49e577557d3",
+      "bytes": 328849
+    },
+    "7-wonders-expansions/originals/armada/dry-hold.png": {
+      "sha256": "f4b4a08506bc860e39e381cc6972d98a3ab8153b62e741ef89ef00fafc20fdec",
+      "bytes": 3660702
+    },
+    "7-wonders-expansions/originals/armada/eastern-emporium.png": {
+      "sha256": "f58ce94d779e02d6600a8316eb3b242e3fb4db40ec4b8b8861e1a5496a93159b",
+      "bytes": 3783715
+    },
+    "7-wonders-expansions/originals/armada/fortified-port.png": {
+      "sha256": "d1dd854c53d25e371cd02045ef8621886ffb9c5889e32b22f846e5b0fa15774b",
+      "bytes": 315403
+    },
+    "7-wonders-expansions/originals/armada/harbor-master-s-office.png": {
+      "sha256": "006a871383731d35195163c7d59e1021fc2f457d6a10e0b2aa40b5850d2ead96",
+      "bytes": 377695
+    },
+    "7-wonders-expansions/originals/armada/helmsman-s-rest.png": {
+      "sha256": "af60f4b6d0f8b3b1b7cbf6229bb13071b941e0b0d0d640615595523a6fded1e9",
+      "bytes": 297248
+    },
+    "7-wonders-expansions/originals/armada/nautical-archives.png": {
+      "sha256": "0e8a5d224868d745cfce4be98be31f36dbcfc31c1f6aecfee6d9dd41e98d28a3",
+      "bytes": 345505
+    },
+    "7-wonders-expansions/originals/armada/naval-headquarters.png": {
+      "sha256": "d6af22016c201f8519a799902341f03a5151f6785fc540925739ee216a824186",
+      "bytes": 355177
+    },
+    "7-wonders-expansions/originals/armada/navigation-firm.png": {
+      "sha256": "b3974e76f3d9f9723a0a70542df8f3664b3962c5592a66ed676d75bf49860dc8",
+      "bytes": 332823
+    },
+    "7-wonders-expansions/originals/armada/pier.png": {
+      "sha256": "59bebf0df082a31b424fafbcc39de4807042ff02039bb6fcae40920ae747612b",
+      "bytes": 4454488
+    },
+    "7-wonders-expansions/originals/armada/pirate-crew.png": {
+      "sha256": "ce6070640944923534ac456a47ba959fb1fc818db951e67f593f75fcd4451b1c",
+      "bytes": 375277
+    },
+    "7-wonders-expansions/originals/armada/pirate-hideout.png": {
+      "sha256": "770db32102c4dadefa9ba6fb913c1158226e2b466b1399de5582bf5e70474faf",
+      "bytes": 327623
+    },
+    "7-wonders-expansions/originals/armada/pirate-s-den.png": {
+      "sha256": "14f39d016ea89054f48b33de3b116ecfff972a507db66168bcb24e0e8cfbf313",
+      "bytes": 311550
+    },
+    "7-wonders-expansions/originals/armada/pontoon.png": {
+      "sha256": "149790a6fb594521a91291a3101c761972d60ba893f255ca9ed789ec1a036930",
+      "bytes": 317160
+    },
+    "7-wonders-expansions/originals/armada/port-customs.png": {
+      "sha256": "35896b80ed87ade5bb1690f914ae1949048db0a5df0e363ed4ed81a0937af4d7",
+      "bytes": 4127439
+    },
+    "7-wonders-expansions/originals/armada/ship-repair.png": {
+      "sha256": "536d776eeb2365ebb8b528dc959031127694f8f6788b1f35e7d8fa209129170c",
+      "bytes": 347066
+    },
+    "7-wonders-expansions/originals/armada/western-emporium.png": {
+      "sha256": "165d234b12beedc1523c9b8c61169180a54ab3a734c3bbf06af7f1f7ee8b9b95",
+      "bytes": 326457
+    },
+    "7-wonders-expansions/originals/boards/wonder-abu-simbel-day.jpg": {
+      "sha256": "02332d18abef1040a8771c6eb6f8eafe43c4b699b7a77fe6f88aaa5df7c7e9ed",
+      "bytes": 2226431
+    },
+    "7-wonders-expansions/originals/boards/wonder-abu-simbel-night.jpg": {
+      "sha256": "41e8197d6c08b436ee6e2b89736cf1c497f79492603a3d238e4dacf7acecd60d",
+      "bytes": 897923
+    },
+    "7-wonders-expansions/originals/boards/wonder-byzantium-day.jpg": {
+      "sha256": "594194416490e89fddd1772fb55fc1e9b26a434676de519aaa098fa92b3b41f4",
+      "bytes": 730812
+    },
+    "7-wonders-expansions/originals/boards/wonder-byzantium-night.jpg": {
+      "sha256": "8ab0d22fd9d11a6baddb1c38a85af3bd8f3f54cba52589e053f4afcb3ce17861",
+      "bytes": 590521
+    },
+    "7-wonders-expansions/originals/boards/wonder-petra-day.jpg": {
+      "sha256": "2d834cc3d91eed64d7344fc27475cc944223b7d54288d291d604f3f11e671a54",
+      "bytes": 749325
+    },
+    "7-wonders-expansions/originals/boards/wonder-petra-night.jpg": {
+      "sha256": "72489b3976860e72d114b3670cc90c55438d908c05ddf77f7c6f39f7d3bde727",
+      "bytes": 646918
+    },
+    "7-wonders-expansions/originals/boards/wonder-roma-day.jpg": {
+      "sha256": "ea9d3265c1e6fba33976eaedcb4b4ff030ca5c522ac6ea5c7723eb4b302de95c",
+      "bytes": 578963
+    },
+    "7-wonders-expansions/originals/boards/wonder-roma-night.jpg": {
+      "sha256": "207e20f674b24c42163b4bc95f28b1780ba84ce6f98e20ca06e38c53d20493a4",
+      "bytes": 617575
+    },
+    "7-wonders-expansions/originals/boards/wonder-siracusa-day.jpg": {
+      "sha256": "d5484dca21c132e6112ee6b619b1f16d1d07a1ceb42b56244181b99ea700091e",
+      "bytes": 2995587
+    },
+    "7-wonders-expansions/originals/boards/wonder-siracusa-night.jpg": {
+      "sha256": "aac513a6e5573d0315ffd076c52533fa2914b27d6dbb486680f85050d2cfb463",
+      "bytes": 594122
+    },
+    "7-wonders-expansions/originals/cities/architect-firm.png": {
+      "sha256": "cae43c5fe5161f71c124460c9bf305a010bcc13730ee68b705c15e8253613eb5",
+      "bytes": 305072
+    },
+    "7-wonders-expansions/originals/cities/band-of-spies.png": {
+      "sha256": "07be333c3a2fc01107d77ed0c011e64b0f244ffb6f947b010e5b98ad07bbfc3c",
+      "bytes": 3002659
+    },
+    "7-wonders-expansions/originals/cities/black-market.png": {
+      "sha256": "19312730b30b39421852ca391b9554f78ea4544a57acd6946b67ad42af4a1a82",
+      "bytes": 312766
+    },
+    "7-wonders-expansions/originals/cities/brotherhood.png": {
+      "sha256": "d7a42b5dd314a575a6465d22b23e74466d5724740f793fa842092787c56f069c",
+      "bytes": 339650
+    },
+    "7-wonders-expansions/originals/cities/capitol.png": {
+      "sha256": "1c57a8c9ee37a23f00044690f3422b199943d0821e7b7ad4bd0c2cd72f9fb00e",
+      "bytes": 370153
+    },
+    "7-wonders-expansions/originals/cities/cells.png": {
+      "sha256": "fe0fc5def3e25665430d289219f9a7f5117dd5a5d04ca4f6f7e737492389ed03",
+      "bytes": 298550
+    },
+    "7-wonders-expansions/originals/cities/cenotaph.png": {
+      "sha256": "093c30c7c825e6456b3704b35c4c6c1821324426dbdf527662784c4fcff8c998",
+      "bytes": 325654
+    },
+    "7-wonders-expansions/originals/cities/chamber-of-builders.png": {
+      "sha256": "aabe9c123274414b078cda9ec54c452e7cdcc2027c69d5616e299ff2ac676db5",
+      "bytes": 385322
+    },
+    "7-wonders-expansions/originals/cities/city-gates.png": {
+      "sha256": "39390218005c582310ca1c5ca0949ef3a790cb4f82847916e20f172a03172e15",
+      "bytes": 352852
+    },
+    "7-wonders-expansions/originals/cities/consulate.png": {
+      "sha256": "83b2cab213890c0276a7526f3941dfe798ed95906e1f765afbcf9f1fd1edd9f5",
+      "bytes": 313281
+    },
+    "7-wonders-expansions/originals/cities/contingent.png": {
+      "sha256": "4cf764a9c1c0d7cc9fa3c038d17f7f3efddfb6cf033ad3f7e045d404dde8b41c",
+      "bytes": 422554
+    },
+    "7-wonders-expansions/originals/cities/customs.png": {
+      "sha256": "d16eeb8947b69cc6d5fc17c2dd3fd890d4eabef289bdd1c058744b58dd02728b",
+      "bytes": 359584
+    },
+    "7-wonders-expansions/originals/cities/dive.png": {
+      "sha256": "43ecfdba860784115affce0b6843fee73994552c87344bd926b14639d39ef10c",
+      "bytes": 338808
+    },
+    "7-wonders-expansions/originals/cities/east-clandestine-wharf.png": {
+      "sha256": "72416b6fa3cad3a47e7518747254fc7a3d06cd58a4b1af673f14d8bc409ef88e",
+      "bytes": 324040
+    },
+    "7-wonders-expansions/originals/cities/embassy.png": {
+      "sha256": "1f572724403300c70d176521edd8a80b0ca7df2d0e420d1c471eb30284c016e9",
+      "bytes": 3354434
+    },
+    "7-wonders-expansions/originals/cities/forging-agency.png": {
+      "sha256": "7e459e7576069a3735b8c5a5c5454d30bcaa9b68c27b6cd2c996f41d4e2ea9f3",
+      "bytes": 313189
+    },
+    "7-wonders-expansions/originals/cities/gambling-den.png": {
+      "sha256": "b809dfe248cbaa121eccb4b19af1cfc33484af6167adc6c9017b582da2e3e6d8",
+      "bytes": 317317
+    },
+    "7-wonders-expansions/originals/cities/guardhouse.png": {
+      "sha256": "1d79556b76e7b6d83f27c0aca327cdc4fd4bf92cf79391559277844ab044f82e",
+      "bytes": 3204577
+    },
+    "7-wonders-expansions/originals/cities/hideout.png": {
+      "sha256": "f3759fcc4cd4af2e7da88521cdd6dc399c77ac964a6b4854df7c593ca106491c",
+      "bytes": 303641
+    },
+    "7-wonders-expansions/originals/cities/lair.png": {
+      "sha256": "407d379fca97d8624a61aaca346b4af63e001c2d488612b89ab723a6fbfee236",
+      "bytes": 303879
+    },
+    "7-wonders-expansions/originals/cities/memorial.png": {
+      "sha256": "32fe4911388f027c65e66be733731f1f84c6877f73da9f04c7718801403c459f",
+      "bytes": 3738397
+    },
+    "7-wonders-expansions/originals/cities/mercenaries.png": {
+      "sha256": "ee408b0df0b2229713a8a826db959be0ac206b6c0315837e54b4d5b02339ad80",
+      "bytes": 381585
+    },
+    "7-wonders-expansions/originals/cities/militia.png": {
+      "sha256": "2cdbd56bb61a7a90c30694ca832d8e201f9891648407078f87cacf7df1518da7",
+      "bytes": 330897
+    },
+    "7-wonders-expansions/originals/cities/mint.png": {
+      "sha256": "a5cba3cd009694688882fc2b054781a19b66f7d4a17b391f2dcb70351df62ffa",
+      "bytes": 4746028
+    },
+    "7-wonders-expansions/originals/cities/opium-den.png": {
+      "sha256": "8e923862d43ae23f47e67e7581fca46c01e2aa335966533b39d3b74c7bde48cd",
+      "bytes": 341329
+    },
+    "7-wonders-expansions/originals/cities/opium-distillery.png": {
+      "sha256": "1b6704cc557aa0a80fdd187dc16ace38d1d2d77858e8cb25b1bcfabb66179d6b",
+      "bytes": 347265
+    },
+    "7-wonders-expansions/originals/cities/opium-stash.png": {
+      "sha256": "de0c6af2dd90440fd2cb5de2bd4dab477c441b49afeb377a2e36dde44a681ef5",
+      "bytes": 337087
+    },
+    "7-wonders-expansions/originals/cities/pigeonhole.png": {
+      "sha256": "1c812a394495d9563bc880579c145f55ab46880d3ec5836095418c9c7a395ca9",
+      "bytes": 309531
+    },
+    "7-wonders-expansions/originals/cities/prison.png": {
+      "sha256": "8ba22a95d25e5979f25b164b920ee455be6b1b927418440e770eefcd3c84ab4a",
+      "bytes": 307029
+    },
+    "7-wonders-expansions/originals/cities/raider-camp.png": {
+      "sha256": "410a8dcbc5cc80a8aa65f280a3b1dfaaa761f99436fdc8d3da3b6e1b25286b30",
+      "bytes": 354903
+    },
+    "7-wonders-expansions/originals/cities/raider-fort.png": {
+      "sha256": "5bb25c1878a1388111a2378e4aad7c47012967d9dc69375846d432dbbc8c54c2",
+      "bytes": 344723
+    },
+    "7-wonders-expansions/originals/cities/raider-garrison.png": {
+      "sha256": "bea0c160d873f1c9b5e3e6643d2ec8925ae8e9deacb761a6b390cab7e84be82f",
+      "bytes": 389775
+    },
+    "7-wonders-expansions/originals/cities/residence.png": {
+      "sha256": "f35c19e2a336a039e44811ad5c25548ba51369536465e5f1fa11b4697a839c36",
+      "bytes": 3788050
+    },
+    "7-wonders-expansions/originals/cities/secret-network.png": {
+      "sha256": "5f736d766f74f3ade3b7823f7fb6f8bfcf3967c66c5b4bd0b7701e7f07ed880f",
+      "bytes": 352345
+    },
+    "7-wonders-expansions/originals/cities/secret-warehouse.png": {
+      "sha256": "4f06c6583728d7c4338c42f7886261d71627c53cd0d617de69c6b14f60bd0553",
+      "bytes": 322609
+    },
+    "7-wonders-expansions/originals/cities/sepulcher.png": {
+      "sha256": "01bfa31e6513f3ee234faae7464c951784ff145b35b0c8bffcf6d338bface8cb",
+      "bytes": 309359
+    },
+    "7-wonders-expansions/originals/cities/slave-market.png": {
+      "sha256": "36fbcb67cb510d675fe4be982abf29064e28f3e0988746eb6003f7abaec25080",
+      "bytes": 359377
+    },
+    "7-wonders-expansions/originals/cities/smuggler-s-cache.png": {
+      "sha256": "58383295978a6a014645f247d8377cfc6d5d5c60ec541f9c092b04c6ae720638",
+      "bytes": 336333
+    },
+    "7-wonders-expansions/originals/cities/tabularium.png": {
+      "sha256": "5be7551150d646f844ac6a088fad7ea4211a06d3e2b853d601eb2196f951b35e",
+      "bytes": 2773655
+    },
+    "7-wonders-expansions/originals/cities/torture-chamber.png": {
+      "sha256": "9885aae58fd5a500ea77dba7bbfff46b92e61387f656ede5ce24511392f9dbdf",
+      "bytes": 353120
+    },
+    "7-wonders-expansions/originals/cities/trade-center.png": {
+      "sha256": "66d0ffe9c52d595dd0bf98890a7aee1fdfa16ec32b34ce202b453b0529166bd0",
+      "bytes": 328744
+    },
+    "7-wonders-expansions/originals/cities/west-clandestine-wharf.png": {
+      "sha256": "d9ba66e180a2d9b76376fdaa95174d8961cc25aff07c74f110dd2f64bd55e91a",
+      "bytes": 324360
+    },
+    "7-wonders-expansions/originals/islands/abandoned-oasis.png": {
+      "sha256": "95975b8ead007295d6c2c928467f2765b28989bfe209b9f4fe6a74c4c927a013",
+      "bytes": 377383
+    },
+    "7-wonders-expansions/originals/islands/amber-island.png": {
+      "sha256": "07448a61aa7158ae3c0a02e596658309f338f8963c2cce4d47c0a8bccaf8594d",
+      "bytes": 311871
+    },
+    "7-wonders-expansions/originals/islands/ancient-oasis.png": {
+      "sha256": "4247b9d310af266a6c1a51dde0fe1b426fbbc193bf45d48aa821ceb01df5e917",
+      "bytes": 338627
+    },
+    "7-wonders-expansions/originals/islands/breezy-archipelago.png": {
+      "sha256": "28eab7c6b37474bec8e18a711b4018fad7dd7564025022eec61ba4b3c8f8678f",
+      "bytes": 319411
+    },
+    "7-wonders-expansions/originals/islands/bronze-island.png": {
+      "sha256": "25075f30322432bc3af8bebf639f9eb58915acaf2dfa4411fc8af1c12a0ea1fa",
+      "bytes": 357161
+    },
+    "7-wonders-expansions/originals/islands/emerald-archipelago.png": {
+      "sha256": "b267fe45b7eef7204d51912400d335f3b9e6c0a7d1b730328aaa617a2b221937",
+      "bytes": 3154330
+    },
+    "7-wonders-expansions/originals/islands/foggy-island.png": {
+      "sha256": "c61b7a132ea7591ec99d5d043c2d90e36480171d47dd99576b24cde8dc96e1e5",
+      "bytes": 277527
+    },
+    "7-wonders-expansions/originals/islands/forgotten-oasis.png": {
+      "sha256": "40b24b15ab4ac4988cc30f8f45935acf89fd65bac8c057896d78dba0eb40eb04",
+      "bytes": 335668
+    },
+    "7-wonders-expansions/originals/islands/golden-archipelago.png": {
+      "sha256": "c83ff4e5f0a677e686e94da5178baaf38445b210e44e6be7de7e6e0b7580e4c3",
+      "bytes": 372335
+    },
+    "7-wonders-expansions/originals/islands/inhabited-island.png": {
+      "sha256": "1942445da358cdf9e2392d1db98868b5bf9ca98394bb7c85923d6c9a78ef309d",
+      "bytes": 304233
+    },
+    "7-wonders-expansions/originals/islands/iron-oasis.png": {
+      "sha256": "1db3436f86ed0b9a22de1d3f9278e1dfe59d30344e7c47cb43ca0495fcc2fbe7",
+      "bytes": 381038
+    },
+    "7-wonders-expansions/originals/islands/lost-island.png": {
+      "sha256": "35f8de7a82c551c638aa92a00ec413f9674f4985efbb2c2b6e2a86a8d9f39ff2",
+      "bytes": 289036
+    },
+    "7-wonders-expansions/originals/islands/lush-archipelago.png": {
+      "sha256": "5bccf3870c1bdb67f525f732920a1f46d8cdc0572c19c2eb5abe85e6ce0d3a61",
+      "bytes": 278695
+    },
+    "7-wonders-expansions/originals/islands/oasis-of-statues.png": {
+      "sha256": "94f89b2c54e4d27051228bfb5afa2ae54fa9ccaa9690f018de83451f77e4332e",
+      "bytes": 314686
+    },
+    "7-wonders-expansions/originals/islands/overgrown-island.png": {
+      "sha256": "df166dd867888eddf05c2c312a96a11dadc9332e7d9208e60c1ae4fbc3e37bbf",
+      "bytes": 341913
+    },
+    "7-wonders-expansions/originals/islands/pirate-oasis.png": {
+      "sha256": "61b867c46294051ec8af0cadcbfe581f1a8f5161a231cb87b09d512f48b61f6d",
+      "bytes": 346934
+    },
+    "7-wonders-expansions/originals/islands/rainbow-archipelago.png": {
+      "sha256": "c00d438794489302e11564d4db8bfda18a81a71af802d15565e810954ad8195c",
+      "bytes": 327410
+    },
+    "7-wonders-expansions/originals/islands/royal-archipelago.png": {
+      "sha256": "fd55b154575557ffbfbc1426322a2fb9d5259f6320319e8b7e0f44f76fa3161c",
+      "bytes": 363349
+    },
+    "7-wonders-expansions/originals/islands/scarlet-archipelago.png": {
+      "sha256": "ec05be68d13199cfe849e95f64f5b578e07cca95361f19c6b56dae8319fec530",
+      "bytes": 381366
+    },
+    "7-wonders-expansions/originals/islands/sheltered-archipelago.png": {
+      "sha256": "07dc4589668ab211cc52a51130d52b2ee99f13ceee6747cd877a221f51977cb8",
+      "bytes": 3335476
+    },
+    "7-wonders-expansions/originals/islands/stormy-oasis.png": {
+      "sha256": "102cf7b2230a94be184f3e06554c7902d53bfdfd1bba433e9e733621654bb947",
+      "bytes": 330876
+    },
+    "7-wonders-expansions/originals/islands/topaz-island.png": {
+      "sha256": "518cbaee353cd4920973809112e3d3b6d4d0a54606205c75887e9d7b891b5c80",
+      "bytes": 3005534
+    },
+    "7-wonders-expansions/originals/islands/torrential-archipelago.png": {
+      "sha256": "7d371cf06b62707754a09b6669ccb8805ad91b7ce36aab6903fefe1883577fdf",
+      "bytes": 372761
+    },
+    "7-wonders-expansions/originals/islands/virgin-island.png": {
+      "sha256": "def9acd90c1fffe34b428f70d70bc64bb54cda8741d3f63a8868ae036ac9c74f",
+      "bytes": 290524
+    },
+    "7-wonders-expansions/originals/islands/whistling-island.png": {
+      "sha256": "1247119888aef01501cdba3831afbffa52637eaae749de4ad1c524b5d1467d65",
+      "bytes": 335108
+    },
+    "7-wonders-expansions/originals/islands/windy-oasis.png": {
+      "sha256": "c0026825db4f3d295c59feb99afbef6b14d1c598c4af29edc668fd31927e2999",
+      "bytes": 4461447
+    },
+    "7-wonders-expansions/originals/islands/wonderous-oasis.png": {
+      "sha256": "44f39f9c41d725819be29d3a4c383df92cd0f17d6eeaa6228147dced6becd101",
+      "bytes": 294138
+    },
+    "7-wonders-expansions/originals/leaders/aganice.png": {
+      "sha256": "f92a2c85909be23615ec53160d9d600f28088540f92f9d0e870e58a6286216f2",
+      "bytes": 314256
+    },
+    "7-wonders-expansions/originals/leaders/agrippina.png": {
+      "sha256": "e9ba721de7593d46b0f6d6bddf44e7d19c6d1ceabaab975647e0a71202e163b8",
+      "bytes": 304093
+    },
+    "7-wonders-expansions/originals/leaders/alexander.png": {
+      "sha256": "039b6d124b30a629d33f7053a503ba8cfaf229375c1a64d704da32661f748545",
+      "bytes": 353793
+    },
+    "7-wonders-expansions/originals/leaders/amytis.png": {
+      "sha256": "aea0a7794443f8a15b9f0828e438fbce09294c7551788fe04a0c12012bbe7f56",
+      "bytes": 3698217
+    },
+    "7-wonders-expansions/originals/leaders/archimedes.png": {
+      "sha256": "a362ad025de5028c0c95d1c10488768f23ab72c5085e264951eb1dd1a54f9bc7",
+      "bytes": 316908
+    },
+    "7-wonders-expansions/originals/leaders/aristotle.png": {
+      "sha256": "ca99d91680fe5cf5ec0fd334eacb611111aaf8e0d8319ba4f394beac3a39aa18",
+      "bytes": 306338
+    },
+    "7-wonders-expansions/originals/leaders/arsinoe.png": {
+      "sha256": "b70bf003d9008b735915d5af37cd51156f2bd5104cc52afe7fee32bf5a39f4d9",
+      "bytes": 4653862
+    },
+    "7-wonders-expansions/originals/leaders/aspasia.png": {
+      "sha256": "5189fba87aaccf1f2a1c686413c2dffdf922f13da6160002747f2a9b2f23bd22",
+      "bytes": 301462
+    },
+    "7-wonders-expansions/originals/leaders/berenice.png": {
+      "sha256": "080f686cda5493026c06e81c62d8a2409ec33bb314a88e427819cdc93dbc9306",
+      "bytes": 338773
+    },
+    "7-wonders-expansions/originals/leaders/bilkis.png": {
+      "sha256": "9b8c193d193b3cff29e7cea1443d8c9c343b5f092d9c1dc9cc874e503b742328",
+      "bytes": 365438
+    },
+    "7-wonders-expansions/originals/leaders/caesar.png": {
+      "sha256": "cc70d8270ff4ec6928de1332b2f86809b09f4d74fce4a7225935b79a322755da",
+      "bytes": 377956
+    },
+    "7-wonders-expansions/originals/leaders/caligula.png": {
+      "sha256": "9d9d1b71a6ff70e6145823c5f659990aa45df9a47f247df36068bea582377ab3",
+      "bytes": 293198
+    },
+    "7-wonders-expansions/originals/leaders/cleopatra.png": {
+      "sha256": "14aa0f1b0aafe6cf741f0988008479176daf3fdfdbd5152b545af555241bbaba",
+      "bytes": 294399
+    },
+    "7-wonders-expansions/originals/leaders/cornelia.png": {
+      "sha256": "7d33d1352a559b0b3f5681e75e145779720645acf3f21b0a154c1e224a15ebcf",
+      "bytes": 322407
+    },
+    "7-wonders-expansions/originals/leaders/croesus.png": {
+      "sha256": "500d0675ecc91c775ad574b6b84e0a627c540b088319fe62a9d243e21ff9afde",
+      "bytes": 354299
+    },
+    "7-wonders-expansions/originals/leaders/cynisca.png": {
+      "sha256": "102d04cf77971ad4b5ca7783a1ff50fd7fcf8fa808383b15fc78efeef6cffef7",
+      "bytes": 3946183
+    },
+    "7-wonders-expansions/originals/leaders/darius.png": {
+      "sha256": "4c765e16c7a3b83833f8afe3d68d94089bfbebe0f76f58b61e14c40f2bade13a",
+      "bytes": 289545
+    },
+    "7-wonders-expansions/originals/leaders/diocletian.png": {
+      "sha256": "2b35087e6f757e57b02a00da62258b73b5cc8203d10d70291a97da49fed5be8f",
+      "bytes": 292769
+    },
+    "7-wonders-expansions/originals/leaders/enheduanna.png": {
+      "sha256": "f7e961eb65b388dd92c8122ee8cfe38974913ff8690478186481ebd5a7ae1639",
+      "bytes": 359842
+    },
+    "7-wonders-expansions/originals/leaders/euclid.png": {
+      "sha256": "100f2d788ed2a7e120ea1214bf8576daa62afe6fd00b6bd8e784a7fd9261ac85",
+      "bytes": 339791
+    },
+    "7-wonders-expansions/originals/leaders/eurypyle.png": {
+      "sha256": "0a0aa55420d438f082d566a7ea84cd90cb4d418cc9d50c348873f3aba6ff9d2d",
+      "bytes": 352073
+    },
+    "7-wonders-expansions/originals/leaders/gorgo.png": {
+      "sha256": "cbb59e6742002b7dce4bfc5a86d0ed16a344dd8b11716cdad911fe64c0956b63",
+      "bytes": 360679
+    },
+    "7-wonders-expansions/originals/leaders/hammurabi.png": {
+      "sha256": "88206badc33e4f127b0df2e3e854cc844b58bc6a27724b1eb966379427b149cb",
+      "bytes": 319449
+    },
+    "7-wonders-expansions/originals/leaders/hannibal.png": {
+      "sha256": "c77d7c39ef418540fa4674fe5716be21164bca326253b19eaf42a1ff5e1c3089",
+      "bytes": 318583
+    },
+    "7-wonders-expansions/originals/leaders/hatshepsut.png": {
+      "sha256": "c2a499d18ead45378caa7cc7259647e868359801e2996788f2a217c42052c972",
+      "bytes": 384245
+    },
+    "7-wonders-expansions/originals/leaders/hiram.png": {
+      "sha256": "31fb51a5786c21e2bfd0298587cc38f7bad4eff6554f762fd6054f43c022a2ed",
+      "bytes": 351821
+    },
+    "7-wonders-expansions/originals/leaders/hypatia.png": {
+      "sha256": "7b07d5d9d1c6a553899c1708732cc723009c175ffcff6c1361ab7893f2d3c047",
+      "bytes": 320201
+    },
+    "7-wonders-expansions/originals/leaders/imhotep.png": {
+      "sha256": "bf1d456faef9e173e35f6295d6f5151892fa296e2cb33a63129d42622914bcdf",
+      "bytes": 3771968
+    },
+    "7-wonders-expansions/originals/leaders/justinian.png": {
+      "sha256": "90fa8354c3dbd8b4dbf6002758e139292f0e80b84025711b5d3111ed6e235c35",
+      "bytes": 347374
+    },
+    "7-wonders-expansions/originals/leaders/leonidas.png": {
+      "sha256": "0aaa7d58a282a3fab2d6e73c698b8308c40658dc5c3594f62afb02a020efcbfc",
+      "bytes": 322388
+    },
+    "7-wonders-expansions/originals/leaders/maecenas.png": {
+      "sha256": "b3056976a7dfba45a25e433ff52868eebcdcaa127ecdfbfc6e825febf6398ca4",
+      "bytes": 2746870
+    },
+    "7-wonders-expansions/originals/leaders/makeda.png": {
+      "sha256": "70c3c7ca3270dc6254d54537bbbc3a5c0d85e819ca5ddc2081d910fa2524eb58",
+      "bytes": 358863
+    },
+    "7-wonders-expansions/originals/leaders/midas.png": {
+      "sha256": "79397601171bbddcadd0c344e6f3445978a06eb9b7369971bd6679237f2886fc",
+      "bytes": 328208
+    },
+    "7-wonders-expansions/originals/leaders/nebuchadnezzar.png": {
+      "sha256": "e925cb5c2916559be9b499752a5877021eba3690df5eed1bfc94d73b2abe434e",
+      "bytes": 315274
+    },
+    "7-wonders-expansions/originals/leaders/nefertiti.png": {
+      "sha256": "8c537c24cc8d5628590d4d63031726363991da3525bd254524c38bc79c95a26e",
+      "bytes": 331261
+    },
+    "7-wonders-expansions/originals/leaders/nero.png": {
+      "sha256": "8febc2135363edce5a3f1a48128d56bd8e293824bef0e1a219f28a0458cbaf16",
+      "bytes": 340365
+    },
+    "7-wonders-expansions/originals/leaders/nitocris.png": {
+      "sha256": "8d39be78397e035e0708b320fcc0b84a91bfe04390f34d76d8e12d7e951684a0",
+      "bytes": 346319
+    },
+    "7-wonders-expansions/originals/leaders/octavia.png": {
+      "sha256": "f31dc708b1cb32ced68264e091de19d829991298319b8310ef046ae80b84f20e",
+      "bytes": 355100
+    },
+    "7-wonders-expansions/originals/leaders/pericles.png": {
+      "sha256": "96df5436d438c2466e88fd2a4e576a2fcc300506d3089035c836b3092b6fdef3",
+      "bytes": 357375
+    },
+    "7-wonders-expansions/originals/leaders/phidias.png": {
+      "sha256": "83b4f9488ababeeb60804ccf0e9d7465c70b57ac22d6e3216c5de379cd297034",
+      "bytes": 319794
+    },
+    "7-wonders-expansions/originals/leaders/phryne.png": {
+      "sha256": "475322483df1f04de65f804cf8529a657094fe1c1056e1dabb0e51ab414d1c21",
+      "bytes": 5153186
+    },
+    "7-wonders-expansions/originals/leaders/plato.png": {
+      "sha256": "2690a87c5bcf98533d7cf2327186a943bb7a2de60cea9b337fa44ebffb065f52",
+      "bytes": 4222434
+    },
+    "7-wonders-expansions/originals/leaders/praxiteles.png": {
+      "sha256": "19b4b62880150f61b42a85b0cc833f34bb17e3e60dd7b193f835703e53924c5d",
+      "bytes": 302625
+    },
+    "7-wonders-expansions/originals/leaders/ptolemy.png": {
+      "sha256": "e3827df06c64de556cfa2f868913ac6d0549ffa76e663dee1aa4dce0984edc19",
+      "bytes": 328579
+    },
+    "7-wonders-expansions/originals/leaders/pythagoras.png": {
+      "sha256": "9dcf8371848c6660f065891fc0e8a0c389099ff98a07711a49d0301e1f231107",
+      "bytes": 344944
+    },
+    "7-wonders-expansions/originals/leaders/ramses.png": {
+      "sha256": "67091c734966bf28d6a1eb2a06cae25319712137b3abf0e4fc775f6a2e5883b4",
+      "bytes": 325406
+    },
+    "7-wonders-expansions/originals/leaders/sappho.png": {
+      "sha256": "4d3fd6416dd302ab1be997fe09f3b945cfb214da1e5c6e9997f79804f247ab35",
+      "bytes": 309429
+    },
+    "7-wonders-expansions/originals/leaders/solomon.png": {
+      "sha256": "bf5c0300e390253b9d466b779898201c16d5ba2179cf52cc54c251a2cc8adab5",
+      "bytes": 370551
+    },
+    "7-wonders-expansions/originals/leaders/telesilla.png": {
+      "sha256": "988ca17da150cd42b57ffdc92c8d2e9e497d1d5da41547566d382c2614e9473e",
+      "bytes": 303690
+    },
+    "7-wonders-expansions/originals/leaders/theano.png": {
+      "sha256": "c492c0bbc015f0cb378f6a7f20be03fe105ccce506bc306349ac66cdafc7600e",
+      "bytes": 325400
+    },
+    "7-wonders-expansions/originals/leaders/tomyris.png": {
+      "sha256": "0b99aa40dae9517c9bc9da8c65470303776d8e7a60209fc8d8b5adfe90f481d9",
+      "bytes": 303576
+    },
+    "7-wonders-expansions/originals/leaders/varro.png": {
+      "sha256": "a7259780a7d17725bd434cdc27b3800e836a0d925cb0175d335e864e3fdf1e64",
+      "bytes": 276175
+    },
+    "7-wonders-expansions/originals/leaders/vitruvius.png": {
+      "sha256": "4a975272a0554941d392e35d9adcd5a863c00b9d8dc2a9c88c40bf9ea81b2da0",
+      "bytes": 318417
+    },
+    "7-wonders-expansions/originals/leaders/xenophon.png": {
+      "sha256": "eae8d776173a4fd405449610ee9cb9bb67d21d9299171928c5db5a9a91ac8d7b",
+      "bytes": 313671
+    },
+    "7-wonders-expansions/originals/leaders/zenobia.png": {
+      "sha256": "2412ff63015f7e2962f3d224470bfbb7d5d3fe6abb37e716539f15119917384d",
+      "bytes": 310742
+    },
+    "7-wonders-expansions/originals/shipyards/shipyard-1.jpg": {
+      "sha256": "a78e8407a9b495956c3cdc828daa4b8f242c139b5086d06f1e82457b5fac14a8",
+      "bytes": 1225806
+    },
+    "7-wonders-expansions/originals/shipyards/shipyard-2.jpg": {
+      "sha256": "18f758841b33fbdf3389ba26dd1aa2b813fba428867e79f75e9f1463caa2b819",
+      "bytes": 1271702
+    },
+    "7-wonders-expansions/originals/shipyards/shipyard-3.jpg": {
+      "sha256": "7a74e7a45da028fab2345b6d7457f172c2be137985f652fa98051d1621c60b75",
+      "bytes": 1260203
+    },
+    "7-wonders-expansions/originals/shipyards/shipyard-4.jpg": {
+      "sha256": "d5c6999f3aeba090e5a3ab43a99b78debd53d14270f4d8f4e420cafa0b3addab",
+      "bytes": 1270114
+    },
+    "7-wonders-expansions/originals/shipyards/shipyard-5.jpg": {
+      "sha256": "aa00766c0ddcbda2bef254ae29bb2cdef319c69c607c9f0325b875bfdb672720",
+      "bytes": 1276160
+    },
+    "7-wonders-expansions/originals/shipyards/shipyard-6.jpg": {
+      "sha256": "8ab5f95819d339ecfe6639064f0590069aaab33924a4c2e251c02f44322cac0e",
+      "bytes": 1282232
+    },
+    "7-wonders-expansions/originals/shipyards/shipyard-7.jpg": {
+      "sha256": "c09a34d77fae6414f1aae85b0908d100f431c5385fadd30a061e6ab82bb3a62a",
+      "bytes": 1255030
+    },
+    "7-wonders-expansions/sources/README.md": {
+      "sha256": "245f37d2cbe891406c6c283577d38844990b5f5c4111ab97c089fde680c4f809",
+      "bytes": 671
+    },
+    "7-wonders-expansions/sources/bga/boards-s.jpg": {
+      "sha256": "71598a91e37a4b61e6605bebd995ff82c198e050281a775111668e434d9174af",
+      "bytes": 160552
+    },
+    "7-wonders-expansions/sources/bga/boards.jpg": {
+      "sha256": "4901cba1fc918012b71e078b98e4276e6e35869278cd12774c5e1d817115f377",
+      "bytes": 622904
+    },
+    "7-wonders-expansions/sources/bga/cards.jpg": {
+      "sha256": "782adf42be3d8637b964f0b5b21b3f7e3e93f10a108a42c0c01c06476a43c6a5",
+      "bytes": 2160426
+    },
+    "7-wonders-expansions/sources/bga/e_01.png": {
+      "sha256": "a30fae8e78a66198b8367459b0bb112cc4b3bbedc2653dd5a674f0e48331ea11",
+      "bytes": 166153
+    },
+    "7-wonders-expansions/sources/bga/e_10.png": {
+      "sha256": "0220909e78e555f7f21081f6a0b6d5c742bc99265fa67839726e5a274f99acee",
+      "bytes": 149967
+    },
+    "7-wonders-expansions/sources/bga/e_32.png": {
+      "sha256": "8879a15b4b672c36621850127bb21dde008e2568bd4e04bb8f2ebaf8d4efadde",
+      "bytes": 158170
+    },
+    "7-wonders-expansions/sources/bga/eb_01.png": {
+      "sha256": "8eea02985ff77f40777daebfab84aa287a4374ad178e1c9252e62e6c8ddcdbc1",
+      "bytes": 174230
+    },
+    "7-wonders-expansions/sources/bga/eb_10.png": {
+      "sha256": "d26beb6d3bc52b7f971751295c9c2659dbc7e72b1ac575a39e65ae470559bedb",
+      "bytes": 151822
+    },
+    "7-wonders-expansions/sources/bga/eb_32.png": {
+      "sha256": "a46bcbcea6510fe1b9eb4ab524defe93cfae44587e417ce1e05ea0b7008e2321",
+      "bytes": 176028
+    },
+    "7-wonders-expansions/sources/bga/edifice-s.jpg": {
+      "sha256": "e0f43195120afb3e172cd01680e0d2db1e60d635c0200cea6db041dfd6e94200",
+      "bytes": 239346
+    },
+    "7-wonders-expansions/sources/bga/edifice_cards.jpg": {
+      "sha256": "8e941b4cb255cff5b3ae956c941ae49d289df9103ff8960f5434eea761a6ce7f",
+      "bytes": 402796
+    },
+    "7-wonders-expansions/sources/bga/edifice_cards_back.jpg": {
+      "sha256": "5cce2189038498af9e12e699fa09b6f7c2dd8e611adac942fa3e9313ca7c81eb",
+      "bytes": 453690
+    },
+    "7-wonders-expansions/sources/bga/edificeback-s.jpg": {
+      "sha256": "f3357299dd34eaa225177c8dbc16878df54c62e7e1d7814e1ec42321f177ca41",
+      "bytes": 278948
+    },
+    "7-wonders-expansions/sources/bga/leader_card.png": {
+      "sha256": "b95e8e9d8eab4533d218323cb4306bbea53ac8a61690849318949542773989d9",
+      "bytes": 1398
+    },
+    "7-wonders-expansions/sources/bga/leaders-s.jpg": {
+      "sha256": "42cdd153b1c1f2ca59c325a77ffdf7de45a80d04e03dc0320461c25da497756c",
+      "bytes": 389587
+    },
+    "7-wonders-expansions/sources/bga/leaders.jpg": {
+      "sha256": "53755d49cbc7211a218ee510cf3bdf7463797f862aa5c168b768a77ea60617b8",
+      "bytes": 916304
+    },
+    "7-wonders-expansions/sources/press-kits/armada.zip": {
+      "sha256": "b93b80426cd434265d9fce08f9865988dbabf62b36292aba0cf6f48674aad7f4",
+      "bytes": 81447873
+    },
+    "7-wonders-expansions/sources/press-kits/ci-en.zip": {
+      "sha256": "c60d8d98ed7379fc595d9be95dcd3d06982f48c0ad711ddcf74b13db429430dc",
+      "bytes": 55176151
+    },
+    "7-wonders-expansions/sources/press-kits/leaders.zip": {
+      "sha256": "ee8a0fc42d21a348cce1ebd4821d8b77a8b72fe2cd61c7334ef81b77e76f1f3d",
+      "bytes": 61542191
+    },
+    "7-wonders-expansions/sources/recut/armada4.png": {
+      "sha256": "9f92eb0204088c9c906c758e1c3c60e381e25a8aab33afdcce1bbf9ec846bc75",
+      "bytes": 3763430
+    },
+    "7-wonders-expansions/sources/recut/cities4.png": {
+      "sha256": "cfce5a7bd65f59405d48d6aa0a074483d109df7c1bc49d9c295e1315dc4f743c",
+      "bytes": 6514984
+    },
+    "7-wonders-expansions/sources/recut/feat.py": {
+      "sha256": "ceae949810267b6e8feda80bed0607bd2f9cfaa32ad514dc573d1927f2b314a6",
+      "bytes": 2570
+    },
+    "7-wonders-expansions/sources/recut/leaders.py": {
+      "sha256": "8701c58d28602a1d1433d77d3695774ccb192d938a917df0d47db2886acb0adb",
+      "bytes": 6277
+    },
+    "7-wonders-expansions/sources/recut/leaders5.png": {
+      "sha256": "df76a7de46ca7ddea2e2640444fd3e7bc03cdc302aaccc0b76dd545a49dc4dd6",
+      "bytes": 7903601
+    },
+    "7-wonders-expansions/sources/recut/measure.py": {
+      "sha256": "fc09cb438332f40b0cccf1c7fef87fe1de5c7e478067fe37eb6a1559c849d7bf",
+      "bytes": 1081
+    },
+    "7-wonders-expansions/sources/recut/recut.py": {
+      "sha256": "d78929149da6e97fdf19e645309cf932b02b816f3ccc698e4030f2b9ebeda835",
+      "bytes": 3871
+    },
+    "7-wonders-expansions/sources/recut/recut2.py": {
+      "sha256": "8e57d9c8c768e50758cd17441ebe1a81c26c8bb2a36c06b44e5c5cda8e840501",
+      "bytes": 4191
+    },
+    "7-wonders-expansions/sources/recut/recut3.py": {
+      "sha256": "bed8389b0173149d79be841ed5a6e2c10f8e641b783182087a50a28d8e234b32",
+      "bytes": 5055
+    },
+    "7-wonders-expansions/sources/recut/recut4.py": {
+      "sha256": "a423646b3dd316a353f06709206a8474bfff31e0a5b916aa38a3f3f130583320",
+      "bytes": 5952
+    },
+    "7-wonders-expansions/sources/recut/verify.py": {
+      "sha256": "e5c26e670a1e060ba7519ae8ba6f2e7b26ce2fffcc287d38ea1de853bf911bfb",
+      "bytes": 795
+    },
+    "7-wonders-expansions/sources/rules/7AR_EN02_Effects_Description.pdf": {
+      "sha256": "1e5fe949a59f5c81e1ef533caf234acc602ea727a32996a61f8bbad4ff9677f8",
+      "bytes": 2895611
+    },
+    "7-wonders-expansions/sources/rules/7AR_EN02_Rules.pdf": {
+      "sha256": "801290cee18b1672ab7aebe8534381f45999f4e647b939ffd2fdd325faf8de29",
+      "bytes": 9167413
+    },
+    "7-wonders-expansions/sources/rules/7CI_EN02_Effects_Description.pdf": {
+      "sha256": "16b806ea5a61ff335398d94c996ab720f821382e3cdebe9410530b408679657f",
+      "bytes": 3259369
+    },
+    "7-wonders-expansions/sources/rules/7CI_EN02_Rules.pdf": {
+      "sha256": "86d0cce92731969cd30c393b9a470f9bac65a6a25d685c157b32957e8d6a9ca8",
+      "bytes": 6969165
+    },
+    "7-wonders-expansions/sources/rules/7LE_EN02_Effects_Description.pdf": {
+      "sha256": "1b29c1265dab10885a05c8ca8dcf0244454f8f441d673ce64bc1b863859be2da",
+      "bytes": 5132597
+    },
+    "7-wonders-expansions/sources/rules/7LE_EN02_Rules.pdf": {
+      "sha256": "f8615953958104c6aee6ac9b087727d95da01ae0a0292d1639bf0a6b51fe60ff",
+      "bytes": 3891458
+    },
+    "7-wonders-expansions/sources/tts/2620130114.json": {
+      "sha256": "7f742764dbd1b52b7103c93b4d7a06a9092985653d3ead179be4dba994a74beb",
+      "bytes": 497656
+    },
+    "7-wonders-expansions/sources/tts/2783670213.json": {
+      "sha256": "1987300d651878743c503ec58da48a93f83f130b5644dd39b45bddcfa2fc3035",
+      "bytes": 624672
+    },
+    "7-wonders-expansions/sources/tts/3555370689.json": {
+      "sha256": "f7644c2098d97de74b5606c46c9678d4def54e025df8e5e97cfd69af0af16d72",
+      "bytes": 1150171
+    },
+    "7-wonders-expansions/sources/tts/Armada_Age_III_Cards_3_.img": {
+      "sha256": "d5196d8fce6c395052aa9f02ba82c8efc91edb234f8a9a8842c008bb5b9c1df7",
+      "bytes": 4903204
+    },
+    "7-wonders-expansions/sources/tts/Armada_Age_II_Cards_3_.img": {
+      "sha256": "c3791ce18296350429702601a35b9a83d26df163036c4fdb5f5b960ed26605b0",
+      "bytes": 4374599
+    },
+    "7-wonders-expansions/sources/tts/Armada_Age_I_Cards_3_-s.jpg": {
+      "sha256": "07152a628dc44ba5bfec4d74c63705baf793f28333a416f76edc4350f43cdd3c",
+      "bytes": 83869
+    },
+    "7-wonders-expansions/sources/tts/Armada_Age_I_Cards_3_.img": {
+      "sha256": "b240e04a70dae339063a28c8802ed7523576d915d1e56744e8aebd6f453d15ed",
+      "bytes": 4164336
+    },
+    "7-wonders-expansions/sources/tts/Cities_Age_III_Cards_.img": {
+      "sha256": "670105f3262ba0488253152de279d872dc14a76e75753a2612b1ee092c76d45f",
+      "bytes": 8364333
+    },
+    "7-wonders-expansions/sources/tts/Cities_Age_II_Cards_-s.jpg": {
+      "sha256": "5d3f860999baa0d8e5e39fb5d2e8159f0b924631bb382d062dc544e28060f29c",
+      "bytes": 133452
+    },
+    "7-wonders-expansions/sources/tts/Cities_Age_II_Cards_.img": {
+      "sha256": "5903bd8f7713998aefbf970c39017fff06ac4239824f78be66ad7a88f2b23411",
+      "bytes": 7512947
+    },
+    "7-wonders-expansions/sources/tts/Cities_Age_I_Cards_.img": {
+      "sha256": "cce194a052e96f0818de6f95af7d02bfcbfe3893132941fd063a4a6e15b636a4",
+      "bytes": 7718787
+    },
+    "7-wonders-expansions/sources/tts/Island_Cards_Level_III_.img": {
+      "sha256": "d3323a8dff7b9353416bd7001ef5a7af740b2641bfe14a88cce7df393ac80560",
+      "bytes": 5407299
+    },
+    "7-wonders-expansions/sources/tts/Island_Cards_Level_II_.img": {
+      "sha256": "212d667e7c71170be6447eaf5de804a111345bbbbd93060e6ef0ff573679a8c1",
+      "bytes": 5369811
+    },
+    "7-wonders-expansions/sources/tts/Island_Cards_Level_I_.img": {
+      "sha256": "d64fd250fec006ad349df367020eb64b5abac3dc8d8face56cb68e5896b61b13",
+      "bytes": 4955887
+    },
+    "7-wonders-expansions/sources/tts/Leaders_Cards_Cities_.img": {
+      "sha256": "05d6c230c8ebfda9dedda62bf46c9b7eb3c5e1d50ff6bca411c3ab9523f71fb0",
+      "bytes": 30191931
+    },
+    "7-wonders-expansions/sources/tts/Wonder_Boards_Hagia_Sophia_of_Byzantium_.img": {
+      "sha256": "6bdfc7acc30d5f36cf2b290c8f1c2806f1b05c243a920952f3c4facdaec43a9d",
+      "bytes": 6322537
+    },
+    "7-wonders-expansions/sources/tts/Wonder_Boards_Siracusa_.img": {
+      "sha256": "12e725b258006580174e4e40b3e13f478ae64dcd4d0947c28bb70614f27e62d0",
+      "bytes": 10368650
+    },
+    "7-wonders-expansions/sources/tts/Wonder_Boards_The_Al_Khazneh_of_Petra_-s.jpg": {
+      "sha256": "3157d169e5a13563ff97e7b9c1cf44d551265ac867105cf6162fbe8edd3f0319",
+      "bytes": 237389
+    },
+    "7-wonders-expansions/sources/tts/Wonder_Boards_The_Al_Khazneh_of_Petra_.img": {
+      "sha256": "28c46fe0f046114170fa9f70a94821b8ecf9f663775a607082820f85f9e07ad5",
+      "bytes": 7552521
+    },
+    "7-wonders-expansions/sources/tts/Wonder_Boards_The_Cothon_of_Carthage_.img": {
+      "sha256": "8100ca135cdcdda8645153943a33f0e421205ead92fa6ed3e6915419bc4790d5",
+      "bytes": 8309058
+    },
+    "7-wonders-expansions/sources/tts/Wonder_Boards_The_Ziggurat_of_Ur_.img": {
+      "sha256": "048db34db5081fc10144e2a7bccda988f53db8ca5f9477dc2f7e7c8cb39d3997",
+      "bytes": 11380147
+    },
+    "7-wonders-expansions/sources/tts/ageI-top.png": {
+      "sha256": "dddc6d48b247ab1028ef6c0478e2354b8e3005a1338619ec695156458332d833",
+      "bytes": 1449308
+    },
+    "7-wonders-expansions/sources/tts/ageII-top.png": {
+      "sha256": "aec896ae9a0997ced5ad682cc318cdea1d58a0a2dee114f2dc9bbeb0678a513d",
+      "bytes": 1451608
+    },
+    "7-wonders-expansions/sources/tts/ageIII-top.png": {
+      "sha256": "03ac46857f0d12091c013a4857468bfeb798de5130a80f2b6e0805b545ef834a",
+      "bytes": 1531124
+    },
+    "7-wonders-expansions/tools/exp_art.py": {
+      "sha256": "6b84933162f04f80b8c326e6c14065e4bf8ee495b4a36842364cfca85f94bfd3",
+      "bytes": 16020
+    },
+    "7-wonders-expansions/tools/feat.py": {
+      "sha256": "ceae949810267b6e8feda80bed0607bd2f9cfaa32ad514dc573d1927f2b314a6",
+      "bytes": 2570
+    },
+    "7-wonders-expansions/tools/leaders.py": {
+      "sha256": "8701c58d28602a1d1433d77d3695774ccb192d938a917df0d47db2886acb0adb",
+      "bytes": 6277
+    },
+    "7-wonders-expansions/tools/recut4.py": {
+      "sha256": "a423646b3dd316a353f06709206a8474bfff31e0a5b916aa38a3f3f130583320",
+      "bytes": 5952
+    },
     "7-wonders/back-age-1.png": {
       "sha256": "b75b00ea41fd0232d285cb4115d8e15fa61f49d179e810f12cbd4b4e2222066d",
       "bytes": 1804641

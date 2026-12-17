@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createInitialState } from "../../game-engine";
+import type { WonderId } from "../../types";
 import { WONDER_IDS } from "../../types";
 import { chooseAiAction } from "../agent";
 import { parseSideAnswer, serializeSideSetup } from "../cpp-bridge";
@@ -25,7 +26,7 @@ describe("Architect's side choice", () => {
   it("keeps the dealt side where the table has no entry", () => {
     const gs = createInitialState({ playerCount: 4, seed: 9, sideMode: "choose" });
     for (let seat = 0; seat < 4; seat++) {
-      const key = `4:0:${WONDER_IDS.indexOf(gs.players[seat].wonderId)}`;
+      const key = `4:0:${WONDER_IDS.indexOf(gs.players[seat].wonderId as WonderId)}`;
       if (!SIDE_TABLE[key]) expect(architectSide(gs, seat)).toBe(gs.players[seat].side);
     }
   });
@@ -51,7 +52,9 @@ describe("sw7 side wire format", () => {
     const gs = createInitialState({ playerCount: 3, seed: 5, sideMode: "choose", edifice: true });
     const ints = serializeSideSetup(gs, 2).split(" ").map(Number);
     expect(ints.slice(0, 3)).toEqual([3, 1, 2]);
-    expect(ints.slice(3, 6)).toEqual(gs.players.map((p) => WONDER_IDS.indexOf(p.wonderId)));
+    expect(ints.slice(3, 6)).toEqual(
+      gs.players.map((p) => WONDER_IDS.indexOf(p.wonderId as WonderId)),
+    );
     expect(ints.slice(6, 9)).toEqual(gs.players.map((p) => (p.side === "A" ? 0 : 1)));
     expect(ints).toHaveLength(12);
     expect(parseSideAnswer('B\n{"side":"B"}')).toBe("B");

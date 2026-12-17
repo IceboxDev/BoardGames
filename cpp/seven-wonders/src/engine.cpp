@@ -8,6 +8,7 @@
 #include "sw/edifice.hpp"
 #include "sw/rules.hpp"
 #include "sw/wonders.hpp"
+#include "sw/xengine.hpp"
 
 namespace sw {
 
@@ -123,6 +124,9 @@ static void applyEdificePenalty(PlayerState& p, const EdPenalty& pen, int age) {
   }
 }
 
+// Shared with the expansion turn flow (xengine.cpp).
+void edificeConstruct(EdSlot& ed, PlayerState* players) { constructEdifice(ed, players); }
+
 // ── forward decls for the turn/age chain ─────────────────────────────────────
 static void finishTurn(GameState& st);
 static void resolveEdificeEndOfAge(GameState& st);
@@ -144,6 +148,10 @@ void applySelection(GameState& st, int player, const Move& m) {
 // ── Reveal ───────────────────────────────────────────────────────────────────
 void applyReveal(GameState& st) {
   assert(st.phase == Phase::Revealing);
+  if (st.xflags) {  // Leaders / Cities / Armada
+    xApplyReveal(st);
+    return;
+  }
   EdSlot* curEd = st.edificeCount > 0 ? &st.edifices[st.age - 1] : nullptr;
 
   // 1) Coin movements — all against pre-reveal balances.
@@ -247,6 +255,10 @@ void applyPendingAction(GameState& st, int player, const Move& m) {
   const PendingItem pending = st.pendingQueue[0];
   assert(pending.player == player);
   assert(isLegal(st, player, m));
+  if (st.xflags) {  // Leaders / Cities / Armada
+    xApplyPending(st, player, m);
+    return;
+  }
 
   // pop the head
   for (int k = 0; k + 1 < st.pendingCount; k++) st.pendingQueue[k] = st.pendingQueue[k + 1];
@@ -320,6 +332,8 @@ static void finishTurn(GameState& st) {
   resolveMilitary(st);
   advanceAge(st);
 }
+
+void edificeEndOfAge(GameState& st) { resolveEdificeEndOfAge(st); }
 
 static void resolveEdificeEndOfAge(GameState& st) {
   if (st.edificeCount == 0) return;

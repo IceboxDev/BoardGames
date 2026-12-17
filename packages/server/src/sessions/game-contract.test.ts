@@ -244,12 +244,17 @@ function expectOutcomeFits(outcome: GameOutcome, seats: number): void {
   }
 }
 
-async function playToEnd(slug: string, seatCount: number, seed: number): Promise<void> {
+async function playToEnd(
+  slug: string,
+  seatCount: number,
+  seed: number,
+  config: Record<string, unknown> = {},
+): Promise<void> {
   const game = getServerGame(slug);
   if (!game) throw new Error(`no game ${slug}`);
   const { spec } = game;
   const seats = tableFor(spec, seatCount);
-  const started = prepareStart(spec, seats, {}, seed);
+  const started = prepareStart(spec, seats, config, seed);
   if (!started.ok) throw new Error(`${slug} at ${seatCount}: ${started.reason}`);
 
   const actor = createActor(game.createMachine());
@@ -361,5 +366,24 @@ describe.each(getRegisteredSlugs())("%s plays to a well-formed end", (slug) => {
 
   it.each(sizes)("at %i seats", async (seats) => {
     await playToEnd(slug, seats, 1_000 + seats);
+  });
+});
+
+/** Games whose options change the rules enough to need their own whole game. */
+const CONFIG_CASES: { slug: string; name: string; config: Record<string, unknown> }[] = [
+  {
+    slug: "7-wonders",
+    name: "Leaders + Cities + Armada + Edifice",
+    config: { leaders: true, cities: true, armada: true, edifice: true },
+  },
+];
+
+describe.each(CONFIG_CASES)("$slug with $name plays to a well-formed end", ({ slug, config }) => {
+  const manifest = getServerGame(slug)?.spec.manifest;
+  if (!manifest) throw new Error(`no manifest for ${slug}`);
+  const sizes = [...new Set([manifest.seats.min, manifest.seats.max])];
+
+  it.each(sizes)("at %i seats", async (seats) => {
+    await playToEnd(slug, seats, 2_000 + seats, config);
   });
 });

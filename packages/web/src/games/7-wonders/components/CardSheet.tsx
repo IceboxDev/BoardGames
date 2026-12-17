@@ -1,14 +1,16 @@
 import { CARDS } from "@boardgames/core/games/7-wonders/cards";
-import type { CardId } from "@boardgames/core/games/7-wonders/types";
-import { cardIdName } from "@boardgames/core/games/7-wonders/types";
-import { getWonderDef } from "@boardgames/core/games/7-wonders/wonders";
+import type { CardId, WonderStageEffect } from "@boardgames/core/games/7-wonders/types";
+import { isLeaderCardId } from "@boardgames/core/games/7-wonders/types";
 import type { ReactNode } from "react";
 import { Button, Chip, Drawer } from "../../../components/ui";
 import { AGE_NUMERAL, COLOR_LABEL, defOf, effectSentence, STAGE_NUMERAL } from "../card-utils";
 import { type BuildPrice, paymentTotal, priceLabel, priceTitle } from "../logic/affordability";
+import { anyEffectSentence, boardSide, leaderText } from "../logic/expansion-text";
+import { cardLabel, FLEET_LABEL } from "../logic/expansions";
 import type { DraftInteraction } from "../logic/useDraftInteraction";
 import CardArt from "./CardArt";
 import { CostIcons, EffectIcons } from "./CardBits";
+import { FleetDot } from "./HandActions";
 import SevenIcon from "./SevenIcon";
 
 /**
@@ -29,23 +31,41 @@ export default function CardSheet({
   cardId: CardId;
   onClose: () => void;
 }) {
-  const name = cardIdName(cardId);
-  const def = defOf(cardId);
+  const name = cardLabel(cardId);
+  const leader = isLeaderCardId(cardId);
+  const def = leader ? null : defOf(cardId);
   const opts = ix.options.get(cardId);
   const live = ix.selectable && ix.selected === cardId && opts !== undefined;
   const me = ix.view.players[ix.myIndex];
-  const stages = me ? getWonderDef(me.wonderId).sides[me.side].stages : [];
-  const stageIndex = me?.stagesBuilt ?? 0;
+  const stages = me ? boardSide(me.wonderId, me.side).stages : [];
+  const built = me?.expansion?.stageOrder ?? [];
+  // Siracusa builds in any order: the next stage is the first not yet built.
+  let stageIndex = me?.stagesBuilt ?? 0;
+  if (built.length > 0) {
+    stageIndex = 0;
+    while (built.includes(stageIndex)) stageIndex++;
+  }
   const next = stages[stageIndex];
-  const leadsTo = CARDS.filter((c) => c.chainFrom?.includes(def.name)).map((c) => c.name);
-  const wonderMin =
-    opts && opts.wonder.length > 0 ? Math.min(...opts.wonder.map(paymentTotal)) : null;
+  const leadsTo = def
+    ? CARDS.filter((c) => c.chainFrom?.includes(def.name)).map((c) => c.name)
+    : [];
+  const stagePays = opts && ix.stageFleet ? opts.wonderFleetPay : (opts?.wonder ?? []);
+  const wonderMin = stagePays.length > 0 ? Math.min(...stagePays.map(paymentTotal)) : null;
+  const canBuild = opts ? opts.play.length > 0 || opts.fleetPlay.length > 0 : false;
+  const buildPrice = opts && ix.playFleet && opts.fleetPrice ? opts.fleetPrice : opts?.price;
+  const fleetName = opts ? (opts.fleet ?? opts.wonderFleet) : null;
+  const fleetOffered = Boolean(
+    opts &&
+      ((opts.fleet && opts.fleetPlay.length > 0) ||
+        (opts.wonderFleet && opts.wonderFleetPay.length > 0)),
+  );
+  const leaderInfo = leader ? leaderText(name) : null;
 
   return (
     <Drawer
       side="bottom"
       onClose={onClose}
-      eyebrow={`${COLOR_LABEL[def.color]} · Age ${AGE_NUMERAL[def.age]}`}
+      eyebrow={def ? `${COLOR_LABEL[def.color]} · Age ${AGE_NUMERAL[def.age]}` : "Leader"}
       title={name}
     >
       <div className="flex gap-3">
@@ -55,28 +75,46 @@ export default function CardSheet({
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           {live && opts ? (
             <>
-              <Button
-                variant="tinted"
-                tone="emerald"
-                block
-                disabled={opts.play.length === 0}
-                onClick={ix.build}
-                className="h-11 justify-between"
-              >
-                <span>Build</span>
-                {opts.play.length > 0 ? <Price price={opts.price} /> : <Muted>can't</Muted>}
-              </Button>
+              {leader ? (
+                <Button
+                  variant="tinted"
+                  tone="emerald"
+                  block
+                  disabled={!opts.recruit}
+                  onClick={ix.recruit}
+                  className="h-11 justify-between"
+                >
+                  <span>Recruit</span>
+                  {opts.recruit ? <Muted>{leaderInfo?.cost}</Muted> : <Muted>can't pay</Muted>}
+                </Button>
+              ) : (
+                <Button
+                  variant="tinted"
+                  tone="emerald"
+                  block
+                  disabled={!canBuild}
+                  onClick={ix.build}
+                  className="h-11 justify-between"
+                >
+                  <span>Build</span>
+                  {canBuild && buildPrice ? <Price price={buildPrice} /> : <Muted>can't</Muted>}
+                </Button>
+              )}
               <Button
                 variant="tinted"
                 tone="orange"
                 block
-                disabled={opts.wonder.length === 0}
+                disabled={opts.wonder.length === 0 && opts.wonderFleetPay.length === 0}
                 onClick={ix.wonder}
                 className="h-11 justify-between"
               >
                 <span className="flex items-center gap-1.5">
                   <SevenIcon name="wonder" className="h-4 w-4" />
-                  {next ? `Stage ${STAGE_NUMERAL[stageIndex]}` : "Wonder"}
+                  {opts.stages.length > 1
+                    ? "A stage…"
+                    : next
+                      ? `Stage ${STAGE_NUMERAL[stageIndex]}`
+                      : "Wonder"}
                 </span>
                 {wonderMin !== null ? (
                   <Price
@@ -86,6 +124,19 @@ export default function CardSheet({
                   <Muted>{next ? "can't" : "done"}</Muted>
                 )}
               </Button>
+              {fleetOffered && fleetName && (
+                <Chip
+                  pressed={ix.withFleet}
+                  tone="sky"
+                  variant="outlined"
+                  size="md"
+                  onClick={() => ix.setWithFleet(!ix.withFleet)}
+                  className="h-11 justify-center"
+                >
+                  <FleetDot fleet={fleetName} />
+                  {ix.withFleet ? "✓ " : ""}Also advance your {FLEET_LABEL[fleetName]}
+                </Chip>
+              )}
               {ix.joinOffered && ix.edifice && (
                 <Chip
                   pressed={ix.participate}
@@ -116,6 +167,20 @@ export default function CardSheet({
                   <SevenIcon name="coin" className="h-4 w-4" />
                 </span>
               </Button>
+              {opts.canSellYellow && (
+                <Button
+                  variant="secondary"
+                  block
+                  onClick={ix.sellYellow}
+                  className="h-11 justify-between"
+                >
+                  <span className="flex items-center gap-1.5">
+                    <SevenIcon name="discard" className="h-4 w-4" />
+                    Sell for a Yellow step
+                  </span>
+                  <FleetDot fleet="yellow" />
+                </Button>
+              )}
             </>
           ) : (
             <p className="text-sm text-fg-secondary">
@@ -130,15 +195,20 @@ export default function CardSheet({
       </div>
 
       <ul className="flex flex-col gap-1.5 text-xs text-fg-secondary">
-        {def.effects.map((e, i) => (
+        {leaderInfo && (
+          <li>
+            Costs {leaderInfo.cost} · {leaderInfo.text}
+          </li>
+        )}
+        {def?.effects.map((e, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: a card's effects never reorder
           <li key={i} className="flex items-center gap-2">
             <EffectIcons effect={e} size="sm" />
-            <span>{effectSentence(e)}</span>
+            <span>{effectSentence(e) ?? anyEffectSentence(e)}</span>
           </li>
         ))}
-        {live && opts && <li className="text-fg-muted">{priceTitle(opts.price)}</li>}
-        {def.chainFrom && def.chainFrom.length > 0 && (
+        {live && opts && def && <li className="text-fg-muted">{priceTitle(opts.price)}</li>}
+        {def?.chainFrom && def.chainFrom.length > 0 && (
           <Line icon="chain">Free if you own {def.chainFrom.join(" or ")}</Line>
         )}
         {leadsTo.length > 0 && <Line icon="chain">Later builds {leadsTo.join(", ")} free</Line>}
@@ -158,8 +228,8 @@ export default function CardSheet({
               {next.effects.map((e, i) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: a stage's effects never reorder
                 <span key={i} className="flex items-center gap-1">
-                  <EffectIcons effect={e} size="sm" />
-                  <span>{effectSentence(e)}</span>
+                  <EffectIcons effect={e as WonderStageEffect} size="sm" />
+                  <span>{anyEffectSentence(e)}</span>
                 </span>
               ))}
             </span>

@@ -1,11 +1,11 @@
-import type { WonderId } from "@boardgames/core/games/7-wonders/types";
+import type { AnyWonderId } from "@boardgames/core/games/7-wonders/types";
 import { getWonderDef } from "@boardgames/core/games/7-wonders/wonders";
 import { cn } from "../../../lib/cn";
 import { crestArt } from "../logic/art";
 import { wonderStyle } from "../logic/wonder-style";
 
 interface Props {
-  wonderId: WonderId;
+  wonderId: AnyWonderId;
   side: "A" | "B";
   stagesBuilt: number;
   /** Size classes, e.g. `h-14 w-14`. */

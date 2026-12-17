@@ -4,9 +4,9 @@ import type {
 } from "@boardgames/core/games/7-wonders/machine";
 import type {
   Age,
+  AnyWonderId,
   LogEntry,
   MilitaryOutcome,
-  WonderId,
 } from "@boardgames/core/games/7-wonders/types";
 import { leftOf, rightOf } from "@boardgames/core/games/7-wonders/types";
 import { wonderStyle } from "./wonder-style";
@@ -142,6 +142,49 @@ export function warBorders(
   });
 }
 
+/** One battle of an Age's war: a border, or (Armada) a Boarding across the table. */
+export interface WarRow {
+  a: number;
+  b: number;
+  ta: number;
+  tb: number;
+  boarding: boolean;
+}
+
+/**
+ * Every battle of a war in the order the engine fought them. With Cities a
+ * seat holding Diplomacy sits out and the nearest fighters on either side face
+ * each other; with Armada the Boardings follow. Without either it is
+ * `warBorders` exactly.
+ */
+export function warRows(war: Extract<LogEntry, { type: "military" }>, count: number): WarRow[] {
+  const sitting = new Set(war.diplomats ?? []);
+  const fighters = Array.from({ length: count }, (_, i) => i).filter((i) => !sitting.has(i));
+  const pairs: [number, number][] =
+    fighters.length === 2
+      ? [[fighters[0], fighters[1]]]
+      : fighters.length > 2
+        ? fighters.map((f, k) => [f, fighters[(k + 1) % fighters.length]])
+        : [];
+  const next = new Map<number, number>();
+  const take = (seat: number) => {
+    const k = next.get(seat) ?? 0;
+    next.set(seat, k + 1);
+    return war.outcomes.find((o) => o.playerIndex === seat)?.tokens[k] ?? 0;
+  };
+  const rows: WarRow[] = pairs.map(([a, b]) => ({
+    a,
+    b,
+    ta: take(a),
+    tb: take(b),
+    boarding: false,
+  }));
+  for (const { from, to } of war.boardings ?? []) {
+    rows.push({ a: from, b: to, ta: take(from), tb: take(to), boarding: true });
+  }
+  return rows;
+}
+
 /**
  * The Age each of a city's built wonder stages was built in, oldest first —
  * read from the log, so the card tucked under each stage shows its Age's back.
@@ -163,7 +206,7 @@ export function stageAges(log: readonly LogEntry[], seat: number): Age[] {
  * seats (whose names all read "… (AI)") by their wonder.
  */
 export function seatLabels(
-  wonders: readonly WonderId[],
+  wonders: readonly AnyWonderId[],
   myIndex: number,
   seatNames?: readonly string[],
 ): string[] {

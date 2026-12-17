@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 // A finished game, step by step: what one seat saw after every reveal.
 //
-// Format 3 logs keep the start config and every applied choice (`moves`:
+// Format 3 and 4 logs keep (4 adds the Leaders / Cities / Armada flags) the start config and every applied choice (`moves`:
 // side picks, selections, pending actions), so the game replays exactly from
 // its seed; a reveal follows whenever every seat has selected. Format 2 logs
 // keep only the event log, which misses the side mode, the Edifice flag and
@@ -28,11 +28,15 @@ const ActionSchema = z.custom<SevenWondersAction>(
 );
 
 const LogSchema = z.object({
-  formatVersion: z.literal(3),
+  /** 3: base + Edifice; 4: + the Leaders / Cities / Armada flags. */
+  formatVersion: z.union([z.literal(3), z.literal(4)]),
   seed: z.number(),
   playerCount: z.number().int(),
   sideMode: z.enum(["A", "B", "random", "choose"]),
   edifice: z.boolean(),
+  leaders: z.boolean().optional(),
+  cities: z.boolean().optional(),
+  armada: z.boolean().optional(),
   moves: z.array(z.object({ seat: z.number().int(), action: ActionSchema })),
 });
 
@@ -43,6 +47,9 @@ function rebuildStates(log: z.infer<typeof LogSchema>): GameState[] {
     seed: log.seed,
     sideMode: log.sideMode,
     edifice: log.edifice,
+    leaders: log.leaders,
+    cities: log.cities,
+    armada: log.armada,
   });
   const states = [state];
   const revealAll = () => {

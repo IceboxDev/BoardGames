@@ -2,11 +2,13 @@
   "$comment": "Tracked files allowed over 1 MiB (scripts/assets/cli.ts policy). Generated source, fixtures and engine weights only; images, PDFs and archives go to the assets bucket (docs/assets.md).",
   "files": [
     "cpp/seven-wonders/nets/policy-r2p4.bin",
+    "cpp/seven-wonders/nets/scholar-x.bin",
     "cpp/seven-wonders/nets/value-net4.bin",
     "cpp/seven-wonders/nets/value-v2.bin",
     "cpp/seven-wonders/tests/fixtures/traces.txt",
     "cpp/the-hunger/tests/canon/states.txt",
     "cpp/the-hunger/tests/fixtures/games-000000.txt",
+    "packages/core/src/games/7-wonders/ai/learned/nets/learned-x.gen.ts",
     "packages/core/src/games/7-wonders/ai/learned/nets/learned.gen.ts",
     "packages/core/src/games/connect-4/solver/books/7x6.gen.ts",
     "packages/core/src/quiz/content/index.json",

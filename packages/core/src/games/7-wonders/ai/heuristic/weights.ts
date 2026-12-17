@@ -1,5 +1,6 @@
 import type { Age } from "../../types";
-import { TUNED_WEIGHTS } from "./tuned.gen";
+import type { ExpansionWeights } from "./expansion-weights";
+import { TUNED_EXPANSION, TUNED_WEIGHTS } from "./tuned.gen";
 
 /**
  * Every tunable of the heuristic AI (Architect), in VP-equivalents. One
@@ -47,6 +48,12 @@ export interface HeuristicWeights {
   readonly feeding: number;
   /** …raised by this factor when that neighbour is leading. */
   readonly leaderBoost: number;
+  /**
+   * Leaders / Cities / Armada (`expansion-eval.ts`); never read in a base game.
+   * Absent: the stand-in Mason played before it — base features only, the Leaders
+   * draft by `draftValue` — kept for the bench (`standInWeights`).
+   */
+  readonly expansion?: ExpansionWeights;
 }
 
 export const WEIGHTS: HeuristicWeights = {
@@ -80,6 +87,21 @@ export const WEIGHTS: HeuristicWeights = {
  * (5p: 33.3% vs 17.2%; 7p: 24.8% vs 12.7%, `tune<n>.log`).
  */
 export function tunedWeights(playerCount: number): HeuristicWeights {
-  const n = Math.min(7, Math.max(3, playerCount)) as 3 | 4 | 5 | 6 | 7;
-  return TUNED_WEIGHTS[n];
+  return TUNED_WITH_EXPANSIONS[tableSize(playerCount)];
 }
+
+/** Mason as it played Leaders / Cities / Armada before `expansion-eval.ts` (bench only). */
+export function standInWeights(playerCount: number): HeuristicWeights {
+  return TUNED_WEIGHTS[tableSize(playerCount)];
+}
+
+const tableSize = (playerCount: number) =>
+  Math.min(7, Math.max(3, playerCount)) as 3 | 4 | 5 | 6 | 7;
+
+const TUNED_WITH_EXPANSIONS: Readonly<Record<3 | 4 | 5 | 6 | 7, HeuristicWeights>> = {
+  3: { ...TUNED_WEIGHTS[3], expansion: TUNED_EXPANSION[3] },
+  4: { ...TUNED_WEIGHTS[4], expansion: TUNED_EXPANSION[4] },
+  5: { ...TUNED_WEIGHTS[5], expansion: TUNED_EXPANSION[5] },
+  6: { ...TUNED_WEIGHTS[6], expansion: TUNED_EXPANSION[6] },
+  7: { ...TUNED_WEIGHTS[7], expansion: TUNED_EXPANSION[7] },
+};

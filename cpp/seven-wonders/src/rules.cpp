@@ -5,6 +5,7 @@
 #include "sw/payment.hpp"
 #include "sw/prof.hpp"
 #include "sw/wonders.hpp"
+#include "sw/xengine.hpp"
 
 namespace sw {
 
@@ -116,6 +117,10 @@ static void buildActionsForCard(const GameState& st, int player, int handIdx, bo
 void legalActions(const GameState& st, int player, MoveBuffer& out) {
   SW_PROF(Legal);
   out.clear();
+  if (st.xflags) {  // Leaders / Cities / Armada
+    xLegalActions(st, player, out);
+    return;
+  }
 
   if (st.phase == Phase::Selecting) {
     if (st.hasSelection[player]) return;

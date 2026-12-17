@@ -8,6 +8,10 @@
  */
 import { CARDS, GUILDS } from "../cards";
 import { EDIFICES } from "../edifice";
+import { ARMADA_CARDS, ISLANDS } from "../expansions/armada";
+import { CITIES_CARDS } from "../expansions/cities";
+import { LEADERS } from "../expansions/leaders";
+import { EXPANSION_WONDERS } from "../expansions/wonders";
 import {
   applyPendingAction,
   applyReveal,
@@ -15,11 +19,32 @@ import {
   createInitialState,
 } from "../game-engine";
 import { getLegalActions } from "../rules";
-import type { CardId, GameState, RevealedPlay, SevenWondersAction } from "../types";
-import { cardIdName, RESOURCE_TYPES, WONDER_IDS } from "../types";
+import type {
+  AnyWonderId,
+  CardId,
+  GameState,
+  PendingKind,
+  RevealedPlay,
+  SevenWondersAction,
+  WonderId,
+} from "../types";
+import {
+  cardIdName,
+  FLEETS,
+  isLeaderCardId,
+  leaderNameOf,
+  RESOURCE_TYPES,
+  WONDER_IDS,
+} from "../types";
 import type { SeatStrategies } from "./agent";
 
-const ALL = [...CARDS, ...GUILDS];
+// Base ids first (unchanged), then the Cities and Armada Age cards (C++ CARD_TYPES order).
+const ALL: readonly { name: string; age: number }[] = [
+  ...CARDS,
+  ...GUILDS,
+  ...CITIES_CARDS,
+  ...ARMADA_CARDS,
+];
 function cardTypeId(id: CardId): number {
   const name = cardIdName(id);
   const age = Number.parseInt(id.slice(id.lastIndexOf("@") + 1), 10);
@@ -30,6 +55,31 @@ function cardTypeId(id: CardId): number {
 const resMask = (rs: readonly string[]) =>
   rs.reduce((m, r) => m | (1 << RESOURCE_TYPES.indexOf(r as (typeof RESOURCE_TYPES)[number])), 0);
 const EDSTATUS: Record<string, number> = { project: 0, built: 1, failed: 2 };
+/** C++ wonder id: the seven, then the expansion boards (7..11). */
+function wonderIdx(id: AnyWonderId): number {
+  const base = WONDER_IDS.indexOf(id as WonderId);
+  return base >= 0 ? base : WONDER_IDS.length + EXPANSION_WONDERS.findIndex((w) => w.id === id);
+}
+const leaderIdx = (name: string) => LEADERS.findIndex((l) => l.name === name);
+const islandIdx = (name: string) => ISLANDS.findIndex((i) => i.name === name);
+const STEP_CODE: Record<string, number> = { draft: 1, recruit: 2, "coin-loss": 3 };
+const PHASE_CODE: Record<string, number> = {
+  selecting: 0,
+  pending: 1,
+  revealing: 2,
+  "game-over": 3,
+};
+const PENDING_CODE: Record<PendingKind, number> = {
+  "babylon-seventh": 0,
+  halikarnassos: 1,
+  "discard-build": 2,
+  "advance-fleet": 3,
+  "advance-fleets": 4,
+  island: 5,
+  telesilla: 6,
+  entomb: 7,
+  "recruit-extra": 8,
+};
 
 /**
  * Serialize the position for `seat` into the integer stream `sw7 move` reads on
@@ -46,14 +96,87 @@ export function serializePosition(
   strategies?: SeatStrategies,
 ): string {
   const architect = gs.players.map((_, i) => (strategies?.[i] === "heuristic" ? 1 : 0));
-  const snaps = strategies ? (ageSnapshots(gs) ?? []) : [];
-  return [
+  // (Leaders / Cities / Armada: no snapshots — the search's expansion knowledge
+  // doesn't read them, and the draft's picks aren't in the log to replay.)
+  const snaps = strategies && !gs.expansions ? (ageSnapshots(gs) ?? []) : [];
+  const parts = [
     positionInts(gs, seat).join(" "),
     serializeHistory(gs),
     architect.join(" "),
     snaps.length,
     ...snaps.map((snap) => positionInts(snap, seat).join(" ")),
-  ].join(" ");
+  ];
+  if (gs.expansions) {
+    // The Leaders draft's deal (wire.cpp readModels): the C++ works out from it
+    // only the hands this seat was passed.
+    const deal = initialLeaderDeal(gs);
+    parts.push(deal ? ["1", ...deal.flat()].join(" ") : "0");
+  }
+  return parts.join(" ");
+}
+
+/**
+ * The Leaders draft's deal (each seat's 4 Leaders before the first pick, LEADERS
+ * indices), rebuilt from the seed — the draft's picks aren't logged. The side mode
+ * changes the deal's draws (dealt sides use the RNG), so both kinds are dealt and
+ * the one the game agrees with is kept: the same boards, the same later decks,
+ * Shipyards and Edifice projects where the game still shows them, and every seat
+ * holding (or having played) a Leader of its own deal. Null when that can't be told.
+ */
+export function initialLeaderDeal(gs: GameState): number[][] | null {
+  const x = gs.expansions;
+  if (!x?.leaders) return null;
+  const owned = gs.players.map(
+    (p) => new Set([...(p.leaderHand ?? []), ...(p.leaders ?? []), ...(p.entombed ?? [])]),
+  );
+  for (const e of gs.actionLog) {
+    const plays = e.type === "reveal" ? e.plays : e.type === "pending" && e.play ? [e.play] : [];
+    for (const p of plays)
+      if (isLeaderCardId(p.cardId)) owned[p.playerIndex].add(leaderNameOf(p.cardId));
+  }
+  const fits: { score: number; deal: string[][] }[] = [];
+  for (const sideMode of ["random", "A"] as const) {
+    let st: GameState;
+    try {
+      st = createInitialState({
+        playerCount: gs.playerCount,
+        seed: gs.seed,
+        sideMode,
+        edifice: gs.edifices !== undefined,
+        leaders: x.leaders,
+        cities: x.cities,
+        armada: x.armada,
+      });
+    } catch {
+      continue;
+    }
+    const deal = st.leaderDraft;
+    if (!deal || st.players.some((p, i) => p.wonderId !== gs.players[i].wonderId)) continue;
+    const same = (a: readonly unknown[], b: readonly unknown[]) =>
+      JSON.stringify(a) === JSON.stringify(b);
+    if (gs.age < 2 && !same(st.ageDecks[2], gs.ageDecks[2])) continue;
+    if (gs.age < 3 && !same(st.ageDecks[3], gs.ageDecks[3])) continue;
+    if (x.armada && st.players.some((p, i) => p.shipyard !== gs.players[i].shipyard)) continue;
+    if (
+      gs.edifices &&
+      !same(
+        (st.edifices ?? []).map((e) => e.card),
+        gs.edifices.map((e) => e.card),
+      )
+    )
+      continue;
+    fits.push({ score: deal.filter((hand, i) => hand.some((l) => owned[i].has(l))).length, deal });
+  }
+  // One deal fits the table: it. Two (nothing left to tell them apart): the one
+  // whose seats hold Leaders of their own hands, if only one does for nearly all.
+  if (fits.length === 0) return null;
+  let best = fits[0];
+  if (fits.length > 1) {
+    if (fits[0].score === fits[1].score) return null;
+    best = fits[0].score > fits[1].score ? fits[0] : fits[1];
+    if (best.score < gs.playerCount - 1) return null;
+  }
+  return best.deal.map((hand) => hand.map(leaderIdx));
 }
 
 /**
@@ -67,7 +190,7 @@ export function serializeSideSetup(gs: GameState, seat: number): string {
     gs.playerCount,
     eds.length > 0 ? 1 : 0,
     seat,
-    ...gs.players.map((p) => WONDER_IDS.indexOf(p.wonderId)),
+    ...gs.players.map((p) => WONDER_IDS.indexOf(p.wonderId as WonderId)),
     ...gs.players.map((p) => (p.side === "A" ? 0 : 1)),
     ...eds.map((e) => EDIFICES.findIndex((x) => x.name === e.card)),
   ].join(" ");
@@ -79,19 +202,26 @@ export function parseSideAnswer(out: string): "A" | "B" | null {
   return first === "A" || first === "B" ? first : null;
 }
 
-function positionInts(gs: GameState, seat: number): number[] {
+/**
+ * The position as integers (`readPosition` in cpp/seven-wonders/src/wire.cpp). A
+ * Leaders / Cities / Armada game sets bits 1-3 of the sixth int and appends its own
+ * block after the decks; a base game's stream is unchanged.
+ */
+export function positionInts(gs: GameState, seat: number): number[] {
+  const x = gs.expansions;
+  const xbits = x ? (x.leaders ? 1 : 0) | (x.cities ? 2 : 0) | (x.armada ? 4 : 0) : 0;
   const out: number[] = [];
   out.push(
     seat,
     gs.playerCount,
     gs.age,
     gs.turn,
-    gs.phase === "pending" ? 1 : 0,
-    gs.edifices ? 1 : 0,
+    x ? (PHASE_CODE[gs.phase] ?? 0) : gs.phase === "pending" ? 1 : 0,
+    (gs.edifices ? 1 : 0) | (xbits << 1),
   );
   for (let p = 0; p < gs.playerCount; p++) {
     const pl = gs.players[p];
-    out.push(WONDER_IDS.indexOf(pl.wonderId), pl.side === "A" ? 0 : 1, pl.stagesBuilt, pl.coins);
+    out.push(wonderIdx(pl.wonderId), pl.side === "A" ? 0 : 1, pl.stagesBuilt, pl.coins);
     out.push(pl.tableau.length, ...pl.tableau.map(cardTypeId));
     out.push(pl.militaryTokens.length, ...pl.militaryTokens);
     out.push(pl.bonusShields);
@@ -122,6 +252,49 @@ function positionInts(gs: GameState, seat: number): number[] {
   const d3 = gs.age < 3 ? gs.ageDecks[3] : [];
   out.push(d2.length, ...d2.map(cardTypeId));
   out.push(d3.length, ...d3.map(cardTypeId));
+  if (x) out.push(...expansionInts(gs));
+  return out;
+}
+
+/** The Leaders / Cities / Armada block (wire.cpp readExpansion). */
+function expansionInts(gs: GameState): number[] {
+  const out: number[] = [];
+  const list = (xs: readonly number[]) => out.push(xs.length, ...xs);
+  out.push(gs.step ? STEP_CODE[gs.step] : 0, gs.rngState ?? 0);
+  for (const pl of gs.players) {
+    list((pl.leaders ?? []).map(leaderIdx));
+    list((pl.leaderHand ?? []).map(leaderIdx));
+    list((pl.entombed ?? []).map(leaderIdx));
+    out.push(pl.diplomacy ?? 0, pl.debt ?? 0);
+    list(pl.stageOrder ?? []);
+    out.push(pl.shipyard ?? 0, ...FLEETS.map((f) => pl.fleets?.[f] ?? 0));
+    list((pl.islands ?? []).map(islandIdx));
+    list(pl.navalTokens ?? []);
+    out.push(pl.freeBlackAge ?? 0);
+  }
+  out.push(gs.leaderDraft ? 1 : 0);
+  for (const hand of gs.leaderDraft ?? []) list(hand.map(leaderIdx));
+  list((gs.leaderBox ?? []).map(leaderIdx));
+  for (const level of [1, 2, 3] as const) list((gs.islandDecks?.[level] ?? []).map(islandIdx));
+  for (let p = 0; p < gs.playerCount; p++) {
+    const offer = gs.islandOffers?.[p];
+    if (offer) list(offer.map(islandIdx));
+    else out.push(-1);
+  }
+  const boardings = gs.boardings ?? [];
+  out.push(boardings.length, ...boardings.flatMap((b) => [b.from, b.to]));
+  const te = gs.turnEffects;
+  out.push(te ? 1 : 0);
+  if (te) {
+    out.push(...te.owed, ...te.taxes, te.explorations.length);
+    for (const e of te.explorations) out.push(e.playerIndex, e.level);
+    out.push(...te.gained.map((g) => (g ? 1 : 0)));
+  }
+  out.push(gs.coinLoss ? 1 : 0, ...(gs.coinLoss ?? []));
+  out.push(gs.pendingQueue.length);
+  for (const q of gs.pendingQueue) {
+    out.push(PENDING_CODE[q.kind], q.playerIndex, q.count ?? 0, q.level ?? 0);
+  }
   return out;
 }
 
@@ -190,7 +363,14 @@ const PLAY_KIND: Record<RevealedPlay["action"], number> = {
   "play-card": 0,
   "build-wonder": 1,
   discard: 2,
+  // Leaders: a recruit is face up, like a played card.
+  recruit: 0,
 };
+
+/** A played card's history id: its CardType id, or 200 + LEADERS index for a Leader. */
+function historyCardId(id: CardId): number {
+  return isLeaderCardId(id) ? 200 + leaderIdx(leaderNameOf(id)) : cardTypeId(id);
+}
 
 /**
  * Every reveal (each seat's play: 0 face up, 1 buried, 2 sold, with its card)
@@ -208,7 +388,7 @@ export function serializeHistory(gs: GameState): string {
       turns.push(e.age, e.turn);
       for (let i = 0; i < gs.playerCount; i++) {
         const p = bySeat.get(i);
-        turns.push(p ? PLAY_KIND[p.action] : 3, p ? cardTypeId(p.cardId) : 0);
+        turns.push(p ? PLAY_KIND[p.action] : 3, p ? historyCardId(p.cardId) : 0);
       }
       nTurns++;
     } else if (e.type === "pending") {
@@ -217,7 +397,7 @@ export function serializeHistory(gs: GameState): string {
         e.playerIndex,
         e.kind === "halikarnassos" ? 1 : 0,
         e.play ? PLAY_KIND[e.play.action] : 3,
-        e.play ? cardTypeId(e.play.cardId) : 0,
+        e.play ? historyCardId(e.play.cardId) : 0,
       );
       nPend++;
     }
@@ -258,5 +438,77 @@ export function canonOfAction(action: SevenWondersAction): Canon {
 export function matchCanon(gs: GameState, seat: number, canon: Canon): SevenWondersAction | null {
   const key = canon.join(",");
   for (const a of getLegalActions(gs, seat)) if (canonOfAction(a).join(",") === key) return a;
+  return null;
+}
+
+const fleetIdx = (f: string | undefined) => (f ? FLEETS.indexOf(f as (typeof FLEETS)[number]) : -1);
+
+/**
+ * The expansion tuple of a TS action (C++ canonX, the `sw7 move` answer in a
+ * Leaders / Cities / Armada game): [code, card, left, right, farLeft, farRight,
+ * bank, x1, x2, x3]; a Leader card is 200 + its LEADERS index, an Island its
+ * ISLANDS index.
+ */
+export function canonXOfAction(action: SevenWondersAction): number[] {
+  type Build = Extract<SevenWondersAction, { type: "play-card" | "build-wonder" | "discard" }>;
+  const inner = (a: Build, off: number): number[] => {
+    const card = historyCardId(a.cardId);
+    if (a.type === "discard")
+      return [off, card, 0, 0, 0, 0, 0, a.sellFor === "yellow" ? 1 : 0, 0, 0];
+    const p = a.payment;
+    const pay =
+      p.kind === "resources"
+        ? [p.left, p.right, p.farLeft ?? 0, p.farRight ?? 0, p.bank ?? 0]
+        : [0, 0, 0, 0, 0];
+    if (a.type === "play-card") {
+      const code = p.kind === "resources" ? 1 : p.kind === "chain" ? 2 : 3;
+      const via = a.via === "chain" ? 1 : a.via === "free" ? 2 : 0;
+      return [code + off, card, ...pay, fleetIdx(a.fleet), via, 0];
+    }
+    return [4 + off, card, ...pay, fleetIdx(a.fleet), a.participate ? 1 : 0, a.stage ?? -1];
+  };
+  const z = (code: number, card = 0, x1 = 0) => [code, card, 0, 0, 0, 0, 0, x1, 0, 0];
+  switch (action.type) {
+    case "play-seventh":
+      return inner(action.action, 10);
+    case "pick-discard":
+      return z(5, cardTypeId(action.cardId));
+    case "skip-pending":
+      return z(6);
+    case "draft-leader":
+      return z(20, 200 + leaderIdx(action.leader));
+    case "recruit":
+      return z(21, 200 + leaderIdx(action.leader));
+    case "pay-loss":
+      return z(22, 0, action.coins);
+    case "choose-fleet":
+      return z(23, 0, fleetIdx(action.fleet));
+    case "choose-fleets":
+      return z(
+        24,
+        0,
+        action.fleets.reduce((m, f) => m | (1 << fleetIdx(f)), 0),
+      );
+    case "pick-island":
+      return z(25, islandIdx(action.island));
+    case "give-victory":
+      return z(26, 0, action.value);
+    case "entomb":
+      return z(27, 200 + leaderIdx(action.leader));
+    case "choose-side":
+      throw new Error("a side choice has no move tuple");
+    default:
+      return inner(action, 0);
+  }
+}
+
+/** Map an expansion tuple (from `sw7 move`) back to the matching legal action. */
+export function matchCanonX(
+  gs: GameState,
+  seat: number,
+  canon: readonly number[],
+): SevenWondersAction | null {
+  const key = canon.join(",");
+  for (const a of getLegalActions(gs, seat)) if (canonXOfAction(a).join(",") === key) return a;
   return null;
 }

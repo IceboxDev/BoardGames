@@ -14,7 +14,14 @@ import { getWonderDef } from "@boardgames/core/games/7-wonders/wonders";
 import type { ReactNode } from "react";
 
 import { cn } from "../../../../lib/cn";
-import { defOf, SCORE_CATEGORIES } from "../../card-utils";
+import {
+  defOf,
+  type ScoreCategory,
+  type ScoreFlags,
+  scoreCategoriesFor,
+  scoreValue,
+} from "../../card-utils";
+import { scoreFlagsOf } from "../../logic/expansions";
 import { scienceGains } from "../../logic/metrics";
 import { duelToken } from "../../logic/table";
 import SevenIcon, { Amount, ScoreIcon } from "../SevenIcon";
@@ -34,7 +41,6 @@ interface Props {
  */
 export default function CitySummary({ view, seat, names, className }: Props) {
   const p = view.players[seat];
-  const showEdifice = Boolean(view.edifices);
   return (
     <div className={cn("grid min-h-0 grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-rows-2", className)}>
       <Box title="Resources">
@@ -47,7 +53,7 @@ export default function CitySummary({ view, seat, names, className }: Props) {
         <Borders view={view} seat={seat} names={names} />
       </Box>
       <Box title="Score now">
-        <ScoreBar player={p} showEdifice={showEdifice} />
+        <ScoreBar player={p} flags={scoreFlagsOf(view)} />
       </Box>
     </div>
   );
@@ -384,25 +390,26 @@ function Borders({
 /** The score as one stacked bar in the score pad's colours, and its legend. */
 export function ScoreBar({
   player,
-  showEdifice,
+  flags,
 }: {
   player: SevenWondersPlayerBoardView;
-  showEdifice: boolean;
+  flags: ScoreFlags;
 }) {
+  const cats = scoreCategoriesFor(flags);
   const s = player.score;
-  const cats = SCORE_CATEGORIES.filter((c) => c.key !== "edifice" || showEdifice);
-  const positive = cats.reduce((n, c) => n + Math.max(0, s[c.key]), 0);
+  const v = (key: ScoreCategory) => scoreValue(s, key);
+  const positive = cats.reduce((n, c) => n + Math.max(0, v(c.key)), 0);
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center gap-2">
         <span className="flex h-2.5 flex-1 overflow-hidden rounded-full bg-fill">
           {cats.map((c) =>
-            s[c.key] > 0 ? (
+            v(c.key) > 0 ? (
               <span
                 key={c.key}
                 className="h-full"
-                style={{ flexGrow: s[c.key], backgroundColor: c.hex }}
-                title={`${c.label}: ${s[c.key]}`}
+                style={{ flexGrow: v(c.key), backgroundColor: c.hex }}
+                title={`${c.label}: ${v(c.key)}`}
               />
             ) : null,
           )}
@@ -425,10 +432,10 @@ export function ScoreBar({
             <span
               className={cn(
                 "ml-auto tabular-nums",
-                s[c.key] < 0 ? "text-rose-300" : s[c.key] > 0 ? "text-fg-primary" : "",
+                v(c.key) < 0 ? "text-rose-300" : v(c.key) > 0 ? "text-fg-primary" : "",
               )}
             >
-              {s[c.key]}
+              {v(c.key)}
             </span>
           </span>
         ))}

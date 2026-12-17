@@ -1,9 +1,9 @@
 import type { Purchases } from "@boardgames/core/games/7-wonders/payment";
-import type { CardId, Payment, ResourceType } from "@boardgames/core/games/7-wonders/types";
-import { cardIdName } from "@boardgames/core/games/7-wonders/types";
+import type { CardId, Fleet, Payment, ResourceType } from "@boardgames/core/games/7-wonders/types";
 import { Button } from "../../../components/ui";
-import { paymentTotal } from "../logic/affordability";
+import { paymentKey, paymentTotal } from "../logic/affordability";
 import { artUrl } from "../logic/art";
+import { cardLabel, FLEET_LABEL } from "../logic/expansions";
 import CardArt from "./CardArt";
 import ChoiceOverlay from "./ChoiceOverlay";
 import SevenIcon from "./SevenIcon";
@@ -20,6 +20,8 @@ interface PaymentModalProps {
   bought?: readonly (Purchases | null)[];
   /** The card's own printed coin cost, paid to the bank with any way of paying coins. */
   bankCoins?: number;
+  /** Armada: the build also advances this Fleet (its step is in the price). */
+  fleet?: Fleet;
   onPick: (payment: Payment) => void;
   onClose: () => void;
 }
@@ -38,13 +40,17 @@ export default function PaymentModal({
   rightName,
   bought,
   bankCoins = 0,
+  fleet,
   onPick,
   onClose,
 }: PaymentModalProps) {
   return (
     <ChoiceOverlay
       eyebrow="Choose how to pay"
-      title={intent === "play" ? `Build ${cardIdName(cardId)}` : "Build your next wonder stage"}
+      title={
+        (intent === "play" ? `Build ${cardLabel(cardId)}` : "Build a wonder stage") +
+        (fleet ? ` + ${FLEET_LABEL[fleet]}` : "")
+      }
       returnLabel="Back to paying"
       className="max-w-lg"
       footer={
@@ -84,9 +90,7 @@ export default function PaymentModal({
   );
 }
 
-function key(p: Payment): string {
-  return p.kind === "resources" ? `r:${p.left}:${p.right}` : p.kind;
-}
+const key = paymentKey;
 
 function PaymentRow({
   payment,
@@ -128,6 +132,15 @@ function PaymentRow({
         {payment.right > 0 && (
           <SideLine side="right" name={rightName} goods={bought?.right} coins={payment.right} />
         )}
+        {(payment.farLeft ?? 0) > 0 && (
+          <PlainLine text="Two seats to your left" coins={payment.farLeft ?? 0} />
+        )}
+        {(payment.farRight ?? 0) > 0 && (
+          <PlainLine text="Two seats to your right" coins={payment.farRight ?? 0} />
+        )}
+        {(payment.bank ?? 0) > 0 && (
+          <PlainLine text="Goods bought from the bank" coins={payment.bank ?? 0} />
+        )}
         {bankCoins > 0 && (
           <span className="flex items-center gap-1.5 text-xs text-fg-secondary">
             <span className="min-w-0 flex-1 truncate text-left">
@@ -141,6 +154,16 @@ function PaymentRow({
         −{total}
         <SevenIcon name="coin" className="h-4 w-4" />
       </span>
+    </span>
+  );
+}
+
+/** Coins to someone who isn't a neighbour (Armada's Emporiums, Bilkis's reserve). */
+function PlainLine({ text, coins }: { text: string; coins: number }) {
+  return (
+    <span className="flex items-center gap-1.5 text-xs text-fg-secondary">
+      <span className="min-w-0 flex-1 truncate text-left">{text}</span>
+      <Coins n={coins} />
     </span>
   );
 }

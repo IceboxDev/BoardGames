@@ -10,6 +10,8 @@ Every file is a **PNG with a fully transparent background** unless its prompt sa
 
 **Status (2026-10-15):** 110 prompts in 15 batches of at most 10. All generated and wired in: `assets/art/*.webp` (manifest in `assets/art/manifest.json`, convert with `pnpm --filter @boardgames/web card-art --game=7-wonders`).
 
+**Expansion Wonders (2026-12-15):** batches 16–18 (15 prompts) add the five Wonders of Leaders, Cities and Armada — Roma, Abu Simbel, Petra, Byzantium and Siracusa — and are **pending**. Until they are generated the printed boards stand in (`assets/expansion-boards/wonder-{id}-{day,night}.webp`, press kit or colour-matched scan, read through `logic/expansion-art.ts`, which prefers the painting once it is in `assets/art/`). The expansions' cards are printed art, not prompts (`leaders.webp`, `cities-cards.webp`, `armada-cards.webp`, `islands.webp`, `shipyards.webp`).
+
 **How to use.** Work one batch at a time, in a fresh image-generator conversation:
 
 1. Paste the batch's **setup block** first. It is the base style directive followed by the batch's own directive, so everything in the batch shares one look.
@@ -49,6 +51,7 @@ Every setup block starts with this, verbatim — except the Age card backs and t
 | `wonder-{id}-day.png` ×7 | 21:9 opaque | Day-side board panorama | City view wonder board (side A), Table view |
 | `wonder-{id}-night.png` ×7 | 21:9 opaque | Night-side board panorama | City view wonder board (side B) |
 | `crest-{id}.png` ×7 | 1:1 | round crest | navigator, Overview header, Table tokens, war reveal |
+| `wonder-{roma,abu-simbel,petra,byzantium,siracusa}-{day,night}.png`, `crest-{…}.png` ×15 | 21:9 / 1:1 | expansion Wonders (pending) | as the base Wonders |
 | `emblem-seven-wonders.png` | 1:1 | game emblem | setup screen, Age gauge |
 | `back-age-{1,2,3}.png` | 2:3 opaque | Age card back | tucked stage cards, sold cards, discard pile |
 | `token-*.png`, `coin-*.png` ×9 | 1:1 | physical pieces | borders, war reveal, treasury, Edifice |
@@ -79,7 +82,10 @@ Every setup block starts with this, verbatim — except the Age card backs and t
 | 13 | [Scenes and backgrounds](#batch-13) | 8 |
 | 14 | [Surfaces and ornaments](#batch-14) | 6 |
 | 15 | [Rail medallions](#batch-15) | 4 |
-| | **Total** | **110** |
+| 16 | [Expansion Wonders by day](#batch-16) — pending | 5 |
+| 17 | [Expansion Wonders by night](#batch-17) — pending | 5 |
+| 18 | [Expansion Wonder crests](#batch-18) — pending | 5 |
+| | **Total** | **125** |
 
 ---
 
@@ -917,4 +923,130 @@ The emblem: two interlocked gold chain links on a diagonal. A round medallion: a
 
 ```text
 The emblem: a wooden builder's crane beside a half-built row of three columns, all in gold relief. A round medallion: a polished gold rim (#d9a520), a deep lapis-blue enamel field (#24477a), the emblem in raised gold relief in the centre. The medallion centred and filling about 90% of the canvas. Isolated on a fully transparent background, no cast shadow, no text, no lettering, no numbers, no watermark. Square composition, 1:1 aspect ratio.
+```
+
+---
+
+<a id="batch-16"></a>
+
+## Batch 16 · Expansion Wonders by day (5) — pending
+
+**Setup block** — paste first:
+
+```text
+Painterly digital illustration in the manner of the 7 Wonders second-edition card art: semi-realistic digital painting with soft, confident brushwork and crisp, readable silhouettes; the monumental ancient world of Egypt, Mesopotamia, Persia, Greece and Rome shown as living, prosperous places; cinematic depth, heroic in scale, never gory. No modern elements, no text, no lettering, no numbers, no signature, no watermark. This batch is the Day side of five more Wonder boards, from the Leaders, Cities and Armada expansions. Each Wonder has one fixed composition that its Night board will repeat exactly; here it is in daylight (Byzantium at a rose sunset, the rest by day). Each board is its own painting and the five must NOT look uniform: every Wonder has its own camera (aerial, straight down, eye-level, interior, from the water) and its own dominant colours, all named in its prompt — follow them exactly and never drift back to a generic eye-level view. The only thing the set shares is the format: a wide board panorama whose lower third will later sit under a row of stage plaques and whose top-left corner will carry the Wonder's emblem, so the Wonder's defining shape reads clearly in the upper two-thirds and the lower third stays painted but calmer. An opaque image filling the whole canvas edge to edge, no text, no lettering, no border, no frame, no watermark. Wide panorama, 21:9 aspect ratio.
+```
+
+**`wonder-roma-day.png`** — 21:9 panorama, opaque
+
+```text
+The Colosseum of Rome seen from a raised terrace across a wide plaza: the great elliptical amphitheatre filling the centre, its three tiers of arches and the top attic ring with masts for the awning, a bronze winged Victory on a column at the far left, the city of Rome stretching away on the right. Camera: elevated three-quarter view from a terrace, wide. At hazy dawn: pale green-gold sky, low sun behind the amphitheatre so the arches glow and flocks of birds wheel above, mist in the streets. Dominant colours: sage green, pale gold and travertine cream. The Wonder's defining shape reads clearly in the upper two-thirds; the lower third stays painted but calmer, and the top-left corner is quiet. An opaque image filling the whole canvas edge to edge, no text, no lettering, no border, no frame, no watermark. Wide panorama, 21:9 aspect ratio.
+```
+
+**`wonder-abu-simbel-day.png`** — 21:9 panorama, opaque
+
+```text
+The great rock temple of Abu Simbel seen head-on: four colossal seated pharaohs carved into a sandstone cliff, the dark doorway between them, a broad stair and forecourt in front with tiny figures, the cliff sweeping out to both sides. Camera: straight on, eye-level, symmetrical. In blazing midday sun: the colossi honey gold, deep shadows in the cliff, a strip of blue sky above. Dominant colours: amber, ochre and sand gold. The Wonder's defining shape reads clearly in the upper two-thirds; the lower third stays painted but calmer, and the top-left corner is quiet. An opaque image filling the whole canvas edge to edge, no text, no lettering, no border, no frame, no watermark. Wide panorama, 21:9 aspect ratio.
+```
+
+**`wonder-petra-day.png`** — 21:9 panorama, opaque
+
+```text
+The Treasury of Petra, Al-Khazneh, carved into a rose-red cliff in the centre-left, a second carved façade with rows of windows on the right, a busy caravan market with awnings, camels and traders in the canyon floor in front. Camera: eye-level from the market, looking slightly up. At bright afternoon: the rock glowing pink and scarlet in hard sunlight, white-hot sky in the canyon gap, coloured awnings. Dominant colours: crimson, rose pink and warm white. The Wonder's defining shape reads clearly in the upper two-thirds; the lower third stays painted but calmer, and the top-left corner is quiet. An opaque image filling the whole canvas edge to edge, no text, no lettering, no border, no frame, no watermark. Wide panorama, 21:9 aspect ratio.
+```
+
+**`wonder-byzantium-day.png`** — 21:9 panorama, opaque
+
+```text
+Hagia Sophia in Byzantium seen over the city's domes: the great central dome and its buttresses in the centre, minarets and towers around it, a foreground of large dark domes and rooftops, the Bosporus and distant shore behind. Camera: elevated, over the rooftops, wide. At a rose sunset: a pink and lavender sky with drifting gulls, the dome lit warm peach, the foreground domes violet. Dominant colours: rose, violet and peach gold. The Wonder's defining shape reads clearly in the upper two-thirds; the lower third stays painted but calmer, and the top-left corner is quiet. An opaque image filling the whole canvas edge to edge, no text, no lettering, no border, no frame, no watermark. Wide panorama, 21:9 aspect ratio.
+```
+
+**`wonder-siracusa-day.png`** — 21:9 panorama, opaque
+
+```text
+Siracusa seen from high above the harbour: a Doric temple with a red-tiled roof on a broad plaza in the centre-right, tiled houses and a colonnade in the foreground, the harbour with its lighthouse and a long mole at the left, the bay and distant mountains behind. Camera: high aerial three-quarter view. On a clear bright day: turquoise bay, white marble and terracotta roofs, people crossing the sunny plaza. Dominant colours: turquoise, terracotta and white marble. The Wonder's defining shape reads clearly in the upper two-thirds; the lower third stays painted but calmer, and the top-left corner is quiet. An opaque image filling the whole canvas edge to edge, no text, no lettering, no border, no frame, no watermark. Wide panorama, 21:9 aspect ratio.
+```
+
+---
+
+<a id="batch-17"></a>
+
+## Batch 17 · Expansion Wonders by night (5) — pending
+
+**Setup block** — paste first:
+
+```text
+Painterly digital illustration in the manner of the 7 Wonders second-edition card art: semi-realistic digital painting with soft, confident brushwork and crisp, readable silhouettes; the monumental ancient world of Egypt, Mesopotamia, Persia, Greece and Rome shown as living, prosperous places; cinematic depth, heroic in scale, never gory. No modern elements, no text, no lettering, no numbers, no signature, no watermark. This batch is the Night side of five more Wonder boards, from the Leaders, Cities and Armada expansions: each is the same composition as its Day board — the same camera, the same layout — now at night, lit by moon, stars, lamps and fire. Each board is its own painting and the five must NOT look uniform: every Wonder has its own camera (aerial, straight down, eye-level, interior, from the water) and its own dominant colours, all named in its prompt — follow them exactly and never drift back to a generic eye-level view. The only thing the set shares is the format: a wide board panorama whose lower third will later sit under a row of stage plaques and whose top-left corner will carry the Wonder's emblem, so the Wonder's defining shape reads clearly in the upper two-thirds and the lower third stays painted but calmer. An opaque image filling the whole canvas edge to edge, no text, no lettering, no border, no frame, no watermark. Wide panorama, 21:9 aspect ratio.
+```
+
+**`wonder-roma-night.png`** — 21:9 panorama, opaque
+
+```text
+The Colosseum of Rome seen from a raised terrace across a wide plaza: the great elliptical amphitheatre filling the centre, its three tiers of arches and the top attic ring with masts for the awning, a bronze winged Victory on a column at the far left, the city of Rome stretching away on the right. Camera: elevated three-quarter view from a terrace, wide. At night during the games: every arch lit from within by torches so the whole Colosseum burns orange, crowds streaming in under lanterns, a dark sky above. Dominant colours: deep charcoal and night brown, with blazing orange arches. The Wonder's defining shape reads clearly in the upper two-thirds; the lower third stays painted but calmer, and the top-left corner is quiet. An opaque image filling the whole canvas edge to edge, no text, no lettering, no border, no frame, no watermark. Wide panorama, 21:9 aspect ratio.
+```
+
+**`wonder-abu-simbel-night.png`** — 21:9 panorama, opaque
+
+```text
+The great rock temple of Abu Simbel seen head-on: four colossal seated pharaohs carved into a sandstone cliff, the dark doorway between them, a broad stair and forecourt in front with tiny figures, the cliff sweeping out to both sides. Camera: straight on, eye-level, symmetrical. At night: the colossi lit from below by rows of torches and braziers along the forecourt, a fire glowing in the doorway, the cliff and the sky almost black. Dominant colours: black-brown and dark olive, with fiery orange light. The Wonder's defining shape reads clearly in the upper two-thirds; the lower third stays painted but calmer, and the top-left corner is quiet. An opaque image filling the whole canvas edge to edge, no text, no lettering, no border, no frame, no watermark. Wide panorama, 21:9 aspect ratio.
+```
+
+**`wonder-petra-night.png`** — 21:9 panorama, opaque
+
+```text
+The Treasury of Petra, Al-Khazneh, carved into a rose-red cliff in the centre-left, a second carved façade with rows of windows on the right, a busy caravan market with awnings, camels and traders in the canyon floor in front. Camera: eye-level from the market, looking slightly up. By moonlight: the rock turned cool blue, a full moon in the canyon gap, the windows and stalls lit by warm lamps, the traders in silhouette. Dominant colours: icy blue and steel teal, with small amber lamplight. The Wonder's defining shape reads clearly in the upper two-thirds; the lower third stays painted but calmer, and the top-left corner is quiet. An opaque image filling the whole canvas edge to edge, no text, no lettering, no border, no frame, no watermark. Wide panorama, 21:9 aspect ratio.
+```
+
+**`wonder-byzantium-night.png`** — 21:9 panorama, opaque
+
+```text
+Hagia Sophia in Byzantium seen over the city's domes: the great central dome and its buttresses in the centre, minarets and towers around it, a foreground of large dark domes and rooftops, the Bosporus and distant shore behind. Camera: elevated, over the rooftops, wide. At night: a deep blue starry sky, every window of Hagia Sophia glowing gold, lamps along the shore and on the water, the foreground domes dark ultramarine. Dominant colours: ultramarine and indigo, with gold window light. The Wonder's defining shape reads clearly in the upper two-thirds; the lower third stays painted but calmer, and the top-left corner is quiet. An opaque image filling the whole canvas edge to edge, no text, no lettering, no border, no frame, no watermark. Wide panorama, 21:9 aspect ratio.
+```
+
+**`wonder-siracusa-night.png`** — 21:9 panorama, opaque
+
+```text
+Siracusa seen from high above the harbour: a Doric temple with a red-tiled roof on a broad plaza in the centre-right, tiled houses and a colonnade in the foreground, the harbour with its lighthouse and a long mole at the left, the bay and distant mountains behind. Camera: high aerial three-quarter view. At night: the bay dark blue and still, the lighthouse fire and a few braziers on the plaza burning, ships moored by lantern light, the temple pale under starlight. Dominant colours: navy and slate teal, with small orange fires. The Wonder's defining shape reads clearly in the upper two-thirds; the lower third stays painted but calmer, and the top-left corner is quiet. An opaque image filling the whole canvas edge to edge, no text, no lettering, no border, no frame, no watermark. Wide panorama, 21:9 aspect ratio.
+```
+
+---
+
+<a id="batch-18"></a>
+
+## Batch 18 · Expansion Wonder crests (5) — pending
+
+**Setup block** — paste first:
+
+```text
+Painterly digital illustration in the manner of the 7 Wonders second-edition card art: semi-realistic digital painting with soft, confident brushwork and crisp, readable silhouettes; warm golden Mediterranean light against deep cool shadows; a rich palette of terracotta, ochre, sand, lapis blue, verdigris green and marble white, with the colour this prompt names leading the picture; the monumental ancient world of Egypt, Mesopotamia, Persia, Greece and Rome shown as living, prosperous, busy places; cinematic depth with a light haze and drifting dust in the air; heroic in scale, warm and inviting, never grim and never gory. No modern elements, no text, no lettering, no numbers, no signature, no watermark. This batch is round crests: one per Wonder of the Leaders, Cities and Armada expansions, made to join the seven base crests as one set — the badges that stand for each city wherever the board names it, so they must read at 40 px. One coherent set: every crest the same round medallion with a thick polished gold rim carrying a fine Greek-key pattern, the subject painted inside on a field of the crest's colour, the same soft light from the upper left, the same level of detail. Each crest's colour, named in its prompt, fills its field. A round medallion centred and filling about 92% of the canvas, perfectly circular. Isolated on a fully transparent background, no cast shadow, no text, no lettering, no numbers, no watermark. Square composition, 1:1 aspect ratio.
+```
+
+**`crest-roma.png`** — 1:1 square, transparent
+
+```text
+The crest of Roma: the Colosseum's curved wall of three tiers of arches, seen from the side, on a field of sage green (#7f9a6a). A round medallion: a thick polished gold rim with a fine Greek-key pattern, inside it the subject painted on a field of the named colour, softly lit from the upper left. The medallion centred and filling about 92% of the canvas, perfectly circular. Isolated on a fully transparent background, no cast shadow, no text, no lettering, no numbers, no watermark. Square composition, 1:1 aspect ratio.
+```
+
+**`crest-abu-simbel.png`** — 1:1 square, transparent
+
+```text
+The crest of Abu Simbel: the four seated colossi of Abu Simbel in a sandstone cliff, on a field of desert amber (#c98a3c). A round medallion: a thick polished gold rim with a fine Greek-key pattern, inside it the subject painted on a field of the named colour, softly lit from the upper left. The medallion centred and filling about 92% of the canvas, perfectly circular. Isolated on a fully transparent background, no cast shadow, no text, no lettering, no numbers, no watermark. Square composition, 1:1 aspect ratio.
+```
+
+**`crest-petra.png`** — 1:1 square, transparent
+
+```text
+The crest of Petra: the carved façade of Petra's Treasury in rose-red rock, on a field of deep rose red (#b5443c). A round medallion: a thick polished gold rim with a fine Greek-key pattern, inside it the subject painted on a field of the named colour, softly lit from the upper left. The medallion centred and filling about 92% of the canvas, perfectly circular. Isolated on a fully transparent background, no cast shadow, no text, no lettering, no numbers, no watermark. Square composition, 1:1 aspect ratio.
+```
+
+**`crest-byzantium.png`** — 1:1 square, transparent
+
+```text
+The crest of Byzantium: the great dome of Hagia Sophia with two slender towers, on a field of twilight violet (#6a4a8c). A round medallion: a thick polished gold rim with a fine Greek-key pattern, inside it the subject painted on a field of the named colour, softly lit from the upper left. The medallion centred and filling about 92% of the canvas, perfectly circular. Isolated on a fully transparent background, no cast shadow, no text, no lettering, no numbers, no watermark. Square composition, 1:1 aspect ratio.
+```
+
+**`crest-siracusa.png`** — 1:1 square, transparent
+
+```text
+The crest of Siracusa: a Doric temple front beside a small lighthouse over the sea, on a field of sea turquoise (#2f8f9a). A round medallion: a thick polished gold rim with a fine Greek-key pattern, inside it the subject painted on a field of the named colour, softly lit from the upper left. The medallion centred and filling about 92% of the canvas, perfectly circular. Isolated on a fully transparent background, no cast shadow, no text, no lettering, no numbers, no watermark. Square composition, 1:1 aspect ratio.
 ```

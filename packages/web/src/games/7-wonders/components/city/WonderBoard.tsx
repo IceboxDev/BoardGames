@@ -1,10 +1,11 @@
 import type { SevenWondersPlayerBoardView } from "@boardgames/core/games/7-wonders/machine";
-import type { Age } from "@boardgames/core/games/7-wonders/types";
+import type { Age, WonderStage } from "@boardgames/core/games/7-wonders/types";
 import { getWonderDef } from "@boardgames/core/games/7-wonders/wonders";
 import type { ReactNode } from "react";
 import { cn } from "../../../../lib/cn";
 import { AGE_NUMERAL } from "../../card-utils";
 import { artUrl, WONDER_FOCUS, wonderBoardArt } from "../../logic/art";
+import { boardSide } from "../../logic/expansion-text";
 import { wonderBackdrop, wonderStyle } from "../../logic/wonder-style";
 import SevenIcon from "../SevenIcon";
 import WonderStages from "./WonderStages";
@@ -53,7 +54,8 @@ export default function WonderBoard({
   className,
 }: Props) {
   const def = getWonderDef(player.wonderId);
-  const side = def.sides[player.side];
+  // An expansion board's true side (Roma has no starting resource; its stages carry new effects).
+  const side = boardSide(player.wonderId, player.side);
   const style = wonderStyle(player.wonderId);
   const painting = wonderBoardArt(player.wonderId, player.side);
   const focus = WONDER_FOCUS[player.wonderId];
@@ -144,9 +146,16 @@ export default function WonderBoard({
             compact ? "h-8 w-8" : "h-12 w-12",
           )}
           style={{ boxShadow: "0 0 0 2px rgb(217 165 32 / 0.85), 0 4px 10px rgb(0 0 0 / 0.5)" }}
-          title={`Produces ${side.initialResource} from the start`}
+          title={
+            side.initialResource
+              ? `Produces ${side.initialResource} from the start`
+              : "No starting resource"
+          }
         >
-          <SevenIcon name={side.initialResource} className={compact ? "h-6 w-6" : "h-9 w-9"} />
+          {/* Roma starts with no resource: the empty well stays, so the header never moves. */}
+          {side.initialResource && (
+            <SevenIcon name={side.initialResource} className={compact ? "h-6 w-6" : "h-9 w-9"} />
+          )}
         </span>
         {/* Phones: the name keeps its room, and the numbers wrap below it. */}
         <div className="flex min-w-0 flex-1 basis-48 flex-col lg:basis-auto">
@@ -197,7 +206,7 @@ export default function WonderBoard({
 
       <WonderStages
         player={player}
-        stages={side.stages}
+        stages={side.stages as readonly WonderStage[]}
         stageAges={stageAges}
         buildable={buildable}
         blockedReason={blockedReason}

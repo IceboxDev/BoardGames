@@ -27,6 +27,7 @@ inline Canon canonMove(const sw::Move& m, const sw::GameState& st, int player) {
       return {4 + off, card, m.payLeft, m.payRight, m.participate ? 1 : 0};
     case MoveKind::PickDiscard: return {5, card, 0, 0, 0};
     case MoveKind::SkipPending: return {6, 0, 0, 0, 0};
+    default: break;  // expansion moves (canonX in wire.hpp)
   }
   return {0, 0, 0, 0, 0};
 }

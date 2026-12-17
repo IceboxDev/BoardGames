@@ -11,6 +11,7 @@ import {
   seatStatus,
   seatsFrom,
   warBorders,
+  warRows,
 } from "./table";
 
 const ctx = (gameState: GameState) => ({
@@ -97,5 +98,39 @@ describe("table helpers", () => {
     );
     expect(attentionFor(picked, 0, false).size).toBe(0);
     expect(seatStatus(picked, 0)).toBe("picked");
+  });
+});
+
+describe("warRows", () => {
+  it("is warBorders when nobody sits out or boards", () => {
+    const outcomes = [
+      { playerIndex: 0, tokens: [1, -1] },
+      { playerIndex: 1, tokens: [-1, 0] },
+      { playerIndex: 2, tokens: [0, 1] },
+    ];
+    const war = { type: "military" as const, age: 1 as const, outcomes };
+    expect(warRows(war, 3).map(({ boarding: _b, ...r }) => r)).toEqual(warBorders(outcomes, 3));
+  });
+
+  it("skips a diplomat and adds the Boardings after the borders", () => {
+    // Seat 1 sits out: 0 faces 2, 2 faces 3, 3 faces 0; then 0 boards 2.
+    const war = {
+      type: "military" as const,
+      age: 1 as const,
+      diplomats: [1],
+      boardings: [{ from: 0, to: 2, winner: 0 }],
+      outcomes: [
+        { playerIndex: 0, tokens: [1, -1, 1] },
+        { playerIndex: 1, tokens: [] },
+        { playerIndex: 2, tokens: [-1, 0, -1] },
+        { playerIndex: 3, tokens: [0, 1] },
+      ],
+    };
+    expect(warRows(war, 4)).toEqual([
+      { a: 0, b: 2, ta: 1, tb: -1, boarding: false },
+      { a: 2, b: 3, ta: 0, tb: 0, boarding: false },
+      { a: 3, b: 0, ta: 1, tb: -1, boarding: false },
+      { a: 0, b: 2, ta: 1, tb: -1, boarding: true },
+    ]);
   });
 });

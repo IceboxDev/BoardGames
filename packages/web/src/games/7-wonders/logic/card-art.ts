@@ -179,13 +179,27 @@ export const CARD_ASPECT = SHEET.cellW / SHEET.cellH;
 export const BAND_SHARE = 110 / SHEET.cellH;
 
 /**
- * The band below the name scroll — what the card gives and what it chains
- * into — down to just above its key line: x 0–255, y 24–105 of the cell.
- * Phone tiles show this, with the name set in type: the scroll's own
- * lettering is too small to read at tile size.
+ * The top of the card — the name scroll and the band below it, what the card
+ * gives and what it chains into — down to just above its key line: x 0–255,
+ * y 0–105 of the cell. Phone tiles show this, the name lettered on the scroll
+ * as on a whole card.
  */
-export const EFFECT_BAND: CellRegion = { x: 0, y: 24, w: SHEET.cellW, h: 81 };
-export const EFFECT_BAND_ASPECT = EFFECT_BAND.w / EFFECT_BAND.h;
+export const HEAD_BAND: CellRegion = { x: 0, y: 0, w: SHEET.cellW, h: 105 };
+export const HEAD_BAND_ASPECT = HEAD_BAND.w / HEAD_BAND.h;
+
+/** The blank name scroll printed across the top of every card: x 44–212, y 10–25 of the cell. */
+export const NAME_SCROLL: CellRegion = { x: 44, y: 10, w: 168, h: 15 };
+
+/** Where the name scroll sits inside `region`, as CSS insets in percent of it. */
+export function scrollInsets(region: CellRegion = FULL_CELL) {
+  const pct = (v: number, of: number) => `${((v / of) * 100).toFixed(2)}%`;
+  return {
+    left: pct(NAME_SCROLL.x - region.x, region.w),
+    right: pct(region.x + region.w - (NAME_SCROLL.x + NAME_SCROLL.w), region.w),
+    top: pct(NAME_SCROLL.y - region.y, region.h),
+    height: pct(NAME_SCROLL.h, region.h),
+  };
+}
 
 /** Lighten (amount > 0) or darken (< 0) a #rrggbb colour. */
 export function shade(hex: string, amount: number): string {
@@ -198,3 +212,11 @@ export function shade(hex: string, amount: number): string {
   };
   return `#${channel((n >> 16) & 255)}${channel((n >> 8) & 255)}${channel(n & 255)}`;
 }
+
+/**
+ * The Edifice expansion's printed project cards: BGA's two sheets, the open
+ * project (`edifice-cards.webp`) and the finished building on its other side
+ * (`edifice-cards-built.webp`), 5 × 3 cells of 1477 × 1329 px, one row per
+ * Age in the order of core's `EDIFICES`.
+ */
+export const EDIFICE_SHEET = { cols: 5, rows: 3, w: 1477, h: 1329 } as const;

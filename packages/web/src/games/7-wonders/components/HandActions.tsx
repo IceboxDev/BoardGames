@@ -1,8 +1,10 @@
-import type { CardId } from "@boardgames/core/games/7-wonders/types";
+import type { CardId, Fleet } from "@boardgames/core/games/7-wonders/types";
 import { Button, Chip } from "../../../components/ui";
+import { cn } from "../../../lib/cn";
 import { STAGE_NUMERAL } from "../card-utils";
 import { type BuildPrice, paymentTotal, priceLabel, priceTitle } from "../logic/affordability";
 import { crestArt } from "../logic/art";
+import { FLEET_HEX, FLEET_LABEL } from "../logic/expansions";
 import type { DraftInteraction } from "../logic/useDraftInteraction";
 import CardArt from "./CardArt";
 import SevenIcon from "./SevenIcon";
@@ -102,42 +104,86 @@ export default function HandActions({
   if (!ix.selectable || !ix.selected || !opts) return null;
 
   const me = ix.view.players[ix.myIndex];
-  const stage = me ? STAGE_NUMERAL[me.stagesBuilt] : undefined;
-  const wonderMin = opts.wonder.length > 0 ? Math.min(...opts.wonder.map(paymentTotal)) : null;
+  const stage = me ? STAGE_NUMERAL[nextStageIndex(me)] : undefined;
+  const stagePays = ix.stageFleet ? opts.wonderFleetPay : opts.wonder;
+  const wonderMin = stagePays.length > 0 ? Math.min(...stagePays.map(paymentTotal)) : null;
+  const buildPrice = ix.playFleet && opts.fleetPrice ? opts.fleetPrice : opts.price;
+  const canBuild = opts.play.length > 0 || opts.fleetPlay.length > 0;
+  const fleetOffered = Boolean(
+    (opts.fleet && opts.fleetPlay.length > 0) ||
+      (opts.wonderFleet && opts.wonderFleetPay.length > 0),
+  );
+  const fleetName = opts.fleet ?? opts.wonderFleet;
 
   return (
     <div className="flex items-center justify-center gap-2">
-      <Button
-        variant="tinted"
-        tone="emerald"
-        size="xs"
-        disabled={opts.play.length === 0}
-        onClick={ix.build}
-        title={opts.price.kind === "none" ? opts.price.reason : "Build it in your city (B)"}
-      >
-        Build
-        {opts.play.length > 0 && <Price price={opts.price} />}
-      </Button>
+      {opts.recruit || ix.recruiting ? (
+        <Button
+          variant="tinted"
+          tone="emerald"
+          size="xs"
+          disabled={!opts.recruit}
+          onClick={ix.recruit}
+          title={
+            opts.recruit ? "Recruit this Leader into your city (B)" : "Can't pay for this Leader"
+          }
+        >
+          <SevenIcon name="laurel" className="h-3.5 w-3.5" />
+          Recruit
+          {opts.recruit && <Price price={opts.price} />}
+        </Button>
+      ) : (
+        <Button
+          variant="tinted"
+          tone="emerald"
+          size="xs"
+          disabled={!canBuild}
+          onClick={ix.build}
+          title={
+            opts.price.kind === "none" && !ix.playFleet
+              ? opts.price.reason
+              : "Build it in your city (B)"
+          }
+        >
+          Build
+          {canBuild && <Price price={buildPrice} />}
+        </Button>
+      )}
       <Button
         variant="tinted"
         tone="orange"
         size="xs"
-        disabled={opts.wonder.length === 0}
+        disabled={opts.wonder.length === 0 && opts.wonderFleetPay.length === 0}
         onClick={ix.wonder}
         title={
           opts.wonder.length > 0
-            ? "Tuck it under your next wonder stage (W)"
+            ? opts.stages.length > 1
+              ? "Tuck it under a wonder stage of your choice (W)"
+              : "Tuck it under your next wonder stage (W)"
             : stage
               ? "Can't pay for the next stage"
               : "Every stage is built"
         }
       >
         <SevenIcon name="wonder" className="h-3.5 w-3.5" />
-        {stage ? `Stage ${stage}` : "Wonder"}
+        {opts.stages.length > 1 ? "Stage…" : stage ? `Stage ${stage}` : "Wonder"}
         {wonderMin !== null && (
           <Price price={wonderMin === 0 ? { kind: "free" } : { kind: "coins", coins: wonderMin }} />
         )}
       </Button>
+      {fleetOffered && fleetName && (
+        <Chip
+          pressed={ix.withFleet}
+          tone="sky"
+          variant="outlined"
+          size="sm"
+          onClick={() => ix.setWithFleet(!ix.withFleet)}
+          title={`Naval Construction: also advance your ${FLEET_LABEL[fleetName]} one space, its cost paid with the build`}
+        >
+          <FleetDot fleet={fleetName} />+{FLEET_LABEL[fleetName]}
+          {ix.withFleet ? " ✓" : ""}
+        </Chip>
+      )}
       {ix.joinOffered && ix.edifice && (
         <Chip
           pressed={ix.participate}
@@ -171,11 +217,46 @@ export default function HandActions({
           <SevenIcon name="coin" className="h-3.5 w-3.5" />
         </span>
       </Button>
+      {opts.canSellYellow && (
+        <Button
+          variant="secondary"
+          size="xs"
+          onClick={ix.sellYellow}
+          title="Sell it for a free step of your Yellow Fleet instead of the coins"
+        >
+          <SevenIcon name="discard" className="h-3.5 w-3.5" />
+          <FleetDot fleet="yellow" />
+          Yellow step
+        </Button>
+      )}
       <Button variant="link" size="xs" onClick={ix.cancel} title="Put it back (Esc)">
         Cancel
       </Button>
     </div>
   );
+}
+
+/** A Fleet's colour, as a small boat-blue dot. */
+export function FleetDot({ fleet, className }: { fleet: Fleet; className?: string }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "inline-block h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-black/50",
+        className,
+      )}
+      style={{ backgroundColor: FLEET_HEX[fleet] }}
+    />
+  );
+}
+
+/** The stage a card would go under next: the first unbuilt one (Siracusa: any). */
+function nextStageIndex(p: { stagesBuilt: number; expansion?: { stageOrder: number[] } }): number {
+  const order = p.expansion?.stageOrder;
+  if (!order || order.length === 0) return p.stagesBuilt;
+  let i = 0;
+  while (order.includes(i)) i++;
+  return i;
 }
 
 function Price({ price }: { price: BuildPrice }) {

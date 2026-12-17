@@ -17,6 +17,8 @@
 #include "sw/scoring.hpp"
 #include "sw/value.hpp"
 #include "sw/wire.hpp"
+#include "sw/xarchitect.hpp"
+#include "sw/xpolicy.hpp"
 
 namespace sw {
 
@@ -61,6 +63,31 @@ const ArchitectWeights& fastSelf(const ArchitectWeights* self) {
     keyLevel = tlFastLevel;
   }
   return cached;
+}
+
+// Leaders / Cities / Armada: Mason's expansion evaluation (xarchitect.cpp) runs only
+// with weights that carry the expansion block (as TS: `state.expansions &&
+// w.expansion`). Weights without it get the default block here, so in an expansion
+// game every Architect-family prediction — my own seat's rollouts and candidates
+// too — is the expansion-aware Mason with those weights. A base game: `w` itself.
+const ArchitectWeights& forGame(const GameState& g, const ArchitectWeights& w) {
+  if (!g.xflags || w.expansion) return w;
+  struct Entry {
+    ArchitectWeights key, val;
+    bool used = false;
+  };
+  thread_local Entry cache[8];
+  thread_local int next = 0;
+  for (Entry& e : cache)
+    if (e.used && std::memcmp(&e.key, &w, sizeof w) == 0) return e.val;
+  Entry& e = cache[next];
+  next = (next + 1) % 8;
+  e.key = w;
+  e.val = w;
+  e.val.expansion = true;
+  e.val.x = ExpansionWeights{};
+  e.used = true;
+  return e.val;
 }
 
 // The weights a seat plays by in this search. My seat follows `self` (my plan)
@@ -110,9 +137,9 @@ thread_local Rng tlModelRng(1);
 
 // Model `m`'s move for `seat`; `rng` only for the style bots' noise.
 Move modelMove(const GameState& g, int seat, int m, Rng& rng) {
-  if (m == 0) return architectMove(g, seat);
-  if (m == 1) return architectMove(g, seat, scienceArchitectWeights());
-  if (m < 2 + ARCH_VARIANTS) return architectMove(g, seat, variantWeights(m - 2));
+  if (m == 0) return architectMove(g, seat, forGame(g, ARCHITECT_WEIGHTS));
+  if (m == 1) return architectMove(g, seat, forGame(g, scienceArchitectWeights()));
+  if (m < 2 + ARCH_VARIANTS) return architectMove(g, seat, forGame(g, variantWeights(m - 2)));
   return heuristicMove(g, seat, BOT_STYLE[m - 2 - ARCH_VARIANTS], rng);
 }
 
@@ -138,8 +165,13 @@ Move policyMove(const GameState& g, int seat, const PolicyNet& pol);
 // cfg.rolloutPolicy and who plays it (strategist.hpp).
 thread_local const PolicyNet* tlRollPol = nullptr;
 thread_local bool tlRollMe = false, tlRollOpp = false;
+// cfg.xPolicy and who plays it (expansion games only).
+thread_local const XPolicyNet* tlXPol = nullptr;
+thread_local bool tlXMe = false, tlXOpp = false;
 
 Move oppMove(const GameState& g, int seat, int me, const ArchitectWeights* self) {
+  if (tlXPol && g.xflags && (seat == me ? tlXMe : tlXOpp && !tlKnownArch[seat]))
+    return xPolicyGreedy(g, seat, *tlXPol);
   if (tlRollPol && g.phase == Phase::Selecting &&
       (seat == me ? tlRollMe : tlRollOpp && !tlKnownArch[seat]))
     return rlPolicyMove(g, seat, *tlRollPol, 0.0, nullptr);
@@ -147,11 +179,11 @@ Move oppMove(const GameState& g, int seat, int me, const ArchitectWeights* self)
   if (tlNetOpp && seat != me && !tlKnownArch[seat] && tlNet) return netPolicyMove(g, seat, *tlNet);
   int m = seat == me ? 0 : tlModel[seat];
   if (m == 0 && tlOppW && seat != me && !tlKnownArch[seat])
-    return architectMove(g, seat, g.age >= tlFastFromAge ? tlOppWFast : *tlOppW);
+    return architectMove(g, seat, forGame(g, g.age >= tlFastFromAge ? tlOppWFast : *tlOppW));
   // Past the current Age every Architect-family member plays the fast Architect
   // (hands there are sampled anyway; the exact variant would cost the full price).
   if (m == 0 || (m < 2 + ARCH_VARIANTS && g.age >= tlFastFromAge))
-    return architectMove(g, seat, weightsOf(seat, me, self, g.age));
+    return architectMove(g, seat, forGame(g, weightsOf(seat, me, self, g.age)));
   return modelMove(g, seat, m, tlModelRng);
 }
 
@@ -166,6 +198,7 @@ int playKind(const Move& m) {
 
 // The posterior over the family for every seat that isn't a known Architect.
 SeatModels seatModels(const GameState& st, int me, const History& h, bool on) {
+  on = on && !st.xflags;  // the family's evidence (observedPicks) reads base turns only
   SeatModels sm;
   sm.active = on;
   for (int i = 0; i < st.n; i++) {
@@ -272,9 +305,39 @@ double reward(const GameState& st, int me, double marginWeight) {
   return (r.winner == me ? 1.0 : 0.0) + marginWeight * (r.totals[me] - best);
 }
 
+// Expansions: a leaf's value from Mason's evaluation of every seat (see
+// StrategistConfig::xLeafRounds), on the same scale as `reward`.
+static double xLeafValue(const GameState& st, int me, const StrategistConfig& cfg) {
+  if (isGameOver(st)) return reward(st, me, cfg.marginWeight);
+  const ArchitectWeights& w = forGame(st, cfg.oppWeights ? *cfg.oppWeights : ARCHITECT_WEIGHTS);
+  double mine = 0, best = -1e300;
+  for (int i = 0; i < st.n; i++) {
+    const double v = xarchitectEvaluate(st, i, w).total;
+    if (i == me) mine = v;
+    else best = std::max(best, v);
+  }
+  const double gap = mine - best;
+  return 1.0 / (1.0 + std::exp(-gap / std::max(0.1, cfg.xLeafScale))) + cfg.marginWeight * gap;
+}
+
 // A move's identity across sampled worlds: the card it uses (by type, not hand
 // slot), what it does with it and how it pays — never which split.
 uint32_t useKey(const GameState& st, int me, const Move& m) {
+  if (st.xflags) {
+    // Expansions: also the Leader (by id), the new kinds' value, a Naval
+    // Construction, a Yellow sale, Siracusa's stage. Payment splits (two seats
+    // away and the reserve too) still don't count.
+    const bool cardMove = m.kind == MoveKind::PlayCard || m.kind == MoveKind::BuildWonder ||
+                          m.kind == MoveKind::Discard;
+    int card = m.kind == MoveKind::PickDiscard   ? st.discard[m.card]
+               : m.kind == MoveKind::SkipPending ? 255
+               : m.leaderCard                    ? m.card
+               : cardMove                        ? st.hands[me][m.card]
+                                                 : m.arg;
+    return uint32_t(m.kind) | uint32_t(card & 255) << 4 | uint32_t(m.pay) << 12 | uint32_t(m.participate) << 14 |
+           uint32_t(m.seventh) << 15 | uint32_t(m.leaderCard) << 16 | uint32_t(m.sellYellow) << 17 |
+           uint32_t(m.fleet + 1) << 18 | uint32_t(m.via & 3) << 21 | uint32_t(m.stage + 1) << 23;
+  }
   int card = m.kind == MoveKind::PickDiscard  ? st.discard[m.card]
              : m.kind == MoveKind::SkipPending ? 255
                                                 : st.hands[me][m.card];
@@ -307,7 +370,7 @@ bool sameUse(const GameState& st, int me, const Move& a, const Move& b) {
 void topUses(const GameState& st, int me, int k, std::vector<Move>& out, const ArchitectWeights* self) {
   MoveBuffer legal;
   static thread_local double values[MAX_MOVES];
-  architectRank(st, me, legal, values, self ? *self : ARCHITECT_WEIGHTS);
+  architectRank(st, me, legal, values, forGame(st, self ? *self : ARCHITECT_WEIGHTS));
   out.clear();
   if (legal.count == 0) return;
   int order[MAX_MOVES];
@@ -322,6 +385,29 @@ void topUses(const GameState& st, int me, int k, std::vector<Move>& out, const A
     if (dup) continue;
     out.push_back(m);
     if (int(out.size()) >= k) break;
+  }
+}
+
+// Expansions (cfg.xPolicyCands): Scholar-X's top `k` card uses that aren't in `out`
+// yet join it, best logit first.
+void addXPolicyCands(const GameState& st, int me, int k, const XPolicyNet& pol, std::vector<Move>& out) {
+  if (k <= 0) return;
+  static thread_local XPolicyActions acts;
+  if (xPolicyActions(st, me, acts) == 0) return;
+  float lg[MAX_X_ACTIONS];
+  pol.logitsSome(st, me, acts.index, acts.count, lg);
+  int order[MAX_X_ACTIONS];
+  for (int i = 0; i < acts.count; i++) order[i] = i;
+  std::stable_sort(order, order + acts.count, [&](int a, int b) { return lg[a] > lg[b]; });
+  int added = 0;
+  for (int j = 0; j < acts.count && added < k; j++) {
+    const Move& m = acts.move[order[j]];
+    bool dup = false;
+    for (const Move& c : out)
+      if (sameUse(st, me, c, m)) dup = true;
+    if (dup) continue;
+    out.push_back(m);
+    added++;
   }
 }
 
@@ -400,6 +486,36 @@ void policyPriors(const GameState& st, int seat, const PolicyNet& pol, const std
   for (double& v : out) v /= sum;
 }
 
+// Expansions (cfg.xPuct): Scholar-X's softmax over the candidates (a candidate the net
+// has no index for gets the lowest logit present).
+void xPolicyPriors(const GameState& st, int seat, const XPolicyNet& pol, const std::vector<Move>& ms,
+                   std::vector<double>& out) {
+  int idx[MAX_X_ACTIONS], at[MAX_X_ACTIONS];
+  int k = 0;
+  out.assign(ms.size(), 0.0);
+  for (size_t i = 0; i < ms.size() && i < size_t(MAX_X_ACTIONS); i++) {
+    const int x = xPolicyIndex(st, seat, ms[i]);
+    at[i] = -1;
+    if (x < 0) continue;
+    int j = 0;
+    while (j < k && idx[j] != x) j++;
+    if (j == k) idx[k++] = x;
+    at[i] = j;
+  }
+  float lg[MAX_X_ACTIONS];
+  if (k) pol.logitsSome(st, seat, idx, k, lg);
+  double lo = 1e300, mx = -1e300;
+  for (int j = 0; j < k; j++) lo = std::min(lo, double(lg[j]));
+  if (!k) lo = 0;
+  for (size_t i = 0; i < ms.size(); i++) {
+    out[i] = i < size_t(MAX_X_ACTIONS) && at[i] >= 0 ? double(lg[at[i]]) : lo;
+    mx = std::max(mx, out[i]);
+  }
+  double sum = 0;
+  for (double& v : out) sum += (v = std::exp(v - mx));
+  for (double& v : out) v /= sum;
+}
+
 // Candidates by the policy: each card use once (first = cheapest payment), best first.
 void topUsesPolicy(const GameState& st, int me, int k, const PolicyNet& pol, std::vector<Move>& out) {
   MoveBuffer legal;
@@ -425,10 +541,10 @@ void topUsesPolicy(const GameState& st, int me, int k, const PolicyNet& pol, std
 
 // The policy's move for `seat` (Architect for a pending pick).
 Move policyMove(const GameState& g, int seat, const PolicyNet& pol) {
-  if (g.phase != Phase::Selecting) return architectMove(g, seat);
+  if (g.phase != Phase::Selecting) return architectMove(g, seat, forGame(g, ARCHITECT_WEIGHTS));
   std::vector<Move> top;
   topUsesPolicy(g, seat, 1, pol, top);
-  return top.empty() ? architectMove(g, seat) : top[0];
+  return top.empty() ? architectMove(g, seat, forGame(g, ARCHITECT_WEIGHTS)) : top[0];
 }
 
 // ── single-observer information-set MCTS over `me`'s own decisions ──────────
@@ -464,6 +580,10 @@ struct Search {
     while (!isGameOver(g) && !myDecision(g)) {
       if (g.phase == Phase::Revealing) {
         applyReveal(g);
+      } else if (g.phase == Phase::Selecting) {
+        // (Expansions: `me` has nothing to choose — no Leader to recruit, no coins
+        // to lose — while the others still do.)
+        playStep(g, me, cfg.self);
       } else {
         int ap = activePlayer(g);
         applyPendingAction(g, ap, oppMove(g, ap, me, cfg.self));
@@ -507,12 +627,15 @@ struct Search {
           topUsesNet(g, me, cfg.treeCandidates, *cfg.net, cands);
         else
           topUses(g, me, cfg.treeCandidates, cands, cfg.self);
+        if (g.xflags && cfg.xPolicy) addXPolicyCands(g, me, cfg.xPolicyCands, *cfg.xPolicy, cands);
         cs = &cands;
       }
       TNode& tn = nodes[node];
       // PUCT: the policy's prior steers exploration (AlphaZero's rule).
       bool usePuct = cfg.puct && cfg.policy && g.phase == Phase::Selecting;
       if (usePuct) policyPriors(g, me, *cfg.policy, *cs, priors);
+      const bool useXPuct = !usePuct && g.xflags && cfg.xPolicy && cfg.xPuct > 0;
+      if (useXPuct) xPolicyPriors(g, me, *cfg.xPolicy, *cs, priors);
       // Availability: every candidate here gets a chance; unseen ones are added.
       int best = -1;
       double bestScore = -1e300;
@@ -531,6 +654,8 @@ struct Search {
         double score;
         if (usePuct)
           score = (e.n ? e.w / e.n : 0.0) + cfg.explore * priors[c] * std::sqrt(double(e.avail)) / (1.0 + e.n);
+        else if (useXPuct)
+          score = (e.n ? e.w / e.n : 0.0) + cfg.xPuct * priors[c] * std::sqrt(double(e.avail)) / (1.0 + e.n);
         else
           score = e.n == 0 ? 1e9 - double(c)
                            : e.w / e.n + cfg.explore * std::sqrt(std::log(double(e.avail)) / e.n);
@@ -569,7 +694,19 @@ struct Search {
           nodes[node].edges[best].kids.push_back({obs, child});
         else
           nodes[node].edges[best].child = child;
-        if (cfg.net && cfg.netHybrid && !isGameOver(g)) {
+        if (g.xflags && cfg.xLeafRounds > -2) {
+          // Expansions: a short play-on, then Mason's evaluation.
+          if (cfg.xLeafRounds == -1) {
+            const int age = g.age;
+            while (!isGameOver(g) && g.age == age) playStep(g, me, cfg.self);
+          } else {
+            for (int k = 0; k < cfg.xLeafRounds && !isGameOver(g); k++) {
+              playStep(g, me, cfg.self);
+              while (!isGameOver(g) && g.phase != Phase::Selecting) playStep(g, me, cfg.self);
+            }
+          }
+          r = xLeafValue(g, me, cfg);
+        } else if (cfg.net && cfg.netHybrid && !isGameOver(g)) {
           // Play this Age out exactly (its hands are known best), then ask the net.
           int age = g.age;
           while (!isGameOver(g) && g.age == age) playStep(g, me, cfg.self);
@@ -639,7 +776,7 @@ struct Endgame {
       }
       int ap = activePlayer(g);
       if (ap == me) return;
-      applyPendingAction(g, ap, architectMove(g, ap));
+      applyPendingAction(g, ap, architectMove(g, ap, forGame(g, ARCHITECT_WEIGHTS)));
     }
   }
 
@@ -655,7 +792,7 @@ struct Endgame {
     bool selecting = g.phase == Phase::Selecting;
     if (selecting)
       for (int i = 0; i < g.n; i++)
-        if (i != me) picks[i] = architectMove(g, i);  // simultaneous: independent of mine
+        if (i != me) picks[i] = architectMove(g, i, forGame(g, ARCHITECT_WEIGHTS));  // simultaneous
     EndScore best;
     int canonSeen[MAX_MOVES][5];
     int nSeen = 0;
@@ -782,8 +919,22 @@ static Move strategistPlans(const GameState& st, int me, const StrategistConfig&
   return rep.move[chosen];
 }
 
-static Move strategistTree(const GameState& st, int me, const StrategistConfig& cfg,
+// Leaders / Cities / Armada: the root candidates are ranked on a world sampled
+// from what the seat knows, never on the true table (a ranking projects plays,
+// and an expansion play can draw from the Island decks or the Leader box, or
+// read the hidden draw of the mid-game RNG). Every candidate is legal at the true
+// table too: it reads only public facts and the seat's own cards, which every
+// world keeps (a pick from the pile happens only while the seat sees the pile).
+static GameState rankingWorld(const GameState& st, const InfoSet& info, const StrategistConfig& cfg) {
+  Rng rng(cfg.seed ^ 0x52414E4Bu ^ (uint32_t(st.age) * 0x9E3779B9u) ^ (uint32_t(st.turn) * 0x85EBCA6Bu));
+  return sampleWorld(st, info, rng);
+}
+
+static Move strategistTree(const GameState& stTrue, int me, const StrategistConfig& cfg,
                            const InfoSet& info, const SeatModels& models) {
+  GameState ranked;
+  if (stTrue.xflags) ranked = rankingWorld(stTrue, info, cfg);
+  const GameState& st = stTrue.xflags ? ranked : stTrue;
   std::vector<Move> rootCands;
   if (cfg.netCands && cfg.policy && st.phase == Phase::Selecting)
     topUsesPolicy(st, me, cfg.candidates, *cfg.policy, rootCands);
@@ -791,6 +942,7 @@ static Move strategistTree(const GameState& st, int me, const StrategistConfig& 
     topUsesNet(st, me, cfg.candidates, *cfg.net, rootCands);
   else
     topUses(st, me, cfg.candidates, rootCands, cfg.self);
+  if (st.xflags && cfg.xPolicy) addXPolicyCands(st, me, cfg.xPolicyCands, *cfg.xPolicy, rootCands);
   if (rootCands.size() <= 1) return rootCands.empty() ? Move{} : rootCands[0];
   // `roots` independent trees, summed at the root. Tree 0 uses exactly the
   // seeds a single tree always used, so roots=1 is the old search bit for bit.
@@ -810,7 +962,7 @@ static Move strategistTree(const GameState& st, int me, const StrategistConfig& 
     std::vector<GameState> worlds;
     int W = std::max(1, std::min(cfg.worlds, cfg.iterations));
     worlds.reserve(W);
-    for (int k = 0; k < W; k++) worlds.push_back(worldFor(st, info, rng, cfg.peek));
+    for (int k = 0; k < W; k++) worlds.push_back(worldFor(stTrue, info, rng, cfg.peek));
     Rng modelRng(cfg.seed ^ salt ^ 0x0DE15u ^ uint32_t(st.turn));
     for (int it = 0; it < cfg.iterations; it++) {
       drawModels(models, st.n, modelRng);  // who the others are, this pass
@@ -841,7 +993,29 @@ static Move strategistTree(const GameState& st, int me, const StrategistConfig& 
   return best;
 }
 
-Move strategistMove(const GameState& st, int me, const StrategistConfig& cfg, const History& history) {
+// Leaders / Cities / Armada: what the search can't read there is switched off —
+// the value / policy nets (base features), the exact endgame (base hand walk) —
+// and the iterations scaled by cfg.xIterScale. Base games: cfg untouched.
+static StrategistConfig expansionConfig(const StrategistConfig& cfg) {
+  StrategistConfig c = cfg;
+  c.net = nullptr;
+  c.netHybrid = false;
+  c.policy = nullptr;
+  c.puct = false;
+  c.netCands = false;
+  c.rolloutPolicy = nullptr;
+  c.endgameTurns = 0;
+  c.plans.clear();
+  if (c.oppModel >= 1) c.oppModel = 0;
+  if (cfg.xIterations > 0) c.iterations = cfg.xIterations;
+  if (cfg.xWorlds > 0) c.worlds = cfg.xWorlds;
+  return c;
+}
+
+Move strategistMove(const GameState& st, int me, const StrategistConfig& cfgIn, const History& history) {
+  StrategistConfig xcfg;
+  if (st.xflags) xcfg = expansionConfig(cfgIn);
+  const StrategistConfig& cfg = st.xflags ? xcfg : cfgIn;
   tlFastFromAge = cfg.fastLater ? st.age + 1 : 99;
   tlFastLevel = cfg.fastLevel;
   InfoSet info = buildInfoSet(st, history, me);
@@ -856,6 +1030,9 @@ Move strategistMove(const GameState& st, int me, const StrategistConfig& cfg, co
   tlRollPol = cfg.rolloutPolicy;
   tlRollMe = cfg.rolloutPolicyMe;
   tlRollOpp = cfg.rolloutPolicyOpp;
+  tlXPol = st.xflags ? cfg.xPolicy : nullptr;
+  tlXMe = cfg.xPolicyMe;
+  tlXOpp = cfg.xPolicyOpp;
   SeatModels models = seatModels(st, me, history, cfg.oppModel == 1);
   tlModelRng = Rng(cfg.seed ^ 0x5717u);
   drawModels(SeatModels{}, st.n, tlModelRng);  // Architect everywhere until a world draws
@@ -879,7 +1056,10 @@ Move strategistMove(const GameState& st, int me, const StrategistConfig& cfg, co
   if (cfg.iterations > 0) return strategistTree(st, me, cfg, info, models);
   MoveBuffer legal;
   static thread_local double values[MAX_MOVES];
-  int archBest = architectRank(st, me, legal, values, cfg.self ? *cfg.self : ARCHITECT_WEIGHTS);
+  GameState rankedW;
+  if (st.xflags) rankedW = rankingWorld(st, info, cfg);
+  const GameState& rankSt = st.xflags ? rankedW : st;
+  int archBest = architectRank(rankSt, me, legal, values, forGame(st, cfg.self ? *cfg.self : ARCHITECT_WEIGHTS));
   if (legal.count <= 1) return legal.moves[0];
 
   // Candidates: Architect's ranking, one payment per card use, best first.
@@ -891,7 +1071,7 @@ Move strategistMove(const GameState& st, int me, const StrategistConfig& cfg, co
     const Move& m = legal.moves[idx];
     bool dup = false;
     for (const Move& c : cands)
-      if (sameUse(st, me, c, m)) dup = true;
+      if (sameUse(rankSt, me, c, m)) dup = true;
     if (dup) continue;
     cands.push_back(m);
     if (int(cands.size()) >= cfg.candidates) break;
@@ -963,8 +1143,10 @@ double rolloutReward(const GameState& st, int me, const StrategistConfig& cfg, i
   const PolicyNet* savePol = tlPolicyOpp;
   const ArchitectWeights* saveOppW = tlOppW;
   const PolicyNet* saveRollPol = tlRollPol;
+  const XPolicyNet* saveXPol = tlXPol;
   tlOppW = nullptr;
   tlRollPol = nullptr;
+  tlXPol = nullptr;
   uint8_t saveModel[MAX_N];
   bool saveKnown[MAX_N];
   std::memcpy(saveModel, tlModel, sizeof saveModel);
@@ -986,6 +1168,7 @@ double rolloutReward(const GameState& st, int me, const StrategistConfig& cfg, i
   tlFastFromAge = saveFrom;
   tlFastLevel = saveLevel;
   tlNetOpp = saveNetOpp;
+  tlXPol = saveXPol;
   tlPolicyOpp = savePol;
   tlOppW = saveOppW;
   tlRollPol = saveRollPol;

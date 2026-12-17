@@ -46,7 +46,8 @@ import time
 import numpy as np
 import torch
 
-POLICY_OUT = 240
+POLICY_OUT = 240  # SWP1/SWP2 (943 features); SWP3 data (1528 features) sets XPOLICY_OUT below
+VAL_FEATS, XFEATS, XPOLICY_OUT = 943, 1528, 1488  # value.hpp / xpolicy.hpp
 
 p = argparse.ArgumentParser()
 p.add_argument("out")
@@ -128,7 +129,7 @@ for k, path in enumerate(args.data):
                       "manifest": json.load(open(mpath)) if os.path.exists(mpath) else None})
 # What the data's players saw (rlgen manifest policy_view: "learner:hidden,league:hide", "...PEEKS"):
 views = [((m["manifest"] or {}).get("policy_view") or "") for m in manifests]
-if args.mode == "ppo":
+if args.mode == "ppo" and feats != XFEATS:  # SWP3 features are always the seat's own view
     peeking = [m["path"] for m, v in zip(manifests, views) if "learner:PEEKS" in v or (v == "" and m["manifest"])]
     hiding = [m["path"] for m, v in zip(manifests, views) if "learner:hidden" in v or "learner:hide" in v]
     bad = peeking if args.hide_hands else hiding
@@ -162,6 +163,15 @@ if args.hide_hands:
 ptr = np.zeros(N + 1, np.int64)
 np.add.at(ptr, rows + 1, 1)
 ptr = np.cumsum(ptr)
+# Leaders / Cities / Armada data (sw7 rlgenx, ai/learned/x-gen.ts): SWP3 nets, whose features already hold
+# only what the seat sees (xpolicy.hpp), so --hide-hands has nothing to hide there.
+XMODE = feats == XFEATS
+if XMODE:
+    POLICY_OUT = XPOLICY_OUT
+    if args.hide_hands:
+        raise SystemExit("--hide-hands is for SWP1/SWP2 data; SWP3 features never hold another seat's hand")
+elif feats != VAL_FEATS:
+    raise SystemExit(f"data has {feats} features: neither valueFeatures ({VAL_FEATS}) nor xFeatures ({XFEATS})")
 print(f"{N} records from {len(args.data)} file(s), {feats} features, max {maxa} actions, "
       f"read in {time.time() - t0:.0f} s", flush=True)
 
@@ -238,14 +248,15 @@ def save(net, path, magic, meta, init=None):
 
 
 hidden = [int(x) for x in args.hidden.split(",") if x]
-POLICY_MAGIC = b"SWP2" if args.hide_hands else b"SWP1"
-if args.init_policy:
+POLICY_MAGIC = b"SWP3" if XMODE else b"SWP2" if args.hide_hands else b"SWP1"
+if args.init_policy and not XMODE:
     init_magic = open(args.init_policy, "rb").read(4)
     if init_magic == b"SWP2" and not args.hide_hands:
         raise SystemExit(f"{args.init_policy} is SWP2 (trained without other hands): pass --hide-hands")
     if init_magic == b"SWP1" and args.hide_hands:
         print(f"note: warm start from SWP1 {args.init_policy}; its weights on the other hands go unused", flush=True)
-pol = load_net(args.init_policy, (b"SWP1", b"SWP2"), POLICY_OUT) if args.init_policy else mlp(hidden, POLICY_OUT)
+pol = (load_net(args.init_policy, (b"SWP3",) if XMODE else (b"SWP1", b"SWP2"), POLICY_OUT) if args.init_policy
+       else mlp(hidden, POLICY_OUT))
 val = load_net(args.init_value, b"SWV1", 1) if args.init_value else mlp(hidden, 1)
 popt = torch.optim.Adam(pol.parameters(), lr=args.lr)
 vopt = torch.optim.Adam(val.parameters(), lr=args.vlr)

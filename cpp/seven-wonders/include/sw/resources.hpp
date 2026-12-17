@@ -22,8 +22,9 @@ enum Science : uint8_t { Gear = 0, Compass, Tablet };
 inline constexpr int NUM_SCIENCE = 3;
 
 // ── Card colors ─────────────────────────────────────────────────────────────
-enum Color : uint8_t { Brown = 0, Grey, Blue, Yellow, Red, Green, Purple };
-inline constexpr int NUM_COLORS = 7;
+enum Color : uint8_t { Brown = 0, Grey, Blue, Yellow, Red, Green, Purple, Black };
+inline constexpr int NUM_COLORS = 7;      // base colours
+inline constexpr int NUM_ALL_COLORS = 8;  // with Cities' Black
 
 // ── Count scopes (self / neighbours) ────────────────────────────────────────
 inline constexpr uint8_t SELF = 1, LEFT = 2, RIGHT = 4;
@@ -34,6 +35,10 @@ enum WonderId : uint8_t {
   Giza = 0, Babylon, Olympia, Rhodes, Ephesos, Alexandria, Halikarnassos
 };
 inline constexpr int NUM_WONDERS = 7;
+// Leaders (Roma, Abu Simbel), Cities (Petra, Byzantium), Armada (Siracusa), in
+// EXPANSION_WONDERS order: ids 7..11.
+enum ExpansionWonderId : uint8_t { Roma = 7, AbuSimbel, Petra, Byzantium, Siracusa };
+inline constexpr int NUM_ALL_WONDERS = 12;
 
 // ── Game constants ──────────────────────────────────────────────────────────
 inline constexpr int STARTING_COINS = 3;

@@ -7,6 +7,7 @@
 #include "sw/edifice.hpp"
 #include "sw/prof.hpp"
 #include "sw/wonders.hpp"
+#include "sw/xengine.hpp"
 
 namespace sw {
 
@@ -154,8 +155,11 @@ static int scoreEdifice(const GameState& st, int pi) {
   return pts;
 }
 
+int edificeScore(const GameState& st, int seat) { return scoreEdifice(st, seat); }
+
 ScoreBreakdown scoreSeat(const GameState& st, int i) {
   SW_PROF(Score);
+  if (st.xflags) return xScoreFinal(st).breakdowns[i];
   {
     const PlayerState& p = st.players[i];
 
@@ -192,6 +196,7 @@ ScoreBreakdown scoreSeat(const GameState& st, int i) {
 }
 
 GameResult scoreFinal(const GameState& st) {
+  if (st.xflags) return xScoreFinal(st);
   GameResult res;
   for (int i = 0; i < st.n; i++) {
     res.breakdowns[i] = scoreSeat(st, i);

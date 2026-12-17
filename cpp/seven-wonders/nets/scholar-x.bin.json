@@ -1,0 +1,126 @@
+{
+ "kind": "rl-policy",
+ "mode": "ppo",
+ "data": [
+  {
+   "path": "x1/gen060.rld",
+   "records": 632681,
+   "manifest": {
+    "kind": "rld",
+    "format": "RLD1",
+    "producer": "sw7 rlgenx",
+    "feats": 1528,
+    "src_hash": "1a85b8515aed9239",
+    "git": "dc10b15c6b6c",
+    "git_tree": "dirty",
+    "games": 8000,
+    "records": 632681,
+    "mean_nnz": 208.8,
+    "seconds": 24,
+    "policy": "x1/gen059.policy.bin",
+    "teacher": "",
+    "tau": 1,
+    "league": "x1/gen000.policy.bin,x1/gen056.policy.bin,x1/gen057.policy.bin,x1/gen058.policy.bin,x1/gen059.policy.bin",
+    "ltau": 0.3,
+    "pool": "league:1,mason:0.5",
+    "lshare": 0.5,
+    "sizes": "34567",
+    "sets": "1234567",
+    "edifice": 0.5,
+    "seed": 5060,
+    "kinds": {
+     "learner": {
+      "seats": 21918,
+      "win_rate": 0.2042,
+      "mean_reward": 0.3717
+     },
+     "league": {
+      "seats": 14395,
+      "win_rate": 0.1956,
+      "mean_reward": 0.3621
+     },
+     "mason": {
+      "seats": 7098,
+      "win_rate": 0.0997,
+      "mean_reward": 0.2477
+     }
+    },
+    "policy_view": "learner:hidden,league:hidden"
+   }
+  }
+ ],
+ "records": 632681,
+ "games": 8000,
+ "holdout_games": 400,
+ "settings": {
+  "mode": "ppo",
+  "init_policy": "x1/gen059.policy.bin",
+  "init_value": "x1/gen059.value.bin",
+  "hidden": "512,256",
+  "epochs": 2,
+  "lr": 0.0003,
+  "vlr": 0.0003,
+  "batch": 4096,
+  "tau": 1.0,
+  "clip": 0.2,
+  "entropy": 0.01,
+  "holdout": 0.05,
+  "threads": 12,
+  "seed": 1,
+  "note": "gen060: PPO from gen059 (mason in pool)",
+  "hide_hands": false,
+  "allow_mixed_views": false
+ },
+ "history": [
+  {
+   "epoch": -1,
+   "top1": 0.8414,
+   "entropy": 0.4344,
+   "value_loss": 0.61401,
+   "value_ev": 0.2191
+  },
+  {
+   "epoch": 0,
+   "train_ploss": 0.00054,
+   "approx_kl": 0.00878,
+   "clip_frac": 0.0943,
+   "train_vloss": 0.57058,
+   "seconds": 9.3,
+   "top1": 0.8381,
+   "entropy": 0.4285,
+   "value_loss": 0.5947,
+   "value_ev": 0.2591
+  },
+  {
+   "epoch": 1,
+   "train_ploss": -0.01316,
+   "approx_kl": 0.01228,
+   "clip_frac": 0.1001,
+   "train_vloss": 0.53053,
+   "seconds": 9.3,
+   "top1": 0.8389,
+   "entropy": 0.4315,
+   "value_loss": 0.63726,
+   "value_ev": 0.1737
+  }
+ ],
+ "reward_mean": 0.37378448247909546,
+ "win_mean": 0.20586678385734558,
+ "records_by_size": {
+  "3": 52289,
+  "4": 65902,
+  "5": 85877,
+  "6": 196991,
+  "7": 231622
+ },
+ "note": "gen060: PPO from gen059 (mason in pool)",
+ "finished": "2026-12-16T04:38:31Z",
+ "hidden_hands": false,
+ "data_views": [
+  "learner:hidden,league:hidden"
+ ],
+ "sha1": "5a7ede89e76da5be596e15853de70053133ac34c",
+ "init": "x1/gen059.policy.bin",
+ "init_sha1": "7f8535d3aa67782964a7e98ba50d9b118dad2f95",
+ "changed": true
+}

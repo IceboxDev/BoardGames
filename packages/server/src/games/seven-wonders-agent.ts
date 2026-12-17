@@ -4,12 +4,14 @@
  * `make agent` in cpp/seven-wonders); set SW7_ENABLE=0 to turn it off. Calls
  * `sw7 move` (position + history on stdin → canonical move) asynchronously, so
  * a search never blocks the event loop, and maps the result back to a legal
- * action. Any table size 3–7. On any failure it declines (null) and the seat
- * plays as Scholar (see core ai/agent.ts). Server-only so core stays free of
+ * action. Any table size 3–7, the base game and Leaders / Cities / Armada (whose
+ * answer is the 10-number expansion tuple). On any failure it declines (null) and
+ * the seat plays as Scholar (see core ai/agent.ts). Server-only so core stays free of
  * subprocess dependencies.
  *
  * `sw7 move` plays the benchmarked search by default (`profile=live`: the gate
- * baseline, with `nets/value-net4.bin`); it needs the `nets/` directory beside
+ * baseline, with `nets/value-net4.bin`, and in an expansion game Scholar-X's
+ * `nets/scholar-x.bin` in the search); it needs the `nets/` directory beside
  * the binary's `build/` (or SW7_NETS / `nets=`), and declines when a net is
  * missing.
  *
@@ -27,6 +29,7 @@ import { promisify } from "node:util";
 import type { SeatStrategies, SevenWondersAgent } from "@boardgames/core/games/7-wonders/ai/agent";
 import {
   matchCanon,
+  matchCanonX,
   parseSideAnswer,
   serializePosition,
   serializeSideSetup,
@@ -85,6 +88,8 @@ async function chooseCppMove(
 ): Promise<SevenWondersAction | null> {
   try {
     if (gs.phase === "choosing-sides") {
+      // `sw7 side` reads base boards only: an expansion game's side is chosen as Scholar would.
+      if (gs.expansions) return null;
       if (gs.sideChoices?.[seat] !== null) return null;
       const out = await runSw7(serializeSideSetup(gs, seat), "side", SIDE_ARGS);
       const side = parseSideAnswer(out);
@@ -92,13 +97,28 @@ async function chooseCppMove(
       console.log(`[7w] Strategist seat ${seat} picks side ${side ?? "?"} ${detail}`);
       return side ? { type: "choose-side", side } : null;
     }
-    const out = (await runSw7(serializePosition(gs, seat, strategies))).trim();
-    const canon = out.split(/\s+/).map(Number);
-    if (canon.length !== 5 || canon.some(Number.isNaN)) return null;
-    return matchCanon(gs, seat, canon as [number, number, number, number, number]);
+    return parseMoveAnswer(gs, seat, await runSw7(serializePosition(gs, seat, strategies)));
   } catch {
     return null;
   }
+}
+
+/**
+ * `sw7 move`'s answer as the legal action it names, or null (the "no move"
+ * sentinel, a malformed line, a move that isn't legal here). A base game answers
+ * the 5-number tuple, a Leaders / Cities / Armada game the 10-number expansion
+ * tuple (cpp-bridge.ts canonXOfAction).
+ */
+export function parseMoveAnswer(
+  gs: GameState,
+  seat: number,
+  out: string,
+): SevenWondersAction | null {
+  const canon = out.trim().split(/\s+/).map(Number);
+  if (canon.some(Number.isNaN)) return null;
+  if (gs.expansions) return canon.length === 10 ? matchCanonX(gs, seat, canon) : null;
+  if (canon.length !== 5) return null;
+  return matchCanon(gs, seat, canon as [number, number, number, number, number]);
 }
 
 let resolved: SevenWondersAgent | null | undefined;

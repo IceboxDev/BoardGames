@@ -1,7 +1,7 @@
 import type { ResourceType, ScienceSymbol } from "@boardgames/core/games/7-wonders/types";
 import type { ReactNode } from "react";
 import { cn } from "../../../lib/cn";
-import type { ScoreCategory } from "../card-utils";
+import { EXPANSION_SCORE_CATEGORIES, type ScoreCategory } from "../card-utils";
 import { artUrl } from "../logic/art";
 
 /**
@@ -430,7 +430,21 @@ export function ScoreIcon({
   className?: string;
 }) {
   const src = artUrl(`score-${category === "coins" ? "treasury" : category}`);
-  if (!src) return null;
+  if (!src) {
+    // The expansions' rows have no painted emblem yet: a plaque of the row's colour.
+    const hex = EXPANSION_SCORE_CATEGORIES.find((c) => c.key === category)?.hex;
+    if (!hex) return null;
+    return (
+      <span
+        aria-hidden
+        className={cn(
+          "inline-block h-4 w-4 shrink-0 rounded-ui-md ring-1 ring-black/50",
+          className,
+        )}
+        style={{ background: `linear-gradient(135deg, ${hex}, ${hex}88)` }}
+      />
+    );
+  }
   return (
     <img
       src={src}

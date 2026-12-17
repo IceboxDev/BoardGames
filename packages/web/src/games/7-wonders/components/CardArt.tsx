@@ -1,18 +1,17 @@
 import type { CardId } from "@boardgames/core/games/7-wonders/types";
-import { cardIdName } from "@boardgames/core/games/7-wonders/types";
+import { cardIdName, isLeaderCardId } from "@boardgames/core/games/7-wonders/types";
 import type { ReactNode } from "react";
 import { cn } from "../../../lib/cn";
 import { COLOR_HEX, COLOR_LABEL, defOf } from "../card-utils";
-import { CARD_ASPECT, shade, spriteCell, spriteStyle } from "../logic/card-art";
+import { CARD_ASPECT, scrollInsets, shade, spriteCell, spriteStyle } from "../logic/card-art";
+import { cardFaceArt, sheetStyle } from "../logic/expansion-art";
+import { cardLabel } from "../logic/expansions";
 import { CostIcons, EffectIcons } from "./CardBits";
 
 export type CardArtVariant = "fan" | "stack" | "mini" | "showcase";
 
-/**
- * The blank name scroll printed across the top of every card, as a share of
- * the card (the whole 255 × 393 cell): the cream band runs x 44–212, y 10–25.
- */
-const SCROLL = { left: "17.25%", right: "16.86%", top: "2.54%", height: "3.82%" } as const;
+/** The blank name scroll across the top of every card, as a share of the whole card. */
+const SCROLL = scrollInsets();
 
 interface Props {
   cardId: CardId;
@@ -47,10 +46,12 @@ export default function CardArt({
   stamp,
   className,
 }: Props) {
-  const name = cardIdName(cardId);
-  const def = defOf(cardId);
-  const hex = COLOR_HEX[def.color];
-  const cell = spriteCell(name);
+  const name = cardLabel(cardId);
+  // Leaders and the Cities / Armada cards: their printed faces, name and all.
+  const printed = cardFaceArt(cardId);
+  const def = isLeaderCardId(cardId) ? null : defOf(cardId);
+  const cell = printed ? undefined : spriteCell(name);
+  const label = def ? COLOR_LABEL[def.color] : "Leader";
 
   return (
     <div
@@ -69,22 +70,17 @@ export default function CardArt({
         // The printed card's own shape, so no edge of its art is ever cropped.
         aspectRatio: `${CARD_ASPECT}`,
         containerType: "inline-size",
+        ...(printed && sheetStyle(printed, CARD_ASPECT)),
         ...(cell !== undefined && spriteStyle(cell, CARD_ASPECT)),
       }}
-      title={`${name} — ${COLOR_LABEL[def.color]}`}
+      title={`${name} — ${label}`}
     >
-      {cell !== undefined ? (
-        variant !== "mini" && (
-          <span
-            className="absolute flex items-center justify-center overflow-hidden whitespace-nowrap font-fantasy font-bold uppercase leading-none"
-            style={{ ...SCROLL, color: SCROLL_INK, fontSize: "4.6cqw" }}
-          >
-            {/* The face's line box sits its capitals high; centre the capitals themselves. */}
-            <span style={{ transform: "translateY(0.18em)" }}>{name}</span>
-          </span>
-        )
+      {printed ? null : cell !== undefined ? (
+        variant !== "mini" && <ScrollName name={name} insets={SCROLL} />
+      ) : def ? (
+        <DrawnFace cardId={cardId} hex={COLOR_HEX[def.color]} variant={variant} />
       ) : (
-        <DrawnFace cardId={cardId} hex={hex} variant={variant} />
+        <LeaderBack name={name} />
       )}
 
       {badge && <div className="absolute right-1 top-1 z-lift">{badge}</div>}
@@ -97,6 +93,40 @@ export default function CardArt({
 
 /** Dark ink on the printed parchment scroll. */
 const SCROLL_INK = "#4a2f1c";
+
+/**
+ * A card's name lettered on its printed scroll. `insets` place the scroll in
+ * the box; the box must be a size container exactly as wide as the card, so
+ * the lettering keeps the card's own proportions at any size.
+ */
+export function ScrollName({
+  name,
+  insets,
+}: {
+  name: string;
+  insets: ReturnType<typeof scrollInsets>;
+}) {
+  return (
+    <span
+      className="absolute flex items-center justify-center overflow-hidden whitespace-nowrap font-fantasy font-bold uppercase leading-none"
+      style={{ ...insets, color: SCROLL_INK, fontSize: "4.6cqw" }}
+    >
+      {/* The face's line box sits its capitals high; centre the capitals themselves. */}
+      <span style={{ transform: "translateY(0.18em)" }}>{name}</span>
+    </span>
+  );
+}
+
+/** A Leader the sheet lacks: a white card with its name (should not happen; every Leader has art). */
+function LeaderBack({ name }: { name: string }) {
+  return (
+    <div className="absolute inset-0 flex items-start justify-center bg-gradient-to-b from-stone-200 to-stone-400 p-1">
+      <span className="max-w-full truncate font-fantasy text-3xs font-semibold uppercase text-stone-900">
+        {name}
+      </span>
+    </div>
+  );
+}
 
 const ICON_SIZE = { fan: "md", stack: "sm", mini: "xs", showcase: "lg" } as const;
 

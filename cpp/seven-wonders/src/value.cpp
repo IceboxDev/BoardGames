@@ -114,7 +114,7 @@ bool Mlp::load(FILE* f, const char* magicWanted, int outputs) {
 
 bool Mlp::loadBody(FILE* f, int outputs) {
   int32_t layers = 0, inDim = 0;
-  bool ok = std::fread(&inDim, 4, 1, f) == 1 && std::fread(&layers, 4, 1, f) == 1 && inDim == VAL_FEATS &&
+  bool ok = std::fread(&inDim, 4, 1, f) == 1 && std::fread(&layers, 4, 1, f) == 1 && inDim == wantIn &&
             layers >= 1 && layers <= 8;
   sizes.clear();
   W.clear();
@@ -169,6 +169,42 @@ void Mlp::forward(const float* x, float* out) const {
     prev = m;
   }
   std::copy(a.begin(), a.begin() + prev, out);
+}
+
+void Mlp::forwardSome(const float* x, const int* idx, int k, float* out) const {
+  thread_local std::vector<float> a, z;
+  a.assign(x, x + in);
+  int prev = in;
+  const size_t L = sizes.size();
+  for (size_t l = 0; l + 1 < L; l++) {
+    const int m = sizes[l];
+    z.assign(b[l].begin(), b[l].end());
+    float* __restrict zp = z.data();
+    const float* wt = WT[l].data();
+    for (int i = 0; i < prev; i++) {
+      const float xi = a[i];
+      if (xi == 0.0f) continue;
+      const float* __restrict row = wt + size_t(i) * m;
+      for (int o = 0; o < m; o++) zp[o] += xi * row[o];
+    }
+    for (int o = 0; o < m; o++) zp[o] = zp[o] > 0 ? zp[o] : 0;
+    a.swap(z);
+    prev = m;
+  }
+  // The last layer, output by output: z[o] = b[o], then += a[i] * W[o][i] for i
+  // ascending, skipping zero inputs — the same sequence of operations as forward.
+  const float* w = W[L - 1].data();
+  for (int j = 0; j < k; j++) {
+    const int o = idx[j];
+    float acc = b[L - 1][o];
+    const float* row = w + size_t(o) * prev;
+    for (int i = 0; i < prev; i++) {
+      const float xi = a[i];
+      if (xi == 0.0f) continue;
+      acc += xi * row[i];
+    }
+    out[j] = acc;
+  }
 }
 
 double ValueNet::eval(const float* x) const {

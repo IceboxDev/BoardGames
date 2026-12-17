@@ -3,7 +3,8 @@ import type { EdificeSlot } from "@boardgames/core/games/7-wonders/types";
 import { MicroLabel, Surface } from "../../../../components/ui";
 import { cn } from "../../../../lib/cn";
 import { AGE_NUMERAL } from "../../card-utils";
-import { artUrl, edificeArt } from "../../logic/art";
+import { artUrl, edificeCard } from "../../logic/art";
+import { EDIFICE_SHEET } from "../../logic/card-art";
 import type { DraftInteraction } from "../../logic/useDraftInteraction";
 import { AGE_TINT } from "../../logic/wonder-style";
 import { CostIcons } from "../CardBits";
@@ -61,14 +62,11 @@ function penaltyText(card: string): string {
   return `Discard a ${COLOR_WORD[p.color] ?? p.color} card`;
 }
 
-/** Sepia ink on the plan's parchment; cream on the finished building's sky. */
-const INK = { plan: "#3d2a14", built: "#fff3d6" } as const;
-
 /**
- * The Edifice projects, one per age, as the expansion's project cards: the
- * architect's plan while a project is open (or abandoned), the finished
- * building once it is built. Below each: what joining costs, what it pays,
- * what failing costs, and the pawns — taken and left.
+ * The Edifice projects, one per age, as the expansion's printed project cards:
+ * the plan while a project is open (or abandoned), the finished building once
+ * it is built. Below each: its state, the rules the card's icons stand for, and
+ * the pawns — taken and left.
  */
 export default function EdificeView({
   ix,
@@ -92,14 +90,15 @@ export default function EdificeView({
           const total = slot.pawnsTotal;
           const built = slot.status === "built";
           const failed = slot.status === "failed";
-          const art = edificeArt(slot.card, built);
-          const ink = built ? INK.built : INK.plan;
+          const card = edificeCard(slot.card, built);
+          const cw = EDIFICE_SHEET.w / EDIFICE_SHEET.cols;
+          const ch = EDIFICE_SHEET.h / EDIFICE_SHEET.rows;
           return (
             <section
               key={slot.age}
               aria-label={`Age ${slot.age} project: ${slot.card}`}
               className={cn(
-                "relative isolate flex min-h-[34rem] flex-col overflow-hidden rounded-card-xl shadow-xl ring-1 transition-transform lg:min-h-0",
+                "relative isolate flex flex-col overflow-hidden rounded-card-xl shadow-xl ring-1 transition-transform lg:min-h-0",
                 current ? "-translate-y-1 shadow-2xl ring-2 ring-amber-300/70" : "ring-black/60",
                 built && "ring-2 ring-amber-300/80",
               )}
@@ -108,72 +107,58 @@ export default function EdificeView({
                 boxShadow: built ? "0 0 32px rgb(245 196 81 / 0.35)" : undefined,
               }}
             >
-              {art && (
-                <img
-                  src={art}
-                  alt={built ? `${slot.card}, built` : `The plan for ${slot.card}`}
-                  draggable={false}
-                  className="pointer-events-none absolute inset-x-0 top-0 w-full select-none transition-[filter]"
+              <div className="relative flex justify-center px-3 pt-3 lg:min-h-0 lg:flex-1">
+                {/* The printed card, whole: an SVG keeps its shape in whatever box it gets. */}
+                <svg
+                  role="img"
+                  aria-label={built ? `${slot.card}, built` : `The ${slot.card} project card`}
+                  viewBox={`0 0 ${cw} ${ch}`}
+                  preserveAspectRatio="xMidYMid meet"
+                  className="h-auto w-full max-w-sm drop-shadow-lg transition-[filter] lg:h-full lg:max-w-none"
                   style={{
-                    aspectRatio: "2 / 3",
                     filter: failed ? "grayscale(0.85) brightness(0.62) contrast(0.9)" : undefined,
                   }}
-                />
-              )}
-              {built && (
-                <div
-                  aria-hidden
-                  className="pointer-events-none absolute inset-x-0 top-0 h-1/3"
-                  style={{ background: "linear-gradient(180deg, rgb(10 8 6 / 0.55), transparent)" }}
-                />
-              )}
-
-              <header className="relative flex items-start justify-between gap-2 px-5 pt-4">
-                <div className="flex flex-col">
+                >
+                  <defs>
+                    <clipPath id={`edifice-clip-${slot.age}`}>
+                      <rect width={cw} height={ch} rx={cw * 0.04} />
+                    </clipPath>
+                  </defs>
+                  <image
+                    href={card.url}
+                    x={-card.col * cw}
+                    y={-card.row * ch}
+                    width={EDIFICE_SHEET.w}
+                    height={EDIFICE_SHEET.h}
+                    clipPath={`url(#edifice-clip-${slot.age})`}
+                  />
+                </svg>
+                {failed && (
                   <span
-                    className="text-3xs font-bold uppercase tracking-label"
-                    style={{ color: ink, opacity: 0.8 }}
+                    aria-hidden
+                    className="pointer-events-none absolute left-1/2 top-[40%] -translate-x-1/2 -translate-y-1/2 -rotate-12 rounded-ui-md border-4 bg-surface-950/40 px-4 py-1 font-fantasy text-3xl font-bold uppercase tracking-pill"
+                    style={{ color: "#c2412d", borderColor: "#c2412d" }}
                   >
+                    Abandoned
+                  </span>
+                )}
+              </div>
+
+              <div className="relative flex shrink-0 flex-col gap-2.5 px-4 pb-4 pt-3">
+                <div className="flex items-center justify-between gap-2">
+                  <MicroLabel>
                     Age {AGE_NUMERAL[slot.age as 1 | 2 | 3]}
                     {current ? " · now" : ""}
-                  </span>
+                  </MicroLabel>
                   <span
-                    className="font-fantasy text-2xl font-bold leading-tight"
-                    style={{
-                      color: ink,
-                      textShadow: built ? "0 2px 8px rgb(0 0 0 / 0.8)" : undefined,
-                    }}
+                    className={cn(
+                      "rounded-full bg-surface-950/85 px-2.5 py-0.5 text-3xs font-bold uppercase tracking-label shadow ring-1",
+                      status.cls,
+                    )}
                   >
-                    {slot.card}
+                    {status.label}
                   </span>
                 </div>
-                <span
-                  className={cn(
-                    "rounded-full bg-surface-950/85 px-2.5 py-0.5 text-3xs font-bold uppercase tracking-label shadow ring-1",
-                    status.cls,
-                  )}
-                >
-                  {status.label}
-                </span>
-              </header>
-
-              {failed && (
-                <span
-                  aria-hidden
-                  className="pointer-events-none absolute left-1/2 top-[30%] -translate-x-1/2 -translate-y-1/2 -rotate-12 rounded-ui-md border-4 px-4 py-1 font-fantasy text-3xl font-bold uppercase tracking-pill"
-                  style={{ color: "#c2412d", borderColor: "#c2412d", opacity: 0.85 }}
-                >
-                  Abandoned
-                </span>
-              )}
-
-              <div
-                className="relative mt-auto flex flex-col gap-2.5 px-4 pb-4 pt-10"
-                style={{
-                  background:
-                    "linear-gradient(180deg, transparent 0%, rgb(12 9 7 / 0.82) 22%, rgb(12 9 7 / 0.94) 100%)",
-                }}
-              >
                 <span className="flex items-center gap-2 text-xs text-fg-secondary">
                   <MicroLabel>To join</MicroLabel>
                   build a wonder stage and pay

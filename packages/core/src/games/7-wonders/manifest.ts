@@ -6,6 +6,12 @@ export const SevenWondersConfigSchema = z.object({
   sideMode: z.enum(["choose", "A", "B", "random"]).default("choose"),
   /** The Edifice expansion — communal projects. */
   edifice: z.boolean().default(false),
+  /** The Leaders expansion: a Leaders draft, then a Recruitment turn opening each Age. */
+  leaders: z.boolean().default(false),
+  /** The Cities expansion: Black cards, Coin losses and Debt, Diplomacy. */
+  cities: z.boolean().default(false),
+  /** The Armada expansion: Shipyards, Naval Conflicts, Islands. */
+  armada: z.boolean().default(false),
 });
 export type SevenWondersConfig = z.infer<typeof SevenWondersConfigSchema>;
 

@@ -103,6 +103,30 @@ struct StrategistConfig {
   bool planRollout = false;   // plans after the first: play leaves out, no net
   // Per-plan leaf nets (aligned with `plans`; missing/null = `net`).
   std::vector<const ValueNet*> planNets;
+  // Leaders / Cities / Armada (strategistMove there drops the nets, the exact
+  // endgame and the plans: they read base positions only): tree passes and
+  // sampled worlds per decision in such a game (0 = `iterations` / `worlds`).
+  int xIterations = 0;
+  int xWorlds = 0;
+  // Leaders / Cities / Armada: a full play-out costs ~0.2 s at 7 seats (Mason
+  // solves every seat's trades on every move), so a leaf is played on for
+  // `xLeafRounds` more rounds (-1 = to its Age's end, -2 = to the game's end) and
+  // then valued by Mason's own position evaluation (xarchitectEvaluate): the
+  // chance of finishing first from the gap to the best other seat, at
+  // `xLeafScale` points per logistic unit.
+  int xLeafRounds = 1;
+  double xLeafScale = 4.0;
+  // Leaders / Cities / Armada: Scholar-X (xpolicy.hpp, the SWP3 net) in the search.
+  // xPolicyOpp: every seat not known to be Architect answers with the net's greedy
+  // move in the tree and the leaf play-on; xPolicyMe: my own seat's play-on too;
+  // xPolicyCands: the net's top k card uses join Mason's candidates at every node of
+  // mine (0 = Mason's alone). Null net or a base game: nothing changes.
+  const struct XPolicyNet* xPolicy = nullptr;
+  bool xPolicyOpp = false, xPolicyMe = false;
+  int xPolicyCands = 0;
+  // > 0: PUCT at my nodes with Scholar-X's priors over the candidates, this constant
+  // (0 = UCB1 with `explore`, as before).
+  double xPuct = 0;
   // When set, filled with the plan chosen and each plan's best root value.
   struct PlanReport* planReport = nullptr;
 };

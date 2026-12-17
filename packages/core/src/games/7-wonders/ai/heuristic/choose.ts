@@ -1,8 +1,19 @@
 import { getLegalActions } from "../../rules";
 import { scoreFinal } from "../../scoring";
 import type { CardId, GameState, SevenWondersAction } from "../../types";
-import { leftOf, passDirection, rightOf, TURNS_PER_AGE } from "../../types";
+import { leftOf, passDirection, rightOf, turnsPerAge } from "../../types";
 import { evaluateSeat } from "./evaluate";
+import {
+  blindHidden,
+  draftValueX,
+  harmValue,
+  holdValue,
+  leaderUsed,
+  leaderWorths,
+  settleOwnChoices,
+} from "./expansion-choose";
+import { makeExpansionPricer } from "./expansion-eval";
+import { draftValue } from "./expansions";
 import { makePricer, type Pricer } from "./features";
 import { projectPlay } from "./project";
 import { architectSide } from "./sides";
@@ -41,8 +52,15 @@ function valueAfter(
   w: HeuristicWeights,
   pricer: Pricer,
 ): number {
-  const next = projectPlay(state, seat, action);
-  return next ? evaluateSeat(next, seat, w, pricer).total : Number.NEGATIVE_INFINITY;
+  const projected = projectPlay(state, seat, action);
+  if (!projected) return Number.NEGATIVE_INFINITY;
+  if (state.expansions && w.expansion) {
+    // Leaders / Cities / Armada: my own pending choices at their best, and the
+    // other seats' losses (`expansion-choose.ts`).
+    const next = settleOwnChoices(projected, seat, w, pricer);
+    return evaluateSeat(next, seat, w, pricer).total + harmValue(state, next, seat, action, w);
+  }
+  return evaluateSeat(projected, seat, w, pricer).total;
 }
 
 /**
@@ -58,7 +76,10 @@ function denialByCard(
 ): Map<CardId, number> {
   const out = new Map<CardId, number>();
   const hand = state.hands[seat];
-  if (state.phase !== "selecting" || state.turn >= TURNS_PER_AGE || hand.length < 2) return out;
+  if (state.phase !== "selecting" || state.turn >= turnsPerAge(state) || hand.length < 2)
+    return out;
+  // Leaders / Cities: a draft, Recruitment or Coin-loss step passes no Age card.
+  if (state.step) return out;
   const n = state.playerCount;
   const next = passDirection(state.age) === "left" ? leftOf(seat, n) : rightOf(seat, n);
   // Their view of my hand, on their board as it stands.
@@ -104,6 +125,7 @@ export function heuristicAction(
   }
   const legal = getLegalActions(state, seat);
   if (legal.length <= 1) return legal[0] ?? null;
+  if (state.expansions && weights.expansion) return expansionAction(state, seat, legal, weights);
   const pricer = makePricer();
   const denial = denialByCard(state, seat, weights, pricer);
 
@@ -117,9 +139,55 @@ export function heuristicAction(
   let bestAction: SevenWondersAction | null = null;
   let bestValue = Number.NEGATIVE_INFINITY;
   for (const action of legal) {
-    let v = valueAfter(state, seat, action, weights, pricer);
+    let v =
+      action.type === "draft-leader"
+        ? draftValue(state, seat, action.leader, weights, pricer)
+        : valueAfter(state, seat, action, weights, pricer);
     const card = cardOf(action);
     if (card) v += denial.get(card) ?? 0;
+    const paid = tradeOf(action);
+    v -= paid.left * feedRate(leftOf(seat, n)) + paid.right * feedRate(rightOf(seat, n));
+    if (v > bestValue) {
+      bestValue = v;
+      bestAction = action;
+    }
+  }
+  return bestAction ?? legal[0];
+}
+
+/**
+ * `heuristicAction` in a Leaders / Cities / Armada game (weights with an
+ * `expansion` block): the same scoring on a table whose hidden decks are blinded,
+ * with the expansion prices, the draft and Recruitment valued by
+ * `expansion-choose.ts`. The legal actions come from the real table.
+ */
+function expansionAction(
+  real: GameState,
+  seat: number,
+  legal: readonly SevenWondersAction[],
+  weights: HeuristicWeights,
+): SevenWondersAction {
+  const state = blindHidden(real, seat);
+  const pricer = makeExpansionPricer();
+  const denial = denialByCard(state, seat, weights, pricer);
+  const n = state.playerCount;
+  const totals = scoreFinal(state).map((b) => b.total);
+  const top = Math.max(...totals.filter((_, i) => i !== seat));
+  const feedRate = (nb: number) =>
+    (weights.feeding / 3) * (totals[nb] >= top ? 1 + weights.leaderBoost : 1);
+  const recruiting = state.phase === "selecting" && state.step === "recruit";
+  const worths = recruiting ? leaderWorths(state, seat, weights, pricer) : null;
+
+  let bestAction: SevenWondersAction | null = null;
+  let bestValue = Number.NEGATIVE_INFINITY;
+  for (const action of legal) {
+    let v =
+      action.type === "draft-leader"
+        ? draftValueX(state, seat, action.leader, weights, pricer)
+        : valueAfter(state, seat, action, weights, pricer);
+    const card = cardOf(action);
+    if (card) v += denial.get(card) ?? 0;
+    if (worths) v += holdValue(state, seat, leaderUsed(action), worths, weights);
     const paid = tradeOf(action);
     v -= paid.left * feedRate(leftOf(seat, n)) + paid.right * feedRate(rightOf(seat, n));
     if (v > bestValue) {

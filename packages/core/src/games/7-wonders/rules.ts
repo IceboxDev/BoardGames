@@ -1,6 +1,7 @@
 import { countColor, hasBuiltStageEffect, tableauNames } from "./board";
 import { getCardDef } from "./cards";
 import { getEdificeDef } from "./edifice";
+import { getExpansionLegalActions } from "./expansions/legal";
 import { solvePayments } from "./payment";
 import type {
   BuildWonderAction,
@@ -96,6 +97,7 @@ function buildActionsForCard(state: GameState, playerIndex: number, cardId: Card
 }
 
 export function getLegalActions(state: GameState, playerIndex: number): SevenWondersAction[] {
+  if (state.expansions) return getExpansionLegalActions(state, playerIndex);
   if (state.phase === "choosing-sides") {
     if (state.sideChoices?.[playerIndex] !== null) return [];
     return [

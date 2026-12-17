@@ -5,6 +5,8 @@ import { getCardDef } from "./cards";
 import { assignWonders, buildAgeDeck, dealHands } from "./deck";
 import type { EdificeCardDef } from "./edifice";
 import { chooseEdifices, DEBT_TOKEN_VALUE, getEdificeDef, participationPawnCount } from "./edifice";
+import { applyExpansionPending, applyExpansionReveal } from "./expansions/engine";
+import { createExpansionState, expansionFlags } from "./expansions/setup";
 import { getLegalActions } from "./rules";
 import { determineWinner, scoreFinal } from "./scoring";
 import type {
@@ -12,6 +14,7 @@ import type {
   EdificeSlot,
   GameState,
   MilitaryOutcome,
+  Payment,
   PendingAction,
   PlayerState,
   RevealedPlay,
@@ -34,6 +37,9 @@ import {
 import { getWonderDef } from "./wonders";
 
 export function createInitialState(config: SevenWondersConfig, rng?: Rng): GameState {
+  // Leaders / Cities / Armada: their own deal (expansions/setup.ts); the base game's is below.
+  const flags = expansionFlags(config);
+  if (flags) return createExpansionState(config, flags);
   const { playerCount, seed, sideMode } = config;
   if (playerCount < 3 || playerCount > 7) {
     throw new Error(`7 Wonders supports 3-7 players, got ${playerCount}`);
@@ -121,18 +127,28 @@ export function applySideChoice(
 
 // ── Action identity (wire payloads may order keys differently) ─────────────
 
-function paymentKey(p: { kind: string; left?: number; right?: number }): string {
-  return p.kind === "resources" ? `r:${p.left}:${p.right}` : p.kind;
+function paymentKey(p: Payment): string {
+  if (p.kind !== "resources") return p.kind;
+  // Expansion trades (two seats away, the reserve) only when used: base keys stay as they were.
+  const far =
+    p.farLeft || p.farRight || p.bank ? `:${p.farLeft ?? 0}:${p.farRight ?? 0}:${p.bank ?? 0}` : "";
+  return `r:${p.left}:${p.right}${far}`;
 }
 
-function actionKey(a: SevenWondersAction): string {
+/** Armada / Siracusa extras of a build, only when present. */
+function buildExtrasKey(a: { fleet?: string; via?: string; stage?: number }): string {
+  if (a.fleet === undefined && a.via === undefined && a.stage === undefined) return "";
+  return `|${a.fleet ?? ""}:${a.via ?? ""}:${a.stage ?? ""}`;
+}
+
+export function actionKey(a: SevenWondersAction): string {
   switch (a.type) {
     case "play-card":
-      return `play|${a.cardId}|${paymentKey(a.payment)}`;
+      return `play|${a.cardId}|${paymentKey(a.payment)}${buildExtrasKey(a)}`;
     case "build-wonder":
-      return `wonder|${a.cardId}|${paymentKey(a.payment)}|${a.participate ? "p" : ""}`;
+      return `wonder|${a.cardId}|${paymentKey(a.payment)}|${a.participate ? "p" : ""}${buildExtrasKey(a)}`;
     case "discard":
-      return `discard|${a.cardId}`;
+      return `discard|${a.cardId}${a.sellFor ? `|${a.sellFor}` : ""}`;
     case "pick-discard":
       return `pick|${a.cardId}`;
     case "skip-pending":
@@ -141,6 +157,22 @@ function actionKey(a: SevenWondersAction): string {
       return `side|${a.side}`;
     case "play-seventh":
       return `seventh|${actionKey(a.action)}`;
+    case "draft-leader":
+      return `draft|${a.leader}`;
+    case "recruit":
+      return `recruit|${a.leader}`;
+    case "pay-loss":
+      return `pay-loss|${a.coins}`;
+    case "choose-fleet":
+      return `fleet|${a.fleet}`;
+    case "choose-fleets":
+      return `fleets|${[...a.fleets].sort().join(",")}`;
+    case "pick-island":
+      return `island|${a.island}`;
+    case "give-victory":
+      return `give-victory|${a.value}`;
+    case "entomb":
+      return `entomb|${a.leader}`;
   }
 }
 
@@ -196,6 +228,7 @@ function cloneEdifices(edifices: EdificeSlot[] | undefined): EdificeSlot[] | und
  * the turn (rotate hands / resolve military at age end).
  */
 export function applyReveal(state: GameState): GameState {
+  if (state.expansions) return applyExpansionReveal(state);
   if (state.phase !== "revealing") throw new Error("Not in revealing phase");
   const n = state.playerCount;
   const players = clonePlayers(state.players);
@@ -349,7 +382,7 @@ export function applyReveal(state: GameState): GameState {
 }
 
 /** Flip an Edifice to built and immediately pay its rewards to every participant. */
-function constructEdifice(edifice: EdificeSlot, players: PlayerState[]): void {
+export function constructEdifice(edifice: EdificeSlot, players: PlayerState[]): void {
   edifice.status = "built";
   edifice.pawnsLeft = 0;
   const def = getEdificeDef(edifice.card);
@@ -393,6 +426,7 @@ export function applyPendingAction(
     throw new Error("Not this player's pending action");
   }
   assertLegal(state, playerIndex, action);
+  if (state.expansions) return applyExpansionPending(state, playerIndex, action);
 
   const players = clonePlayers(state.players);
   let hands = state.hands;

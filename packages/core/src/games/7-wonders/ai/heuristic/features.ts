@@ -4,7 +4,7 @@ import { DEBT_TOKEN_VALUE, type EdificeCardDef, getEdificeDef } from "../../edif
 import { getOwnProduction, getTradeableProduction, solvePayments } from "../../payment";
 import { scoreScience } from "../../scoring";
 import type { Age, CardColor, Cost, GameState, PlayerState } from "../../types";
-import { CARD_COLORS, cardIdName, leftOf, rightOf, TURNS_PER_AGE } from "../../types";
+import { CARD_COLORS, cardIdName, leftOf, rightOf, turnsPerAge } from "../../types";
 import { getWonderDef } from "../../wonders";
 import { ageCostBasket, chainsFrom, copiesAt, costKey } from "./catalogue";
 import type { HeuristicWeights } from "./weights";
@@ -18,16 +18,16 @@ const sigmoid = (x: number) => 1 / (1 + Math.exp(-x));
 export function picksLeftInAge(state: GameState): number {
   if (state.phase === "game-over") return 0;
   if (state.phase === "selecting" || state.phase === "revealing") {
-    return TURNS_PER_AGE - state.turn + 1;
+    return turnsPerAge(state) - state.turn + 1;
   }
   // pending: this turn's picks are made.
-  return TURNS_PER_AGE - state.turn;
+  return turnsPerAge(state) - state.turn;
 }
 
 /** Picks still to come in the whole game. */
 export function picksLeft(state: GameState): number {
   if (state.phase === "game-over") return 0;
-  return picksLeftInAge(state) + TURNS_PER_AGE * (3 - state.age);
+  return picksLeftInAge(state) + turnsPerAge(state) * (3 - state.age);
 }
 
 /** The coin price of a cost for one seat, cached for one decision. */
@@ -148,7 +148,7 @@ export function economyValue(
     value -= w.stageWeight * needVP(stages[s].cost);
   }
   for (let age = state.age; age <= 3; age++) {
-    const picks = age === state.age ? picksLeftInAge(state) : TURNS_PER_AGE;
+    const picks = age === state.age ? picksLeftInAge(state) : turnsPerAge(state);
     const builds = picks * w.buildRate;
     if (builds <= 0) continue;
     for (const item of ageCostBasket(age as Age, state.playerCount)) {
@@ -192,7 +192,7 @@ export function chainValue(
     for (const target of chainsFrom(name)) {
       if (owned.has(target.name) || target.age < state.age) continue;
       if (copiesAt(target, state.playerCount) === 0) continue;
-      const window = target.age === state.age ? picksLeftInAge(state) / TURNS_PER_AGE : 1;
+      const window = target.age === state.age ? picksLeftInAge(state) / turnsPerAge(state) : 1;
       if (window <= 0) continue;
       const coins = pricer.coins(state, seat, target.cost);
       const saved = coins === null ? w.impossibleVP : coins / perVP;

@@ -1,6 +1,7 @@
 import { builtStageEffects, countColor, scienceProfile } from "./board";
 import { getCardDef } from "./cards";
 import { getEdificeDef } from "./edifice";
+import { scoreExpansionFinal } from "./expansions/scoring";
 import type { CardEffect, GameState, PlayerState, ScienceSymbol, WonderStageEffect } from "./types";
 import { cardIdName, leftOf, rightOf, SCIENCE_SYMBOLS } from "./types";
 import { getWonderDef } from "./wonders";
@@ -15,6 +16,19 @@ export interface ScoreBreakdown {
   science: number;
   /** Edifice expansion: victory tokens + end-game rewards + debt tokens. 0 otherwise. */
   edifice: number;
+  // ── Present only in a game with that expansion (expansions/scoring.ts) ──
+  /** Leaders: recruited Leaders' points and Abu Simbel's entombed Leaders. */
+  leaders?: number;
+  /** Cities: the Black cards' points. */
+  black?: number;
+  /** Cities: −1 per Debt token. */
+  debt?: number;
+  /** Armada: the Blue Fleet's points. */
+  fleet?: number;
+  /** Armada: Naval Victory and Defeat tokens. */
+  naval?: number;
+  /** Armada: the Islands' points. */
+  islands?: number;
   total: number;
 }
 
@@ -113,6 +127,7 @@ function endGamePoints(
 }
 
 export function scoreFinal(state: GameState): ScoreBreakdown[] {
+  if (state.expansions) return scoreExpansionFinal(state);
   return state.players.map((player, i) => {
     const military = player.militaryTokens.reduce((a, b) => a + b, 0);
     const coins = Math.floor(player.coins / 3);

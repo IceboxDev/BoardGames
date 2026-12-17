@@ -1,3 +1,4 @@
+import { expansionWonderAsBase } from "./expansions/defs";
 import type { WonderDef } from "./types";
 
 /** All 7 base-game wonder boards (2020 second edition), Day (A) and Night (B) sides. */
@@ -222,7 +223,8 @@ export const WONDERS: readonly WonderDef[] = [
 export const WONDER_BY_ID: ReadonlyMap<string, WonderDef> = new Map(WONDERS.map((w) => [w.id, w]));
 
 export function getWonderDef(id: string): WonderDef {
-  const def = WONDER_BY_ID.get(id);
+  // Expansion boards resolve too (Roma's `initialResource` is null) — see expansions/defs.
+  const def = WONDER_BY_ID.get(id) ?? expansionWonderAsBase(id);
   if (!def) throw new Error(`Unknown wonder: ${id}`);
   return def;
 }

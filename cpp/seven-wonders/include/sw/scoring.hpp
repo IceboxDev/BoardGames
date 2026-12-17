@@ -15,6 +15,8 @@ struct ScoreBreakdown {
   int science = 0;
   int edifice = 0;
   int total = 0;
+  // Leaders / Cities / Armada (0 without them; already in total)
+  int leaders = 0, black = 0, debt = 0, fleet = 0, naval = 0, islands = 0;
 };
 
 struct GameResult {
