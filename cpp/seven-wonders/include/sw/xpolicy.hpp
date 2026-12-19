@@ -103,6 +103,9 @@ int xPolicyActions(const GameState& st, int seat, XPolicyActions& out);
 // xPolicyMove's greedy move (tau 0) computing only the legal actions' logits: the same
 // move, cheaper (the search's play-outs use it).
 Move xPolicyGreedy(const GameState& st, int seat, const XPolicyNet& pol);
+// The policy's move sampled at temperature `tau` (> 0) over the legal actions' logits
+// only (the search's opponent model when StrategistConfig::xOppTau > 0).
+Move xPolicySampled(const GameState& st, int seat, const XPolicyNet& pol, double tau, Rng& rng);
 
 Move xPolicyMove(const GameState& st, int seat, const XPolicyNet& pol, double tau, Rng* rng,
                  XPolicyActions* acts = nullptr, int* chosen = nullptr, double* logp = nullptr);

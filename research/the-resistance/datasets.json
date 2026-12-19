@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "game": "the-resistance",
+  "remote": "s3://icebox-boardgames-research/the-resistance/data/",
+  "totals": {"files":17,"bytes":133816},
+  "datasets": [
+    {"path":"games.jsonl","description":"One row per bench game: arm, seed, winner, vote splits, cost, stand-ins.","producer":"packages/server/src/scripts/resistance-bench.ts"},
+    {"path":"recruit-res1-odds","description":"2026-12-19, Recruit, prompt res-1's brief (Solver odds, no temperament): 4 games each at 5p and 7p, characters, history, talk, notebooks.","producer":"packages/server/src/scripts/resistance-bench.ts --seed0=9100 --arm=solver:odds,temper:off"},
+    {"path":"recruit-res2-facts","description":"2026-12-19, the same deals with prompt res-2 (proven facts + temperaments).","producer":"packages/server/src/scripts/resistance-bench.ts --seed0=9100 --arm=solver:facts,temper:on"}
+  ],
+  "files": [
+    {"path":"games.jsonl","bytes":6423,"sha256":"29b81eb8850cb4cc64f95e78b3b58ad962dfa073fe1081efa06800822fe81ea5"},
+    {"path":"recruit-res1-odds/5p-9600.txt","bytes":6187,"sha256":"97b8d5f42a2c7857d5a659dc82535f4cc55103de3d32d9524fee07266d0d5691"},
+    {"path":"recruit-res1-odds/5p-9601.txt","bytes":8722,"sha256":"32fc287a396be099d4d872bd4f31c8e48be865fa319f07471d3b64678846bbca"},
+    {"path":"recruit-res1-odds/5p-9602.txt","bytes":6774,"sha256":"57afc07b46ce6a2961fb1be70357c17f04fe602024fb40010456bb9da82b3c2f"},
+    {"path":"recruit-res1-odds/5p-9603.txt","bytes":6968,"sha256":"5efecd796612f56d2a4d051d086db030073759f9e30fdf3cba6e2bf4863e821e"},
+    {"path":"recruit-res1-odds/7p-9800.txt","bytes":8334,"sha256":"4968e294edd34504ccba73081bd0e899e47c0c6704a3203df105b734110820f2"},
+    {"path":"recruit-res1-odds/7p-9801.txt","bytes":9513,"sha256":"8ecdd5e3b3b5326369aa3b485cb5dc41b49d52c8b403dff2c0992a6f529c4b1b"},
+    {"path":"recruit-res1-odds/7p-9802.txt","bytes":7529,"sha256":"01b0e35be407d443f91a8264e04595bd752f5c7389d9e3f051c88cff720b9a38"},
+    {"path":"recruit-res1-odds/7p-9803.txt","bytes":6436,"sha256":"a13dc23f3d951a206ed6781729b7760867d2b217859b6dd6f72817bfa01afb18"},
+    {"path":"recruit-res2-facts/5p-9600.txt","bytes":7166,"sha256":"8dc3d7ba4a5b6a9dc3ece01d4695d554d7c124cae85b2cc23c0af64a19210987"},
+    {"path":"recruit-res2-facts/5p-9601.txt","bytes":8358,"sha256":"3f63d2f8a229aaa6004ffe76373206ae699d5847d990641cc4dfb5037b143767"},
+    {"path":"recruit-res2-facts/5p-9602.txt","bytes":5154,"sha256":"4cd15986e2c298311f6c8995215fed9c9c1afa13359ac12c0a2fbece505ff519"},
+    {"path":"recruit-res2-facts/5p-9603.txt","bytes":8563,"sha256":"c3ac734305664bb0adbdf06f2e80cf85f7b208c673eadcfd89eb6db37f593b2e"},
+    {"path":"recruit-res2-facts/7p-9800.txt","bytes":12034,"sha256":"f2fb0602d3e1f3e8352941973ddce68c63e76efdb12e22e1233ff5309b2f48a6"},
+    {"path":"recruit-res2-facts/7p-9801.txt","bytes":9645,"sha256":"94e3158ef24dec140268c3339147fea2bdc9320d372ca7279214466613c3e351"},
+    {"path":"recruit-res2-facts/7p-9802.txt","bytes":8075,"sha256":"bf958bcd94d045666453040f6201bfb6c0b5395c6a2763049d33706f21f3e70e"},
+    {"path":"recruit-res2-facts/7p-9803.txt","bytes":7935,"sha256":"7a22cbb69af0524907772cfe81cccea3f27d73dcca61892b5afb7a19bfc03803"}
+  ]
+}

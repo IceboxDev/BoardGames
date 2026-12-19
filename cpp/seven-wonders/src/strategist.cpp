@@ -3,6 +3,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <unordered_map>
 #include <vector>
@@ -10,6 +12,7 @@
 #include "sw/architect.hpp"
 #include "sw/board.hpp"
 #include "sw/heuristic.hpp"
+#include "sw/tuned.hpp"
 #include "sw/infoset.hpp"
 #include "sw/engine.hpp"
 #include "sw/rng.hpp"
@@ -168,10 +171,87 @@ thread_local bool tlRollMe = false, tlRollOpp = false;
 // cfg.xPolicy and who plays it (expansion games only).
 thread_local const XPolicyNet* tlXPol = nullptr;
 thread_local bool tlXMe = false, tlXOpp = false;
+thread_local double tlXOppTau = 0, tlXOppMason = 0;
+thread_local Rng tlXRng(1);
+thread_local int tlXAdapt = 0;
+thread_local const std::vector<const XPolicyNet*>* tlXAlt = nullptr;
+thread_local double tlXW[MAX_N] = {};  // P(seat plays like Scholar-X), xAdapt only
+
+// cfg.xAdapt: the posterior per seat that it plays like Scholar-X, from the past picks `me`
+// can reconstruct exactly. A pick at turn t by seat s is used only when the hand s held then is
+// known to `me`: the hand reached `me` later this Age (a recorded turn, or now) and every card
+// taken from it on the way, s's own pick included, left face up (or by `me`). Then that hand
+// is the snapshot's own, so asking Scholar-X there reads nothing `me` doesn't know — except s's
+// Leaders in hand, which are cleared first (the counts are public).
+void adaptWeights(const GameState& st, int me, const History& h, const XPolicyNet& pol, double prior,
+                  double* w) {
+  int agree[MAX_N] = {}, differ[MAX_N] = {};
+  const int n = st.n;
+  const size_t R = std::min(h.turns.size(), h.snaps.size());
+  for (size_t i = 0; i < R; i++) {
+    const HistTurn& T = h.turns[i];
+    if (T.turn < 1) continue;  // a Recruitment turn
+    const int a = T.age;
+    auto down = [&](int x) { return passLeft(a) ? leftOf(x, n) : rightOf(x, n); };
+    for (int s = 0; s < n; s++) {
+      if (s == me || T.plays[s].kind != 0) continue;
+      int holder = s;
+      bool known = false, ok = true;
+      for (size_t j = i + 1;; j++) {
+        holder = down(holder);
+        const bool recorded = j < R;
+        if (recorded && h.turns[j].age != a) break;  // the Age ended before `me` held it
+        if (recorded && h.turns[j].turn != h.turns[j - 1].turn + 1) {
+          ok = false;
+          break;
+        }
+        if (holder == me) {
+          // `me` holds it at turn j: a recorded turn, or the present one (hands passed)
+          known = recorded || (st.age == a && st.phase == Phase::Selecting && st.step != XStep::CoinLoss &&
+                               st.turn == h.turns[j - 1].turn + 1);
+          break;
+        }
+        if (!recorded) break;
+        if (h.turns[j].plays[holder].kind != 0) {
+          ok = false;
+          break;
+        }
+      }
+      if (!known || !ok) continue;
+      GameState g = h.snaps[i];
+      for (int l = 0; l < MAX_LEADERS_HELD; l++) g.players[s].leaderHand[l] = 0;
+      const Move m = xPolicyGreedy(g, s, pol);
+      const bool same = m.kind == MoveKind::PlayCard && !m.leaderCard && g.hands[s][m.card] == T.plays[s].card &&
+                        !T.plays[s].leader;
+      (same ? agree : differ)[s]++;
+    }
+  }
+  static const bool dbg = std::getenv("SW7_ADAPT_DEBUG") != nullptr;
+  if (dbg) {
+    std::fprintf(stderr, "adapt age %d turn %d me %d:", st.age, st.turn, me);
+    for (int s = 0; s < n; s++) std::fprintf(stderr, " %d/%d", agree[s], agree[s] + differ[s]);
+    std::fprintf(stderr, "\n");
+  }
+  for (int s = 0; s < n; s++) {
+    // The share of its moves that are Scholar-X's: a Beta posterior mean, prior `prior` worth
+    // 10 moves (another strong policy still agrees on most picks, so a two-type likelihood
+    // can't tell them apart; the rate can).
+    w[s] = (agree[s] + 10.0 * prior) / (agree[s] + differ[s] + 10.0);
+  }
+}
 
 Move oppMove(const GameState& g, int seat, int me, const ArchitectWeights* self) {
-  if (tlXPol && g.xflags && (seat == me ? tlXMe : tlXOpp && !tlKnownArch[seat]))
+  if (tlXPol && g.xflags && (seat == me ? tlXMe : tlXOpp && !tlKnownArch[seat])) {
+    if (seat != me) {
+      if (tlXAdapt && tlXRng.next() >= tlXW[seat])
+        return tlXAdapt == 1   ? architectMove(g, seat, tunedWeights(g.n))
+               : tlXAdapt == 3 ? xPolicyGreedy(g, seat, *(*tlXAlt)[tlXRng.below(int(tlXAlt->size()))])
+                               : xPolicySampled(g, seat, *tlXPol, 1.0, tlXRng);
+      if (tlXOppMason > 0 && tlXRng.next() < tlXOppMason) return architectMove(g, seat, tunedWeights(g.n));
+      if (tlXOppTau > 0) return xPolicySampled(g, seat, *tlXPol, tlXOppTau, tlXRng);
+    }
     return xPolicyGreedy(g, seat, *tlXPol);
+  }
   if (tlRollPol && g.phase == Phase::Selecting &&
       (seat == me ? tlRollMe : tlRollOpp && !tlKnownArch[seat]))
     return rlPolicyMove(g, seat, *tlRollPol, 0.0, nullptr);
@@ -1033,6 +1113,13 @@ Move strategistMove(const GameState& st, int me, const StrategistConfig& cfgIn, 
   tlXPol = st.xflags ? cfg.xPolicy : nullptr;
   tlXMe = cfg.xPolicyMe;
   tlXOpp = cfg.xPolicyOpp;
+  tlXOppTau = cfg.xOppTau;
+  tlXOppMason = cfg.xOppMason;
+  tlXRng = Rng(cfg.seed ^ 0x7A0Fu);
+  tlXAdapt = st.xflags && cfg.xPolicy && cfg.xPolicyOpp ? cfg.xAdapt : 0;
+  tlXAlt = &cfg.xAltNets;
+  if (tlXAdapt == 3 && cfg.xAltNets.empty()) tlXAdapt = 2;
+  if (tlXAdapt) adaptWeights(st, me, history, *cfg.xPolicy, cfg.xAdaptPrior, tlXW);
   SeatModels models = seatModels(st, me, history, cfg.oppModel == 1);
   tlModelRng = Rng(cfg.seed ^ 0x5717u);
   drawModels(SeatModels{}, st.n, tlModelRng);  // Architect everywhere until a world draws

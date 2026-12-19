@@ -1,0 +1,238 @@
+{
+ "name": "opp",
+ "family": "SO6",
+ "verdict": "NULL",
+ "why": "no significant change in margin (Holm p 0.3496, z -1.36); stopped at look 1: futility (margin z -1.36)",
+ "arm": "iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sides=opp",
+ "arm_canon": "endgame=3 hybrid=1 iters=3000 net=sha1:906d9f964f6107f1 sides=opp worlds=1000",
+ "base": "iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin",
+ "set": "G-SO6",
+ "sizes": [
+  6
+ ],
+ "opps": [
+  "arch"
+ ],
+ "games": 512,
+ "block": 256,
+ "looks": 1,
+ "stopped": "look 1: futility (margin z -1.36)",
+ "aa_floor": 1.475,
+ "aa_source": "1 control(s) in this run",
+ "primary": [
+  "arch"
+ ],
+ "guards": [],
+ "guard": null,
+ "all_cells": {
+  "deals": 256,
+  "sec_per_game": [
+   94.56,
+   88.53
+  ],
+  "time_ratio": 0.936,
+  "base_wins": 198,
+  "arm_wins": 200,
+  "only_base": 34,
+  "only_arm": 36,
+  "discordant_rate": 0.2734,
+  "sign_p": 0.90497,
+  "z": 0.239,
+  "margin_diff": -0.762,
+  "margin_ci": [
+   -1.862,
+   0.339
+  ],
+  "margin_n": 256,
+  "margin_sum": -195,
+  "margin_sumsq": 20719,
+  "margin_z": -1.357,
+  "margin_p": 0.1748,
+  "mean_rank": [
+   1.383,
+   1.406
+  ]
+ },
+ "goal": {
+  "6": {
+   "wins": 200,
+   "deals": 256,
+   "rate": 0.7812,
+   "ci": [
+    0.7267,
+    0.8275
+   ]
+  }
+ },
+ "goal_base": {
+  "6": {
+   "wins": 400,
+   "deals": 512,
+   "rate": 0.7812,
+   "ci": [
+    0.7434,
+    0.8149
+   ]
+  }
+ },
+ "provenance": {
+  "sw7": "b44/build/sw7",
+  "sw7_sha1": "c75526237ff55e89",
+  "src_hash": "7bfeb742c3637ca3",
+  "git": "156de5e3c2ac",
+  "git_tree": "dirty"
+ },
+ "cells": [
+  {
+   "deals": 256,
+   "base_wins": 198,
+   "arm_wins": 200,
+   "only_base": 34,
+   "only_arm": 36,
+   "discordant_rate": 0.2734,
+   "sign_p": 0.90497,
+   "margin_diff": -0.762,
+   "margin_ci": [
+    -1.862,
+    0.339
+   ],
+   "ms_per_decision": [
+    5132,
+    4805
+   ],
+   "rank_sum": [
+    354,
+    360
+   ],
+   "mean_rank": [
+    1.383,
+    1.406
+   ],
+   "sec_per_game": [
+    94.56,
+    88.53
+   ],
+   "time_ratio": 0.936,
+   "ms_p50": [
+    4531,
+    4297
+   ],
+   "ms_p95": [
+    11364,
+    10067
+   ],
+   "close_share": [
+    0.6251,
+    0.6306
+   ],
+   "pred": [
+    {
+     "arch": {
+      "turns": 23040,
+      "model": 1.0,
+      "world": 0.6537,
+      "recall": 0.7033
+     }
+    },
+    {
+     "arch": {
+      "turns": 23040,
+      "model": 1.0,
+      "world": 0.6531,
+      "recall": 0.7032
+     }
+    }
+   ],
+   "profile": [
+    {
+     "games": 256,
+     "mean": {
+      "military": 13.95,
+      "coins": 6.32,
+      "wonder": 8.62,
+      "civilian": 9.24,
+      "commercial": 5.36,
+      "guilds": 8.64,
+      "science": 5.67,
+      "edifice": 0.81
+     },
+     "science_ge30": 12,
+     "science_ge48": 2,
+     "off_arch_share": 0.547
+    },
+    {
+     "games": 256,
+     "mean": {
+      "military": 13.99,
+      "coins": 6.63,
+      "wonder": 8.83,
+      "civilian": 9.12,
+      "commercial": 5.46,
+      "guilds": 8.32,
+      "science": 5.8,
+      "edifice": 0.52
+     },
+     "science_ge30": 13,
+     "science_ge48": 1,
+     "off_arch_share": 0.5635
+    }
+   ],
+   "n": 6,
+   "opp": "arch",
+   "identical": false,
+   "role": "primary"
+  }
+ ],
+ "pooled": {
+  "deals": 256,
+  "sec_per_game": [
+   94.56,
+   88.53
+  ],
+  "time_ratio": 0.936,
+  "base_wins": 198,
+  "arm_wins": 200,
+  "only_base": 34,
+  "only_arm": 36,
+  "discordant_rate": 0.2734,
+  "sign_p": 0.90497,
+  "z": 0.239,
+  "margin_diff": -0.762,
+  "margin_ci": [
+   -1.862,
+   0.339
+  ],
+  "margin_z": -1.357,
+  "margin_p": 0.1748,
+  "mean_rank": [
+   1.383,
+   1.406
+  ],
+  "sign_p_holm": 0.3496
+ },
+ "evidence": {
+  "discovery_set": "G-SO6",
+  "all": {
+   "sets": [
+    "G-SO6"
+   ],
+   "deals": 256,
+   "only_base": 34,
+   "only_arm": 36,
+   "sign_p": 0.90497,
+   "margin_diff": -0.762,
+   "margin_ci": [
+    -1.862,
+    0.339
+   ]
+  },
+  "legacy_rows": 0,
+  "confirmed": false
+ },
+ "latency": null,
+ "note": "Fix 5: the 6p side-choice loss (GOAL1 770 vs 824): only Strategist chooses / only opponents / everyone",
+ "finished": "2026-12-14T00:34:33Z",
+ "hours": 4.51,
+ "sw7": "b44/build/sw7",
+ "arms_in_family": 3
+}

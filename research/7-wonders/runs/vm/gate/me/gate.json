@@ -1,0 +1,238 @@
+{
+ "name": "me",
+ "family": "SO6",
+ "verdict": "NULL",
+ "why": "no significant change in margin (Holm p 0.3456, z +1.57)",
+ "arm": "iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sides=me",
+ "arm_canon": "endgame=3 hybrid=1 iters=3000 net=sha1:906d9f964f6107f1 sides=me worlds=1000",
+ "base": "iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin",
+ "set": "G-SO6",
+ "sizes": [
+  6
+ ],
+ "opps": [
+  "arch"
+ ],
+ "games": 512,
+ "block": 256,
+ "looks": 2,
+ "stopped": null,
+ "aa_floor": 1.475,
+ "aa_source": "1 control(s) in this run",
+ "primary": [
+  "arch"
+ ],
+ "guards": [],
+ "guard": null,
+ "all_cells": {
+  "deals": 512,
+  "sec_per_game": [
+   93.24,
+   87.1
+  ],
+  "time_ratio": 0.934,
+  "base_wins": 400,
+  "arm_wins": 418,
+  "only_base": 28,
+  "only_arm": 46,
+  "discordant_rate": 0.1445,
+  "sign_p": 0.04739,
+  "z": 2.092,
+  "margin_diff": 0.424,
+  "margin_ci": [
+   -0.104,
+   0.951
+  ],
+  "margin_n": 512,
+  "margin_sum": 217,
+  "margin_sumsq": 19031,
+  "margin_z": 1.575,
+  "margin_p": 0.11519,
+  "mean_rank": [
+   1.395,
+   1.33
+  ]
+ },
+ "goal": {
+  "6": {
+   "wins": 418,
+   "deals": 512,
+   "rate": 0.8164,
+   "ci": [
+    0.7806,
+    0.8475
+   ]
+  }
+ },
+ "goal_base": {
+  "6": {
+   "wins": 400,
+   "deals": 512,
+   "rate": 0.7812,
+   "ci": [
+    0.7434,
+    0.8149
+   ]
+  }
+ },
+ "provenance": {
+  "sw7": "b44/build/sw7",
+  "sw7_sha1": "c75526237ff55e89",
+  "src_hash": "7bfeb742c3637ca3",
+  "git": "156de5e3c2ac",
+  "git_tree": "dirty"
+ },
+ "cells": [
+  {
+   "deals": 512,
+   "base_wins": 400,
+   "arm_wins": 418,
+   "only_base": 28,
+   "only_arm": 46,
+   "discordant_rate": 0.1445,
+   "sign_p": 0.04739,
+   "margin_diff": 0.424,
+   "margin_ci": [
+    -0.104,
+    0.951
+   ],
+   "ms_per_decision": [
+    5040,
+    4653
+   ],
+   "rank_sum": [
+    714,
+    681
+   ],
+   "mean_rank": [
+    1.395,
+    1.33
+   ],
+   "sec_per_game": [
+    93.24,
+    87.1
+   ],
+   "time_ratio": 0.934,
+   "ms_p50": [
+    4470,
+    4162
+   ],
+   "ms_p95": [
+    10921,
+    9790
+   ],
+   "close_share": [
+    0.6311,
+    0.6306
+   ],
+   "pred": [
+    {
+     "arch": {
+      "turns": 46080,
+      "model": 1.0,
+      "world": 0.6519,
+      "recall": 0.7026
+     }
+    },
+    {
+     "arch": {
+      "turns": 46080,
+      "model": 1.0,
+      "world": 0.6516,
+      "recall": 0.7026
+     }
+    }
+   ],
+   "profile": [
+    {
+     "games": 512,
+     "mean": {
+      "military": 14.14,
+      "coins": 6.25,
+      "wonder": 8.26,
+      "civilian": 9.74,
+      "commercial": 5.24,
+      "guilds": 8.68,
+      "science": 5.76,
+      "edifice": 0.81
+     },
+     "science_ge30": 27,
+     "science_ge48": 6,
+     "off_arch_share": 0.5534
+    },
+    {
+     "games": 512,
+     "mean": {
+      "military": 14.04,
+      "coins": 6.44,
+      "wonder": 7.83,
+      "civilian": 9.85,
+      "commercial": 5.2,
+      "guilds": 8.62,
+      "science": 6.58,
+      "edifice": 0.7
+     },
+     "science_ge30": 31,
+     "science_ge48": 9,
+     "off_arch_share": 0.5441
+    }
+   ],
+   "n": 6,
+   "opp": "arch",
+   "identical": false,
+   "role": "primary"
+  }
+ ],
+ "pooled": {
+  "deals": 512,
+  "sec_per_game": [
+   93.24,
+   87.1
+  ],
+  "time_ratio": 0.934,
+  "base_wins": 400,
+  "arm_wins": 418,
+  "only_base": 28,
+  "only_arm": 46,
+  "discordant_rate": 0.1445,
+  "sign_p": 0.04739,
+  "z": 2.092,
+  "margin_diff": 0.424,
+  "margin_ci": [
+   -0.104,
+   0.951
+  ],
+  "margin_z": 1.575,
+  "margin_p": 0.11519,
+  "mean_rank": [
+   1.395,
+   1.33
+  ],
+  "sign_p_holm": 0.34557
+ },
+ "evidence": {
+  "discovery_set": "G-SO6",
+  "all": {
+   "sets": [
+    "G-SO6"
+   ],
+   "deals": 512,
+   "only_base": 28,
+   "only_arm": 46,
+   "sign_p": 0.04739,
+   "margin_diff": 0.424,
+   "margin_ci": [
+    -0.104,
+    0.951
+   ]
+  },
+  "legacy_rows": 0,
+  "confirmed": false
+ },
+ "latency": null,
+ "note": "Fix 5: the 6p side-choice loss (GOAL1 770 vs 824): only Strategist chooses / only opponents / everyone",
+ "finished": "2026-12-14T00:34:33Z",
+ "hours": 4.51,
+ "sw7": "b44/build/sw7",
+ "arms_in_family": 3
+}

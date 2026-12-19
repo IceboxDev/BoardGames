@@ -1,0 +1,9 @@
+xbench n=6 deals=4000 seed=7770006 flags=0 (125 s; src 0dcc7f3418624704)
+all      pairs 4000  a-win 50.9% ±0.9  margin +0.56 ±0.15
+L        pairs  571  a-win 49.0% ±2.0  margin -0.12 ±0.24
+C        pairs  558  a-win 48.9% ±1.8  margin -0.04 ±0.21
+LC       pairs  583  a-win 50.2% ±2.2  margin -0.06 ±0.27
+A        pairs  590  a-win 50.8% ±2.6  margin +0.46 ±0.44
+LA       pairs  584  a-win 49.5% ±2.7  margin +0.23 ±0.45
+CA       pairs  559  a-win 55.1% ±2.6  margin +1.83 ±0.51
+LCA      pairs  555  a-win 52.8% ±2.8  margin +1.70 ±0.54

@@ -631,7 +631,12 @@ void liveExpansionScholar(StrategistConfig& cfg, const XPolicyNet* scholarX) {
   cfg.xPolicyOpp = true;
   cfg.xPolicyMe = true;
   cfg.xPolicyCands = 4;
-  cfg.xLeafRounds = -1;
+  // A leaf is played on with Scholar-X to the GAME's end and valued by the real final
+  // scores (end2, 2026-12-18, research/7-wonders/runs/2026-12-17-oracle-robust): against a
+  // held-out Scholar-X field (gen030) 400 deals per size, wins 51.6 -> 57.0 %, deals up/down
+  // 193/129 (sign p 0.0004), margin +2.3; against the gen060 field (seed 777) 165/129
+  // (p 0.041), no cell worse. About 2x the think time: idle VM 7 seats median 6.6 s, max 7.9 s.
+  cfg.xLeafRounds = -2;
   cfg.xPuct = 1.0;
 }
 

@@ -1,0 +1,11 @@
+rlgenx: 8000 games, 631164 records in 24 s -> x1/gen021.rld
+  learner   22030 seats  win 0.183  reward 0.347
+  league    14279 seats  win 0.199  reward 0.369
+  mason      7138 seats  win 0.157  reward 0.315
+631164 records from 1 file(s), 1528 features, max 54 actions, read in 5 s
+holdout: 400 of 8000 games (31469 records)
+advantage from the value net before training: reward mean 0.349, value mean 0.348
+epoch -1 (start): {'top1': 0.8001, 'entropy': 0.5557, 'value_loss': 0.63091, 'value_ev': 0.1306}
+epoch 0: {'epoch': 0, 'train_ploss': -0.00134, 'approx_kl': 0.00907, 'clip_frac': 0.1021, 'train_vloss': 0.56432, 'seconds': 9.6, 'top1': 0.7961, 'entropy': 0.5485, 'value_loss': 0.59218, 'value_ev': 0.223}
+epoch 1: {'epoch': 1, 'train_ploss': -0.01525, 'approx_kl': 0.01237, 'clip_frac': 0.1122, 'train_vloss': 0.51687, 'seconds': 9.3, 'top1': 0.7955, 'entropy': 0.5496, 'value_loss': 0.63315, 'value_ev': 0.1231}
+wrote x1/gen021.policy.bin and x1/gen021.value.bin

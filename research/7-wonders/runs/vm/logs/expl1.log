@@ -1,0 +1,28 @@
+[17:23:19] b47/build/sw7 arena n=6 set=RL-EVAL games=256 threads=5 opp=tuned diag=0 me=tuned out=rl/expl1/eval/tuned-bar-n6-tuned.jsonl
+bar (me=tuned): {'n6-tuned': {'win_rate': 0.1797, 'margin': -7.012, 'deals': 256}}
+[17:23:20] b47/build/sw7 arena n=6 set=RL-EVAL games=256 threads=5 opp=tuned diag=0 me=rlpol policy=rl/expl1/gen000.policy.bin out=rl/expl1/eval/gen000-n6-tuned.jsonl
+gen 000: n6-tuned win 0.375 (bar 0.180) margin -2.00
+[17:23:20] b47/build/sw7 rlgen games=1000 out=rl/expl1/gen001.rld policy=rl/expl1/gen000.policy.bin tau=1 league=rl/expl1/gen000.policy.bin pool=strat:1 threads=5 seed=1001 lshare=1 maxlearners=1 strat.iters=300 strat.worlds=100 strat.net=val/net4.bin strat.hybrid=1 strat.endgame=0
+[18:02:52] venv/bin/python b47/train/rl_train.py rl/expl1/gen001 rl/expl1/gen001.rld --mode ppo --init-policy rl/expl1/gen000.policy.bin --init-value rl/expl1/gen000.value.bin --epochs 2 --lr 0.0003 --threads 5 --hide-hands --note gen001: PPO from gen000
+[18:02:56] b47/build/sw7 arena n=6 set=RL-EVAL games=256 threads=5 opp=tuned diag=0 me=rlpol policy=rl/expl1/gen001.policy.bin out=rl/expl1/eval/gen001-n6-tuned.jsonl
+gen 001: n6-tuned win 0.371 (bar 0.180) margin -2.08 vs prev 7/6 m -0.08
+[18:02:57] b47/build/sw7 rlgen games=1000 out=rl/expl1/gen002.rld policy=rl/expl1/gen001.policy.bin tau=1 league=rl/expl1/gen000.policy.bin,rl/expl1/gen001.policy.bin pool=strat:1 threads=5 seed=1002 lshare=1 maxlearners=1 strat.iters=300 strat.worlds=100 strat.net=val/net4.bin strat.hybrid=1 strat.endgame=0
+[18:43:42] venv/bin/python b47/train/rl_train.py rl/expl1/gen002 rl/expl1/gen002.rld --mode ppo --init-policy rl/expl1/gen001.policy.bin --init-value rl/expl1/gen001.value.bin --epochs 2 --lr 0.0003 --threads 5 --hide-hands --note gen002: PPO from gen001
+[18:43:46] b47/build/sw7 arena n=6 set=RL-EVAL games=256 threads=5 opp=tuned diag=0 me=rlpol policy=rl/expl1/gen002.policy.bin out=rl/expl1/eval/gen002-n6-tuned.jsonl
+gen 002: n6-tuned win 0.387 (bar 0.180) margin -1.92 vs prev 7/11 m +0.16
+[18:43:47] b47/build/sw7 rlgen games=1000 out=rl/expl1/gen003.rld policy=rl/expl1/gen002.policy.bin tau=1 league=rl/expl1/gen000.policy.bin,rl/expl1/gen001.policy.bin,rl/expl1/gen002.policy.bin pool=strat:1 threads=5 seed=1003 lshare=1 maxlearners=1 strat.iters=300 strat.worlds=100 strat.net=val/net4.bin strat.hybrid=1 strat.endgame=0
+[19:24:27] venv/bin/python b47/train/rl_train.py rl/expl1/gen003 rl/expl1/gen003.rld --mode ppo --init-policy rl/expl1/gen002.policy.bin --init-value rl/expl1/gen002.value.bin --epochs 2 --lr 0.0003 --threads 5 --hide-hands --note gen003: PPO from gen002
+[19:24:31] b47/build/sw7 arena n=6 set=RL-EVAL games=256 threads=5 opp=tuned diag=0 me=rlpol policy=rl/expl1/gen003.policy.bin out=rl/expl1/eval/gen003-n6-tuned.jsonl
+gen 003: n6-tuned win 0.344 (bar 0.180) margin -2.62 vs prev 16/5 m -0.71
+[19:24:31] b47/build/sw7 rlgen games=1000 out=rl/expl1/gen004.rld policy=rl/expl1/gen003.policy.bin tau=1 league=rl/expl1/gen000.policy.bin,rl/expl1/gen001.policy.bin,rl/expl1/gen002.policy.bin,rl/expl1/gen003.policy.bin pool=strat:1 threads=5 seed=1004 lshare=1 maxlearners=1 strat.iters=300 strat.worlds=100 strat.net=val/net4.bin strat.hybrid=1 strat.endgame=0
+[20:05:06] venv/bin/python b47/train/rl_train.py rl/expl1/gen004 rl/expl1/gen004.rld --mode ppo --init-policy rl/expl1/gen003.policy.bin --init-value rl/expl1/gen003.value.bin --epochs 2 --lr 0.0003 --threads 5 --hide-hands --note gen004: PPO from gen003
+[20:05:09] b47/build/sw7 arena n=6 set=RL-EVAL games=256 threads=5 opp=tuned diag=0 me=rlpol policy=rl/expl1/gen004.policy.bin out=rl/expl1/eval/gen004-n6-tuned.jsonl
+gen 004: n6-tuned win 0.371 (bar 0.180) margin -2.32 vs prev 5/12 m +0.30
+[20:05:10] b47/build/sw7 rlgen games=1000 out=rl/expl1/gen005.rld policy=rl/expl1/gen004.policy.bin tau=1 league=rl/expl1/gen001.policy.bin,rl/expl1/gen002.policy.bin,rl/expl1/gen003.policy.bin,rl/expl1/gen004.policy.bin pool=strat:1 threads=5 seed=1005 lshare=1 maxlearners=1 strat.iters=300 strat.worlds=100 strat.net=val/net4.bin strat.hybrid=1 strat.endgame=0
+[20:46:46] venv/bin/python b47/train/rl_train.py rl/expl1/gen005 rl/expl1/gen005.rld --mode ppo --init-policy rl/expl1/gen004.policy.bin --init-value rl/expl1/gen004.value.bin --epochs 2 --lr 0.0003 --threads 5 --hide-hands --note gen005: PPO from gen004
+[20:46:50] b47/build/sw7 arena n=6 set=RL-EVAL games=256 threads=5 opp=tuned diag=0 me=rlpol policy=rl/expl1/gen005.policy.bin out=rl/expl1/eval/gen005-n6-tuned.jsonl
+gen 005: n6-tuned win 0.398 (bar 0.180) margin -2.08 vs prev 5/12 m +0.24
+[20:46:51] b47/build/sw7 rlgen games=1000 out=rl/expl1/gen006.rld policy=rl/expl1/gen005.policy.bin tau=1 league=rl/expl1/gen002.policy.bin,rl/expl1/gen003.policy.bin,rl/expl1/gen004.policy.bin,rl/expl1/gen005.policy.bin pool=strat:1 threads=5 seed=1006 lshare=1 maxlearners=1 strat.iters=300 strat.worlds=100 strat.net=val/net4.bin strat.hybrid=1 strat.endgame=0
+[21:28:33] venv/bin/python b47/train/rl_train.py rl/expl1/gen006 rl/expl1/gen006.rld --mode ppo --init-policy rl/expl1/gen005.policy.bin --init-value rl/expl1/gen005.value.bin --epochs 2 --lr 0.0003 --threads 5 --hide-hands --note gen006: PPO from gen005
+[21:28:37] b47/build/sw7 arena n=6 set=RL-EVAL games=256 threads=5 opp=tuned diag=0 me=rlpol policy=rl/expl1/gen006.policy.bin out=rl/expl1/eval/gen006-n6-tuned.jsonl
+gen 006: n6-tuned win 0.387 (bar 0.180) margin -1.93 vs prev 11/8 m +0.15

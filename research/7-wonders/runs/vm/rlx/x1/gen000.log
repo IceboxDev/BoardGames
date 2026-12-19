@@ -1,0 +1,14 @@
+rlgenx: 12000 games, 1866340 records in 119 s -> x1/gen000.rld
+  learner   65257 seats  win 0.184  reward 0.349
+1866340 records from 1 file(s), 1528 features, max 54 actions, read in 43 s
+holdout: 600 of 12000 games (93592 records)
+epoch -1 (start): {'top1': 0.1406, 'entropy': 2.3014, 'value_loss': 0.69454, 'value_ev': 0.0001}
+epoch 0: {'epoch': 0, 'train_ploss': 1.15268, 'approx_kl': 0.0, 'clip_frac': 0.0, 'train_vloss': 0.57483, 'seconds': 317.3, 'top1': 0.6326, 'entropy': 1.0334, 'value_loss': 0.60128, 'value_ev': 0.1944}
+epoch 1: {'epoch': 1, 'train_ploss': 0.93944, 'approx_kl': 0.0, 'clip_frac': 0.0, 'train_vloss': 0.49289, 'seconds': 27.3, 'top1': 0.6651, 'entropy': 0.935, 'value_loss': 0.66904, 'value_ev': 0.014}
+epoch 2: {'epoch': 2, 'train_ploss': 0.86515, 'approx_kl': 0.0, 'clip_frac': 0.0, 'train_vloss': 0.44597, 'seconds': 58.3, 'top1': 0.6805, 'entropy': 0.869, 'value_loss': 0.69741, 'value_ev': -0.0418}
+epoch 3: {'epoch': 3, 'train_ploss': 0.81725, 'approx_kl': 0.0, 'clip_frac': 0.0, 'train_vloss': 0.42358, 'seconds': 270.6, 'top1': 0.6865, 'entropy': 0.8389, 'value_loss': 0.71689, 'value_ev': -0.0627}
+epoch 4: {'epoch': 4, 'train_ploss': 0.78044, 'approx_kl': 0.0, 'clip_frac': 0.0, 'train_vloss': 0.41158, 'seconds': 267.4, 'top1': 0.6933, 'entropy': 0.8037, 'value_loss': 0.76249, 'value_ev': -0.1248}
+epoch 5: {'epoch': 5, 'train_ploss': 0.74866, 'approx_kl': 0.0, 'clip_frac': 0.0, 'train_vloss': 0.40194, 'seconds': 288.6, 'top1': 0.6975, 'entropy': 0.7778, 'value_loss': 0.82168, 'value_ev': -0.1952}
+epoch 6: {'epoch': 6, 'train_ploss': 0.72232, 'approx_kl': 0.0, 'clip_frac': 0.0, 'train_vloss': 0.39432, 'seconds': 289.5, 'top1': 0.7004, 'entropy': 0.7558, 'value_loss': 0.81499, 'value_ev': -0.1617}
+epoch 7: {'epoch': 7, 'train_ploss': 0.69796, 'approx_kl': 0.0, 'clip_frac': 0.0, 'train_vloss': 0.39062, 'seconds': 300.1, 'top1': 0.7031, 'entropy': 0.7274, 'value_loss': 0.81788, 'value_ev': -0.1493}
+wrote x1/gen000.policy.bin and x1/gen000.value.bin

@@ -127,6 +127,22 @@ struct StrategistConfig {
   // > 0: PUCT at my nodes with Scholar-X's priors over the candidates, this constant
   // (0 = UCB1 with `explore`, as before).
   double xPuct = 0;
+  // Opponent model robustness (xPolicyOpp seats only). xOppTau > 0: each opponent
+  // move is sampled from Scholar-X at this temperature instead of its greedy move;
+  // xOppMason in (0,1]: each opponent move is Mason's with this probability (a mixed
+  // model of an unknown player). 0 / 0 = the greedy net, as before.
+  double xOppTau = 0;
+  double xOppMason = 0;
+  // Adaptive opponent model (xPolicyOpp seats). Each opponent's past picks that this seat can
+  // reconstruct exactly (a hand it later held, every card taken from it face up since) are
+  // checked against Scholar-X's pick there; the agreement rate (a Beta posterior mean, prior
+  // xAdaptPrior worth 10 moves) is the share of its moves taken to be Scholar-X's. In the
+  // search each of its moves is Scholar-X's with that probability, else the alternative:
+  // 1 = Mason's move, 2 = Scholar-X sampled at temperature 1. 0 = off (the net, greedy).
+  // 3 = a greedy move of one of xAltNets (other Scholar-X generations), drawn per move.
+  int xAdapt = 0;
+  std::vector<const XPolicyNet*> xAltNets;
+  double xAdaptPrior = 0.95;
   // When set, filled with the plan chosen and each plan's best root value.
   struct PlanReport* planReport = nullptr;
 };

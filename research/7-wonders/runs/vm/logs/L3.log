@@ -1,0 +1,48 @@
+live n=6 pool=arch
+  b47/build/sw7 arena n=6 set=L-L3 games=512 threads=10 opp=arch iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin out=league/live/7d3ff0e454-L-L3-n6-arch.jsonl
+  done in 2517 s
+rollopp n=6 pool=arch
+  b47/build/sw7 arena n=6 set=L-L3 games=512 threads=10 opp=arch iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin rollpol=rl/run2/gen045.policy.bin rollwho=opp out=league/rollopp/4b65b85793-L-L3-n6-arch.jsonl
+  done in 2522 s
+priorh n=6 pool=arch
+  b47/build/sw7 arena n=6 set=L-L3 games=512 threads=10 opp=arch iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin policy=sp/h3p4.policy.bin puct=1 netcands=1 out=league/priorh/c1ff0c61b5-L-L3-n6-arch.jsonl
+  done in 4689 s
+polbot n=6 pool=arch
+  b47/build/sw7 arena n=6 set=L-L3 games=512 threads=10 opp=arch me=rlpol policy=rl/run2/gen060.policy.bin out=league/polbot/dd1ffa4285-L-L3-n6-arch.jsonl
+  done in 20 s
+live n=6 pool=learned
+  b47/build/sw7 arena n=6 set=L-L3 games=512 threads=10 opp=rlpol opp.policy=rl/run2/gen060.policy.bin iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin out=league/live/9fd2bbe5c1-L-L3-n6-learned.jsonl
+  done in 1486 s
+rollopp n=6 pool=learned
+  b47/build/sw7 arena n=6 set=L-L3 games=512 threads=10 opp=rlpol opp.policy=rl/run2/gen060.policy.bin iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin rollpol=rl/run2/gen045.policy.bin rollwho=opp out=league/rollopp/d2ff0b8af7-L-L3-n6-learned.jsonl
+  done in 6165 s
+priorh n=6 pool=learned
+  b47/build/sw7 arena n=6 set=L-L3 games=512 threads=10 opp=rlpol opp.policy=rl/run2/gen060.policy.bin iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin policy=sp/h3p4.policy.bin puct=1 netcands=1 out=league/priorh/ab0321809f-L-L3-n6-learned.jsonl
+  done in 3344 s
+polbot n=6 pool=learned
+  b47/build/sw7 arena n=6 set=L-L3 games=512 threads=10 opp=rlpol opp.policy=rl/run2/gen060.policy.bin me=rlpol policy=rl/run2/gen060.policy.bin out=league/polbot/f56e157195-L-L3-n6-learned.jsonl
+  done in 2 s
+
+== league L3: set L-L3, sizes 6, pools arch,learned, 512 deals per cell; ref live
+ratings (Plackett-Luce over every seat; Architect = 0):
+  rollopp                   +396.8 [+370, +422]
+  priorh                    +345.4 [+323, +370]
+  live                      +341.1 [+318, +364]
+  learned                   +287.5 [+270, +308]
+  polbot                    +238.0 [+218, +258]
+  bot:arch                    +0.0 [+0, +0]
+live: iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin
+    n6-arch          win 76.2% [72.3%-79.7%]  margin +4.49  rank 1.43  48.53 s/game
+    n6-learned       win 25.0% [21.4%-28.9%]  margin -6.92  rank 3.16  28.72 s/game
+rollopp: iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin rollpol=rl/run2/gen045.policy.bin rollwho=opp
+    n6-arch          win 76.2% [72.3%-79.7%]  margin +4.49  rank 1.43  48.63 s/game  | vs live: margin +0.00 (z +0.00), wins 0/0 p 1.0, rank +0.000
+    n6-learned       win 40.0% [35.9%-44.3%]  margin -2.75  rank 2.53  119.08 s/game  | vs live: margin +4.16 (z +9.24), wins 39/116 p 0.0, rank +0.627
+    pooled vs live: margin +2.08 [+1.62, +2.54] (z +8.88, p 0.0); wins only live 39 / only rollopp 116 (p 0.0); rank gain +0.313
+priorh: iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin policy=sp/h3p4.policy.bin puct=1 netcands=1
+    n6-arch          win 80.3% [76.6%-83.5%]  margin +4.58  rank 1.39  90.64 s/game  | vs live: margin +0.09 (z +0.26), wins 55/76 p 0.08017, rank +0.047
+    n6-learned       win 26.0% [22.4%-29.9%]  margin -7.64  rank 3.15  64.55 s/game  | vs live: margin -0.72 (z -1.65), wins 59/64 p 0.71851, rank +0.008
+    pooled vs live: margin -0.32 [-0.86, +0.23] (z -1.15, p 0.25177); wins only live 114 / only priorh 140 (p 0.11656); rank gain +0.027
+polbot: me=rlpol policy=rl/run2/gen060.policy.bin
+    n6-arch          win 41.6% [37.4%-45.9%]  margin -2.34  rank 2.18  0.0 s/game  | vs live: margin -6.83 (z -16.56), wins 214/37 p 0.0, rank -0.744
+    n6-learned       win 16.0% [13.1%-19.4%]  margin -9.67  rank 3.36  0.0 s/game  | vs live: margin -2.75 (z -5.30), wins 95/49 p 0.00016, rank -0.203
+    pooled vs live: margin -4.79 [-5.45, -4.13] (z -14.21, p 0.0); wins only live 309 / only polbot 86 (p 0.0); rank gain -0.474

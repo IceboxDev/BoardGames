@@ -1,0 +1,16 @@
+== look 1/1: deals 0..95 per cell; arms it81k
+base n=7 opp=arch
+  b42/build/sw7 arena n=7 set=G-CS games=96 threads=13 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 0: deals 0..95]
+  done in 881 s
+arm it81k n=7 opp=arch
+  b42/build/sw7 arena n=7 set=G-CS games=96 threads=13 opp=arch ... iters=81000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 0: deals 0..95]
+  done in 10402 s
+  it81k after 96 deals: only base 13, only arm 16, p 0.71107, z +0.56
+A/A floor |z| n/a from none: no controls on this set and baseline, PROMOTE impossible
+decision: primary arch
+goal vs arch: base: 7p 66/96 = 68.8% [58.9-77.1]
+goal vs arch: it81k: 7p 69/96 = 71.9% [62.2-79.9]
+it81k: NULL: no significant change in wins (Holm p 0.7111)
+  pooled over 96 deals (1 look(s)): base 66, arm 69; only base 13, only arm 16, p 0.71107 (Holm 0.71107), z +0.56; discordant 30%; margin +0.88 [-0.61, +2.36]; s/game 111.65 -> 1330.46 (time x11.917)
+    n=7 arch: base 66 / arm 69 of 96; only base 13, only arm 16, p 0.71107; p95 ms 13116 -> 128592
+prediction (base) n=7 arch: arch: model 1.000 world 0.576 recall 0.636

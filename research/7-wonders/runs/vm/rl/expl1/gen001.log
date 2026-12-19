@@ -1,0 +1,11 @@
+rlgen: 1000 games, 17992 records (mean 161 nonzero features) in 2372 s -> rl/expl1/gen001.rld
+  learner    1000 seats  win 0.209  reward 0.385
+  strat      4372 seats  win 0.181  reward 0.348
+--hide-hands: zeroed 338164 of 2902356 stored values (other seats' hands)
+17992 records from 1 file(s), 943 features, max 21 actions, read in 0 s
+holdout: 50 of 1000 games (900 records)
+advantage from the value net before training: reward mean 0.385, value mean 0.420
+epoch -1 (start): {'top1': 0.8878, 'entropy': 0.3387, 'value_loss': 0.61107, 'value_ev': 0.157}
+epoch 0: {'epoch': 0, 'train_ploss': -0.00197, 'approx_kl': 0.00339, 'clip_frac': 0.033, 'train_vloss': 0.62458, 'seconds': 0.4, 'top1': 0.8878, 'entropy': 0.3391, 'value_loss': 0.59467, 'value_ev': 0.2302}
+epoch 1: {'epoch': 1, 'train_ploss': -0.0169, 'approx_kl': 0.01322, 'clip_frac': 0.0899, 'train_vloss': 0.6039, 'seconds': 0.4, 'top1': 0.89, 'entropy': 0.3368, 'value_loss': 0.58797, 'value_ev': 0.224}
+wrote rl/expl1/gen001.policy.bin and rl/expl1/gen001.value.bin

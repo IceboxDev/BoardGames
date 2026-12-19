@@ -1,0 +1,73 @@
+{
+ "family": "CS81",
+ "set": "G-CS",
+ "base": "iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin",
+ "base_ckey": "7f15273571",
+ "finished": "2026-12-14T07:33:40Z",
+ "block": 96,
+ "aa_floor": null,
+ "aa_source": "none: no controls on this set and baseline, PROMOTE impossible",
+ "primary": [
+  "arch"
+ ],
+ "guards": [],
+ "goal": {
+  "base": {
+   "7": {
+    "wins": 66,
+    "deals": 96,
+    "rate": 0.6875,
+    "ci": [
+     0.5891,
+     0.7715
+    ]
+   }
+  },
+  "it81k": {
+   "7": {
+    "wins": 69,
+    "deals": 96,
+    "rate": 0.7188,
+    "ci": [
+     0.6217,
+     0.7989
+    ]
+   }
+  }
+ },
+ "provenance": {
+  "sw7": "b42/build/sw7",
+  "sw7_sha1": "f421d6e200c2f47f",
+  "src_hash": "7c44e93a82a4ebd4",
+  "git": "156de5e3c2ac",
+  "git_tree": "dirty"
+ },
+ "arms": [
+  {
+   "arm": "it81k",
+   "verdict": "NULL",
+   "skipped": null,
+   "pooled": {
+    "deals": 96,
+    "sec_per_game": [
+     111.65,
+     1330.46
+    ],
+    "time_ratio": 11.917,
+    "base_wins": 66,
+    "arm_wins": 69,
+    "only_base": 13,
+    "only_arm": 16,
+    "discordant_rate": 0.3021,
+    "sign_p": 0.71107,
+    "z": 0.557,
+    "margin_diff": 0.875,
+    "margin_ci": [
+     -0.608,
+     2.358
+    ],
+    "sign_p_holm": 0.71107
+   }
+  }
+ ]
+}

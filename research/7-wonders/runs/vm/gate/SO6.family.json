@@ -1,0 +1,208 @@
+{
+ "family": "SO6",
+ "set": "G-SO6",
+ "base": "iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin",
+ "base_ckey": "7f15273571",
+ "finished": "2026-12-14T00:34:33Z",
+ "block": 256,
+ "aa_floor": 1.475,
+ "aa_source": "1 control(s) in this run",
+ "primary": [
+  "arch"
+ ],
+ "guards": [],
+ "goal": {
+  "base": {
+   "6": {
+    "wins": 400,
+    "deals": 512,
+    "rate": 0.7812,
+    "ci": [
+     0.7434,
+     0.8149
+    ]
+   }
+  },
+  "me": {
+   "6": {
+    "wins": 418,
+    "deals": 512,
+    "rate": 0.8164,
+    "ci": [
+     0.7806,
+     0.8475
+    ]
+   }
+  },
+  "opp": {
+   "6": {
+    "wins": 200,
+    "deals": 256,
+    "rate": 0.7812,
+    "ci": [
+     0.7267,
+     0.8275
+    ]
+   }
+  },
+  "all": {
+   "6": {
+    "wins": 416,
+    "deals": 512,
+    "rate": 0.8125,
+    "ci": [
+     0.7764,
+     0.8439
+    ]
+   }
+  },
+  "aa1": {
+   "6": {
+    "wins": 206,
+    "deals": 256,
+    "rate": 0.8047,
+    "ci": [
+     0.7518,
+     0.8486
+    ]
+   }
+  }
+ },
+ "provenance": {
+  "sw7": "b44/build/sw7",
+  "sw7_sha1": "c75526237ff55e89",
+  "src_hash": "7bfeb742c3637ca3",
+  "git": "156de5e3c2ac",
+  "git_tree": "dirty"
+ },
+ "arms": [
+  {
+   "arm": "me",
+   "verdict": "NULL",
+   "skipped": null,
+   "pooled": {
+    "deals": 512,
+    "sec_per_game": [
+     93.24,
+     87.1
+    ],
+    "time_ratio": 0.934,
+    "base_wins": 400,
+    "arm_wins": 418,
+    "only_base": 28,
+    "only_arm": 46,
+    "discordant_rate": 0.1445,
+    "sign_p": 0.04739,
+    "z": 2.092,
+    "margin_diff": 0.424,
+    "margin_ci": [
+     -0.104,
+     0.951
+    ],
+    "margin_z": 1.575,
+    "margin_p": 0.11519,
+    "mean_rank": [
+     1.395,
+     1.33
+    ],
+    "sign_p_holm": 0.34557
+   }
+  },
+  {
+   "arm": "opp",
+   "verdict": "NULL",
+   "skipped": null,
+   "pooled": {
+    "deals": 256,
+    "sec_per_game": [
+     94.56,
+     88.53
+    ],
+    "time_ratio": 0.936,
+    "base_wins": 198,
+    "arm_wins": 200,
+    "only_base": 34,
+    "only_arm": 36,
+    "discordant_rate": 0.2734,
+    "sign_p": 0.90497,
+    "z": 0.239,
+    "margin_diff": -0.762,
+    "margin_ci": [
+     -1.862,
+     0.339
+    ],
+    "margin_z": -1.357,
+    "margin_p": 0.1748,
+    "mean_rank": [
+     1.383,
+     1.406
+    ],
+    "sign_p_holm": 0.3496
+   }
+  },
+  {
+   "arm": "all",
+   "verdict": "NULL",
+   "skipped": null,
+   "pooled": {
+    "deals": 512,
+    "sec_per_game": [
+     93.24,
+     89.51
+    ],
+    "time_ratio": 0.96,
+    "base_wins": 400,
+    "arm_wins": 416,
+    "only_base": 64,
+    "only_arm": 80,
+    "discordant_rate": 0.2812,
+    "sign_p": 0.21115,
+    "z": 1.333,
+    "margin_diff": 0.457,
+    "margin_ci": [
+     -0.347,
+     1.261
+    ],
+    "margin_z": 1.114,
+    "margin_p": 0.26533,
+    "mean_rank": [
+     1.395,
+     1.322
+    ],
+    "sign_p_holm": 0.3496
+   }
+  },
+  {
+   "arm": "aa1",
+   "verdict": "CONTROL",
+   "skipped": null,
+   "pooled": {
+    "deals": 256,
+    "sec_per_game": [
+     94.56,
+     95.11
+    ],
+    "time_ratio": 1.006,
+    "base_wins": 198,
+    "arm_wins": 206,
+    "only_base": 16,
+    "only_arm": 24,
+    "discordant_rate": 0.1562,
+    "sign_p": 0.26819,
+    "z": 1.265,
+    "margin_diff": 0.566,
+    "margin_ci": [
+     -0.186,
+     1.319
+    ],
+    "margin_z": 1.475,
+    "margin_p": 0.14031,
+    "mean_rank": [
+     1.383,
+     1.305
+    ],
+    "sign_p_holm": 0.26819
+   }
+  }
+ ]
+}

@@ -1,0 +1,183 @@
+{
+ "family": "CS",
+ "set": "G-CS",
+ "base": "iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin",
+ "base_ckey": "7f15273571",
+ "finished": "2026-12-14T04:25:36Z",
+ "block": 256,
+ "aa_floor": 0.458,
+ "aa_source": "1 control(s) in this run",
+ "primary": [
+  "arch"
+ ],
+ "guards": [],
+ "goal": {
+  "base": {
+   "6": {
+    "wins": 197,
+    "deals": 256,
+    "rate": 0.7695,
+    "ci": [
+     0.7142,
+     0.8169
+    ]
+   },
+   "7": {
+    "wins": 171,
+    "deals": 256,
+    "rate": 0.668,
+    "ci": [
+     0.6082,
+     0.7228
+    ]
+   }
+  },
+  "it9k": {
+   "6": {
+    "wins": 203,
+    "deals": 256,
+    "rate": 0.793,
+    "ci": [
+     0.7392,
+     0.8381
+    ]
+   },
+   "7": {
+    "wins": 160,
+    "deals": 256,
+    "rate": 0.625,
+    "ci": [
+     0.5643,
+     0.682
+    ]
+   }
+  },
+  "it27k": {
+   "6": {
+    "wins": 211,
+    "deals": 256,
+    "rate": 0.8242,
+    "ci": [
+     0.7729,
+     0.866
+    ]
+   },
+   "7": {
+    "wins": 177,
+    "deals": 256,
+    "rate": 0.6914,
+    "ci": [
+     0.6323,
+     0.7448
+    ]
+   }
+  },
+  "aa1": {
+   "6": {
+    "wins": 202,
+    "deals": 256,
+    "rate": 0.7891,
+    "ci": [
+     0.735,
+     0.8346
+    ]
+   },
+   "7": {
+    "wins": 171,
+    "deals": 256,
+    "rate": 0.668,
+    "ci": [
+     0.6082,
+     0.7228
+    ]
+   }
+  }
+ },
+ "provenance": {
+  "sw7": "b42/build/sw7",
+  "sw7_sha1": "f421d6e200c2f47f",
+  "src_hash": "7c44e93a82a4ebd4",
+  "git": "156de5e3c2ac",
+  "git_tree": "dirty"
+ },
+ "arms": [
+  {
+   "arm": "it9k",
+   "verdict": "NULL",
+   "skipped": null,
+   "pooled": {
+    "deals": 512,
+    "sec_per_game": [
+     54.53,
+     176.65
+    ],
+    "time_ratio": 3.239,
+    "base_wins": 368,
+    "arm_wins": 363,
+    "only_base": 57,
+    "only_arm": 52,
+    "discordant_rate": 0.2129,
+    "sign_p": 0.70181,
+    "z": -0.479,
+    "margin_diff": 0.342,
+    "margin_ci": [
+     -0.24,
+     0.924
+    ],
+    "sign_p_holm": 0.70181
+   }
+  },
+  {
+   "arm": "it27k",
+   "verdict": "NULL",
+   "skipped": null,
+   "pooled": {
+    "deals": 512,
+    "sec_per_game": [
+     54.53,
+     514.8
+    ],
+    "time_ratio": 9.44,
+    "base_wins": 368,
+    "arm_wins": 388,
+    "only_base": 52,
+    "only_arm": 72,
+    "discordant_rate": 0.2422,
+    "sign_p": 0.08755,
+    "z": 1.796,
+    "margin_diff": 1.117,
+    "margin_ci": [
+     0.496,
+     1.738
+    ],
+    "sign_p_holm": 0.1751
+   }
+  },
+  {
+   "arm": "aa1",
+   "verdict": "CONTROL",
+   "skipped": null,
+   "pooled": {
+    "deals": 512,
+    "sec_per_game": [
+     54.53,
+     98.78
+    ],
+    "time_ratio": 1.811,
+    "base_wins": 368,
+    "arm_wins": 373,
+    "only_base": 57,
+    "only_arm": 62,
+    "discordant_rate": 0.2324,
+    "sign_p": 0.71403,
+    "z": 0.458,
+    "margin_diff": 0.223,
+    "margin_ci": [
+     -0.389,
+     0.835
+    ],
+    "sign_p_holm": 0.71403
+   }
+  }
+ ]
+}

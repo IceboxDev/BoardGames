@@ -1,0 +1,187 @@
+live n=6 pool=arch
+  b44/build/sw7 arena n=6 set=L-L1 games=256 threads=12 opp=arch iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin out=league/live/7d3ff0e454-L-L1-n6-arch.jsonl
+  done in 1917 s
+oppw n=6 pool=arch
+  b44/build/sw7 arena n=6 set=L-L1 games=256 threads=12 opp=arch iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin oppw=tuned out=league/oppw/a6283405c2-L-L1-n6-arch.jsonl
+  done in 8972 s
+selft n=6 pool=arch
+  b44/build/sw7 arena n=6 set=L-L1 games=256 threads=12 opp=arch iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin self=tuned out=league/selft/7eea8a7d8c-L-L1-n6-arch.jsonl
+  done in 1869 s
+tunedbot n=6 pool=arch
+  b44/build/sw7 arena n=6 set=L-L1 games=256 threads=12 opp=arch me=tuned out=league/tunedbot/8ef8a8e4fc-L-L1-n6-arch.jsonl
+  done in 15 s
+archbot n=6 pool=arch
+  b44/build/sw7 arena n=6 set=L-L1 games=256 threads=12 opp=arch me=arch out=league/archbot/bad69eb0d0-L-L1-n6-arch.jsonl
+  done in 15 s
+live n=6 pool=tuned
+  b44/build/sw7 arena n=6 set=L-L1 games=256 threads=12 opp=tuned iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin out=league/live/b0e3a210bd-L-L1-n6-tuned.jsonl
+  done in 1094 s
+oppw n=6 pool=tuned
+  b44/build/sw7 arena n=6 set=L-L1 games=256 threads=12 opp=tuned iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin oppw=tuned out=league/oppw/ea5fadf7d7-L-L1-n6-tuned.jsonl
+  done in 1101 s
+selft n=6 pool=tuned
+  b44/build/sw7 arena n=6 set=L-L1 games=256 threads=12 opp=tuned iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin self=tuned out=league/selft/ff89ab40f7-L-L1-n6-tuned.jsonl
+  done in 1131 s
+tunedbot n=6 pool=tuned
+  b44/build/sw7 arena n=6 set=L-L1 games=256 threads=12 opp=tuned me=tuned out=league/tunedbot/42ea517817-L-L1-n6-tuned.jsonl
+  done in 1 s
+archbot n=6 pool=tuned
+  b44/build/sw7 arena n=6 set=L-L1 games=256 threads=12 opp=tuned me=arch out=league/archbot/3f5db6e0d3-L-L1-n6-tuned.jsonl
+  done in 1 s
+live n=6 pool=tunedx
+  b44/build/sw7 arena n=6 set=L-L1 games=256 threads=12 opp=tunedx iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin out=league/live/074d4ebee9-L-L1-n6-tunedx.jsonl
+  done in 1137 s
+oppw n=6 pool=tunedx
+  b44/build/sw7 arena n=6 set=L-L1 games=256 threads=12 opp=tunedx iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin oppw=tuned out=league/oppw/1254171b41-L-L1-n6-tunedx.jsonl
+  done in 1165 s
+selft n=6 pool=tunedx
+  b44/build/sw7 arena n=6 set=L-L1 games=256 threads=12 opp=tunedx iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin self=tuned out=league/selft/2230cf9990-L-L1-n6-tunedx.jsonl
+  done in 1135 s
+tunedbot n=6 pool=tunedx
+  b44/build/sw7 arena n=6 set=L-L1 games=256 threads=12 opp=tunedx me=tuned out=league/tunedbot/e3cea4c37d-L-L1-n6-tunedx.jsonl
+  done in 1 s
+archbot n=6 pool=tunedx
+  b44/build/sw7 arena n=6 set=L-L1 games=256 threads=12 opp=tunedx me=arch out=league/archbot/3543f2fd5b-L-L1-n6-tunedx.jsonl
+  done in 1 s
+live n=6 pool=mix
+  b44/build/sw7 arena n=6 set=L-L1 games=256 threads=12 opp=arch,noisy,sci,mil,civ,com,bal iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin out=league/live/5c41c350b5-L-L1-n6-mix.jsonl
+  done in 1304 s
+oppw n=6 pool=mix
+  b44/build/sw7 arena n=6 set=L-L1 games=256 threads=12 opp=arch,noisy,sci,mil,civ,com,bal iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin oppw=tuned out=league/oppw/dd9c5942cd-L-L1-n6-mix.jsonl
+  done in 1318 s
+selft n=6 pool=mix
+  b44/build/sw7 arena n=6 set=L-L1 games=256 threads=12 opp=arch,noisy,sci,mil,civ,com,bal iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin self=tuned out=league/selft/67e064ebab-L-L1-n6-mix.jsonl
+  done in 1307 s
+tunedbot n=6 pool=mix
+  b44/build/sw7 arena n=6 set=L-L1 games=256 threads=12 opp=arch,noisy,sci,mil,civ,com,bal me=tuned out=league/tunedbot/e6a59a0ffc-L-L1-n6-mix.jsonl
+  done in 2 s
+archbot n=6 pool=mix
+  b44/build/sw7 arena n=6 set=L-L1 games=256 threads=12 opp=arch,noisy,sci,mil,civ,com,bal me=arch out=league/archbot/3a6df1823e-L-L1-n6-mix.jsonl
+  done in 2 s
+live n=7 pool=arch
+  b44/build/sw7 arena n=7 set=L-L1 games=256 threads=12 opp=arch iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin out=league/live/7d3ff0e454-L-L1-n7-arch.jsonl
+  done in 2018 s
+oppw n=7 pool=arch
+  b44/build/sw7 arena n=7 set=L-L1 games=256 threads=12 opp=arch iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin oppw=tuned out=league/oppw/a6283405c2-L-L1-n7-arch.jsonl
+  done in 1471 s
+selft n=7 pool=arch
+  b44/build/sw7 arena n=7 set=L-L1 games=256 threads=12 opp=arch iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin self=tuned out=league/selft/7eea8a7d8c-L-L1-n7-arch.jsonl
+  done in 1466 s
+tunedbot n=7 pool=arch
+  b44/build/sw7 arena n=7 set=L-L1 games=256 threads=12 opp=arch me=tuned out=league/tunedbot/8ef8a8e4fc-L-L1-n7-arch.jsonl
+  done in 13 s
+archbot n=7 pool=arch
+  b44/build/sw7 arena n=7 set=L-L1 games=256 threads=12 opp=arch me=arch out=league/archbot/bad69eb0d0-L-L1-n7-arch.jsonl
+  done in 12 s
+live n=7 pool=tuned
+  b44/build/sw7 arena n=7 set=L-L1 games=256 threads=12 opp=tuned iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin out=league/live/b0e3a210bd-L-L1-n7-tuned.jsonl
+  done in 732 s
+oppw n=7 pool=tuned
+  b44/build/sw7 arena n=7 set=L-L1 games=256 threads=12 opp=tuned iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin oppw=tuned out=league/oppw/ea5fadf7d7-L-L1-n7-tuned.jsonl
+  done in 770 s
+selft n=7 pool=tuned
+  b44/build/sw7 arena n=7 set=L-L1 games=256 threads=12 opp=tuned iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin self=tuned out=league/selft/ff89ab40f7-L-L1-n7-tuned.jsonl
+  done in 740 s
+tunedbot n=7 pool=tuned
+  b44/build/sw7 arena n=7 set=L-L1 games=256 threads=12 opp=tuned me=tuned out=league/tunedbot/42ea517817-L-L1-n7-tuned.jsonl
+  done in 1 s
+archbot n=7 pool=tuned
+  b44/build/sw7 arena n=7 set=L-L1 games=256 threads=12 opp=tuned me=arch out=league/archbot/3f5db6e0d3-L-L1-n7-tuned.jsonl
+  done in 1 s
+live n=7 pool=tunedx
+  b44/build/sw7 arena n=7 set=L-L1 games=256 threads=12 opp=tunedx iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin out=league/live/074d4ebee9-L-L1-n7-tunedx.jsonl
+  done in 730 s
+oppw n=7 pool=tunedx
+  b44/build/sw7 arena n=7 set=L-L1 games=256 threads=12 opp=tunedx iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin oppw=tuned out=league/oppw/1254171b41-L-L1-n7-tunedx.jsonl
+  done in 760 s
+selft n=7 pool=tunedx
+  b44/build/sw7 arena n=7 set=L-L1 games=256 threads=12 opp=tunedx iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin self=tuned out=league/selft/2230cf9990-L-L1-n7-tunedx.jsonl
+  done in 761 s
+tunedbot n=7 pool=tunedx
+  b44/build/sw7 arena n=7 set=L-L1 games=256 threads=12 opp=tunedx me=tuned out=league/tunedbot/e3cea4c37d-L-L1-n7-tunedx.jsonl
+  done in 1 s
+archbot n=7 pool=tunedx
+  b44/build/sw7 arena n=7 set=L-L1 games=256 threads=12 opp=tunedx me=arch out=league/archbot/3543f2fd5b-L-L1-n7-tunedx.jsonl
+  done in 1 s
+live n=7 pool=mix
+  b44/build/sw7 arena n=7 set=L-L1 games=256 threads=12 opp=arch,noisy,sci,mil,civ,com,bal iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin out=league/live/5c41c350b5-L-L1-n7-mix.jsonl
+  done in 828 s
+oppw n=7 pool=mix
+  b44/build/sw7 arena n=7 set=L-L1 games=256 threads=12 opp=arch,noisy,sci,mil,civ,com,bal iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin oppw=tuned out=league/oppw/dd9c5942cd-L-L1-n7-mix.jsonl
+  done in 876 s
+selft n=7 pool=mix
+  b44/build/sw7 arena n=7 set=L-L1 games=256 threads=12 opp=arch,noisy,sci,mil,civ,com,bal iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin self=tuned out=league/selft/67e064ebab-L-L1-n7-mix.jsonl
+  done in 857 s
+tunedbot n=7 pool=mix
+  b44/build/sw7 arena n=7 set=L-L1 games=256 threads=12 opp=arch,noisy,sci,mil,civ,com,bal me=tuned out=league/tunedbot/e6a59a0ffc-L-L1-n7-mix.jsonl
+  done in 2 s
+archbot n=7 pool=mix
+  b44/build/sw7 arena n=7 set=L-L1 games=256 threads=12 opp=arch,noisy,sci,mil,civ,com,bal me=arch out=league/archbot/3a6df1823e-L-L1-n7-mix.jsonl
+  done in 1 s
+
+== league L1: set L-L1, sizes 6,7, pools arch,tuned,tunedx,mix, 256 deals per cell; ref live
+ratings (Plackett-Luce over every seat; Architect = 0):
+  oppw                      +346.1 [+329, +360]
+  live                      +315.9 [+297, +334]
+  selft                     +308.7 [+292, +326]
+  tunedbot                   +73.1 [+62, +86]
+  bot:tunedx                 +56.2 [+42, +69]
+  bot:tuned                  +50.8 [+38, +66]
+  archbot                    +21.5 [+10, +36]
+  bot:arch                    +0.0 [+0, +0]
+  bot:noisy                  -52.9 [-69, -40]
+  bot:sci                   -262.3 [-280, -244]
+  bot:civ                   -291.7 [-305, -277]
+  bot:bal                   -304.1 [-318, -289]
+  bot:com                   -331.9 [-347, -316]
+  bot:mil                   -336.6 [-353, -323]
+live: iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin
+    n6-arch          win 73.4% [67.7%-78.5%]  margin +4.05  rank 1.48  87.57 s/game
+    n6-tuned         win 57.0% [50.9%-62.9%]  margin +1.24  rank 1.83  50.57 s/game
+    n6-tunedx        win 62.9% [56.8%-68.6%]  margin +2.40  rank 1.65  52.4 s/game
+    n6-mix           win 71.9% [66.1%-77.0%]  margin +6.14  rank 1.33  59.93 s/game
+    n7-arch          win 69.5% [63.6%-74.9%]  margin +2.88  rank 1.59  91.73 s/game
+    n7-tuned         win 52.7% [46.6%-58.8%]  margin +0.73  rank 1.98  33.61 s/game
+    n7-tunedx        win 57.0% [50.9%-62.9%]  margin +0.69  rank 2.01  33.62 s/game
+    n7-mix           win 70.3% [64.5%-75.6%]  margin +4.65  rank 1.45  37.99 s/game
+oppw: iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin oppw=tuned
+    n6-arch          win 73.4% [67.7%-78.5%]  margin +4.05  rank 1.48  418.09 s/game  | vs live: margin +0.00 (z +0.00), wins 0/0 p 1.0, rank +0.000
+    n6-tuned         win 71.1% [65.3%-76.3%]  margin +3.97  rank 1.49  50.79 s/game  | vs live: margin +2.73 (z +4.87), wins 32/68 p 0.00041, rank +0.340
+    n6-tunedx        win 65.2% [59.2%-70.8%]  margin +3.18  rank 1.63  53.58 s/game  | vs live: margin +0.78 (z +1.31), wins 46/52 p 0.61373, rank +0.016
+    n6-mix           win 75.8% [70.2%-80.6%]  margin +6.45  rank 1.30  60.49 s/game  | vs live: margin +0.31 (z +0.50), wins 34/44 p 0.30817, rank +0.031
+    n7-arch          win 69.5% [63.6%-74.9%]  margin +2.88  rank 1.59  66.27 s/game  | vs live: margin +0.00 (z +0.00), wins 0/0 p 1.0, rank +0.000
+    n7-tuned         win 66.8% [60.8%-72.3%]  margin +3.53  rank 1.65  35.32 s/game  | vs live: margin +2.80 (z +5.12), wins 23/59 p 9e-05, rank +0.328
+    n7-tunedx        win 58.6% [52.5%-64.5%]  margin +1.33  rank 1.88  34.9 s/game  | vs live: margin +0.64 (z +1.06), wins 44/48 p 0.75465, rank +0.125
+    n7-mix           win 64.1% [58.0%-69.7%]  margin +3.81  rank 1.50  40.16 s/game  | vs live: margin -0.84 (z -1.29), wins 46/30 p 0.08465, rank -0.055
+    pooled vs live: margin +0.80 [+0.44, +1.16] (z +4.35, p 1e-05); wins only live 225 / only oppw 301 (p 0.00106); rank gain +0.098
+selft: iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin self=tuned
+    n6-arch          win 75.8% [70.2%-80.6%]  margin +4.34  rank 1.41  85.09 s/game  | vs live: margin +0.29 (z +0.62), wins 27/33 p 0.51896, rank +0.066
+    n6-tuned         win 55.5% [49.3%-61.4%]  margin +1.20  rank 1.87  52.41 s/game  | vs live: margin -0.05 (z -0.09), wins 40/36 p 0.73101, rank -0.039
+    n6-tunedx        win 63.7% [57.6%-69.3%]  margin +2.08  rank 1.73  52.31 s/game  | vs live: margin -0.31 (z -0.57), wins 41/43 p 0.9132, rank -0.082
+    n6-mix           win 80.9% [75.6%-85.2%]  margin +7.48  rank 1.21  60.29 s/game  | vs live: margin +1.34 (z +2.54), wins 16/39 p 0.00267, rank +0.125
+    n7-arch          win 67.2% [61.2%-72.7%]  margin +3.13  rank 1.60  66.22 s/game  | vs live: margin +0.25 (z +0.55), wins 37/31 p 0.54461, rank -0.012
+    n7-tuned         win 53.5% [47.4%-59.5%]  margin +0.05  rank 2.12  33.97 s/game  | vs live: margin -0.68 (z -1.33), wins 42/44 p 0.91421, rank -0.141
+    n7-tunedx        win 55.1% [48.9%-61.1%]  margin +0.36  rank 2.10  35.01 s/game  | vs live: margin -0.34 (z -0.67), wins 39/34 p 0.63997, rank -0.098
+    n7-mix           win 68.8% [62.8%-74.1%]  margin +5.04  rank 1.53  39.27 s/game  | vs live: margin +0.39 (z +0.61), wins 33/29 p 0.70354, rank -0.078
+    pooled vs live: margin +0.11 [-0.25, +0.47] (z +0.60, p 0.54615); wins only live 275 / only selft 289 (p 0.58414); rank gain -0.032
+tunedbot: me=tuned
+    n6-arch          win 30.1% [24.8%-36.0%]  margin -5.12  rank 2.82  0.0 s/game  | vs live: margin -9.18 (z -14.08), wins 122/11 p 0.0, rank -1.344
+    n6-tuned         win 17.2% [13.1%-22.3%]  margin -8.00  rank 3.32  0.0 s/game  | vs live: margin -9.24 (z -14.06), wins 117/15 p 0.0, rank -1.484
+    n6-tunedx        win 19.9% [15.5%-25.2%]  margin -7.27  rank 3.19  0.0 s/game  | vs live: margin -9.66 (z -13.68), wins 126/16 p 0.0, rank -1.543
+    n6-mix           win 55.5% [49.3%-61.4%]  margin +1.21  rank 1.68  0.01 s/game  | vs live: margin -4.93 (z -7.09), wins 66/24 p 1e-05, rank -0.344
+    n7-arch          win 25.4% [20.4%-31.1%]  margin -6.49  rank 3.21  0.0 s/game  | vs live: margin -9.37 (z -15.64), wins 126/13 p 0.0, rank -1.621
+    n7-tuned         win 15.2% [11.3%-20.2%]  margin -9.06  rank 3.69  0.0 s/game  | vs live: margin -9.80 (z -13.94), wins 105/9 p 0.0, rank -1.715
+    n7-tunedx        win 17.6% [13.4%-22.7%]  margin -8.62  rank 3.94  0.0 s/game  | vs live: margin -9.32 (z -14.00), wins 111/10 p 0.0, rank -1.930
+    n7-mix           win 52.7% [46.6%-58.8%]  margin -0.18  rank 1.81  0.0 s/game  | vs live: margin -4.83 (z -7.12), wins 69/24 p 0.0, rank -0.359
+    pooled vs live: margin -8.29 [-8.76, -7.82] (z -34.46, p 0.0); wins only live 842 / only tunedbot 122 (p 0.0); rank gain -1.292
+archbot: me=arch
+    n6-arch          win 19.5% [15.1%-24.8%]  margin -7.82  rank 3.21  0.0 s/game  | vs live: margin -11.87 (z -17.77), wins 149/11 p 0.0, rank -1.730
+    n6-tuned         win 14.1% [10.3%-18.9%]  margin -9.59  rank 3.58  0.0 s/game  | vs live: margin -10.83 (z -16.15), wins 121/11 p 0.0, rank -1.750
+    n6-tunedx        win 12.5% [9.0%-17.1%]  margin -9.68  rank 3.66  0.0 s/game  | vs live: margin -12.08 (z -17.50), wins 142/13 p 0.0, rank -2.012
+    n6-mix           win 42.6% [36.7%-48.7%]  margin -1.50  rank 1.97  0.01 s/game  | vs live: margin -7.63 (z -10.34), wins 92/17 p 0.0, rank -0.637
+    n7-arch          win 15.6% [11.7%-20.6%]  margin -9.34  rank 3.87  0.0 s/game  | vs live: margin -12.22 (z -18.75), wins 147/9 p 0.0, rank -2.281
+    n7-tuned         win 11.7% [8.3%-16.2%]  margin -10.68  rank 4.20  0.0 s/game  | vs live: margin -11.41 (z -16.82), wins 110/5 p 0.0, rank -2.223
+    n7-tunedx        win 11.3% [8.0%-15.8%]  margin -10.69  rank 4.18  0.0 s/game  | vs live: margin -11.39 (z -18.18), wins 120/3 p 0.0, rank -2.172
+    n7-mix           win 43.8% [37.8%-49.9%]  margin -2.02  rank 2.13  0.0 s/game  | vs live: margin -6.67 (z -8.82), wins 86/18 p 0.0, rank -0.680
+    pooled vs live: margin -10.51 [-10.99, -10.03] (z -42.70, p 0.0); wins only live 967 / only archbot 87 (p 0.0); rank gain -1.686
+2026-12-14 10:30:52 done

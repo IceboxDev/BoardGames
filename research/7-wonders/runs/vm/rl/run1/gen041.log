@@ -1,0 +1,13 @@
+rlgen: 20000 games, 989261 records (mean 170 nonzero features) in 53 s -> rl/run1/gen041.rld
+  learner   54996 seats  win 0.209  reward 0.381
+  league    21498 seats  win 0.213  reward 0.390
+  arch       8201 seats  win 0.106  reward 0.262
+  tuned     18930 seats  win 0.136  reward 0.292
+  noisy      5342 seats  win 0.087  reward 0.226
+989261 records from 1 file(s), 943 features, max 21 actions, read in 8 s
+holdout: 1000 of 20000 games (48616 records)
+advantage from the value net before training: reward mean 0.381, value mean 0.375
+epoch -1 (start): {'top1': 0.8463, 'entropy': 0.389, 'value_loss': 0.5885, 'value_ev': 0.2822}
+epoch 0: {'epoch': 0, 'train_ploss': 0.00043, 'approx_kl': 0.00806, 'clip_frac': 0.0836, 'train_vloss': 0.58398, 'seconds': 48.5, 'top1': 0.8426, 'entropy': 0.3826, 'value_loss': 0.58687, 'value_ev': 0.2893}
+epoch 1: {'epoch': 1, 'train_ploss': -0.00874, 'approx_kl': 0.01125, 'clip_frac': 0.0916, 'train_vloss': 0.57776, 'seconds': 49.4, 'top1': 0.8438, 'entropy': 0.3853, 'value_loss': 0.58759, 'value_ev': 0.286}
+wrote rl/run1/gen041.policy.bin and rl/run1/gen041.value.bin

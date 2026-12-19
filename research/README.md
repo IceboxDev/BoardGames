@@ -9,6 +9,7 @@ Each folder has the same layout:
 | `NOTES.md` | yes | The research log: every experiment, its numbers and its verdict. Read it first. |
 | `runs/` | yes | Launch scripts, gate logs and bench summaries: small text only. |
 | `datasets.json` | yes | The index of `data/`: each dataset's description and producer, and every file's size and sha256. |
+| `datasets/files-NN.json` | yes | Only for a list too long for one tracked file (7 Wonders): `datasets.json` names these shards in `fileShards`, each under 1 MB; `pnpm research index` writes them. |
 | `data/` | **no** | Datasets, nets, raw game records and exports. They live on this machine and in the private research bucket, never in git (this repo is public). |
 
 Caches that can be rebuilt are not research: they go in `scratch/cache/<game>/`.
@@ -23,6 +24,7 @@ Scripts find these folders through `packages/core/src/lib/research.ts`
 | Codenames + Duet | [`codenames/`](codenames/) | `packages/server/src/scripts/codenames-*.ts`, `packages/server/src/games/codenames-agent.ts` |
 | Decrypto | [`decrypto/`](decrypto/) | `packages/server/src/scripts/decrypto-*.ts`, `packages/server/src/games/decrypto-mastermind.ts` |
 | Blood on the Clocktower | [`blood-on-the-clocktower/`](blood-on-the-clocktower/) | `packages/server/src/scripts/botc-*.ts`, `packages/core/src/games/blood-on-the-clocktower/online/ai/` |
+| The Resistance | [`the-resistance/`](the-resistance/) | `packages/server/src/scripts/resistance-bench.ts`, `packages/core/src/games/the-resistance/ai/` |
 | Dungeons & Dragons | [`dungeons-and-dragons/`](dungeons-and-dragons/) | `packages/server/src/scripts/dnd-solo-bench.ts` |
 
 ## `pnpm research`

@@ -8,6 +8,11 @@
  *
  * `files` is generated (`pnpm research index`); `datasets` is written by hand and survives
  * every index: one entry per meaningful folder or file, saying what it is and what made it.
+ *
+ * A list too long for one tracked file (thousands of files: 7 Wonders' VM mirror) is written
+ * as shards, research/<game>/datasets/files-NN.json (`FileShardSchema`), each under
+ * TRACKED_MAX_BYTES; datasets.json then names them in `fileShards` and keeps `files` empty.
+ * Readers see one `files` list either way (`readManifest` in cli.ts joins the shards).
  */
 import { z } from "zod";
 
@@ -19,6 +24,7 @@ export const RESEARCH_GAMES = [
   "dungeons-and-dragons",
   "senso-battle-for-japan",
   "the-hunger",
+  "the-resistance",
 ] as const;
 export type ResearchGame = (typeof RESEARCH_GAMES)[number];
 
@@ -57,8 +63,20 @@ export const ManifestSchema = z.strictObject({
   totals: z.strictObject({ files: z.number().int(), bytes: z.number().int() }),
   datasets: z.array(DatasetSchema),
   files: z.array(DataFileSchema),
+  /** The file list's shards, relative to research/<game>/, in path order (absent = all in `files`). */
+  fileShards: z.array(z.string().regex(/^datasets\/files-\d{2}\.json$/)).optional(),
 });
 export type Manifest = z.infer<typeof ManifestSchema>;
+
+/** One shard of a long file list. */
+export const FileShardSchema = z.strictObject({
+  schemaVersion: z.literal(1),
+  game: z.enum(RESEARCH_GAMES),
+  files: z.array(DataFileSchema),
+});
+
+/** A shard's budget: well under TRACKED_MAX_BYTES, so a shard never trips the policy. */
+export const SHARD_MAX_BYTES = 800_000;
 
 export const ConfigSchema = z.strictObject({
   bucket: z.string().min(3),

@@ -821,3 +821,23 @@ already exact; roll6 ran iters=600 against live's 3000; the prior was gen052, wh
   `league/CHANGELOG.md` newest first. TS `decodePolicyNet` and `gen-7wonders-learned.ts` accept SWP2.
 VM jobs launched: `rl2.sh` (run1's recipe, every net hidden; 60 gens) and `fix3p.sh` (r3p4's data and visits^4 target,
 hidden → `sp/h3p4`).
+
+## Fixes 2–5 results (b47, finished 2026-12-15 07:43 CET)
+All cells 6p, paired deals, live = `iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin`.
+- **Hidden-hand RL net (rl2)**: gen060 (SWP2) vs the tuned field 39.3 % (6p) / 30.3 % (7p), vs Architects 44.5 / 32.6 —
+  as strong as run1's peeking gen052 (39.1 / 28.9 / 45.5 / 35.7). Peeking gave it nothing. Hidden r3p4 (`sp/h3p4`):
+  holdout top-1 0.459 v 0.565 peeking.
+- **L3, Architect pool (512 deals)**: live 76.2 %, +4.49. rollopp identical deal for deal (known Architects stay exact).
+  priorh (h3p4 prior) 80.3 %, margin +0.09 (wins 76 v 55, p 0.08) — nothing.
+- **L3, learned pool (5 × gen060, 512 deals)**: live drops to **25.0 %**, −6.92 (bar 16.7 %). A field of learned
+  policies is far harder than Architects though the policy alone only wins 41.6 % v Architects (polbot).
+  **rollopp** (rollouts model the opponents with the held-out gen045): **40.0 %, −2.75, +4.16 margin (z 9.2),
+  wins 116 v 39** — the non-Architect hypothesis holds: Oracle's Architect opponent model is what loses to non-Architects.
+  Cost 119 v 29 s/game (~4×). priorh 26.0 %, −0.72 (n.s.).
+- **L3c, 5 live Oracles (256 deals)**: live 15.2 %; rollopp 13.3 % (−0.59, n.s. — gen045 doesn't model Oracles);
+  priorh 14.8 %, margin −1.69 (p 0.004). The hidden prior does not help anywhere → Fix 3 step 2 (another self-play
+  round on it) skipped.
+- **Exploiter (Fix 4)**: rl/expl1 (6 gens trained against 5 Oracles) v 5 Oracles: 12.9 % v base gen060's 14.8 %
+  (256 deals, same deals). No exploit of Oracle found by a policy net at this budget.
+Next: a live-profile candidate = live + `rollpol=gen045 rollwho=opp` for seats not known to be Architect (people,
+other bots) — needs a timing check against the 30 s agent timeout before any change.

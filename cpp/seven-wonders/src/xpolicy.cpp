@@ -200,6 +200,25 @@ Move xPolicyGreedy(const GameState& st, int seat, const XPolicyNet& pol) {
   return a.move[best];
 }
 
+Move xPolicySampled(const GameState& st, int seat, const XPolicyNet& pol, double tau, Rng& rng) {
+  static thread_local XPolicyActions a;
+  if (xPolicyActions(st, seat, a) == 0) {
+    MoveBuffer legal;
+    legalActions(st, seat, legal);
+    return legal.count ? legal.moves[0] : Move{};
+  }
+  float lg[MAX_X_ACTIONS];
+  pol.logitsSome(st, seat, a.index, a.count, lg);
+  float mx = lg[0];
+  for (int k = 1; k < a.count; k++) mx = std::max(mx, lg[k]);
+  double p[MAX_X_ACTIONS], sum = 0;
+  for (int k = 0; k < a.count; k++) sum += p[k] = std::exp((lg[k] - mx) / tau);
+  double r = rng.next() * sum;
+  for (int k = 0; k < a.count; k++)
+    if ((r -= p[k]) < 0) return a.move[k];
+  return a.move[a.count - 1];
+}
+
 int xPolicyActions(const GameState& st, int seat, XPolicyActions& out) {
   out.count = 0;
   static thread_local MoveBuffer legal;

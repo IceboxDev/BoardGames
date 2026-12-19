@@ -1,0 +1,24 @@
+WARNING: --games 256 < 512: underpowered (a 0.8-point margin is ~2 SE at 256)
+live n=6 pool=copies
+  b47/build/sw7 arena n=6 set=L-L3c games=256 threads=15 opp=strat opp.iters=3000 opp.worlds=1000 opp.hybrid=1 opp.endgame=3 opp.net=val/net4.bin iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin out=league/live/b69de1bb39-L-L3c-n6-copies.jsonl
+  done in 2877 s
+rollopp n=6 pool=copies
+  b47/build/sw7 arena n=6 set=L-L3c games=256 threads=15 opp=strat opp.iters=3000 opp.worlds=1000 opp.hybrid=1 opp.endgame=3 opp.net=val/net4.bin iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin rollpol=rl/run2/gen045.policy.bin rollwho=opp out=league/rollopp/5954a0d96e-L-L3c-n6-copies.jsonl
+  done in 12700 s
+priorh n=6 pool=copies
+  b47/build/sw7 arena n=6 set=L-L3c games=256 threads=15 opp=strat opp.iters=3000 opp.worlds=1000 opp.hybrid=1 opp.endgame=3 opp.net=val/net4.bin iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin policy=sp/h3p4.policy.bin puct=1 netcands=1 out=league/priorh/ff06d3f163-L-L3c-n6-copies.jsonl
+  done in 6790 s
+
+== league L3c: set L-L3c, sizes 6, pools copies, 256 deals per cell; ref live
+ratings (Plackett-Luce over every seat; Architect = 0):
+  live                        +0.0 [+0, +0]
+  priorh                      -4.8 [-28, +25]
+  rollopp                    -27.6 [-54, +0]
+live: iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin
+    n6-copies        win 15.2% [11.3%-20.2%]  margin -6.11  rank 3.41  27.22 s/game
+rollopp: iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin rollpol=rl/run2/gen045.policy.bin rollwho=opp
+    n6-copies        win 13.3% [9.7%-18.0%]  margin -6.70  rank 3.61  118.78 s/game  | vs live: margin -0.59 (z -1.20), wins 31/26 p 0.59664, rank -0.195
+    pooled vs live: margin -0.59 [-1.55, +0.37] (z -1.20, p 0.22957); wins only live 31 / only rollopp 26 (p 0.59664); rank gain -0.195
+priorh: iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin policy=sp/h3p4.policy.bin puct=1 netcands=1
+    n6-copies        win 14.8% [11.0%-19.7%]  margin -7.80  rank 3.42  63.6 s/game  | vs live: margin -1.69 (z -2.89), wins 35/34 p 1.0, rank -0.004
+    pooled vs live: margin -1.69 [-2.84, -0.55] (z -2.89, p 0.00382); wins only live 35 / only priorh 34 (p 1.0); rank gain -0.004

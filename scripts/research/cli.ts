@@ -14,17 +14,28 @@
  */
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import {
+  createReadStream,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, extname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   ConfigSchema,
   DATA_ONLY_EXTENSIONS,
   type DataFile,
+  FileShardSchema,
   type Manifest,
   ManifestSchema,
   RESEARCH_GAMES,
   type ResearchGame,
+  SHARD_MAX_BYTES,
   TRACKED_MAX_BYTES,
 } from "./manifest.ts";
 
@@ -40,19 +51,74 @@ const remoteOf = (g: ResearchGame) => `s3://${config().bucket}/${g}/data/`;
 
 function readManifest(g: ResearchGame): Manifest | null {
   const p = manifestPath(g);
-  return existsSync(p) ? ManifestSchema.parse(JSON.parse(readFileSync(p, "utf8"))) : null;
+  if (!existsSync(p)) return null;
+  const m = ManifestSchema.parse(JSON.parse(readFileSync(p, "utf8")));
+  if (!m.fileShards?.length) return m;
+  // A long list is kept in shards: join them back into one list.
+  const files = m.fileShards.flatMap((shard) => {
+    const s = FileShardSchema.parse(JSON.parse(readFileSync(join(RESEARCH, g, shard), "utf8")));
+    if (s.game !== g) throw new Error(`research/${g}/${shard}: game is "${s.game}"`);
+    return s.files;
+  });
+  return { ...m, files };
+}
+
+/** `[\n    item,\n    item\n  ]`: one item per line keeps diffs readable at thousands of files. */
+const listLines = (items: readonly unknown[]) =>
+  items.length ? `[\n${items.map((x) => `    ${JSON.stringify(x)}`).join(",\n")}\n  ]` : "[]";
+
+/** The file list cut into consecutive shards, each under SHARD_MAX_BYTES as written. */
+function shardFiles(files: readonly DataFile[]): DataFile[][] {
+  const shards: DataFile[][] = [];
+  let current: DataFile[] = [];
+  let bytes = 0;
+  for (const f of files) {
+    const line = JSON.stringify(f).length + 6;
+    if (current.length && bytes + line > SHARD_MAX_BYTES - 200) {
+      shards.push(current);
+      current = [];
+      bytes = 0;
+    }
+    current.push(f);
+    bytes += line;
+  }
+  if (current.length) shards.push(current);
+  return shards;
 }
 
 function writeManifest(m: Manifest) {
-  // One file per line keeps diffs readable at thousands of files.
+  const dir = join(RESEARCH, m.game);
+  const oneFile = listLines(m.files).length <= SHARD_MAX_BYTES;
+  const shards = oneFile ? [] : shardFiles(m.files);
+  const names = shards.map((_, i) => `datasets/files-${String(i + 1).padStart(2, "0")}.json`);
+  // Shards from an earlier, longer list go: the new list is complete without them.
+  const shardDir = join(dir, "datasets");
+  if (existsSync(shardDir)) {
+    for (const f of readdirSync(shardDir)) {
+      if (/^files-\d{2}\.json$/.test(f) && !names.includes(`datasets/${f}`)) rmSync(join(shardDir, f));
+    }
+  }
+  if (shards.length) mkdirSync(shardDir, { recursive: true });
+  shards.forEach((files, i) => {
+    const text = [
+      "{",
+      `  "schemaVersion": 1,`,
+      `  "game": ${JSON.stringify(m.game)},`,
+      `  "files": ${listLines(files)}`,
+      "}",
+      "",
+    ].join("\n");
+    writeFileSync(join(dir, names[i]), text);
+  });
   const lines = [
     "{",
     `  "schemaVersion": ${m.schemaVersion},`,
     `  "game": ${JSON.stringify(m.game)},`,
     `  "remote": ${JSON.stringify(m.remote)},`,
     `  "totals": ${JSON.stringify(m.totals)},`,
-    `  "datasets": ${m.datasets.length ? `[\n${m.datasets.map((d) => `    ${JSON.stringify(d)}`).join(",\n")}\n  ]` : "[]"},`,
-    `  "files": ${m.files.length ? `[\n${m.files.map((f) => `    ${JSON.stringify(f)}`).join(",\n")}\n  ]` : "[]"}`,
+    `  "datasets": ${listLines(m.datasets)},`,
+    ...(shards.length ? [`  "fileShards": ${listLines(names)},`] : []),
+    `  "files": ${oneFile ? listLines(m.files) : "[]"}`,
     "}",
     "",
   ];

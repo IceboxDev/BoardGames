@@ -1,5 +1,61 @@
 # Self-play rounds and gates (newest first)
 
+## 2026-12-14T07:33:40Z gate CS81: it81k NULL
+
+**Note:** Fix 3: 81k iterations at 7p
+
+- base: `iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin`
+- deals: set G-CS, up to 96 per cell in blocks of 96, sizes 7, opponents arch; decision on wins (Holm across 1 arm(s)); A/A floor |z| n/a from none: no controls on this set and baseline, PROMOTE impossible
+- provenance: sw7 sha1 f421d6e200c2f47f, src_hash 7c44e93a82a4ebd4, git 156de5e3c2ac (dirty)
+- goal vs arch: **base** 7p 66/96 = 68.8% [58.9-77.1]
+- goal vs arch: **it81k** 7p 69/96 = 71.9% [62.2-79.9]
+- **it81k** `iters=81000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin`: NULL — base 66 / arm 69 of 96; only base 13, only arm 16, p 0.71107 (Holm 0.71107), z +0.56; discordant 30%; time x11.917 (111.65 -> 1330.46 s/game)
+  - n=7 arch: base 66 / arm 69 of 96; p 0.71107; ms/decision 6090 -> 72571
+
+## 2026-12-14T04:25:36Z gate CS: it9k NULL, it27k NULL
+
+**Note:** Fix 3: compute scaling 3k/9k/27k (fair play, margin is the read)
+
+- base: `iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin`
+- deals: set G-CS, up to 256 per cell in blocks of 256, sizes 6,7, opponents arch; decision on wins (Holm across 2 arm(s)); A/A floor |z| 0.46 from 1 control(s) in this run
+- provenance: sw7 sha1 f421d6e200c2f47f, src_hash 7c44e93a82a4ebd4, git 156de5e3c2ac (dirty)
+- goal vs arch: **base** 6p 197/256 = 77.0% [71.4-81.7], 7p 171/256 = 66.8% [60.8-72.3]
+- goal vs arch: **it9k** 6p 203/256 = 79.3% [73.9-83.8], 7p 160/256 = 62.5% [56.4-68.2]
+- goal vs arch: **it27k** 6p 211/256 = 82.4% [77.3-86.6], 7p 177/256 = 69.1% [63.2-74.5]
+- goal vs arch: **aa1** 6p 202/256 = 78.9% [73.5-83.5], 7p 171/256 = 66.8% [60.8-72.3]
+- **it9k** `iters=9000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin`: NULL — base 368 / arm 363 of 512; only base 57, only arm 52, p 0.70181 (Holm 0.70181), z -0.48; discordant 21%; time x3.239 (54.53 -> 176.65 s/game)
+  - n=6 arch: base 197 / arm 203 of 256; p 0.48846; ms/decision 2550 -> 6943
+  - n=7 arch: base 171 / arm 160 of 256; p 0.18485; ms/decision 3377 -> 12256
+  - confirmation ['G-CS']: only base 57, only arm 52, p 0.70181
+- **it27k** `iters=27000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin`: NULL — base 368 / arm 388 of 512; only base 52, only arm 72, p 0.08755 (Holm 0.1751), z +1.80; discordant 24%; time x9.44 (54.53 -> 514.8 s/game)
+  - n=6 arch: base 197 / arm 211 of 256; p 0.08143; ms/decision 2550 -> 23522
+  - n=7 arch: base 171 / arm 177 of 256; p 0.54461; ms/decision 3377 -> 32457
+- **aa1** `iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sseed=1`: CONTROL — base 368 / arm 373 of 512; only base 57, only arm 62, p 0.71403 (Holm 0.71403), z +0.46; discordant 23%; time x1.811 (54.53 -> 98.78 s/game)
+  - n=6 arch: base 197 / arm 202 of 256; p 0.57585; ms/decision 2550 -> 4554
+  - n=7 arch: base 171 / arm 171 of 256; p 1.0; ms/decision 3377 -> 6186
+  - confirmation ['G-CS', 'G-H7']: only base 119, only arm 120, p 1.0
+
+## 2026-12-14T00:34:33Z gate SO6: me NULL, opp NULL, all NULL
+
+**Note:** Fix 5: the 6p side-choice loss (GOAL1 770 vs 824): only Strategist chooses / only opponents / everyone
+
+- base: `iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin`
+- deals: set G-SO6, up to 512 per cell in blocks of 256, sizes 6, opponents arch; decision on margin (Holm across 3 arm(s)); A/A floor |z| 1.48 from 1 control(s) in this run
+- provenance: sw7 sha1 c75526237ff55e89, src_hash 7bfeb742c3637ca3, git 156de5e3c2ac (dirty)
+- goal vs arch: **base** 6p 400/512 = 78.1% [74.3-81.5]
+- goal vs arch: **me** 6p 418/512 = 81.6% [78.1-84.8]
+- goal vs arch: **opp** 6p 200/256 = 78.1% [72.7-82.8]
+- goal vs arch: **all** 6p 416/512 = 81.2% [77.6-84.4]
+- goal vs arch: **aa1** 6p 206/256 = 80.5% [75.2-84.9]
+- **me** `iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sides=me`: NULL — base 400 / arm 418 of 512; only base 28, only arm 46, p 0.04739, z +2.09; margin +0.42 [-0.10, +0.95] (z +1.57); Holm 0.34557 on margin; discordant 14%; time x0.934 (93.24 -> 87.1 s/game)
+  - n=6 arch: base 400 / arm 418 of 512; p 0.04739; ms/decision 5040 -> 4653
+- **opp** `iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sides=opp`: NULL — base 198 / arm 200 of 256; only base 34, only arm 36, p 0.90497, z +0.24; margin -0.76 [-1.86, +0.34] (z -1.36); Holm 0.3496 on margin; discordant 27%; time x0.936 (94.56 -> 88.53 s/game); stopped look 1: futility (margin z -1.36)
+  - n=6 arch: base 198 / arm 200 of 256; p 0.90497; ms/decision 5132 -> 4805
+- **all** `iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sides=choose`: NULL — base 400 / arm 416 of 512; only base 64, only arm 80, p 0.21115, z +1.33; margin +0.46 [-0.35, +1.26] (z +1.11); Holm 0.3496 on margin; discordant 28%; time x0.96 (93.24 -> 89.51 s/game)
+  - n=6 arch: base 400 / arm 416 of 512; p 0.21115; ms/decision 5040 -> 4780
+- **aa1** `iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sseed=1`: CONTROL — base 198 / arm 206 of 256; only base 16, only arm 24, p 0.26819, z +1.26; margin +0.57 [-0.19, +1.32] (z +1.48); Holm 0.26819 on margin; discordant 16%; time x1.006 (94.56 -> 95.11 s/game)
+  - n=6 arch: base 198 / arm 206 of 256; p 0.26819; ms/decision 5132 -> 5162
+
 ## 2026-12-13T17:29:46Z gate GOAL1: dealt NULL
 
 **Note:** GOAL1 baseline: live Strategist (b42) vs N-1 Architects, every seat chooses its side; dealt-sides reference arm

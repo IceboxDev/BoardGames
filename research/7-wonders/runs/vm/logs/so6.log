@@ -1,0 +1,53 @@
+== look 1/2: deals 0..255 per cell; arms me, opp, all, aa1
+base n=6 opp=arch
+  b44/build/sw7 arena n=6 set=G-SO6 games=256 threads=12 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 0: deals 0..255]
+  done in 2066 s
+arm me n=6 opp=arch
+  b44/build/sw7 arena n=6 set=G-SO6 games=256 threads=12 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sides=me [block 0: deals 0..255]
+  done in 2141 s
+  me after 256 deals: only base 16, only arm 21, p 0.51138, z +0.82; margin +0.48 (z +1.30)
+arm opp n=6 opp=arch
+  b44/build/sw7 arena n=6 set=G-SO6 games=256 threads=12 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sides=opp [block 0: deals 0..255]
+  done in 1921 s
+  opp after 256 deals: only base 34, only arm 36, p 0.90497, z +0.24; margin -0.76 (z -1.36)
+  opp stops: look 1: futility (margin z -1.36)
+arm all n=6 opp=arch
+  b44/build/sw7 arena n=6 set=G-SO6 games=256 threads=12 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sides=choose [block 0: deals 0..255]
+  done in 2128 s
+  all after 256 deals: only base 35, only arm 41, p 0.56657, z +0.69; margin +0.09 (z +0.15)
+arm aa1 n=6 opp=arch
+  b44/build/sw7 arena n=6 set=G-SO6 games=256 threads=12 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sseed=1 [block 0: deals 0..255]
+  done in 2079 s
+  aa1 after 256 deals: only base 16, only arm 24, p 0.26819, z +1.26; margin +0.57 (z +1.48)
+== look 2/2: deals 256..511 per cell; arms me, all
+base n=6 opp=arch
+  b44/build/sw7 arena n=6 set=G-SO6 games=256 threads=12 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin [block 1: deals 256..511]
+  done in 1998 s
+arm me n=6 opp=arch
+  b44/build/sw7 arena n=6 set=G-SO6 games=256 threads=12 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sides=me [block 1: deals 256..511]
+  done in 1881 s
+  me after 512 deals: only base 28, only arm 46, p 0.04739, z +2.09; margin +0.42 (z +1.57)
+arm all n=6 opp=arch
+  b44/build/sw7 arena n=6 set=G-SO6 games=256 threads=12 opp=arch ... iters=3000 worlds=1000 hybrid=1 endgame=3 net=val/net4.bin sides=choose [block 1: deals 256..511]
+  done in 2017 s
+  all after 512 deals: only base 64, only arm 80, p 0.21115, z +1.33; margin +0.46 (z +1.11)
+A/A floor |z| 1.48 from 1 control(s) in this run
+decision: primary arch
+goal vs arch: base: 6p 400/512 = 78.1% [74.3-81.5]
+goal vs arch: me: 6p 418/512 = 81.6% [78.1-84.8]
+goal vs arch: opp: 6p 200/256 = 78.1% [72.7-82.8]
+goal vs arch: all: 6p 416/512 = 81.2% [77.6-84.4]
+goal vs arch: aa1: 6p 206/256 = 80.5% [75.2-84.9]
+me: NULL: no significant change in margin (Holm p 0.3456, z +1.57)
+  pooled over 512 deals (2 look(s)): base 400, arm 418; only base 28, only arm 46, p 0.04739 (Holm 0.34557), z +2.09; discordant 14%; margin +0.42 [-0.10, +0.95] (z +1.57); mean rank 1.395 -> 1.33; s/game 93.24 -> 87.1 (time x0.934)
+    n=6 arch: base 400 / arm 418 of 512; only base 28, only arm 46, p 0.04739; margin +0.42 [-0.10, +0.95]; rank 1.395 -> 1.33; p95 ms 10921 -> 9790
+opp: NULL: no significant change in margin (Holm p 0.3496, z -1.36); stopped at look 1: futility (margin z -1.36)
+  pooled over 256 deals (1 look(s)): base 198, arm 200; only base 34, only arm 36, p 0.90497 (Holm 0.3496), z +0.24; discordant 27%; margin -0.76 [-1.86, +0.34] (z -1.36); mean rank 1.383 -> 1.406; s/game 94.56 -> 88.53 (time x0.936)
+    n=6 arch: base 198 / arm 200 of 256; only base 34, only arm 36, p 0.90497; margin -0.76 [-1.86, +0.34]; rank 1.383 -> 1.406; p95 ms 11364 -> 10067
+all: NULL: no significant change in margin (Holm p 0.3496, z +1.11)
+  pooled over 512 deals (2 look(s)): base 400, arm 416; only base 64, only arm 80, p 0.21115 (Holm 0.3496), z +1.33; discordant 28%; margin +0.46 [-0.35, +1.26] (z +1.11); mean rank 1.395 -> 1.322; s/game 93.24 -> 89.51 (time x0.96)
+    n=6 arch: base 400 / arm 416 of 512; only base 64, only arm 80, p 0.21115; margin +0.46 [-0.35, +1.26]; rank 1.395 -> 1.322; p95 ms 10921 -> 10158
+aa1: CONTROL: A/A: only base 16, only arm 24, z +1.26; margin z +1.48
+  pooled over 256 deals (1 look(s)): base 198, arm 206; only base 16, only arm 24, p 0.26819 (Holm 0.26819), z +1.26; discordant 16%; margin +0.57 [-0.19, +1.32] (z +1.48); mean rank 1.383 -> 1.305; s/game 94.56 -> 95.11 (time x1.006)
+    n=6 arch: base 198 / arm 206 of 256; only base 16, only arm 24, p 0.26819; margin +0.57 [-0.19, +1.32]; rank 1.383 -> 1.305; p95 ms 11364 -> 11312
+prediction (base) n=6 arch: arch: model 1.000 world 0.652 recall 0.703

@@ -9,8 +9,8 @@
 //       reads: DIR/g<game>-<label>-s<seat>.txt.
 //
 //   sw7 xoracle bench n=5 flags=1 edifice=0 pairs=40 from=0 threads=4 seed=1 [me=oracle|scholar|mason]
-//         [field=mason|scholar] [net=X.policy.bin] [out=F.jsonl]
-//         [xold=1] [xiters= xworlds= xleaf= xscale= xopp=0|1 xme=0|1 xcands=K xpuct=C cands= tcands=]
+//         [field=mason|scholar] [net=X.policy.bin] [fieldnet=Y.policy.bin] [out=F.jsonl]
+//         [xopptau=T xoppmason=P xadapt=1|2|3 xadaptprior=P xaltnets=a,b] [xold=1] [xiters= xworlds= xleaf= xscale= xopp=0|1 xme=0|1 xcands=K xpuct=C cands= tcands=]
 //       Substitution, paired by deal: per deal and seat k, the game with `me` at k (the
 //       field elsewhere) against the same deal with the field everywhere; the seat
 //       rotates with the deal. Reports me's win share and margin (own score - best
@@ -113,6 +113,7 @@ struct Players {
   Bot me = Bot::Oracle;      // the measured seat
   int seat = -1;             // -1: the field everywhere
   const XPolicyNet* net = nullptr;
+  const XPolicyNet* fieldNet = nullptr;  // fieldnet=: the field's Scholar-X when it differs from net= (a held-out opponent)
   const StrategistConfig* cfg = nullptr;
   bool check = false;  // check=1: every Scholar-X move also through xPolicyGreedy, must agree
 };
@@ -131,8 +132,9 @@ GameResult playGame(uint32_t seed, int n, uint8_t flags, bool edifice, const Pla
     const Bot b = seat == pl.seat ? pl.me : pl.field;
     if (b == Bot::Mason) return architectMove(st, seat, mason);
     if (b == Bot::Scholar) {
-      Move m = xPolicyMove(st, seat, *pl.net, 0.0, nullptr);
-      if (pl.check && !(xPolicyGreedy(st, seat, *pl.net) == m)) {
+      const XPolicyNet& sn = seat != pl.seat && pl.fieldNet ? *pl.fieldNet : *pl.net;
+      Move m = xPolicyMove(st, seat, sn, 0.0, nullptr);
+      if (pl.check && !(xPolicyGreedy(st, seat, sn) == m)) {
         std::fprintf(stderr, "xoracle: xPolicyGreedy differs from xPolicyMove\n");
         std::abort();
       }
@@ -256,6 +258,15 @@ int cmdBench(int argc, char** argv) {
     return 2;
   }
   if (!netPath.empty()) pl.net = &net;
+  static XPolicyNet fnet;
+  const std::string fnetPath = arg(argc, argv, "fieldnet", "");
+  if (!fnetPath.empty()) {
+    if (!fnet.load(fnetPath.c_str())) {
+      std::fprintf(stderr, "xoracle bench: cannot load fieldnet=%s (SWP3)\n", fnetPath.c_str());
+      return 1;
+    }
+    pl.fieldNet = &fnet;
+  }
   StrategistConfig cfg;
   // Oracle = the live profile (with Scholar-X when net= is given); xold=1: the search
   // before M7 (Mason-modelled), as benched on 2026-12-16 before the change.
@@ -273,6 +284,31 @@ int cmdBench(int argc, char** argv) {
   if (!xc.empty()) cfg.xPolicyCands = std::atoi(xc.c_str());
   const std::string xp = arg(argc, argv, "xpuct", "");
   if (!xp.empty()) cfg.xPuct = std::atof(xp.c_str());
+  const std::string xt = arg(argc, argv, "xopptau", ""), xm = arg(argc, argv, "xoppmason", "");
+  if (!xt.empty()) cfg.xOppTau = std::atof(xt.c_str());
+  if (!xm.empty()) cfg.xOppMason = std::atof(xm.c_str());
+  const std::string xa = arg(argc, argv, "xadapt", ""), xap = arg(argc, argv, "xadaptprior", "");
+  if (!xa.empty()) cfg.xAdapt = std::atoi(xa.c_str());
+  if (!xap.empty()) cfg.xAdaptPrior = std::atof(xap.c_str());
+  static std::vector<XPolicyNet> altNets;  // xaltnets=a.bin,b.bin: xadapt=3's alternatives
+  {
+    std::string list = arg(argc, argv, "xaltnets", ""), item;
+    std::vector<std::string> paths;
+    for (char ch : list + ",")
+      if (ch == ',') {
+        if (!item.empty()) paths.push_back(item);
+        item.clear();
+      } else
+        item += ch;
+    altNets.resize(paths.size());
+    for (size_t k = 0; k < paths.size(); k++) {
+      if (!altNets[k].load(paths[k].c_str())) {
+        std::fprintf(stderr, "xoracle bench: cannot load xaltnets %s\n", paths[k].c_str());
+        return 1;
+      }
+      cfg.xAltNets.push_back(&altNets[k]);
+    }
+  }
   const std::string tc = arg(argc, argv, "tcands", ""), cc = arg(argc, argv, "cands", "");
   if (!tc.empty()) cfg.treeCandidates = std::atoi(tc.c_str());
   if (!cc.empty()) cfg.candidates = std::atoi(cc.c_str());
@@ -367,10 +403,10 @@ int cmdBench(int argc, char** argv) {
   }
   std::printf(
       "xoracle bench me=%s field=%s n=%d flags=%d edifice=%d pairs=%d (run %d) seed=%u xiters=%d xworlds=%d xleaf=%d "
-      "xscale=%.1f xopp=%d xme=%d xcands=%d xpuct=%.2f cands=%d tcands=%d (%.0f s wall, %.2f s/Oracle move over %d)\n",
+      "xscale=%.1f xopp=%d xme=%d xcands=%d xpuct=%.2f opptau=%.2f oppmason=%.2f cands=%d tcands=%d (%.0f s wall, %.2f s/Oracle move over %d)\n",
       arg(argc, argv, "me", "oracle").c_str(), arg(argc, argv, "field", "mason").c_str(), n, int(flags),
       int(edifice), pairs, win.k, seed, cfg.xIterations, cfg.xWorlds, cfg.xLeafRounds, cfg.xLeafScale,
-      int(cfg.xPolicyOpp), int(cfg.xPolicyMe), cfg.xPolicyCands, cfg.xPuct, cfg.candidates, cfg.treeCandidates, wall, moves ? secs / moves : 0.0, moves);
+      int(cfg.xPolicyOpp), int(cfg.xPolicyMe), cfg.xPolicyCands, cfg.xPuct, cfg.xOppTau, cfg.xOppMason, cfg.candidates, cfg.treeCandidates, wall, moves ? secs / moves : 0.0, moves);
   std::printf("  me    win %.1f%% ±%.1f  margin %+.2f ±%.2f\n", 100 * win.mean(), 100 * win.ci(), mar.mean(), mar.ci());
   std::printf("  field win %.1f%% ±%.1f  margin %+.2f ±%.2f   (same seat, all-field deal)\n", 100 * bwin.mean(),
               100 * bwin.ci(), bmar.mean(), bmar.ci());
