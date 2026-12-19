@@ -398,7 +398,7 @@ export function AwardsBoardScene({ slide, story }: Props<"awards-board">) {
                 <span className="truncate text-sm font-bold leading-tight text-fg-strong short:text-xs sm:text-base">
                   {w.name}
                 </span>
-                <span className="truncate text-xs leading-tight text-fg-secondary short:text-2xs">
+                <span className="line-clamp-2 text-xs leading-tight text-fg-secondary short:line-clamp-3 short:text-2xs">
                   {w.valueLabel}
                 </span>
               </div>

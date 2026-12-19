@@ -181,20 +181,18 @@ function fixture(): WrappedInputs {
     chessImports: [],
     exitVotes: [],
     games: {
-      azul: { title: "Azul", minutes: 45, weight: 1.8, genre: "Family", hiddenRoles: false },
+      azul: { title: "Azul", minutes: 45, weight: 1.8, genre: "Family" },
       "brass-birmingham": {
         title: "Brass: Birmingham",
         minutes: 120,
         weight: 3.9,
         genre: "Strategy",
-        hiddenRoles: false,
       },
       "ark-nova": {
         title: "Ark Nova",
         minutes: 150,
         weight: 3.7,
         genre: "Strategy",
-        hiddenRoles: false,
       },
     },
     strategies: {},
@@ -258,40 +256,46 @@ describe("computeMetrics", () => {
     expect(members.ann.dustCollectors).toEqual(["ark-nova"]);
   });
 
-  it("keeps the best hidden-role record, from five plays on", () => {
+  it("collects the sides won on, over every social deduction game", () => {
     const inputs = fixture();
-    const games = (n: number): WrappedMatchInput[] =>
-      Array.from({ length: n }, (_, i) =>
-        match("2026-02-27", "werewolf", i < 4 ? { cat: 1, bob: 0 } : { cat: 0, bob: 1 }),
-      );
-    const run = (n: number) =>
-      computeMetrics({
-        ...inputs,
-        matches: [...inputs.matches, ...games(n)],
-        games: {
-          ...inputs.games,
-          werewolf: {
-            title: "Werewolf",
-            minutes: 10,
-            weight: 1.2,
-            genre: "Party",
-            hiddenRoles: true,
-          },
-        },
-      }).members;
-    expect(run(4).cat.hiddenRoleBest).toBeNull();
-    const m = run(6);
-    expect(m.cat.hiddenRoleBest).toEqual({
-      slug: "werewolf",
-      title: "Werewolf",
-      wins: 4,
-      plays: 6,
+    const teams = (
+      slug: string,
+      sides: [userId: string, role?: string][][],
+      winner: number,
+    ): WrappedMatchInput => ({
+      ...match("2026-02-27", slug, {}),
+      outcome: {
+        kind: "teams",
+        teams: sides.map((members) => ({
+          members: members.map(([userId, role]) => ({ userId, displayName: userId, role })),
+        })),
+        winnerTeamIndices: [winner],
+      },
     });
+    const { members } = computeMetrics({
+      ...inputs,
+      matches: [
+        ...inputs.matches,
+        teams("the-resistance", [[["cat"]], [["bob"]]], 0),
+        teams("blood-on-the-clocktower", [[["bob", "Empath"]], [["cat", "Imp"]]], 1),
+        teams("blood-on-the-clocktower", [[["bob", "Monk"]], [["cat", "Imp"]]], 0),
+        // No werewolf at the table: the Tanner's team comes second, and is still alone.
+        teams("one-night-ultimate-werewolf", [[["bob", "Village"]], [["cat", "Tanner"]]], 1),
+        // A team game that isn't social deduction has no sides to collect.
+        teams("codenames", [[["ann"]], [["bob"]]], 0),
+      ],
+    });
+    expect(members.cat.hiddenSidesWon).toEqual(["good", "evil", "alone"]);
+    expect(members.bob.hiddenSidesWon).toEqual(["good"]);
+    expect(members.ann.hiddenSidesWon).toEqual([]);
+
     const psychologist = AWARDS.find((a) => a.id === "psychologist");
-    expect(psychologist?.value(m.cat)).toBeCloseTo(4 / 6, 5);
-    expect(psychologist?.label(m.cat)).toBe("4 wins in 6 at Werewolf");
-    // Bob's 2 of 6 is a record, but under the award's 50 % bar.
-    expect(psychologist?.value(m.bob) ?? 0).toBeLessThan(psychologist?.min ?? 0);
+    expect(psychologist?.label(members.cat)).toBe(
+      "Won social deduction games as good, evil and alone",
+    );
+    expect(psychologist?.value(members.cat)).toBe(3);
+    // One side is not knowing how the others think.
+    expect(psychologist?.value(members.bob)).toBeLessThan(psychologist?.min ?? 0);
   });
 
   it("counts only the owner's own plays of their games, and no deck games", () => {

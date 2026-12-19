@@ -75,7 +75,6 @@ export function wrappedGameInfo(): Record<string, WrappedGameInfo> {
       minutes: bgg?.playingTime ?? bgg?.maxPlayTime ?? null,
       weight: bgg?.averageWeight ?? null,
       genre: genreOf(entry.slug),
-      hiddenRoles: (bgg?.mechanics ?? []).some((m) => /^hidden roles$/i.test(m)),
     };
   }
   return out;

@@ -26,6 +26,11 @@ export type AwardDef = {
   label: (m: MemberMetrics) => string;
 };
 
+/** "good, evil and alone" */
+function listOf(words: readonly string[]): string {
+  return words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
+}
+
 export const AWARDS: readonly AwardDef[] = [
   {
     id: "iron-regular",
@@ -213,14 +218,11 @@ export const AWARDS: readonly AwardDef[] = [
     // takes a member away from an award they'd have won before it existed.
     id: "psychologist",
     name: "The Psychologist",
-    blurb: "Read the table best at a hidden-role game.",
-    runnerBlurb: "Hard to fool at a hidden-role game.",
-    value: (m) => (m.hiddenRoleBest ? m.hiddenRoleBest.wins / m.hiddenRoleBest.plays : null),
-    min: 0.5,
-    label: (m) =>
-      m.hiddenRoleBest
-        ? `${plural(m.hiddenRoleBest.wins, "win")} in ${m.hiddenRoleBest.plays} at ${m.hiddenRoleBest.title}`
-        : "",
+    blurb: "Knows how every side thinks.",
+    runnerBlurb: "Knows how more than one side thinks.",
+    value: (m) => m.hiddenSidesWon.length,
+    min: 2,
+    label: (m) => `Won social deduction games as ${listOf(m.hiddenSidesWon)}`,
   },
 ];
 

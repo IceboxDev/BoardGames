@@ -20,6 +20,7 @@ import { SKILL_CONFIG_V1 } from "../skill/config.ts";
 import { fitSkillRatings, type SkillFitResult, type SkillMatchInput } from "../skill/fit.ts";
 import { traitStandings } from "../skill/percentiles.ts";
 import { gameStrength } from "../skill/team-balance.ts";
+import { HIDDEN_SIDES, type HiddenSide, hiddenSideOf } from "./hidden-roles.ts";
 import type { WrappedInputs, WrappedMatchInput } from "./inputs.ts";
 import {
   addDays,
@@ -126,8 +127,8 @@ export type MemberMetrics = {
   draws: number;
   winRate: number | null;
   bestGame: { slug: string; wins: number; plays: number } | null;
-  /** The best record at one hidden-role game, over at least `HIDDEN_ROLE_MIN_PLAYS`. */
-  hiddenRoleBest: { slug: string; title: string; wins: number; plays: number } | null;
+  /** The sides the member has won social deduction games on, over all of them together. */
+  hiddenSidesWon: HiddenSide[];
   winStreak: number;
   /** The longest win run, with the results around it. */
   winRun: RunWindow | null;
@@ -230,9 +231,6 @@ function bump(map: Map<string, number>, key: string, by = 1): void {
 }
 
 /** Sorted counts, biggest first, ties by key — deterministic. */
-/** Plays of one hidden-role game before its record counts (a lucky 2 of 2 is not reading people). */
-export const HIDDEN_ROLE_MIN_PLAYS = 5;
-
 export function topCounts(map: ReadonlyMap<string, number>, n = Infinity): Count[] {
   return [...map]
     .map(([key, count]) => ({ key, count }))
@@ -736,6 +734,7 @@ export function computeMetrics(inputs: WrappedInputs): WrappedMetrics {
     const results: StreakResult[] = [];
     const resultDays: (string | null)[] = [];
     const perGame = new Map<string, { wins: number; plays: number }>();
+    const sidesWon = new Set<HiddenSide>();
     const beatMe = new Map<string, number>();
     const iBeat = new Map<string, number>();
     const scoredGames = new Map<string, { best: number; plays: number }>();
@@ -808,6 +807,8 @@ export function computeMetrics(inputs: WrappedInputs): WrappedMetrics {
           g.plays += 1;
           if (result === "win") g.wins += 1;
           perGame.set(slug, g);
+          const side = result === "win" ? hiddenSideOf(slug, outcome, me) : null;
+          if (side) sidesWon.add(side);
         }
       }
 
@@ -876,14 +877,6 @@ export function computeMetrics(inputs: WrappedInputs): WrappedMetrics {
       [...perGame]
         .filter(([, g]) => g.plays >= 3 && g.wins > 0)
         .map(([slug, g]) => ({ slug, ...g }))
-        .sort(
-          (a, b) =>
-            b.wins / b.plays - a.wins / a.plays || b.plays - a.plays || (a.slug < b.slug ? -1 : 1),
-        )[0] ?? null;
-    const hiddenRoleBest =
-      [...perGame]
-        .filter(([slug, g]) => inputs.games[slug]?.hiddenRoles && g.plays >= HIDDEN_ROLE_MIN_PLAYS)
-        .map(([slug, g]) => ({ slug, title: inputs.games[slug]?.title ?? slug, ...g }))
         .sort(
           (a, b) =>
             b.wins / b.plays - a.wins / a.plays || b.plays - a.plays || (a.slug < b.slug ? -1 : 1),
@@ -1083,7 +1076,7 @@ export function computeMetrics(inputs: WrappedInputs): WrappedMetrics {
       draws,
       winRate: decisive > 0 ? wins / decisive : null,
       bestGame,
-      hiddenRoleBest,
+      hiddenSidesWon: HIDDEN_SIDES.filter((side) => sidesWon.has(side)),
       winStreak: streakInfo(results).bestWin,
       winRun: longestRunWindow(
         results.map((r) => (r === "win" ? "on" : r === "loss" ? "off" : "tie")),
