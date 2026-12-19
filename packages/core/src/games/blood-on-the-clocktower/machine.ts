@@ -190,6 +190,13 @@ export const botcMachine = setup({
         memory: startThinking(dropThinking(context.memory, stale), needs, Date.now()),
       });
     }),
+    /** The game is decided: every model call still out is aborted (nobody needs it, and it bills). */
+    stopThinking: enqueueActions(({ context, enqueue }) => {
+      const keys = Object.keys(context.memory.thinking);
+      if (keys.length === 0) return;
+      for (const k of keys) enqueue.stopChild(`think:${k}`);
+      enqueue.assign({ memory: dropThinking(context.memory, keys) });
+    }),
     /** "Hear Ada": the line on the floor is said as soon as it is written. */
     callFloor: assign(({ context, event }) => {
       if (event.type !== "PLAYER_ACTION" || event.action.kind !== "hear-next") return {};
@@ -277,6 +284,7 @@ export const botcMachine = setup({
     },
     // The game is decided; the town may still talk and read its whispers.
     over: {
+      entry: "stopThinking",
       on: {
         PLAYER_ACTION: { actions: "apply" },
         SEAT_CONNECTION: { actions: "trackConnection" },

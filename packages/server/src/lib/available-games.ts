@@ -11,6 +11,7 @@
 // viewer's auto/manual RSVP distinction, viewer's hype presence, raw host
 // fields) without leaking them into the public JSON.
 
+import { outdatedVotes } from "@boardgames/core/availability/outstanding";
 import { getBggBySlug, maxPlayersAsNumber } from "@boardgames/core/bgg";
 import { isNightGame } from "@boardgames/core/games/catalog";
 import { expandOwnedSlugs } from "@boardgames/core/games/ownership";
@@ -482,9 +483,11 @@ export async function computeAvailableGamesPayload(opts: {
     reactions[slug] = { ...agg, viewer: [] };
   }
   const votesByUser = new Map<string, { hype: number; teach: number; learn: number }>();
-  // Admins: each person's counted votes cast at another headcount than now.
+  // Admins: each person's outdated votes (`outdatedVotes`).
   const headcount = lo;
-  const staleByUser = new Map<string, { count: number; headcounts: Set<number> }>();
+  const staleByUser = viewerIsAdmin
+    ? outdatedVotes(reactionRows, headcount, playableSlugs)
+    : new Map<string, { count: number; headcounts: number[] }>();
   // Whose per-person vote chips are worth showing: everyone listed on the
   // roster (open: coming + maybe; private: seated + waitlisted).
   const rosterVoters = new Set([...comingIds, ...maybeSet, ...participants.waitlisted]);
@@ -507,18 +510,6 @@ export async function computeAvailableGamesPayload(opts: {
         votesByUser.set(r.user_id, v);
       }
       v[r.reaction] += 1;
-    }
-    // Outdated: cast at another headcount — counted or not. A vote the new
-    // headcount knocked off the list (a 2–4 game once a fifth said yes) is
-    // the most outdated of all, though it no longer counts.
-    if (viewerIsAdmin && r.headcount !== null && r.headcount !== headcount) {
-      let st = staleByUser.get(r.user_id);
-      if (!st) {
-        st = { count: 0, headcounts: new Set() };
-        staleByUser.set(r.user_id, st);
-      }
-      st.count += 1;
-      st.headcounts.add(r.headcount);
     }
   }
   // A night with its game set in advance has that one game, whatever was hyped.
@@ -629,7 +620,7 @@ export async function computeAvailableGamesPayload(opts: {
   };
   const staleFor = (id: string) => {
     const st = staleByUser.get(id);
-    return st ? { count: st.count, headcounts: [...st.headcounts].sort((a, b) => a - b) } : null;
+    return st ? { count: st.count, headcounts: st.headcounts } : null;
   };
   const attendeeFor = (id: string, status: "definite" | "tentative"): AttendeeOut => {
     const isHost = id === hostUserId;

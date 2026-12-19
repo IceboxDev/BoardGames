@@ -1,10 +1,12 @@
 import { Button } from "../../../components/ui";
+import { useMediaQuery, WIDE_BOARD_QUERY } from "../../../hooks/useMediaQuery";
 import { cn } from "../../../lib/cn";
 
 /**
  * Over the live board while you look back through the moves: where you are,
  * and the way back to now. It floats over the board's top edge and takes no
- * layout space; a move arriving meanwhile turns it to "New move".
+ * layout space; a move arriving meanwhile turns it to "New move". On a phone the
+ * strip above the phone bar holds "Back to live", so here it only says where you are.
  */
 export function BrowseChip({
   ply,
@@ -18,6 +20,7 @@ export function BrowseChip({
   fresh: boolean;
   onLive: () => void;
 }) {
+  const wide = useMediaQuery(WIDE_BOARD_QUERY);
   return (
     <Button
       variant="plain"
@@ -33,8 +36,12 @@ export function BrowseChip({
         : ply === 0
           ? "Start position"
           : `Move ${Math.ceil(ply / 2)} of ${Math.ceil(total / 2)}`}
-      <span className="text-fg-muted"> · </span>
-      Back to live ›
+      {wide && (
+        <>
+          <span className="text-fg-muted"> · </span>
+          Back to live ›
+        </>
+      )}
     </Button>
   );
 }

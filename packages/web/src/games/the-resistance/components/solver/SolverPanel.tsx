@@ -1,6 +1,12 @@
+import { describeAction } from "@boardgames/core/games/the-resistance/ai/asks";
 import { failsNeeded } from "@boardgames/core/games/the-resistance/rules";
+import { adviseDecision } from "@boardgames/core/games/the-resistance/solver/decisions";
+import { perspectiveOf } from "@boardgames/core/games/the-resistance/solver/evidence";
 import type { Perspective } from "@boardgames/core/games/the-resistance/solver/posterior";
-import type { ResistancePlayerView } from "@boardgames/core/games/the-resistance/types";
+import type {
+  ResistanceAction,
+  ResistancePlayerView,
+} from "@boardgames/core/games/the-resistance/types";
 import { useMemo, useState } from "react";
 import { Eyebrow } from "../../../../components/ui";
 import { pct, seatNamer, useAssumptions } from "../../logic/solver";
@@ -20,16 +26,17 @@ const PUBLIC: Perspective = { kind: "public" };
 export function SolverPanel({
   view,
   names,
+  legal = [],
 }: {
   view: ResistancePlayerView;
   names: readonly string[];
+  /** The moves open to this seat: the Coach advises on the module choices among them. */
+  legal?: readonly ResistanceAction[];
 }) {
   const [assumptions] = useAssumptions();
   const name = useMemo(() => seatNamer(names), [names]);
-  const perspective = useMemo((): Perspective => {
-    if (!view.role) return { kind: "public" };
-    return { kind: "seat", seat: view.seat, role: view.role, knownSpies: view.knownSpies };
-  }, [view.role, view.seat, view.knownSpies]);
+  // What this seat knows: its reveal, its looks, every public reveal.
+  const perspective = useMemo((): Perspective => perspectiveOf(view), [view]);
   const mine = useSolverModel(view.record, assumptions, perspective, null, name, false);
   const table = useSolverModel(view.record, assumptions, PUBLIC, null, name, false);
   const iAmSpy = view.role === "spy";
@@ -38,6 +45,7 @@ export function SolverPanel({
   const [explain, setExplain] = useState<ExplainTarget | null>(null);
   // A spy's own view is trivial (they know the answer) — explain the table's.
   const shown = iAmSpy ? table : mine;
+  const advice = mine.snapshot ? adviseDecision(view, legal, mine.snapshot.pSpy, name) : null;
 
   return (
     <div className="flex flex-col gap-4">
@@ -66,6 +74,14 @@ export function SolverPanel({
           {iAmSpy && ` · you look ${pct(table.snapshot?.pSpy[view.seat] ?? 0)} likely`}
         </p>
       </section>
+
+      {advice && (
+        <section className="flex flex-col gap-1">
+          <Eyebrow size="sm">Your choice</Eyebrow>
+          <p className="text-xs text-fg-primary">{describeAction(view, advice.action)}</p>
+          <p className="text-2xs text-fg-muted">{advice.why}</p>
+        </section>
+      )}
 
       {mine.tableOdds && !iAmSpy && (
         <section className="flex flex-col gap-1">

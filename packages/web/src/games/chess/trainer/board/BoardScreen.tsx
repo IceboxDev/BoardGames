@@ -42,6 +42,8 @@ import { ExplorerRail } from "./ExplorerRail";
 import { FolderPanel } from "./FolderPanel";
 import { FolderRail } from "./FolderRail";
 import { currentFolder, flatten, type Placed, splitName } from "./folder-tree";
+import { LoadLine } from "./LoadLine";
+import { loadStatus, type TrainerLoad } from "./load-status";
 import { MapTrail } from "./MapTrail";
 import { KIND_OF, type MoveKind } from "./markers";
 import { lineValue, START, walkLine } from "./model";
@@ -64,12 +66,14 @@ interface Props {
   readonly importer: ImportState;
   /** Shown above the folders (connection errors). */
   readonly notice?: ReactNode;
+  /** What is still on its way while the trainer opens. */
+  readonly load: TrainerLoad;
 }
 
 /** The trainer's move kinds as lichess brushes: your pick yellow, the engine's blue, popular green. */
 const KIND_BRUSH: Record<MoveKind, BrushKey> = { pick: "yellow", engine: "blue", popular: "green" };
 
-export function BoardScreen({ builds, link, token, importer, notice }: Props) {
+export function BoardScreen({ builds, link, token, importer, notice, load }: Props) {
   const pos = useTrainerPosition();
   const build = builds[pos.color];
   const tree = build?.tree ?? null;
@@ -283,8 +287,17 @@ export function BoardScreen({ builds, link, token, importer, notice }: Props) {
   useBoardKeys(pos.view === "board", pos.step, flip);
   const boardItems = useBoardToolItems(pos.ply, flip);
 
+  // While a tree (stored, or building) or the schedule is on its way, say
+  // so — never "nothing to study" meanwhile.
+  const status = loadStatus({
+    load,
+    color: pos.color,
+    building: !!build && !trees[pos.color],
+    scheduleLoading: !schedule.states && !schedule.error,
+  });
+
   const viewSwitch = (
-    <div className="flex h-10 shrink-0 items-center justify-between gap-3">
+    <div className="relative flex h-10 shrink-0 items-center justify-between gap-3">
       <SegmentedControl
         aria-label="View"
         options={[
@@ -295,7 +308,14 @@ export function BoardScreen({ builds, link, token, importer, notice }: Props) {
         value={pos.view === "drill" ? drillFrom : pos.view}
         onChange={(v) => pos.setView(v)}
       />
-      {pos.view === "map" && (
+      {status && (
+        <LoadLine
+          status={status}
+          onRetry={() => load.retry(pos.color)}
+          barOnly={pos.view === "board" || pos.view === "drill"}
+        />
+      )}
+      {pos.view === "map" && !status && (
         <MapTrail
           parent={
             showSmall
@@ -464,7 +484,15 @@ export function BoardScreen({ builds, link, token, importer, notice }: Props) {
           learning={learning.byFolder}
           build={build}
           notice={notice}
-          footer={<ConnectionBar link={link} token={token} importer={importer} builds={builds} />}
+          footer={
+            <ConnectionBar
+              link={link}
+              token={token}
+              importer={importer}
+              builds={builds}
+              checking={load.link}
+            />
+          }
         />
       }
       sidebarTitle={pos.view === "board" ? "Analysis" : pos.view === "drill" ? "Session" : "Folder"}
@@ -496,11 +524,7 @@ export function BoardScreen({ builds, link, token, importer, notice }: Props) {
             onShowBoard={(p) => pos.setView("board", { moves: p.folder.moves })}
             waitingIn={learning.waitingIn}
             farmQueue={farmQueue}
-            loading={
-              // A tree on its way (stored, or building), or the schedule still
-              // loading: never "nothing to study" meanwhile.
-              (!!build && !trees[pos.color]) || (!schedule.states && !schedule.error)
-            }
+            loading={status !== null}
           />
         ) : pos.view === "map" ? (
           <AtlasMap

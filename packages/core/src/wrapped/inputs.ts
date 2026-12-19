@@ -175,6 +175,8 @@ export type WrappedGameInfo = {
   weight: number | null;
   /** BGG subdomain ("Strategy", "Party", …) — the game's genre. */
   genre: string | null;
+  /** BGG lists the "Hidden Roles" mechanic (Werewolf, The Resistance, Blood on the Clocktower…). */
+  hiddenRoles: boolean;
 };
 
 /** An AI's difficulty, for "the hardest AI you beat". */

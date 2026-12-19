@@ -157,8 +157,9 @@ describe("admin outstanding overview", () => {
     expect(await kindsOf("host")).toEqual([]);
   });
 
-  it("asks to re-check votes a bigger headcount knocked off the list", async () => {
-    // Max hyped three 2–4 games when 4 were coming; then a fifth said yes.
+  it("asks for a fresh vote, not a re-check, when a bigger headcount knocked every vote off the list", async () => {
+    // Max hyped a 2–4 game when 4 were coming; then a fifth said yes. The vote
+    // no longer counts and he can't see it to take it back: he owes a vote.
     await lockNight(OPEN);
     for (const id of ["host", "auto", "manual", "teach", "maybe"]) {
       await can(id, OPEN);
@@ -169,8 +170,16 @@ describe("admin outstanding overview", () => {
       [OPEN],
     );
 
-    expect(await kindsOf("manual")).toEqual([`stale-votes@${OPEN}`]);
-    expect((await overview()).manual?.items[0]).toMatchObject({ kind: "stale-votes", count: 1 });
+    expect(await kindsOf("manual")).toEqual([`vote@${OPEN}`]);
+    // Once he votes again at five, he owes nothing (prod, Dec 22 2026).
+    await exec(
+      `UPDATE user_inventory SET game_slugs_json = '["azul","codenames"]' WHERE user_id = 'host'`,
+    );
+    await exec(
+      "INSERT INTO game_requests (date_key, user_id, game_slug, reaction, headcount) VALUES (?, 'manual', 'codenames', 'hype', 5)",
+      [OPEN],
+    );
+    expect(await kindsOf("manual")).toEqual([]);
   });
 
   it("ignores past nights and sealed nights' picks", async () => {

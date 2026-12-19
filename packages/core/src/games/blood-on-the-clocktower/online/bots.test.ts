@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BotcConfigSchema } from "../manifest.ts";
 import type { BotBrain } from "./ai/brain.ts";
+import { DEFAULT_TUNING } from "./ai/types.ts";
 import { applyOnline, tickVote } from "./apply.ts";
 import { nextBotPlan, runBotPlan } from "./bots.ts";
 import { createOnlineGame } from "./create.ts";
@@ -233,6 +234,7 @@ describe("stand-in bots", () => {
     const ready = applyOnline(game, 3, { kind: "ready", ready: true }, timer.startedAt + 2000);
     if (!ready.ok) throw new Error(ready.reason);
     const brain = (answered: boolean): BotBrain => ({
+      tuning: DEFAULT_TUNING,
       tierOf: (s) => (s === thinker ? "botc-regular" : null),
       peek: (key) =>
         answered && key.startsWith("nominate:")

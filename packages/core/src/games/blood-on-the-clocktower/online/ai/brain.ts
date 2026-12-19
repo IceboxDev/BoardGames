@@ -13,7 +13,9 @@ import {
   type Answer,
   type BotcAiRecord,
   type BotcTier,
+  type BotcTuning,
   type BotMind,
+  DEFAULT_TUNING,
   type Decision,
   EMPTY_MIND,
   isBotcTier,
@@ -73,6 +75,8 @@ export interface BotBrain {
   claims(): Readonly<Record<string, string>>;
   /** The basis a person asked to hear the next line on (`AiMemory.floorCalled`). */
   floorCalled(): number | null;
+  /** The arm this game plays (bench); `DEFAULT_TUNING` in live games. */
+  readonly tuning: BotcTuning;
 }
 
 /** Only Trouble Brewing has AI so far; Bad Moon Rising seats keep the stand-in. */
@@ -87,6 +91,7 @@ export function brainFor(
   tiers: Readonly<Record<string, string>>,
   game: BotcOnline,
   needs?: Decision[],
+  tuning: BotcTuning = DEFAULT_TUNING,
 ): BotBrain {
   const ai = AI_EDITIONS.has(game.config.edition);
   const tierOf = (seat: RoomSeat): BotcTier | null => {
@@ -97,6 +102,7 @@ export function brainFor(
   const busy = new Set(Object.values(memory.thinking).map((t) => t.seat));
   return {
     tierOf,
+    tuning,
     peek: (key) => memory.answers[key],
     floorCalled: () => memory.floorCalled,
     claims: () => {
@@ -118,7 +124,7 @@ export function brainFor(
         game: game.seed,
         key: spec.key,
         seat: spec.seat,
-        request: spec.request(memory.minds[String(spec.seat)] ?? EMPTY_MIND, tier),
+        request: { ...spec.request(memory.minds[String(spec.seat)] ?? EMPTY_MIND, tier), tuning },
         fallback: spec.fallback(),
         deadlineMs: spec.deadlineMs,
       });

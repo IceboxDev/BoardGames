@@ -14,7 +14,7 @@
  */
 import { getEdificeDef } from "../edifice";
 import { constructEdifice, resolveEdificeEndOfAge } from "../game-engine";
-import { determineWinner, scoreFinal } from "../scoring";
+import { determineWinner, scoreFinal, sharedWinners, winnersOf } from "../scoring";
 import type {
   Age,
   Fleet,
@@ -424,6 +424,7 @@ function endAge(w: Work): GameState {
           type: "game-end",
           totals: breakdowns.map((b) => b.total),
           winner: determineWinner(done, breakdowns),
+          ...sharedWinners(winnersOf(done, breakdowns)),
         },
       ],
     };

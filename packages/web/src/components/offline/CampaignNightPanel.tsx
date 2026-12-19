@@ -143,6 +143,7 @@ export default function CampaignNightPanel({
           <CampaignBoundary
             tonightN={tonight?.n ?? null}
             previousEnd={thread.previousCampaignEnd}
+            previousWon={thread.startReason === "won"}
             canEdit={isAdmin}
             pending={setCampaignStart.isPending}
             onChange={(start) => setCampaignStart.mutate(start)}
@@ -245,17 +246,20 @@ export default function CampaignNightPanel({
 
 /**
  * Where tonight's campaign begins: a note when tonight starts a new one after
- * an earlier campaign, and for an admin the switch to say otherwise.
+ * an earlier campaign, and for an admin the switch to say otherwise — except
+ * after a won campaign, which is over and has nothing to continue.
  */
 function CampaignBoundary({
   tonightN,
   previousEnd,
+  previousWon,
   canEdit,
   pending,
   onChange,
 }: {
   tonightN: number | null;
   previousEnd: string | null;
+  previousWon: boolean;
   canEdit: boolean;
   pending: boolean;
   onChange: (start: boolean) => void;
@@ -264,12 +268,15 @@ function CampaignBoundary({
   const startsTonight = tonightN === 1;
   if (startsTonight && previousEnd === null) return null;
   if (!startsTonight && !canEdit) return null;
+  const offerSwitch = canEdit && !(startsTonight && previousWon);
   return (
     <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-fg-muted">
       {startsTonight && previousEnd && (
-        <span>A new campaign · the last one ended {day(previousEnd)}</span>
+        <span>
+          A new campaign · the last one {previousWon ? "was won on" : "ended"} {day(previousEnd)}
+        </span>
       )}
-      {canEdit && (
+      {offerSwitch && (
         <Button
           variant="link"
           size="sm"

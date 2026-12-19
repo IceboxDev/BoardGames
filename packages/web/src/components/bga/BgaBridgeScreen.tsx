@@ -1,11 +1,14 @@
 import type { BgaGame, BgaSession } from "@boardgames/core/protocol";
-import { type ComponentType, useCallback, useEffect, useId, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { type ComponentType, useCallback, useEffect, useState } from "react";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
-import { useGameShell } from "../../hooks/useGameShell";
 import { bgaSessionByCode, createBgaSession, fetchActiveBgaSession } from "../../lib/bga";
-import { SetupHeader, SetupLayout } from "../setup";
-import { Button, ErrorAlert, Field, Input } from "../ui";
+import { cn } from "../../lib/cn";
+import { CompanionIcon } from "../icons";
+import { RoomCodePanel } from "../multiplayer/RoomCodePanel";
+import { ROOM_CODE_TEXT } from "../multiplayer/room-code";
+import { BriefingCard, BriefingCardRow, SetupSection } from "../setup";
+import { Button, ErrorAlert, Input, TONE_COLOR, TONE_TEXT } from "../ui";
+import { BgaBriefing } from "./BgaBriefing";
 
 const CODE_KEY = "bga-bridge-code";
 
@@ -32,17 +35,12 @@ export function BgaBridgeScreen({
   gameName: string;
   Live: ComponentType<BgaLiveProps>;
 }) {
-  const navigate = useNavigate();
-  const { def } = useGameShell();
   const [session, setSession] = useState<BgaSession | null>(null);
   const [ingestToken, setIngestToken] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [restoring, setRestoring] = useState(true);
   const [code, setCode] = useState(() => localStorage.getItem(CODE_KEY) ?? "");
-  const codeId = useId();
-
-  const back = () => navigate(`/play/${def.slug}/mp/join`);
 
   // Auto-restore: if a bridge session is already active for this account (the
   // userscript is bridging), jump straight into the spectate view instead of
@@ -103,57 +101,84 @@ export function BgaBridgeScreen({
     }
   }, [code, game]);
 
-  if (restoring && !session) {
-    return (
-      <SetupLayout>
-        <SetupHeader title="Connect to BGA" subtitle="Checking for an active bridge…" />
-      </SetupLayout>
-    );
-  }
-
   if (!session) {
+    // While an active bridge is looked up the same screen shows, inert, so the
+    // page doesn't change shape when the answer comes back.
+    const idle = restoring || busy;
     return (
-      <SetupLayout>
-        <SetupHeader
-          title="Connect to BGA"
-          subtitle={`Mirror a live Board Game Arena ${gameName} table here`}
-        />
-        {error && (
-          <ErrorAlert message={error} className="mx-auto mb-4 w-full max-w-sm text-center" />
-        )}
-        <div className="mx-auto flex w-full max-w-sm flex-col gap-3">
-          <Button variant="primary" size="lg" disabled={busy} onClick={() => void host()}>
-            Bridge my BGA table
-          </Button>
-          <Field label="…or spectate with a code" htmlFor={codeId}>
-            {/* Same display-Input treatment as JoinRoom's room-code field —
-                shared accent focus ring, `tracking-code` display spacing. */}
-            <Input
-              id={codeId}
-              type="text"
-              value={code}
-              onChange={(e) => setCode(e.target.value.toUpperCase().slice(0, 8))}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") void spectate();
+      <BgaBriefing
+        eyebrow="mirror a table"
+        blurb={`Mirror a live Board Game Arena ${gameName} table here`}
+      >
+        {error && <ErrorAlert message={error} />}
+
+        <SetupSection
+          label="Bridge your table"
+          aside={restoring ? "Checking for an active bridge…" : undefined}
+        >
+          <BriefingCardRow>
+            <BriefingCard
+              kind="mode"
+              index={0}
+              name="Bridge my BGA table"
+              description="Mirror the table you play in a BGA tab, through the userscript"
+              meta={
+                <span className={cn("flex items-center gap-1.5", TONE_TEXT.rose)}>
+                  <CompanionIcon className="h-3.5 w-3.5" />
+                  You play on BGA
+                </span>
+              }
+              accentColor={TONE_COLOR.rose}
+              onClick={() => {
+                if (!idle) void host();
               }}
-              placeholder="K7XMPQ"
-              maxLength={8}
-              className="bg-surface-800/60 px-4 py-3 text-center text-2xl font-bold uppercase tracking-code text-fg-strong placeholder:text-fg-disabled"
             />
-          </Field>
-          <Button
-            variant="secondary"
-            size="lg"
-            disabled={busy || code.trim().length < 4}
-            onClick={() => void spectate()}
+          </BriefingCardRow>
+        </SetupSection>
+
+        <SetupSection label="Watch a bridged table">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!idle) void spectate();
+            }}
           >
-            Spectate
-          </Button>
-          <Button variant="link" onClick={back} className="mt-2">
-            Back
-          </Button>
-        </div>
-      </SetupLayout>
+            <RoomCodePanel
+              label="Bridge code"
+              code={(labelId) => (
+                <Input
+                  aria-labelledby={labelId}
+                  type="text"
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.toUpperCase().slice(0, 8))}
+                  placeholder="K7XMPQ"
+                  maxLength={8}
+                  width="auto"
+                  className={cn(
+                    ROOM_CODE_TEXT,
+                    "mt-0.5 w-56 max-w-full bg-surface-800/60 px-2 py-1 placeholder:text-fg-disabled",
+                  )}
+                />
+              )}
+              note="Spectate a friend's bridged table with the code they share."
+              actions={
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="sm"
+                  disabled={idle || code.trim().length < 4}
+                  className="min-w-18 justify-center"
+                >
+                  Spectate
+                </Button>
+              }
+            />
+          </form>
+        </SetupSection>
+      </BgaBriefing>
     );
   }
 

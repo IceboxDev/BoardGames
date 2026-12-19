@@ -1,7 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createActor, waitFor } from "xstate";
-import { buildPlayerView, sevenWondersMachine, sevenWondersSpec } from "./machine";
-import { getActivePlayer } from "./rules";
+import {
+  buildPlayerView,
+  sevenWondersMachine,
+  sevenWondersSpec,
+  withSevenWondersAgent,
+} from "./machine";
+import { getActivePlayer, getLegalActions } from "./rules";
 import type { CardId } from "./types";
 import { getWonderDef } from "./wonders";
 
@@ -217,6 +222,153 @@ describe("sevenWondersMachine", () => {
       expect(p.coins).toBeGreaterThanOrEqual(0);
     }
     actor.stop();
+  });
+
+  it("counts the decisions an Oracle seat played as Scholar, and only those", async () => {
+    const run = async (answers: boolean) => {
+      const machine = withSevenWondersAgent(async (gs, seat) =>
+        answers && gs.phase !== "choosing-sides" ? (getLegalActions(gs, seat)[0] ?? null) : null,
+      ).provide({ delays: { revealDelay: 0 } });
+      const actor = createActor(machine);
+      actor.start();
+      actor.send({
+        type: "START",
+        strategies: ["search", "tuned", "tuned"],
+        seed: 7,
+        sideMode: "A",
+      });
+      await waitFor(actor, (s) => s.matches("gameOver"));
+      const snap = actor.getSnapshot();
+      actor.stop();
+      return snap;
+    };
+    const declined = await run(false);
+    const k = declined.context.fallbacks?.[0] ?? 0;
+    // Every Age-card decision of the Oracle seat (18 turns at least) was Scholar's.
+    expect(k).toBeGreaterThanOrEqual(18);
+    expect(declined.context.fallbacks?.slice(1)).toEqual([0, 0]);
+    expect(buildPlayerView(declined.context, 1).searchFallbacks?.[0]).toBe(k);
+    expect(sevenWondersSpec.getReplayLog(declined)).toMatchObject({ searchFallbacks: [k, 0, 0] });
+
+    const answered = await run(true);
+    expect(answered.context.fallbacks).toBeUndefined();
+    expect(buildPlayerView(answered.context, 1).searchFallbacks).toBeUndefined();
+  });
+
+  it("lets a person take back an unrevealed pick while another person is still choosing", async () => {
+    const actor = createActor(fastMachine);
+    actor.start();
+    actor.send({ type: "START", strategies: [null, null, "tuned"], seed: 5, sideMode: "A" });
+    const snap0 = actor.getSnapshot();
+    const gs = snap0.context.gameState;
+    const pick = (seat: number, k: number) =>
+      sevenWondersSpec.validateAction(actor.getSnapshot(), seat, {
+        type: "PLAYER_ACTION",
+        action: { type: "discard", cardId: gs.hands[seat][k] },
+      });
+    const UNSELECT = { type: "PLAYER_ACTION", action: { type: "unselect" } };
+    // Nothing to take back before a pick.
+    expect(sevenWondersSpec.validateAction(snap0, 0, UNSELECT).ok).toBe(false);
+    const first = pick(0, 0);
+    if (!first.ok) throw new Error(first.reason);
+    actor.send(first.event);
+    expect(buildPlayerView(actor.getSnapshot().context, 0).me?.canTakeBack).toBe(true);
+    const back = sevenWondersSpec.validateAction(actor.getSnapshot(), 0, UNSELECT);
+    if (!back.ok) throw new Error(back.reason);
+    actor.send(back.event);
+    let snap = actor.getSnapshot();
+    expect(snap.context.gameState.selections[0]).toBeNull();
+    expect(snap.context.moves.some((m) => m.seat === 0)).toBe(false);
+    // Choose again, differently, then the other person picks: the turn reveals.
+    const second = pick(0, 1);
+    if (!second.ok) throw new Error(second.reason);
+    actor.send(second.event);
+    const other = pick(1, 0);
+    if (!other.ok) throw new Error(other.reason);
+    actor.send(other.event);
+    await waitFor(actor, (s) => s.context.gameState.turn === 2);
+    snap = actor.getSnapshot();
+    expect(snap.context.moves.filter((m) => m.seat === 0)).toEqual([
+      { seat: 0, action: { type: "discard", cardId: gs.hands[0][1] } },
+    ]);
+    // Once revealed, nothing can be taken back.
+    expect(sevenWondersSpec.validateAction(snap, 0, UNSELECT).ok).toBe(false);
+    actor.stop();
+  });
+
+  it("never offers a take-back in a solo game: the person's pick reveals the turn", async () => {
+    const actor = createActor(fastMachine);
+    actor.start();
+    actor.send({ type: "START", strategies: [null, "tuned", "tuned"], seed: 5, sideMode: "A" });
+    const gs = actor.getSnapshot().context.gameState;
+    const UNSELECT = { type: "PLAYER_ACTION", action: { type: "unselect" } };
+    const v = sevenWondersSpec.validateAction(actor.getSnapshot(), 0, {
+      type: "PLAYER_ACTION",
+      action: { type: "discard", cardId: gs.hands[0][0] },
+    });
+    if (!v.ok) throw new Error(v.reason);
+    actor.send(v.event);
+    expect(buildPlayerView(actor.getSnapshot().context, 0).me?.canTakeBack).toBeUndefined();
+    expect(sevenWondersSpec.validateAction(actor.getSnapshot(), 0, UNSELECT).ok).toBe(false);
+    actor.stop();
+  });
+
+  it("hands a dropped person's seat to Scholar after the wait, and back next turn", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const actor = createActor(fastMachine);
+      actor.start();
+      actor.send({ type: "START", strategies: [null, null, "tuned"], seed: 9, sideMode: "A" });
+      const handOver = { type: "PLAYER_ACTION", action: { type: "hand-over", seat: 1 } };
+      // Seat 1 drops; seat 0 picks and waits on them.
+      actor.send({ type: "SEAT_CONNECTION", seat: 1, connected: false });
+      const gs = actor.getSnapshot().context.gameState;
+      const pick = sevenWondersSpec.validateAction(actor.getSnapshot(), 0, {
+        type: "PLAYER_ACTION",
+        action: { type: "discard", cardId: gs.hands[0][0] },
+      });
+      if (!pick.ok) throw new Error(pick.reason);
+      actor.send(pick.event);
+      const early = sevenWondersSpec.validateAction(actor.getSnapshot(), 0, handOver);
+      expect(early.ok).toBe(false);
+      expect(buildPlayerView(actor.getSnapshot().context, 0).presence?.away[0]?.seat).toBe(1);
+      // Nobody but a player at the table may hand a seat over, and never their own.
+      expect(sevenWondersSpec.validateAction(actor.getSnapshot(), 1, handOver).ok).toBe(false);
+      vi.advanceTimersByTime(45_000);
+      expect(sevenWondersSpec.acceptsOffTurn?.(actor.getSnapshot(), 0, handOver)).toBe(true);
+      const ok = sevenWondersSpec.validateAction(actor.getSnapshot(), 0, handOver);
+      if (!ok.ok) throw new Error(ok.reason);
+      actor.send(ok.event);
+      // The stand-in picks for seat 1 and the turn reveals without them.
+      await waitFor(actor, (s) => s.context.gameState.turn === 2);
+      let snap = actor.getSnapshot();
+      expect(snap.context.standIns).toEqual([1]);
+      expect(snap.context.strategies[1]).toBe("learned");
+      expect(snap.context.moves.some((m) => m.seat === 1)).toBe(true);
+      // They come back: the seat is theirs at the next turn boundary, not before.
+      actor.send({ type: "SEAT_CONNECTION", seat: 1, connected: true });
+      snap = actor.getSnapshot();
+      expect(snap.context.reclaims).toEqual([1]);
+      expect(buildPlayerView(snap.context, 1).presence?.reclaiming).toBe(true);
+      expect(sevenWondersSpec.getLegalActions(snap, 1)).toEqual([]);
+      // Seat 0 picks; the stand-in finishes this turn, and seat 1 is a person again.
+      const gs2 = snap.context.gameState;
+      const again = sevenWondersSpec.validateAction(snap, 0, {
+        type: "PLAYER_ACTION",
+        action: { type: "discard", cardId: gs2.hands[0][0] },
+      });
+      if (!again.ok) throw new Error(again.reason);
+      actor.send(again.event);
+      await waitFor(actor, (s) => s.context.gameState.turn === 3);
+      snap = actor.getSnapshot();
+      expect(snap.context.standIns).toEqual([]);
+      expect(snap.context.humanPlayers).toEqual([0, 1]);
+      expect(snap.context.strategies[1]).toBeNull();
+      expect(sevenWondersSpec.getLegalActions(snap, 1).length).toBeGreaterThan(0);
+      actor.stop();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("plays a 7-player all-AI game to completion", async () => {

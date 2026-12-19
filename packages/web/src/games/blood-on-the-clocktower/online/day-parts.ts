@@ -111,11 +111,14 @@ export function announcementOf(view: BotcView): Announcement | null {
     case "setup":
       return null;
     case "reveal":
+      // A player's reveal is on the square itself, with its button: a card
+      // that fades read as a confirmation nobody could press (2026-12-14).
+      if (view.role === "player") return null;
       return {
         key: "reveal",
         icon: "🎭",
         title: "Characters are dealt",
-        detail: "Look at your character, then tell the Storyteller you've seen it.",
+        detail: "Each player looks at their character.",
         tone: "day",
       };
     case "night":

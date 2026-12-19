@@ -4,7 +4,6 @@ import rulesUrl from "./assets/rules.pdf";
 
 export default {
   component: lazy(() => import("./Parks")),
-  extraMode: "companion",
   rulesUrl,
   replayComponent: lazy(() => import("./components/GameReplay")),
   tournamentResults: () => import("./tournament-results.generated"),

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import type { ProposalRecord, ResistanceRecord, Role, RoundRecord } from "../record";
+import {
+  type ProposalRecord,
+  type ResistanceRecord,
+  type Role,
+  type RoundRecord,
+  VariantsSchema,
+} from "../record";
 import { type Assumptions, defaultAssumptions } from "./assumptions";
 import { deductions } from "./deductions";
 import { factProof, seatStory, teamMath } from "./explain";
@@ -34,7 +40,7 @@ function missionRound(
 function record(n: number, rounds: RoundRecord[], roles?: Role[]): ResistanceRecord {
   return {
     playerCount: n,
-    variants: { targeting: false, blindSpies: false },
+    variants: VariantsSchema.parse({}),
     firstLeader: 0,
     rounds,
     roles: roles ?? null,
@@ -99,7 +105,7 @@ describe("posterior", () => {
     expect(last(known.snapshots).weights[pair]).toBe(0);
 
     const blind = analyze(
-      { ...record(5, rounds), variants: { targeting: false, blindSpies: true } },
+      { ...record(5, rounds), variants: VariantsSchema.parse({ blindSpies: true }) },
       defaultAssumptions(),
     );
     expect(last(blind.snapshots).weights[pair]).toBeGreaterThan(0);

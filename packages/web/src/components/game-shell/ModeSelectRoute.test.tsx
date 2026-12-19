@@ -1,3 +1,4 @@
+import { bgaListing } from "@boardgames/core/bga/games";
 import { render, screen, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -63,25 +64,35 @@ describe("mode picker — one contract for every game", () => {
     // Every game has a Singleplayer card: a game whose solo group is something
     // else shows Singleplayer as its extra mode.
     if (mode !== "singleplayer") expect(def.extraMode).toBe("singleplayer");
-    const [first, middle] = mode === "singleplayer" ? [def.extraMode, mode] : [mode, def.extraMode];
+    // Wired = the extra card leads somewhere. Unwired in the first slot (a
+    // Singleplayer game's) it is a nameless "Coming soon"; in the middle it is
+    // its own Singleplayer card, stamped.
+    const wired = def.extraModePath !== undefined && def.extraMode !== undefined;
+    const extraName =
+      wired || mode !== "singleplayer" ? CARD[def.extraMode ?? "singleplayer"] : "Coming soon";
+    const [first, middle] =
+      mode === "singleplayer" ? [extraName, CARD[mode]] : [CARD[mode], extraName];
     const main = screen
       .getAllByRole("button")
-      .filter(
-        (b) =>
-          Object.values(CARD).some((label) => b.textContent?.startsWith(label)) ||
-          b.textContent?.startsWith("Multiplayer"),
+      .filter((b) =>
+        [...Object.values(CARD), "Coming soon", "Multiplayer"].some((label) =>
+          b.textContent?.startsWith(label),
+        ),
       );
     expect(main.map((b) => b.textContent)).toEqual([
-      expect.stringMatching(new RegExp(`^${CARD[first]}`)),
-      expect.stringMatching(new RegExp(`^${CARD[middle]}`)),
+      expect.stringMatching(new RegExp(`^${first}`)),
+      expect.stringMatching(new RegExp(`^${middle}`)),
       expect.stringMatching(/^Multiplayer/),
     ]);
 
-    // The extra mode opens where the game wired it, else it's disabled and badged.
+    // The extra mode opens where the game wired it, else it's disabled.
     const [a, b, mp] = main as HTMLButtonElement[];
     const [extra, solo] = mode === "singleplayer" ? [a, b] : [b, a];
-    const wired = def.extraModePath !== undefined;
     expect(extra.disabled).toBe(!wired);
+    if (!wired && mode === "singleplayer") {
+      // The placeholder promises nothing: no mode's name on it.
+      for (const label of Object.values(CARD)) expect(extra.textContent).not.toContain(label);
+    }
     expect(within(extra).queryByText("Coming soon") !== null).toBe(!wired);
     expect(solo.disabled).toBe(false);
 
@@ -104,27 +115,12 @@ describe("mode picker — one contract for every game", () => {
     );
   });
 
-  // Games Board Game Arena hosts (its game list, 2026-10-14; rechecked against
-  // BGA's game pages 2026-12-13), chess aside: their extra card is the
-  // Companion that analyses a BGA game alongside it.
-  const ON_BGA = [
-    "7-wonders",
-    "connect-4",
-    "decrypto",
-    "durak",
-    "exploding-kittens",
-    "go",
-    "lost-cities",
-    "pandemic",
-    "parks",
-    "sky-team",
-    "sushi-go",
-  ];
-
-  it("every game on BGA except chess offers the Companion", () => {
-    expect(playable.filter((def) => ON_BGA.includes(def.slug)).map((def) => def.extraMode)).toEqual(
-      ON_BGA.map(() => "companion"),
-    );
+  // Board Game Arena is playing people: it lives on the Multiplayer screen
+  // (MultiplayerBriefing.test.tsx), never in the first card.
+  it("no first card leads to Board Game Arena", () => {
+    for (const def of playable) expect(def.extraModePath ?? "", def.slug).not.toMatch(/bga/);
+    const bridged = playable.filter((def) => def.bgaConnect).map((def) => def.slug);
+    for (const slug of bridged) expect(bgaListing(slug), slug).not.toBeNull();
   });
 
   it("every game has a rulebook", () => {

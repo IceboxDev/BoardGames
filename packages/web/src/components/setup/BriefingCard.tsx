@@ -56,8 +56,11 @@ export interface BriefingCardProps {
   selected?: boolean;
   /** Not built yet: disabled, stamped "Coming soon". */
   unavailable?: boolean;
-  /** A corner stamp of its own ("In progress"), in place of "Chosen". */
-  stamp?: ReactNode;
+  /**
+   * A corner stamp of its own ("In progress"), in place of "Chosen". `false`
+   * drops the stamp, "Coming soon" included, for a card whose name says it.
+   */
+  stamp?: ReactNode | false;
   onClick?: () => void;
   /** Five or more cards in the row: smaller type. */
   dense?: boolean;
@@ -127,7 +130,7 @@ export function BriefingCard({
         <span className="order-4 mt-1 flex h-4 sm:mt-2 items-center gap-1.5 text-3xs font-semibold uppercase tracking-label text-fg-muted">
           {meta}
         </span>
-        {unavailable ? (
+        {stamp === false ? null : unavailable ? (
           <CardStamp muted>Coming soon</CardStamp>
         ) : stamp ? (
           <CardStamp>{stamp}</CardStamp>

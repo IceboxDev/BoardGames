@@ -14,6 +14,7 @@ import { dateKey } from "../../lib/offline-availability";
 import { build42Days } from "../../lib/offline-week";
 import { useOnboardingHint } from "../onboarding/OnboardingHints";
 import { DayCell, type GroupCell, type Heat, type NightCell } from "./CalendarDayCell";
+import { CHRISTMAS_NIGHT_KEY, isChristmasNight } from "./christmas-night";
 import { firstName } from "./group-fit";
 import { isNyeNight, NYE_NEW_DAY_KEY, NYE_NIGHT_KEY } from "./new-years-eve";
 
@@ -114,15 +115,13 @@ export default function Calendar({
 
   // New Year's Eve 2026: the open night on 31 December (alone on its date —
   // a split cell keeps its panes) lights 1 January and a fuse between them.
-  const nyeNights = nightsForDate(locks, NYE_NIGHT_KEY);
-  const nyeLock = nyeNights.length === 1 ? nyeNights[0].lock : null;
-  const nyeOn =
-    !!nyeLock &&
-    !nyeLock.isPrivate &&
-    !campaignNightFor(nyeLock.picksLockedAt, nyeLock.topGameSlug);
+  const nyeOn = isLoneOpenNight(locks, NYE_NIGHT_KEY);
   const nyeIndex = nyeOn ? days.findIndex((d) => dateKey(d) === NYE_NIGHT_KEY) : -1;
   // The fuse needs 1 January beside it, on the same row.
   const nyeFuse = nyeIndex >= 0 && nyeIndex % 7 < 6 && nyeIndex + 1 < days.length;
+
+  // The Christmas party 2026: a present, on the same terms.
+  const christmasOn = isLoneOpenNight(locks, CHRISTMAS_NIGHT_KEY);
 
   // The first upcoming night still waiting for the viewer's answer — an open
   // night they haven't RSVP'd, or a private one they're invited to — is where
@@ -209,6 +208,7 @@ export default function Calendar({
             attendance: lock.attendance ?? null,
             campaign: campaignNightFor(lock.picksLockedAt, lock.topGameSlug),
             newYearsEve: nyeOn && isNyeNight(nightKey),
+            christmas: christmasOn && isChristmasNight(nightKey),
             privateNight:
               lock.isPrivate && lock.seats
                 ? {
@@ -276,6 +276,14 @@ export default function Calendar({
       </div>
     </div>
   );
+}
+
+/** One open night alone on its date: what a one-off look may dress. */
+function isLoneOpenNight(locks: Props["locks"], key: string): boolean {
+  const nights = nightsForDate(locks, key);
+  if (nights.length !== 1) return false;
+  const { lock } = nights[0];
+  return !lock.isPrivate && !campaignNightFor(lock.picksLockedAt, lock.topGameSlug);
 }
 
 /**

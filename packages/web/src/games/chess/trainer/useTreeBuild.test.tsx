@@ -57,6 +57,7 @@ const rep: Repertoire = {
   stats: null,
   version: 1,
   updatedAt: "2026-10-20T00:00:00Z",
+  treeBytes: 0,
   settings: TreeSettingsSchema.parse({}),
   tree: null,
 };

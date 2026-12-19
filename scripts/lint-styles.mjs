@@ -33,8 +33,8 @@
 //                            variant or a shared primitive instead of fighting one.
 //     • glow-shadow-literal  use shadow-glow-* tokens, not a hand-rolled
 //                            shadow-[0_0_…rgb(…)].
-//     • raw-heading-size     use <PageHeader> (or its SetupHeader preset), not a
-//                            hand-rolled <h1>/<h2> carrying text-3xl/4xl/5xl.
+//     • raw-heading-size     use <PageHeader> (a game's pre-game screen: <SetupBriefing>),
+//                            not a hand-rolled <h1>/<h2> carrying text-3xl/4xl/5xl.
 //     • raw-panel-chrome     use <Surface> (static) / <SelectableCard>
 //                            (interactive), not a hand-rolled rounded + border +
 //                            fill panel. Any fill counts (surface-*, black/…,
@@ -224,10 +224,11 @@ const RATCHET_RULES = [
     // large display size (text-3xl/4xl/5xl). `[^>]*` cannot cross the tag's `>`,
     // so only the heading element's attributes are inspected — a text-4xl on a
     // child or in the body never trips it. The large-title scale is owned by the
-    // heading primitives (PageHeader, its SetupHeader preset, AuthCard) under
-    // components/ui/, which is scoped out; everyone else composes those.
+    // heading primitives (PageHeader, AuthCard) under components/ui/, which is
+    // scoped out; everyone else composes those (a game's screens before play:
+    // SetupBriefing, which draws its title with PageHeader).
     re: /<h[12][^>]*\btext-(?:3xl|4xl|5xl)\b/g,
-    hint: "use <PageHeader> (or its SetupHeader preset), not a hand-rolled <h1>/<h2> with text-3xl+",
+    hint: "use <PageHeader> (a game's pre-game screen: <SetupBriefing>), not a hand-rolled <h1>/<h2> with text-3xl+",
     scope: (rel) => !rel.startsWith("games/") && !rel.startsWith("components/ui/"),
   },
   {

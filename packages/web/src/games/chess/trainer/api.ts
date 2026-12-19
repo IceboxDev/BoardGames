@@ -30,6 +30,17 @@ export const linkQuery = jsonQuery(`${BASE}/link`, ChessLinkResponseSchema);
 export const repertoiresQuery = jsonQuery(`${BASE}/repertoires`, RepertoireListSchema);
 export const repertoireQuery = (id: string) =>
   jsonQuery(`${BASE}/repertoires/${encodeURIComponent(id)}`, RepertoireSchema);
+/** One tree in full, reporting its download as it goes (trees run to several MB). */
+export const fetchRepertoireTracked = (
+  id: string,
+  signal: AbortSignal,
+  onProgress: (p: { received: number; done: boolean }) => void,
+) =>
+  apiFetch(`${BASE}/repertoires/${encodeURIComponent(id)}`, {
+    response: RepertoireSchema,
+    signal,
+    onProgress,
+  });
 
 export const linkAccount = (token: string) =>
   apiFetch(`${BASE}/link`, {

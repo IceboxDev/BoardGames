@@ -413,7 +413,16 @@ export type LogEntry =
       /** Player indices who participated. */
       participants: number[];
     }
-  | { type: "game-end"; totals: number[]; winner: number };
+  | {
+      type: "game-end";
+      totals: number[];
+      winner: number;
+      /**
+       * A shared victory only: every seat level with the winner on points and coins.
+       * Absent for a single winner (so the log stays as it always was) and in old logs.
+       */
+      winners?: number[];
+    };
 
 // ── Game state ──────────────────────────────────────────────────────────────
 

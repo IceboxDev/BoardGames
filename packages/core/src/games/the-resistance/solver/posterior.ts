@@ -13,10 +13,11 @@
  * grader judge each decision on what the decider knew at that moment.
  */
 
-import type { ProposalRecord, ResistanceRecord, Role } from "../record";
-import { combinations, isApproved, maskOf, spyCount } from "../rules";
+import type { MissionCard, ProposalRecord, ResistanceRecord, Role } from "../record";
+import { combinations, finalSuccess, maskOf, passed, spyCount } from "../rules";
 import type { Assumptions, RuleId } from "./assumptions";
 import { RULE_IDS } from "./assumptions";
+import { publicLoyalties } from "./evidence";
 import {
   type Likelihood,
   type ModelEnv,
@@ -27,9 +28,22 @@ import {
   voteLikelihood,
 } from "./model";
 
+/** A loyalty someone knows for sure (a look, an investigation, a revealed Hunter). */
+export interface KnownLoyalty {
+  seat: number;
+  role: Role;
+}
+
 export type Perspective =
-  | { kind: "public" }
-  | { kind: "seat"; seat: number; role: Role; knownSpies: readonly number[] }
+  | { kind: "public"; known?: readonly KnownLoyalty[] }
+  | {
+      kind: "seat";
+      seat: number;
+      role: Role;
+      knownSpies: readonly number[];
+      /** What this seat's looks proved (`evidence.ts:perspectiveOf`). */
+      known?: readonly KnownLoyalty[];
+    }
   | { kind: "omniscient"; roles: readonly Role[] };
 
 export type SolverEvent = {
@@ -46,7 +60,17 @@ export type SolverEvent = {
       kind: "mission";
       fails: number;
       success: boolean;
-      cards?: readonly ("success" | "fail" | null)[];
+      cards?: readonly (MissionCard | null)[];
+      /** Public: the card In the Spotlight. */
+      spotlight?: { seat: number; card: MissionCard };
+      /** Cards seen by a look, and by whom (Sergeant, Keeping a Close Eye, Trapper). */
+      looks?: readonly { seat: number; card: MissionCard; viewer: number }[];
+      /** Sergeant: whose card was turned over. */
+      switched?: number;
+      /** Trapper: whose card was set aside. */
+      setAside?: number;
+      /** Defector: loyalties are swapped while this mission is played. */
+      slack?: boolean;
     }
 );
 
@@ -103,12 +127,15 @@ export function enumerateWorlds(playerCount: number): number[] {
 }
 
 export function worldAllowed(world: number, perspective: Perspective): boolean {
+  const fits = (known: readonly KnownLoyalty[] | undefined) =>
+    (known ?? []).every((k) => ((world & (1 << k.seat)) !== 0) === (k.role === "spy"));
   switch (perspective.kind) {
     case "public":
-      return true;
+      return fits(perspective.known);
     case "seat": {
       const isSpy = (world & (1 << perspective.seat)) !== 0;
       if (isSpy !== (perspective.role === "spy")) return false;
+      if (!fits(perspective.known)) return false;
       return perspective.knownSpies.every((s) => (world & (1 << s)) !== 0);
     }
     case "omniscient":
@@ -121,32 +148,71 @@ export function recordEvents(record: ResistanceRecord): SolverEvent[] {
   const events: SolverEvent[] = [];
   let successes = 0;
   let fails = 0;
+  const swapsBefore = (r: number) =>
+    record.rounds
+      .slice(0, r + 1)
+      .flatMap((x) => x.events ?? [])
+      .filter((e) => e.type === "loyalty-flip" && e.change).length;
   record.rounds.forEach((round, r) => {
     let rejections = 0;
+    const roundEvents = round.events ?? [];
     round.proposals.forEach((proposal, p) => {
       const situation = { successes, fails, rejections };
       const base = { round: r, proposalIndex: p, proposal, situation };
       events.push({ ...base, index: events.length, kind: "proposal" });
       if (proposal.votes === null) return;
       events.push({ ...base, index: events.length, kind: "vote", votes: proposal.votes });
-      if (!isApproved(proposal.votes, record.playerCount)) {
+      if (!passed(proposal, record.playerCount)) {
         rejections++;
         return;
       }
       const result = round.result;
       if (result && p === round.proposals.length - 1) {
+        const sergeantEvent = roundEvents.find((e) => e.type === "sergeant");
+        const switchedSeat =
+          sergeantEvent?.type === "sergeant" && sergeantEvent.target !== null
+            ? sergeantEvent.target
+            : undefined;
+        const looks = roundEvents.flatMap((e) => {
+          if (
+            e.type === "plot-play" &&
+            e.card === "keeping-a-close-eye" &&
+            e.seen &&
+            e.target !== undefined &&
+            e.viewer !== undefined
+          ) {
+            // A look after the Sergeant's switch sees the counted card; keep the chosen one.
+            const seen = e.seen as MissionCard;
+            const card = e.target === switchedSeat ? (opposite(seen) ?? seen) : seen;
+            return [{ seat: e.target, card, viewer: e.viewer }];
+          }
+          if (e.type === "sergeant" && e.target !== null && e.seen) {
+            return [{ seat: e.target, card: e.seen, viewer: e.sergeant }];
+          }
+          if (e.type === "trapper" && e.seen) {
+            const card = e.target === switchedSeat ? (opposite(e.seen) ?? e.seen) : e.seen;
+            return [{ seat: e.target, card, viewer: e.leader }];
+          }
+          return [];
+        });
+        const switched = switchedSeat;
         events.push({
           ...base,
           index: events.length,
           kind: "mission",
           fails: result.fails,
-          success: result.success,
+          success: finalSuccess(result),
           cards: result.cards,
+          ...(result.spotlight ? { spotlight: result.spotlight } : {}),
+          ...(looks.length > 0 ? { looks } : {}),
+          ...(switched !== undefined ? { switched } : {}),
+          ...(result.setAside !== undefined ? { setAside: result.setAside } : {}),
+          ...(record.variants.modules?.defector && swapsBefore(r) % 2 === 1 ? { slack: true } : {}),
         });
       }
     });
     if (round.result) {
-      if (round.result.success) successes++;
+      if (finalSuccess(round.result)) successes++;
       else fails++;
     }
   });
@@ -167,6 +233,9 @@ function likelihood(world: number, event: SolverEvent, env: ModelEnv): Likelihoo
           team: event.proposal.team,
           fails: event.fails,
           cards: event.cards,
+          ...(event.switched !== undefined ? { switched: event.switched } : {}),
+          ...(event.setAside !== undefined ? { setAside: event.setAside } : {}),
+          ...(event.slack ? { slack: true } : {}),
         },
         event.situation,
         env,
@@ -233,8 +302,12 @@ export function analyze(
 
   // A record that breaks a hard assumption is re-read with that assumption
   // relaxed for the whole game — whoever broke it once may do so again.
+  // What the whole table saw revealed holds in every perspective.
+  const publicFacts = publicLoyalties(record);
+  const seen =
+    perspective.kind === "omniscient" ? perspective : withKnown(perspective, publicFacts);
   for (;;) {
-    const pass = runPass(record, { ...baseEnv, relaxed }, perspective);
+    const pass = runPass(record, { ...baseEnv, relaxed }, seen);
     if (!pass.contradiction) return { ...pass.analysis, contradictions };
     const fresh = pass.contradiction.rules.filter((r) => !relaxed.has(r));
     const rules = fresh.length > 0 ? fresh : hardRules.filter((r) => !relaxed.has(r));
@@ -242,6 +315,16 @@ export function analyze(
     contradictions.push({ event: pass.contradiction.event, rules });
     for (const r of rules) relaxed.add(r);
   }
+}
+
+function withKnown(
+  perspective: Exclude<Perspective, { kind: "omniscient" }>,
+  extra: readonly KnownLoyalty[],
+): Perspective {
+  if (extra.length === 0) return perspective;
+  const known = [...(perspective.known ?? [])];
+  for (const k of extra) if (!known.some((x) => x.seat === k.seat)) known.push(k);
+  return { ...perspective, known };
 }
 
 function runPass(
@@ -326,10 +409,35 @@ function runPass(
  * seat sees its own card, and only the truth (a finished game) sees them all.
  * A replay log carries every card, so they're filtered here.
  */
+const opposite = (card: MissionCard | null | undefined): MissionCard | null =>
+  card === "success" ? "fail" : card === "fail" ? "success" : (card ?? null);
+
 function withVisibleCards(event: SolverEvent, perspective: Perspective): SolverEvent {
-  if (event.kind !== "mission" || !event.cards || perspective.kind === "omniscient") return event;
+  if (event.kind !== "mission") return event;
+  if (perspective.kind === "omniscient") {
+    // The log keeps the COUNTED cards; the model wants what the switched seat chose.
+    if (event.switched === undefined || !event.cards) return event;
+    const sw = event.switched;
+    return { ...event, cards: event.cards.map((c, seat) => (seat === sw ? opposite(c) : c)) };
+  }
   const own = perspective.kind === "seat" ? perspective.seat : -1;
-  const cards = event.cards.map((card, seat) => (seat === own ? card : null));
+  const cards: (MissionCard | null)[] = (event.cards ?? []).map((card, seat) =>
+    seat === own ? card : null,
+  );
+  const put = (seat: number, card: MissionCard) => {
+    while (cards.length <= seat) cards.push(null);
+    cards[seat] = card;
+  };
+  // The Sergeant's target knows the card it chose; the table only sees what was counted.
+  if (own >= 0 && own === event.switched) {
+    const counted = cards[own];
+    if (counted === "success") put(own, "fail");
+    else if (counted === "fail") put(own, "success");
+  }
+  if (event.spotlight && event.spotlight.seat !== event.switched) {
+    put(event.spotlight.seat, event.spotlight.card);
+  }
+  for (const look of event.looks ?? []) if (look.viewer === own) put(look.seat, look.card);
   return cards.some((c) => c !== null) ? { ...event, cards } : { ...event, cards: undefined };
 }
 

@@ -247,7 +247,7 @@ export function ChatRail() {
         ]}
         value={tab}
         onChange={setTab}
-        size="xs"
+        size="sm"
         shape="rounded"
       />
       {tab === "town" ? <Town /> : <Story timeline={view.timeline} />}

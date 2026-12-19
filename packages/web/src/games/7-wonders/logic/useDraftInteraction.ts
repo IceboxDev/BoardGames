@@ -45,6 +45,7 @@ export function useDraftInteraction({
   myIndex,
   legalActions,
   onAction,
+  onTakeBack,
   isGameOver = false,
   frozen = false,
 }: {
@@ -52,6 +53,8 @@ export function useDraftInteraction({
   myIndex: number;
   legalActions: readonly SevenWondersAction[];
   onAction: (action: SevenWondersAction) => void;
+  /** Take back this turn's unrevealed pick (sends `{ type: "unselect" }`). */
+  onTakeBack?: () => void;
   isGameOver?: boolean;
   /** An earlier position is on screen (looking back): nothing to pick or answer. */
   frozen?: boolean;
@@ -302,6 +305,11 @@ export function useDraftInteraction({
     // Stamped only once the server has the pick: a send that never lands
     // (a dropped socket, a game the server lost) leaves the hand live.
     chosen: me?.hasSelected ? chosen : null,
+    /**
+     * Take back the sent pick: only while another person is still choosing (the server
+     * says so in `canTakeBack`); the stamp clears once the server has it back.
+     */
+    takeBack: me?.canTakeBack && onTakeBack && !frozen ? onTakeBack : null,
     participate,
     setParticipate,
     /** Armada: whether a build takes its Fleet step too, and the Fleets that would move. */

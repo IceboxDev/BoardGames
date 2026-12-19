@@ -80,7 +80,8 @@ export const PURCHASES: readonly PurchaseRecord[] = [
       "Collector's Edition + Downfall Collector's Edition + Downfall Campaign Exclusives, all " +
       "English. Shipping is charged separately once prices land (Dec 2026); orders lock " +
       "Jan–Feb 2027. Not switched to Early Shipping (that variant ships the base-game CE from " +
-      "October 2026, bundle price $278).",
+      "October 2026, bundle price $278); a second Early Shipping wave for the base-game CE " +
+      "and Sleeves for Everything Else was announced Nov 20 with no date, not before Christmas.",
     events: [
       {
         id: "slay-the-spire-downfall-e01",
@@ -149,6 +150,31 @@ export const PURCHASES: readonly PurchaseRecord[] = [
           "Nothing changes for the main wave, still July 2027.",
         sourceUrl:
           "https://gamefound.com/en/projects/contention-games/slay-the-spire-the-board-game---downfall/updates/4",
+      },
+      {
+        id: "slay-the-spire-downfall-e06",
+        occurredOn: "2026-11-20",
+        type: "campaign-update",
+        title: "Early Shipping nearly done — US, Canada, UK complete; Europe 95%",
+        details:
+          "Early Shipping (not this pledge): US, Canada and the UK complete, Europe, Asia and " +
+          "the rest of the world 95% done, Australia delayed and just started. The US East " +
+          "Coast hub sent no tracking emails; info@contentiongames.com helps. Nothing about " +
+          "the main wave or shipping prices.",
+        sourceUrl:
+          "https://gamefound.com/en/projects/contention-games/slay-the-spire-the-board-game---downfall/updates/5",
+      },
+      {
+        id: "slay-the-spire-downfall-e07",
+        occurredOn: "2026-11-20",
+        type: "note",
+        title: "Second Early Shipping wave coming — date unknown, not before Christmas",
+        details:
+          "Another Early Shipping wave for the base-game Collector's Edition and Sleeves for " +
+          "Everything Else is planned; items can be switched to Early Shipping now. No date " +
+          "yet, and it is not expected to arrive by Christmas.",
+        sourceUrl:
+          "https://gamefound.com/en/projects/contention-games/slay-the-spire-the-board-game---downfall/updates/5",
       },
     ],
   },
@@ -244,21 +270,22 @@ export const PURCHASES: readonly PurchaseRecord[] = [
       "https://gamefound.com/en/projects/eerie-idol-games/the-old-kings-crown/yourpledge",
     // All expansions/add-ons were pitched for Q2 2027 during the campaign
     // (the pre-campaign teaser said Q1 2027, but Q2 was the promise at
-    // pledge time) and that date still stands.
+    // pledge time). Update 26 (2026-12-15) moved the whole wave to 2028
+    // without naming a month; 2028-01 is the earliest that reading allows.
     originalEtaMonth: "2027-04",
-    currentEtaMonth: "2027-04",
+    currentEtaMonth: "2028-01",
     pledgedOn: "2026-03-28",
     deliveredOn: null,
     currency: "GBP",
     pledgeCents: 19040, // £160.00 + £30.40 tax, paid
-    shippingCents: null, // charged before the 2027 wave ships (~Q1–Q2 2027)
+    shippingCents: null, // charged just before the add-on wave ships (2028)
     note:
       "Pledge 063695A, wave 2 of 2: Waking Kingdom expansion (renamed Wild Kingdom reprint), " +
       "NEW Songs of Home expansion (+ Golden Ship metal coin gift), Annulet standalone game + " +
       "its metal coins, enamel lore & wooden pieces upgrade, metal influence tokens & cloth " +
       "bag, art print pack, and three sleeve packs — all English. £160.00 + £30.40 tax, paid; " +
-      "wave-2 shipping is charged just before dispatch (~Q1–Q2 2027). Pledge manager stays " +
-      "open for additions until roughly the end of 2026.",
+      "wave-2 shipping is charged just before dispatch (2028, after the Dec 2026 delay). " +
+      "Pledge manager stays open for additions; no closing date set yet.",
     events: [
       {
         id: "old-kings-crown-all-in-e01",
@@ -334,6 +361,42 @@ export const PURCHASES: readonly PurchaseRecord[] = [
           "Annulet and Songs of Home update moves to next month, with no change to the 2027 wave.",
         sourceUrl:
           "https://gamefound.com/en/projects/eerie-idol-games/the-old-kings-crown/updates/25",
+      },
+      {
+        id: "old-kings-crown-all-in-e07",
+        occurredOn: "2026-12-15",
+        type: "delay",
+        title: "Add-on wave delayed from 2027 to 2028",
+        details:
+          "Songs of Home, the Waking Kingdom, Annulets and the cosmetic upgrades now deliver in " +
+          "2028, not 2027, to finish balancing, art, materials, translations and leave room for " +
+          "manufacturing and shipping delays. No month was given.",
+        sourceUrl:
+          "https://gamefound.com/en/projects/eerie-idol-games/the-old-kings-crown/updates/26",
+      },
+      {
+        id: "old-kings-crown-all-in-e08",
+        occurredOn: "2026-12-15",
+        type: "campaign-update",
+        title: "Annulet grows into Annulets — five games, bigger box, no extra cost",
+        details:
+          "Annulet becomes Annulets: five 2–4 player games (two with solo modes) sharing core " +
+          "components, with an expanded cloth board, a bespoke insert and a Root/Arcs-sized box, " +
+          "at the original pledge price. Songs of Home gains per-faction mercenary decks in the " +
+          "City over the Sea and more Kingdom Cards than the campaign promised.",
+        sourceUrl:
+          "https://gamefound.com/en/projects/eerie-idol-games/the-old-kings-crown/updates/26",
+      },
+      {
+        id: "old-kings-crown-all-in-e09",
+        occurredOn: "2026-12-15",
+        type: "note",
+        title: "Pledge manager stays open longer — no closing date yet",
+        details:
+          "With the new timeline the pledge manager stays open with no set closing date; " +
+          "reminders and advance notice will come before the final file submission.",
+        sourceUrl:
+          "https://gamefound.com/en/projects/eerie-idol-games/the-old-kings-crown/updates/26",
       },
     ],
   },
@@ -505,15 +568,16 @@ export const PURCHASES: readonly PurchaseRecord[] = [
     deliveredOn: null,
     currency: "USD",
     pledgeCents: 53550, // $350.00 bundle + $66.50 tax + $100.00 Iron Coins 100 + $19.00 tax, paid
-    shippingCents: null, // settled in the pledge manager (open through Nov 30, 2026); not recorded yet
+    shippingCents: null, // settled in Gamefound after the pledge manager closed Nov 30, 2026; not recorded
     note:
       "Pledge 166560Z: Brass Collector's Bundle ($350.00 + $66.50 tax, paid) = Pittsburgh CE " +
       "(Steel Mill cover) + Birmingham CE + Lancashire CE, plus Iron Coins 100 ($100.00 + " +
       "$19.00 tax) — no storage box, uses the CE cash carriage. Backed on day 2 of the live " +
       "campaign, so every stretch goal applies (numbered CE boxes, hardwood money, birch " +
       "hardwood tokens, dual-layer NoGlare boards) and the Pittsburgh CE includes the 20-print " +
-      "Curated Artfolio (live-campaign backers only). Shipping + final charges are settled in " +
-      "the pledge manager, open through Nov 30, 2026. CEs are campaign/Roxley-direct exclusive.",
+      "Curated Artfolio (live-campaign backers only). The pledge manager closed Nov 30, 2026 " +
+      "(order locked; address and shipping payment still editable in Gamefound). CEs are " +
+      "campaign/Roxley-direct exclusive.",
     events: [
       {
         id: "brass-pittsburgh-e01",
@@ -635,6 +699,31 @@ export const PURCHASES: readonly PurchaseRecord[] = [
           "freight April 2027, fulfilment summer 2027.",
         sourceUrl: "https://gamefound.com/en/projects/roxley/brass-pittsburgh/updates/49",
       },
+      {
+        id: "brass-pittsburgh-e11",
+        occurredOn: "2026-11-19",
+        type: "campaign-update",
+        title: "Last call before the Nov 30 close — prepress 89%, coin samples pending",
+        details:
+          "Final reminder to confirm the order, address and shipping before November 30; " +
+          "solo mode is in every edition and leftover Iron Coins will sell on Roxley's site " +
+          "later. Chart: pledge manager 82%, development 99%, prepress 89% (awaiting final " +
+          "coin samples for a few denominations), manufacturing 0%.",
+        sourceUrl: "https://gamefound.com/en/projects/roxley/brass-pittsburgh/updates/50",
+      },
+      {
+        id: "brass-pittsburgh-e12",
+        occurredOn: "2026-12-10",
+        type: "campaign-update",
+        title: "Pledge manager closed — all files but the solo items submitted",
+        details:
+          "Orders are locked; the address can still change and unpaid shipping still be paid " +
+          "in Gamefound. Chart: prepress 92% — every coin denomination and box approved, all " +
+          "final files except the solo-mode items submitted, awaiting pre-production copies; " +
+          "manufacturing 0%. Timeline unchanged (fulfilment summer 2027); updates now every " +
+          "three weeks.",
+        sourceUrl: "https://gamefound.com/en/projects/roxley/brass-pittsburgh/updates/51",
+      },
     ],
   },
   {
@@ -654,9 +743,12 @@ export const PURCHASES: readonly PurchaseRecord[] = [
     // Oct 15 update had the EU ship reaching the warehouse Nov 22; the
     // creator's pinned comment of ~Nov 20 moved that to Nov 30 (OOCL
     // Portugal to Germany), with receiving, packing and shipping still to
-    // follow — so delivery reads as December.
+    // follow. Update #11 (Dec 1) still had the EU games short of the
+    // warehouse, shipping 2–4 weeks after arrival and everyone served by the
+    // end of January; the creator's comment of ~Dec 3 expects EU orders in
+    // January — so delivery reads as January 2027.
     originalEtaMonth: "2026-11",
-    currentEtaMonth: "2026-12",
+    currentEtaMonth: "2027-01",
     pledgedOn: "2026-03-25",
     deliveredOn: null,
     currency: "USD",
@@ -668,7 +760,9 @@ export const PURCHASES: readonly PurchaseRecord[] = [
       "plus the Kickstarter-exclusive Spoils of War and Bounties of Peace mini-expansion " +
       "boxes and Dark Cities Coaster Set, 2× Index book boxes, and the Mat Maximus mat. " +
       "Campaign funded March 26, 2026 (8,000+ backers). Order, taxes and shipping are " +
-      "confirmed via the AllPlay pledge manager (live since Aug 2026, open into 2027).",
+      "confirmed via the AllPlay pledge manager (live since Aug 2026, open into 2027); " +
+      "address changes go to help@allplay.com. As of mid-December the EU games had not " +
+      "yet reached the warehouse; delivery expected January 2027.",
     events: [
       {
         id: "roma-xli-e01",
@@ -760,6 +854,29 @@ export const PURCHASES: readonly PurchaseRecord[] = [
           "(Aetherworks fulfils); Canada and the EU are due at their warehouses ~Nov 30, the " +
           "EU on the OOCL Portugal to Germany; USA ~Dec 11, UK ~Dec 21. A fuller update and " +
           "possibly ship tracking were promised; address changes go to help@allplay.com.",
+        sourceUrl: "https://www.kickstarter.com/projects/facadegames/roma-xli-game/comments",
+      },
+      {
+        id: "roma-xli-e09",
+        occurredOn: "2026-12-01",
+        type: "delay",
+        title: "EU games still on the final leg — shipping 2–4 weeks after warehouse arrival",
+        details:
+          "Update #11: Australia and Asia have arrived and ship within two weeks; Europe and " +
+          "Canada are still on their way to the warehouses, with shipping done 2–4 weeks after " +
+          "arrival; USA and UK final delivery in January. Everyone should have their order by " +
+          "the end of January; next update in a month.",
+        sourceUrl: "https://www.kickstarter.com/projects/facadegames/roma-xli-game/posts/4865729",
+      },
+      {
+        id: "roma-xli-e10",
+        occurredOn: "2026-12-03",
+        type: "note",
+        title: "Creator: EU orders not at the warehouse yet — expects January arrival",
+        details:
+          "Creator comment (date approximate): EU orders had not yet reached the warehouse, " +
+          "so they are not expected to arrive before January. Asked again ~Dec 13, he had no " +
+          "EU news yet.",
         sourceUrl: "https://www.kickstarter.com/projects/facadegames/roma-xli-game/comments",
       },
     ],
@@ -930,7 +1047,7 @@ export const PURCHASES: readonly PurchaseRecord[] = [
     orderGroup: null,
     slug: "elements-of-truth",
     kind: "crowdfunding",
-    status: "production",
+    status: "shipping",
     platform: "Kickstarter",
     campaignUrl:
       "https://www.kickstarter.com/projects/elements-of-truth/elements-of-truth-by-veritasium",
@@ -940,7 +1057,7 @@ export const PURCHASES: readonly PurchaseRecord[] = [
     // (this pledge ships to Germany) for compliance approvals. The Nov 9
     // backer message puts the EU shipment at the Netherlands warehouse in
     // mid-December, some games arriving before Christmas, some in early
-    // January: ETA December.
+    // January: ETA December. The parcel got its Hermes label on Dec 17.
     originalEtaMonth: "2026-09",
     currentEtaMonth: "2026-12",
     pledgedOn: "2025-12-08",
@@ -955,7 +1072,8 @@ export const PURCHASES: readonly PurchaseRecord[] = [
       "6 chip stands and the premium wooden box. $15.00 worldwide shipping collected with " +
       "the pledge; any VAT collected later via BackerKit is not recorded. Campaign funded " +
       "Dec 13, 2025. All editions gained an X bluffing tile and thicker number tiles " +
-      "during production.",
+      "during production. Shipping via Hermes (tracked, 4.41 kg): tracking " +
+      "H1023311466747401081, label created Dec 17, 2026.",
     events: [
       {
         id: "elements-of-truth-e01",
@@ -1042,6 +1160,16 @@ export const PURCHASES: readonly PurchaseRecord[] = [
           "tracking from them. Some games may arrive before Christmas, others in early January.",
         sourceUrl: null,
       },
+      {
+        id: "elements-of-truth-e08",
+        occurredOn: "2026-12-17",
+        type: "status-change",
+        title: "Shipping — Hermes tracking H1023311466747401081 created",
+        details:
+          "The parcel to Germany got a tracked Hermes label (4.41 kg) on Dec 17 at 19:21; " +
+          "status Created, not yet in transit.",
+        sourceUrl: null,
+      },
     ],
   },
   {
@@ -1062,6 +1190,8 @@ export const PURCHASES: readonly PurchaseRecord[] = [
     // update put the EU container at the fulfilment hub in late November; by
     // Nov 18 its Southampton arrival had slipped to Nov 30, with the hub
     // queue and the last leg still to come — so delivery reads as December.
+    // Spiral Galaxy started dispatching mid-December; the parcel had tracking
+    // and had cleared customs by Dec 17.
     originalEtaMonth: "2026-10",
     currentEtaMonth: "2026-12",
     pledgedOn: "2026-08-03",
@@ -1076,7 +1206,8 @@ export const PURCHASES: readonly PurchaseRecord[] = [
       "BackerKit (amount not recorded), delivered DDP to the EU (Germany address). " +
       "Ready-to-Ship campaign: Panda printed during the campaign and community-reported " +
       "typo errata were folded into the shipped copies. EU boxes carry two extra " +
-      "green-directive compliance stickers (same contents, same window).",
+      "green-directive compliance stickers (same contents, same window). Shipped from " +
+      "Spiral Galaxy in mid-December; tracking DG30748076444 (to Haar, DE).",
     events: [
       {
         id: "parks-europe-e01",
@@ -1194,6 +1325,41 @@ export const PURCHASES: readonly PurchaseRecord[] = [
           "standard edition in a shop can email hello@keymaster.fun for a refund.",
         sourceUrl:
           "https://www.backerkit.com/c/projects/keymaster/parks-europe-chalet-edition-free-expansion/discussions/115870",
+      },
+      {
+        id: "parks-europe-e10",
+        occurredOn: "2026-12-01",
+        type: "shipping-notice",
+        title: "EU container at UK port — Spiral Galaxy dispatch in 1–2 weeks; refunds offered",
+        details:
+          "The UK/EU games reached port and were booked for delivery to Spiral Galaxy on " +
+          "December 4, with dispatch hoped for the following week or the one after. Keymaster " +
+          'apologised for the two-month slip and vague "soon" dates and offered a no-questions ' +
+          "refund via hello@keymaster.fun. The Watch It Played how-to-play video is live.",
+        sourceUrl:
+          "https://www.backerkit.com/c/projects/keymaster/parks-europe-chalet-edition-free-expansion/updates/58262",
+      },
+      {
+        id: "parks-europe-e11",
+        occurredOn: "2026-12-15",
+        type: "shipping-notice",
+        title: "Spiral Galaxy ~50% through UK/EU orders — rest by end of week",
+        details:
+          "Spiral Galaxy had shipped about half of the UK/EU orders within seven days of " +
+          "receiving them and expected to finish by the end of the week, so some games will " +
+          "miss Christmas. Replacement parts are in hand; requests go through the parts form.",
+        sourceUrl:
+          "https://www.backerkit.com/c/projects/keymaster/parks-europe-chalet-edition-free-expansion/updates/59449",
+      },
+      {
+        id: "parks-europe-e12",
+        occurredOn: "2026-12-17",
+        type: "shipping-notice",
+        title: "Tracking DG30748076444 — parcel cleared customs",
+        details:
+          "The parcel to Haar, DE was processed and handed to the delivery partner and showed " +
+          '"Customs Cleared" at 11:35 on December 17; not yet received by the delivery partner.',
+        sourceUrl: null,
       },
     ],
   },
@@ -1374,9 +1540,10 @@ export const PURCHASES: readonly PurchaseRecord[] = [
     // documented estimate (May '24) put RPG freight + fulfilment at Oct/Nov
     // 2024, used here as a conservative original. The June '26 conservative
     // timeline had RPG fulfilment Dec '26 – Jan '27; the Nov 3 '26 tracker
-    // moved fulfilment to Jan–Feb '27 (same window as the minis).
+    // moved fulfilment to Jan–Feb '27 (same window as the minis); the
+    // Dec 15 '26 update set the first RPG shipping wave for Jan 12–18 '27.
     originalEtaMonth: "2024-11",
-    currentEtaMonth: "2027-02",
+    currentEtaMonth: "2027-01",
     pledgedOn: "2023-07-20",
     deliveredOn: null,
     currency: "USD",
@@ -1385,11 +1552,11 @@ export const PURCHASES: readonly PurchaseRecord[] = [
     note:
       "Wave 4 of pledge 182879: Gloomhaven RPG Deluxe Box Set ($90), which now also gets a " +
       "free Gloomhaven Playing Cards deck ($12.99 value) added automatically at fulfilment. " +
-      "In mass production since July 2026 (a different factory from the miniatures; ships " +
-      "separately). On the water since mid-Nov 2026 (EU vessel not yet confirmed); the RPG " +
-      "PDF came by BackerKit email Nov 17. Cards not yet run were charged Nov 16 when the " +
-      "late pledge manager closed (wave 4–5 shipping + taxes amount not recorded); address " +
-      "changes now go through support@cephalofair.com, with a last freeze near New Year.",
+      "Made in a different factory from the miniatures and ships separately. The RPG PDF " +
+      "came by BackerKit email Nov 17. Cards not yet run were charged Nov 16 when the late " +
+      "pledge manager closed (wave 4–5 shipping + taxes amount not recorded). As of Dec 15 " +
+      "the EU container was still at sea (CMA CGM Jacques Saadé); first shipping wave " +
+      "Jan 12–18 2027, address changes via support@cephalofair.com due Jan 6.",
     events: [
       {
         id: "gloomhaven-festival-rpg-e01",
@@ -1520,6 +1687,41 @@ export const PURCHASES: readonly PurchaseRecord[] = [
           "(save the file — links expire when the campaign winds down).",
         sourceUrl: "https://www.backerkit.com/c/projects/cephalofair/gloomhaven/updates/57095",
       },
+      {
+        id: "gloomhaven-festival-rpg-e12",
+        occurredOn: "2026-12-01",
+        type: "shipping-notice",
+        title: "All RPG containers at sea or on rails — EU on the CMA CGM Jacques Saadé",
+        details:
+          "Every region now has a named vessel: US, AU and UK/RoW at sea, the CA container " +
+          "on a train to Ontario, and the EU copies aboard the CMA CGM Jacques Saadé. Errata " +
+          "and free support PDFs went up at cephalofair.com/rpg; nothing ships to backers " +
+          "before the new year.",
+        sourceUrl: "https://www.backerkit.com/c/projects/cephalofair/gloomhaven/updates/58265",
+      },
+      {
+        id: "gloomhaven-festival-rpg-e13",
+        occurredOn: "2026-12-15",
+        type: "shipping-notice",
+        title: "RPG fulfilment to start Jan 12–18 — EU ship queuing for Suez",
+        details:
+          "AU, CA and Asia copies are in their warehouses, UK/RoW is off the ship and the US " +
+          "container is waiting in Atlanta; the EU vessel is queuing for the Suez Canal. " +
+          "Shipping to backers starts after New Year, targeted Jan 12–18 2027, with all " +
+          "regions starting around the same time.",
+        sourceUrl: "https://www.backerkit.com/c/projects/cephalofair/gloomhaven/updates/59453",
+      },
+      {
+        id: "gloomhaven-festival-rpg-e14",
+        occurredOn: "2026-12-15",
+        type: "note",
+        title: "RPG address changes due Jan 6; unpaid balances move to a second wave",
+        details:
+          "Address changes go to support@cephalofair.com by Jan 6. About 900 backers have " +
+          "pending balances BackerKit won't charge and 56 have declined cards; anyone still " +
+          "unpaid on Jan 8 ships in a second wave about a week after the first.",
+        sourceUrl: "https://www.backerkit.com/c/projects/cephalofair/gloomhaven/updates/59453",
+      },
     ],
   },
   {
@@ -1537,9 +1739,10 @@ export const PURCHASES: readonly PurchaseRecord[] = [
     // No wave-5 promise survives in the accessible updates; waves 4–5 were
     // originally sequenced to follow wave 3 (orig. March '24) within 2024, so
     // the wave-4 Oct/Nov '24 anchor is used as a conservative original here
-    // too. The June '26 timeline has minis fulfilment completing Feb 2027.
+    // too. The June '26 timeline had minis fulfilment completing Feb 2027;
+    // the Dec 15 '26 update moved it to Feb/March 2027.
     originalEtaMonth: "2024-11",
-    currentEtaMonth: "2027-02",
+    currentEtaMonth: "2027-03",
     pledgedOn: "2023-07-20",
     deliveredOn: null,
     currency: "USD",
@@ -1669,6 +1872,30 @@ export const PURCHASES: readonly PurchaseRecord[] = [
           "HeroQuest, D&D, Warhammer and Marvel figures on a 1-inch grid show typical mini size " +
           "(made to fit the map tiles and the existing mercenary minis).",
         sourceUrl: "https://www.backerkit.com/c/projects/cephalofair/gloomhaven/updates/57095",
+      },
+      {
+        id: "gloomhaven-festival-minis-e11",
+        occurredOn: "2026-12-01",
+        type: "campaign-update",
+        title: "All minis assembled and packed — loading into containers",
+        details:
+          "Every miniature set is assembled and packaged; cartons are going into containers, " +
+          "with ship tracking expected next update. Most orders are pre-bundled at the factory " +
+          "and cartons are foam-padded. Painting-guide videos with Jamie Daggers are coming, " +
+          "and the Army Painter kits were upgraded to full acrylic.",
+        sourceUrl: "https://www.backerkit.com/c/projects/cephalofair/gloomhaven/updates/58265",
+      },
+      {
+        id: "gloomhaven-festival-minis-e12",
+        occurredOn: "2026-12-15",
+        type: "delay",
+        title: "Cartoning ran long — minis fulfilment now Feb/March 2027",
+        details:
+          "Cartoning and palletizing over 6 million minis (pre-packed per order) took longer " +
+          "than estimated, and the tracker still shows containers being packed. Container " +
+          "pickup starts the week after; minis fulfilment is now Feb/March 2027, oceans " +
+          "willing.",
+        sourceUrl: "https://www.backerkit.com/c/projects/cephalofair/gloomhaven/updates/59453",
       },
     ],
   },
@@ -2168,8 +2395,9 @@ export const PURCHASES: readonly PurchaseRecord[] = [
     platform: "Kickstarter",
     campaignUrl:
       "https://www.kickstarter.com/projects/kingandthepawn/on-call-command-your-er-in-an-intense-co-op-strategy-game",
-    pledgeManagerUrl: null, // shipping, taxes and tariffs come through a pledge manager after the campaign
-    // Kickstarter's reward estimate at pledge time.
+    pledgeManagerUrl: null, // opens only close to fulfilment (Update #7, Oct 30 '26)
+    // Kickstarter's reward estimate at pledge time. Updates #7–#8 give no
+    // new delivery date: files go to the manufacturer for a test print.
     originalEtaMonth: "2027-08",
     currentEtaMonth: "2027-08",
     pledgedOn: null, // pledge day not recorded; collected when the campaign ended Oct 29 '26
@@ -2180,7 +2408,9 @@ export const PURCHASES: readonly PurchaseRecord[] = [
     note:
       "Full Workup Set (S$128.00, 25% off retail): On Call base game, New Wing expansion and " +
       "Deluxe Components, plus all applicable stretch goals. Pledge collected; shipping, " +
-      "taxes and tariffs are charged separately in the pledge manager after the campaign.",
+      "taxes and tariffs are charged separately in the pledge manager, which opens only close " +
+      "to fulfilment because of volatile shipping prices, tariffs and taxes. Updates come " +
+      "monthly at the end of each month.",
     events: [
       {
         id: "on-call-e01",
@@ -2192,6 +2422,54 @@ export const PURCHASES: readonly PurchaseRecord[] = [
           "against a S$6,000 goal; the Full Workup Set pledge was collected.",
         sourceUrl:
           "https://www.kickstarter.com/projects/kingandthepawn/on-call-command-your-er-in-an-intense-co-op-strategy-game",
+      },
+      {
+        id: "on-call-e02",
+        occurredOn: "2026-10-30",
+        type: "campaign-update",
+        title:
+          "Final playtests of the campaign content — files to the manufacturer over the coming months",
+        details:
+          "Update #7: S$380K from 3,400 backers; pledges charged within about two weeks. Final " +
+          "playtests of the content added during the campaign, then files finalised with the " +
+          "manufacturer over the next couple of months. Backers voted the Troublemaker patients " +
+          "in as the start-player mini-plushies; updates come monthly.",
+        sourceUrl:
+          "https://www.kickstarter.com/projects/kingandthepawn/on-call-command-your-er-in-an-intense-co-op-strategy-game/posts/4844347",
+      },
+      {
+        id: "on-call-e03",
+        occurredOn: "2026-10-30",
+        type: "note",
+        title: "Pledge manager opens only close to fulfilment",
+        details:
+          "Because of volatile shipping prices, tariffs and taxes, the pledge manager — confirm " +
+          "the pledge, add items, enter the address and pay shipping and taxes — opens only " +
+          "close to the fulfilment date. Apple Hide-My-Email addresses may miss the invite.",
+        sourceUrl:
+          "https://www.kickstarter.com/projects/kingandthepawn/on-call-command-your-er-in-an-intense-co-op-strategy-game/posts/4844347",
+      },
+      {
+        id: "on-call-e04",
+        occurredOn: "2026-11-30",
+        type: "campaign-update",
+        title: "Final playtests done — art files 98% ready for the manufacturer's test print",
+        details:
+          "Update #8: playtests of the new content and scenarios are complete and the art " +
+          "files are 98% done for a manufacturer's test print. No delivery date given.",
+        sourceUrl:
+          "https://www.kickstarter.com/projects/kingandthepawn/on-call-command-your-er-in-an-intense-co-op-strategy-game/posts/4873796",
+      },
+      {
+        id: "on-call-e05",
+        occurredOn: "2026-11-30",
+        type: "note",
+        title: "Nurse token colour poll — pink (Option 1) won with 72%",
+        details:
+          "Backers chose the Nurse token's colour: Option 1, pink, won 72% of 1,031 votes over " +
+          "a beige alternative; the poll closed Dec 3 and the winner will be printed.",
+        sourceUrl:
+          "https://www.kickstarter.com/projects/kingandthepawn/on-call-command-your-er-in-an-intense-co-op-strategy-game/posts/4873796",
       },
     ],
   },

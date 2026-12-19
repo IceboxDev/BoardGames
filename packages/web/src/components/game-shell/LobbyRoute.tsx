@@ -3,7 +3,7 @@ import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { useCurrentUser } from "../../hooks/useCurrentUser.ts";
 import { useGameShell } from "../../hooks/useGameShell";
 import { readLobbyPreset } from "../../lib/lobby-preset.ts";
-import { Lobby } from "../multiplayer";
+import { Lobby, LobbyJoining } from "../multiplayer";
 
 // Stable localStorage key shared with `<JoinRoom>` — that screen writes
 // the player's chosen name as they type; this route reads it back when
@@ -110,14 +110,19 @@ export default function LobbyRoute() {
     return <Navigate to={`/play/${def.slug}/mp/join`} replace />;
   }
 
-  // Until the rejoin returns a roomState we can't render the slot grid.
-  // The `Lobby` component requires a non-null `roomState`, so we render
-  // a thin holding screen — short-lived (one server round-trip).
+  // Until the rejoin returns a roomState we can't render the seats, so the
+  // lobby's own frame waits in its place (one server round-trip) — the real
+  // lobby then fills in without the hero, code or footer moving.
   if (!mp.roomState) {
     return (
-      <div className="flex min-h-0 flex-1 items-center justify-center text-sm text-fg-muted">
-        Joining room {urlRoomCode}…
-      </div>
+      <LobbyJoining
+        roomCode={urlRoomCode}
+        title={def.title}
+        onLeave={() => {
+          mp.leaveRoom();
+          navigate(`/play/${def.slug}`);
+        }}
+      />
     );
   }
 

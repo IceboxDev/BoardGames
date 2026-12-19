@@ -24,6 +24,61 @@ export function isBotcTier(id: string | undefined): id is BotcTier {
   return (BOTC_TIERS as readonly string[]).includes(id ?? "");
 }
 
+// ── Tuning: what a bench arm may switch (never a module global) ─────────
+
+/**
+ * Behaviour a bench compares, carried by the brain into every request: an
+ * arm's settings travel with the game they play, never in module state.
+ */
+export interface BotcTuning {
+  /**
+   * Evil's brief: `aware` (botc-8) fixes the cover in the brief, says where
+   * the seating exposes the team, and gives evil day tips; `plain` is botc-7's.
+   */
+  readonly evil: "aware" | "plain";
+  /**
+   * A drunk or poisoned player's information from the bot Storyteller:
+   * `policy` = chosen in code (`lies.ts` `chooseLie`), helping evil all game;
+   * `model` = asked of the model (botc-7).
+   */
+  readonly lies: "policy" | "model";
+  /**
+   * The floor's pace: `auto` = by who's in the circle (a person → 6 lines a bot a
+   * day, else 2); `watched` = a watched town's 6 lines a day, still spoken on their
+   * own. Bench-only.
+   */
+  readonly talk: "auto" | "watched";
+}
+
+export const DEFAULT_TUNING: BotcTuning = {
+  evil: "aware",
+  lies: "policy",
+  talk: "auto",
+};
+
+/** "evil:plain,lies:model" → a tuning (unnamed parts keep the default); throws on anything else. */
+export function parseTuning(text: string): BotcTuning {
+  const out: {
+    evil: BotcTuning["evil"];
+    lies: BotcTuning["lies"];
+    talk: BotcTuning["talk"];
+  } = { ...DEFAULT_TUNING };
+  for (const part of text
+    .split(",")
+    .map((p) => p.trim())
+    .filter(Boolean)) {
+    const [k, v] = part.split(":");
+    if (k === "evil" && (v === "aware" || v === "plain")) out.evil = v;
+    else if (k === "lies" && (v === "policy" || v === "model")) out.lies = v;
+    else if (k === "talk" && (v === "auto" || v === "watched")) out.talk = v;
+    else
+      throw new Error(
+        `unknown tuning part "${part}" (evil:aware|plain, lies:policy|model, talk:auto|watched)`,
+      );
+  }
+  return out;
+}
+
 // ── A bot's memory ──────────────────────────────────────────────────────
 
 /** A bot's private notebook, rewritten by the model with each answer it gives. */
@@ -83,6 +138,18 @@ export interface PlayerBrief {
    * in play; a Minion, who isn't told those, gets a few Townsfolk off the script.
    */
   readonly bluffIdeas: readonly string[];
+  /**
+   * Evil only: the good character you claim in public — your notebook's claim,
+   * else the easiest to hold of your bluff ideas (chosen for you, so you have
+   * one from the first word). Null for good.
+   */
+  readonly cover: string | null;
+  /**
+   * Evil only: where the seating and the script expose your team — evil
+   * neighbours a Chef counts, the seats an Empath would count you from, what
+   * an Investigator can show. Facts from your own view, in words.
+   */
+  readonly exposure: readonly string[];
   /** Your team, if you're evil and were shown it. */
   readonly evilTeam: {
     readonly demon: string | null;
@@ -219,12 +286,15 @@ export type AgentRequest =
       readonly seat: RoomSeat;
       readonly brief: PlayerBrief;
       readonly ask: PlayerAsk;
+      /** The arm this game plays (absent = `DEFAULT_TUNING`). */
+      readonly tuning?: BotcTuning;
     }
   | {
       readonly role: "storyteller";
       readonly tier: BotcTier;
       readonly brief: StorytellerBrief;
       readonly ask: StorytellerAsk;
+      readonly tuning?: BotcTuning;
     };
 
 // ── Answers (sanitized) ─────────────────────────────────────────────────

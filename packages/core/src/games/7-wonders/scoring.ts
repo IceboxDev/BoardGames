@@ -36,6 +36,8 @@ export interface SevenWondersResult {
   breakdowns: ScoreBreakdown[];
   totals: number[];
   winner: number;
+  /** Every seat level with the winner on both points and coins: they share the victory. */
+  winners: number[];
 }
 
 /**
@@ -226,4 +228,22 @@ export function determineWinner(state: GameState, breakdowns: ScoreBreakdown[]):
     if (better) winner = i;
   }
   return winner;
+}
+
+/**
+ * Every winner: the seats with the most points and, among them, the most coins. Seats
+ * level on both share the victory (rulebook), as `getOutcome` ranks them.
+ */
+/** The log's `winners` field: present only when the victory is shared. */
+export function sharedWinners(winners: number[]): { winners?: number[] } {
+  return winners.length > 1 ? { winners } : {};
+}
+
+export function winnersOf(state: GameState, breakdowns: ScoreBreakdown[]): number[] {
+  const w = determineWinner(state, breakdowns);
+  const top = breakdowns[w].total;
+  const coins = state.players[w].coins;
+  return breakdowns.flatMap((b, i) =>
+    b.total === top && state.players[i].coins === coins ? [i] : [],
+  );
 }

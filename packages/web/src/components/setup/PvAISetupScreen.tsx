@@ -51,6 +51,8 @@ export interface PvAISetupScreenProps {
   startLabel?: ReactNode;
   /** The line beside "Choose the AI"; defaults to who plays at the chosen level. */
   aiAside?: ReactNode;
+  /** A small crest before an AI level's name (hidden on phones, where the tiles are narrow). */
+  strategyIcon?: (id: string) => ReactNode;
 }
 
 const aiCount = (players: number) => `${players - 1} AI`;
@@ -69,6 +71,7 @@ export function PvAISetupScreen({
   eyebrow,
   startLabel,
   aiAside,
+  strategyIcon,
 }: PvAISetupScreenProps) {
   const playerCounts = useMemo(
     () =>
@@ -163,7 +166,14 @@ export function PvAISetupScreen({
           label="AI level"
           choices={currentStrategies.map((s) => ({
             id: s.id,
-            label: s.label,
+            label: strategyIcon ? (
+              <span className="inline-flex items-center gap-2">
+                <span className="contents max-sm:hidden">{strategyIcon(s.id)}</span>
+                {s.label}
+              </span>
+            ) : (
+              s.label
+            ),
             description: s.description,
             tier: s.difficulty,
           }))}

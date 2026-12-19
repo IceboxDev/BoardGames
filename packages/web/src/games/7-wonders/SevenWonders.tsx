@@ -2,8 +2,8 @@ import type {
   SevenWondersPlayerView,
   SevenWondersResult,
 } from "@boardgames/core/games/7-wonders/machine";
-import type { SevenWondersConfig } from "@boardgames/core/games/7-wonders/manifest";
 import type { SevenWondersAction } from "@boardgames/core/games/7-wonders/types";
+
 import { MotionConfig } from "framer-motion";
 import { useCallback, useState } from "react";
 import { BoardFallback } from "../../components/RouteFallback";
@@ -15,31 +15,28 @@ import GameOverScreen from "./components/GameOverScreen";
 import LostGameModal from "./components/LostGameModal";
 import SetupScreen, { type SevenWondersSetup } from "./components/SetupScreen";
 import SidePicker from "./components/SidePicker";
+import { toConfig } from "./logic/options";
 
-// Sides are chosen in the game itself, once each player has seen their wonder.
-const toSoloStart = ({
-  playerCount,
-  strategy,
-  edifice,
-  leaders,
-  cities,
-  armada,
-}: SevenWondersSetup): SoloStart => {
-  // Leaders / Cities / Armada travel only when on, so a base start stays byte-for-byte the same.
-  const config: Partial<SevenWondersConfig> = {
-    edifice,
-    sideMode: "choose",
-    ...(leaders && { leaders: true }),
-    ...(cities && { cities: true }),
-    ...(armada && { armada: true }),
-  };
-  return { seats: againstAi(playerCount, strategy), config };
-};
+/** Every action this game sends: a move, taking back an unrevealed pick, or a hand-over. */
+type SevenWondersWireAction =
+  | SevenWondersAction
+  | { type: "unselect" }
+  | { type: "hand-over"; seat: number };
+
+/** An engine move (the legal actions are only ever these). */
+const isMove = (a: SevenWondersWireAction): a is SevenWondersAction =>
+  a.type !== "unselect" && a.type !== "hand-over";
+
+// The setup's options travel as the start's config (`logic/options.ts`).
+const toSoloStart = ({ playerCount, strategy, options }: SevenWondersSetup): SoloStart => ({
+  seats: againstAi(playerCount, strategy),
+  config: toConfig(options),
+});
 
 export default function SevenWonders({ source }: GameComponentProps) {
   const flow = useSessionFlow<
     SevenWondersPlayerView,
-    SevenWondersAction,
+    SevenWondersWireAction,
     SevenWondersResult,
     SevenWondersSetup
   >(source, { toSoloStart });
@@ -114,8 +111,10 @@ export default function SevenWonders({ source }: GameComponentProps) {
         view={flow.view}
         myIndex={flow.seat}
         seatNames={flow.seatNames}
-        legalActions={flow.legalActions}
+        legalActions={flow.legalActions.filter(isMove)}
         onAction={flow.sendAction}
+        onTakeBack={() => flow.sendAction({ type: "unselect" })}
+        onHandOver={(seat) => flow.sendAction({ type: "hand-over", seat })}
         lookingBack={flow.lookingBack || replaying}
       />
       {/* Before Age I: the side choice, over the game itself. */}

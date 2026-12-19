@@ -183,13 +183,30 @@ export default function CardSheet({
               )}
             </>
           ) : (
-            <p className="text-sm text-fg-secondary">
-              {ix.chosen === cardId
-                ? "Your pick — revealed when everyone has chosen."
-                : ix.chosen !== null
-                  ? "You've chosen this turn. The rest of the hand passes on."
-                  : "Not your pick right now."}
-            </p>
+            <div className="flex flex-col gap-2">
+              <p className="text-sm text-fg-secondary">
+                {ix.chosen === cardId
+                  ? ix.takeBack
+                    ? "Your pick — revealed when everyone has chosen. You can still change it."
+                    : "Your pick — revealed when everyone has chosen."
+                  : ix.chosen !== null
+                    ? "You've chosen this turn. The rest of the hand passes on."
+                    : "Not your pick right now."}
+              </p>
+              {ix.chosen === cardId && ix.takeBack && (
+                <Button
+                  variant="tinted"
+                  tone="accent"
+                  size="sm"
+                  onClick={() => {
+                    ix.takeBack?.();
+                    onClose();
+                  }}
+                >
+                  Change pick
+                </Button>
+              )}
+            </div>
           )}
         </div>
       </div>

@@ -334,6 +334,7 @@ export function endSession(sessionId: string, reason?: string): void {
 function subscribeSession(active: ActiveSession): void {
   let isFirstGameUpdate = true;
   let chainLogged = false;
+  let overHandled = false;
 
   const fail = (err: unknown, what: string): void => {
     console.error(`[session ${active.id}] ${active.gameSlug} ${what}:`, err);
@@ -351,6 +352,11 @@ function subscribeSession(active: ActiveSession): void {
     gameLog(active.gameSlug, active.id, `→ ${phase}`, { activePlayer });
 
     if (active.spec.isGameOver(snapshot)) {
+      // Saved, announced and followed up ONCE: a finished machine may still
+      // take events (a bot's late answer lands in its context) and every one
+      // is a new snapshot — each used to save the match again.
+      if (overHandled) return;
+      overHandled = true;
       const outcome = active.spec.getOutcome(snapshot);
       gameLog(active.gameSlug, active.id, "game over", { outcome });
       if (!chainLogged) {

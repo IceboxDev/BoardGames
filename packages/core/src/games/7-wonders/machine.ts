@@ -1,6 +1,11 @@
 import { assign, fromPromise, type SnapshotFrom, setup } from "xstate";
 import { randomSeed } from "../../lib/rng";
-import { playerActionValidator, safeApply } from "../../machines/action-validation";
+import {
+  acceptAction,
+  playerActionValidator,
+  rejectAction,
+  safeApply,
+} from "../../machines/action-validation";
 import { rankedByKeys } from "../../machines/outcome";
 import { strategyGuard, typedSeatStrategies } from "../../machines/seats";
 import type { GameMachineSpec } from "../../machines/types";
@@ -26,12 +31,21 @@ import {
   applySelection,
   applySideChoice,
   createInitialState,
+  withdrawSelection,
 } from "./game-engine";
 import { type SevenWondersConfig, sevenWondersManifest } from "./manifest";
 import { ownProductionChoices } from "./payment";
+import {
+  applyReclaims,
+  handOver,
+  handOverProblem,
+  handoverAt,
+  markAway,
+  markBack,
+} from "./presence";
 import { getActivePlayer, getLegalActions } from "./rules";
 import type { ScoreBreakdown } from "./scoring";
-import { determineWinner, scoreFinal } from "./scoring";
+import { determineWinner, scoreFinal, winnersOf } from "./scoring";
 import type {
   Age,
   AnyWonderId,
@@ -71,6 +85,19 @@ export interface SevenWondersContext {
   moves: SevenWondersMove[];
   /** How the boards' sides were set at the start (the replay log needs it). */
   sideMode: SideMode;
+  /**
+   * Per seat: decisions an Oracle (`search`) seat played as Scholar because the search
+   * declined (no binary, a failure, a time-out). Absent until the first one.
+   */
+  fallbacks?: number[];
+  /** The seats' strategies at the start (a stand-in changes `strategies`; the replay keeps these). */
+  startStrategies?: (SevenWondersStrategyId | null)[];
+  /** Rooms: people whose connection dropped, and since when (`presence.ts`). Absent = none. */
+  away?: { seat: number; since: number }[];
+  /** Rooms: seats the AI plays for an absent person, until they return. */
+  standIns?: number[];
+  /** Stand-in seats whose person is back, handed back at the next turn. */
+  reclaims?: number[];
 }
 
 /** One applied choice by `seat`: a side, a selection or a pending action. */
@@ -93,6 +120,12 @@ export type SevenWondersEvent =
       armada?: boolean;
     }
   | { type: "PLAYER_ACTION"; playerIndex: number; action: SevenWondersAction }
+  /** A person takes back their unrevealed pick (wire action `{ type: "unselect" }`). */
+  | { type: "UNSELECT"; playerIndex: number }
+  /** Rooms: a person's connection dropped or returned (sent by the room manager). */
+  | { type: "SEAT_CONNECTION"; seat: number; connected: boolean }
+  /** Rooms: a person at the table hands an absent person's seat to the AI (`presence.ts`). */
+  | { type: "HAND_OVER"; playerIndex: number; seat: number }
   | { type: "RESET" };
 
 // ---------------------------------------------------------------------------
@@ -133,11 +166,31 @@ export interface SevenWondersPlayerView {
   age: Age;
   turn: number;
   playerCount: number;
+  /**
+   * Per seat: the decisions an Oracle seat played as Scholar because its search declined
+   * (absent while there are none), so a Hard table never quietly plays Medium.
+   */
+  searchFallbacks?: number[];
+  /**
+   * Rooms only, absent while everyone is at the table: who dropped, when their seat may
+   * be handed to the AI (`handoverAt`, epoch ms; null once it has been), and who the AI
+   * is playing for. `reclaiming` = this person is back and gets the seat next turn.
+   */
+  presence?: {
+    away: { seat: number; handoverAt: number | null }[];
+    standIns: number[];
+    reclaiming: boolean;
+  };
   /** null = spectator (used by the BGA bridge); hands stay hidden. */
   me: {
     index: number;
     hand: CardId[];
     hasSelected: boolean;
+    /**
+     * This person's pick can still be taken back (`{ type: "unselect" }`): they chose and
+     * another person is still choosing. Absent otherwise (and always in a solo game).
+     */
+    canTakeBack?: boolean;
     /** Leaders / Cities / Armada only: this seat's hidden expansion holdings. */
     expansion?: ExpansionMeView;
   } | null;
@@ -160,6 +213,8 @@ export interface SevenWondersResult {
   breakdowns: ScoreBreakdown[];
   totals: number[];
   winner: number;
+  /** Every seat level with the winner on both points and coins: they share the victory. */
+  winners: number[];
 }
 
 // ---------------------------------------------------------------------------
@@ -176,16 +231,44 @@ async function computeAiSelections(
   gs: GameState,
   strategies: readonly (SevenWondersStrategyId | null)[],
   agent: SevenWondersAgent | null,
-): Promise<(Selection | null)[]> {
-  return Promise.all(
+): Promise<{ selections: (Selection | null)[]; fallbacks: number[] }> {
+  const declined = new Set<number>();
+  const search = noting(agent, declined);
+  const selections = await Promise.all(
     strategies.map((strategy, i) =>
       strategy !== null &&
       gs.selections[i] === null &&
       (gs.step !== undefined || gs.hands[i].length > 0)
-        ? chooseAiAction(gs, i, strategy, agent, undefined, strategies)
+        ? chooseAiAction(gs, i, strategy, search, undefined, strategies)
         : Promise.resolve(null),
     ),
   );
+  return { selections, fallbacks: [...declined] };
+}
+
+/**
+ * `agent` as `chooseAiAction` calls it for a `search` seat's move (never a side pick),
+ * noting in `declined` every seat it gave no move for, so that seat played as Scholar.
+ * No agent at all declines every call.
+ */
+function noting(agent: SevenWondersAgent | null, declined: Set<number>): SevenWondersAgent {
+  return async (gs, seat, strategies) => {
+    const action = agent ? await agent(gs, seat, strategies) : null;
+    if (!action) declined.add(seat);
+    return action;
+  };
+}
+
+/** `fallbacks` with one more for each of `seats`; unchanged (possibly absent) for none. */
+function addFallbacks(
+  fallbacks: number[] | undefined,
+  seats: readonly number[],
+  n: number,
+): number[] | undefined {
+  if (seats.length === 0) return fallbacks;
+  const next = fallbacks ? [...fallbacks] : new Array<number>(n).fill(0);
+  for (const s of seats) next[s] = (next[s] ?? 0) + 1;
+  return next;
 }
 
 /**
@@ -229,7 +312,7 @@ function aiActors(agent: SevenWondersAgent | null) {
   return {
     computeAiSelections: fromPromise(async ({ input }: { input: AiSelectionsInput }) => {
       await new Promise((resolve) => setTimeout(resolve, 0));
-      return { selections: await computeAiSelections(input.gameState, input.strategies, agent) };
+      return computeAiSelections(input.gameState, input.strategies, agent);
     }),
     computeAiSides: fromPromise(async ({ input }: { input: AiSelectionsInput }) => {
       await new Promise((resolve) => setTimeout(resolve, 0));
@@ -237,16 +320,16 @@ function aiActors(agent: SevenWondersAgent | null) {
     }),
     computePendingAction: fromPromise(async ({ input }: { input: PendingActionInput }) => {
       await new Promise((resolve) => setTimeout(resolve, 0));
-      return {
-        action: await chooseAiAction(
-          input.gameState,
-          input.playerIndex,
-          input.strategy,
-          agent,
-          undefined,
-          input.strategies,
-        ),
-      };
+      const declined = new Set<number>();
+      const action = await chooseAiAction(
+        input.gameState,
+        input.playerIndex,
+        input.strategy,
+        noting(agent, declined),
+        undefined,
+        input.strategies,
+      );
+      return { action, fallbacks: [...declined] };
     }),
   };
 }
@@ -298,6 +381,14 @@ export const sevenWondersMachine = setup({
       const open = context.humanPlayers.filter((p) => choices[p] === null);
       return open.length === 1 && open[0] === event.playerIndex;
     },
+    canHandOver: ({ context, event }) =>
+      event.type === "HAND_OVER" &&
+      handOverProblem(context, event.playerIndex, event.seat, Date.now()) === null,
+    canUnselect: ({ context, event }) =>
+      event.type === "UNSELECT" &&
+      context.humanPlayers.includes(event.playerIndex) &&
+      context.gameState.phase === "selecting" &&
+      context.gameState.selections[event.playerIndex] !== null,
     allHumansAlreadySelected: ({ context }) => {
       const gs = context.gameState;
       return context.humanPlayers.every((p) => gs.selections[p] !== null);
@@ -336,9 +427,29 @@ export const sevenWondersMachine = setup({
           pendingAiSides: null,
           moves,
           sideMode,
+          fallbacks: undefined,
+          startStrategies: event.strategies,
+          away: [],
+          standIns: [],
+          reclaims: [],
         };
       });
     }),
+
+    seatConnection: assign(({ context, event }) => {
+      if (event.type !== "SEAT_CONNECTION" || context.gameState.phase === "game-over") return {};
+      return event.connected
+        ? markBack(context, event.seat)
+        : markAway(context, event.seat, Date.now());
+    }),
+
+    handOverSeat: assign(({ context, event }) => {
+      if (event.type !== "HAND_OVER") return {};
+      return handOver(context, event.seat);
+    }),
+
+    // At each turn boundary a returned person takes their seat back from the stand-in.
+    applyReclaims: assign(({ context }) => applyReclaims(context)),
 
     applyPlayerSelection: assign(({ context, event }) => {
       if (event.type !== "PLAYER_ACTION") return {};
@@ -346,6 +457,21 @@ export const sevenWondersMachine = setup({
         gameState: applySelection(context.gameState, event.playerIndex, event.action),
         moves: [...context.moves, { seat: event.playerIndex, action: event.action }],
       }));
+    }),
+
+    // The pick never became public: drop it from the state and from the move list, so the
+    // replay log holds only the picks that were revealed.
+    applyUnselect: assign(({ context, event }) => {
+      if (event.type !== "UNSELECT") return {};
+      return safeApply("7-wonders", () => {
+        const gameState = withdrawSelection(context.gameState, event.playerIndex);
+        let last = -1;
+        for (const [i, m] of context.moves.entries()) if (m.seat === event.playerIndex) last = i;
+        return {
+          gameState,
+          moves: last < 0 ? context.moves : context.moves.filter((_, i) => i !== last),
+        };
+      });
     }),
 
     applyCachedAiSelections: assign(({ context }) => {
@@ -414,6 +540,9 @@ export const sevenWondersMachine = setup({
     pendingAiSelections: null,
     moves: [],
     sideMode: "random",
+    away: [],
+    standIns: [],
+    reclaims: [],
   },
 
   states: {
@@ -428,6 +557,7 @@ export const sevenWondersMachine = setup({
 
       states: {
         routing: {
+          entry: "applyReclaims",
           always: [
             { guard: "isGameOver", target: "#sevenWonders.gameOver" },
             { guard: "isChoosingSides", target: "choosingSides" },
@@ -462,8 +592,13 @@ export const sevenWondersMachine = setup({
                     }),
                     onDone: {
                       target: "done",
-                      actions: assign(({ event }) => ({
+                      actions: assign(({ context, event }) => ({
                         pendingAiSelections: event.output.selections,
+                        fallbacks: addFallbacks(
+                          context.fallbacks,
+                          event.output.fallbacks,
+                          context.gameState.playerCount,
+                        ),
                       })),
                     },
                     onError: { target: "done" },
@@ -486,6 +621,9 @@ export const sevenWondersMachine = setup({
                       },
                       { actions: "applyPlayerSelection" },
                     ],
+                    // Only here, while someone is still choosing: once the last person
+                    // picks the turn is revealed and nothing can be taken back.
+                    UNSELECT: { guard: "canUnselect", actions: "applyUnselect" },
                   },
                 },
                 done: { type: "final" },
@@ -575,10 +713,16 @@ export const sevenWondersMachine = setup({
                   actions: assign(({ context, event }) => {
                     const pending = context.gameState.pendingQueue[0];
                     const action = event.output.action;
-                    if (!pending || !action) return {};
+                    const fallbacks = addFallbacks(
+                      context.fallbacks,
+                      event.output.fallbacks,
+                      context.gameState.playerCount,
+                    );
+                    if (!pending || !action) return { fallbacks };
                     return safeApply("7-wonders", () => ({
                       gameState: applyPendingAction(context.gameState, pending.playerIndex, action),
                       moves: [...context.moves, { seat: pending.playerIndex, action }],
+                      fallbacks,
                     }));
                   }),
                 },
@@ -605,6 +749,10 @@ export const sevenWondersMachine = setup({
       on: {
         START: { target: "active", actions: "initGame" },
         RESET: { target: "idle" },
+        SEAT_CONNECTION: { actions: "seatConnection" },
+        // Re-route: the seat's AI decides now (a pick, a side, a pending action), and
+        // the phase it interrupted starts again with the seat as an AI one.
+        HAND_OVER: { guard: "canHandOver", target: ".routing", actions: "handOverSeat" },
       },
     },
 
@@ -621,9 +769,38 @@ export const sevenWondersMachine = setup({
 // Projection functions
 // ---------------------------------------------------------------------------
 
+function presenceView(
+  ctx: SevenWondersContext,
+  player: number,
+): Pick<SevenWondersPlayerView, "presence"> {
+  const away = ctx.away ?? [];
+  const standIns = ctx.standIns ?? [];
+  if (away.length === 0 && standIns.length === 0) return {};
+  return {
+    presence: {
+      away: away.map((a) => ({ seat: a.seat, handoverAt: handoverAt(ctx, a.seat) })),
+      standIns,
+      reclaiming: (ctx.reclaims ?? []).includes(player),
+    },
+  };
+}
+
 /** `player: -1` (or any unseated index) produces the spectator view. */
 export function buildPlayerView(ctx: SevenWondersContext, player: number): SevenWondersPlayerView {
-  return buildPlayerViewOf(ctx.gameState, player);
+  const view = buildPlayerViewOf(ctx.gameState, player);
+  const gs = ctx.gameState;
+  const takeBack =
+    view.me !== null &&
+    gs.phase === "selecting" &&
+    ctx.humanPlayers.includes(player) &&
+    gs.selections[player] !== null &&
+    ctx.humanPlayers.some((p) => gs.selections[p] === null);
+  return {
+    ...view,
+    ...(takeBack && view.me && { me: { ...view.me, canTakeBack: true } }),
+    ...(ctx.fallbacks && { searchFallbacks: ctx.fallbacks }),
+    ...presenceView(ctx, player),
+  };
 }
 
 /** `buildPlayerView` from the game state alone (replays rebuild states, not machine contexts). */
@@ -728,6 +905,8 @@ type SevenWondersSnapshot = SnapshotFrom<typeof sevenWondersMachine>;
 function legalActionsFor(snapshot: SevenWondersSnapshot, player: number): SevenWondersAction[] {
   const gs = snapshot.context.gameState;
   if (!gs) return [];
+  // The AI is playing this seat (its person away, or back and waiting for the next turn).
+  if (snapshot.context.standIns?.includes(player)) return [];
   return getLegalActions(gs, player);
 }
 
@@ -751,6 +930,52 @@ function withExplicitParticipate(actions: SevenWondersAction[]): SevenWondersAct
     }
   }
   return out;
+}
+
+/** `{ type: "PLAYER_ACTION", action: { type: "hand-over", seat } }` → the seat, else null. */
+function handOverSeatOf(raw: unknown): number | null {
+  if (typeof raw !== "object" || raw === null) return null;
+  const envelope = raw as { type?: unknown; action?: unknown };
+  if (envelope.type !== "PLAYER_ACTION") return null;
+  const action = envelope.action as { type?: unknown; seat?: unknown } | null | undefined;
+  if (typeof action !== "object" || action === null || action.type !== "hand-over") return null;
+  return Number.isInteger(action.seat) && Object.keys(action).length === 2
+    ? (action.seat as number)
+    : null;
+}
+
+/** The wire action that takes back an unrevealed pick. */
+export const UNSELECT_ACTION = { type: "unselect" } as const;
+
+/** `{ type: "PLAYER_ACTION", action: { type: "unselect" } }`, nothing else in the action. */
+function isUnselect(raw: unknown): boolean {
+  if (typeof raw !== "object" || raw === null) return false;
+  const envelope = raw as { type?: unknown; action?: unknown };
+  const action = envelope.action as { type?: unknown } | null | undefined;
+  return (
+    envelope.type === "PLAYER_ACTION" &&
+    typeof action === "object" &&
+    action !== null &&
+    action.type === UNSELECT_ACTION.type &&
+    Object.keys(action).length === 1
+  );
+}
+
+/**
+ * Whether `player` may take back their pick now: a person who has chosen while the turn
+ * is still open, i.e. another person at the table is still choosing (when the last person
+ * picks, the turn is revealed at once — a solo game never has the window).
+ */
+export function canTakeBack(snapshot: SevenWondersSnapshot, player: number): boolean {
+  const { gameState: gs, humanPlayers } = snapshot.context;
+  return (
+    !!gs &&
+    gs.phase === "selecting" &&
+    humanPlayers.includes(player) &&
+    gs.selections[player] !== null &&
+    humanPlayers.some((p) => gs.selections[p] === null) &&
+    snapshot.matches({ active: { selecting: { humanInput: "waiting" } } })
+  );
 }
 
 const validateSevenWondersAction = playerActionValidator<
@@ -806,11 +1031,36 @@ export const sevenWondersSpec: GameMachineSpec<
   },
 
   validateAction(snapshot, player, raw) {
+    if (isUnselect(raw)) {
+      return canTakeBack(snapshot, player)
+        ? acceptAction({ type: "UNSELECT", playerIndex: player })
+        : rejectAction("There is no unrevealed pick to take back");
+    }
+    const handed = handOverSeatOf(raw);
+    if (handed !== null) {
+      const ctx = snapshot.context;
+      const problem =
+        ctx.gameState?.phase === "game-over"
+          ? "The game is over"
+          : handOverProblem(ctx, player, handed, Date.now());
+      return problem === null
+        ? acceptAction({ type: "HAND_OVER", playerIndex: player, seat: handed })
+        : rejectAction(problem);
+    }
+    // A stand-in's seat is the AI's until the next turn, even once its person is back.
+    if (snapshot.context.standIns?.includes(player)) {
+      return rejectAction("The AI is playing this seat until the turn ends");
+    }
     return validateSevenWondersAction(snapshot, player, raw);
   },
 
   getActivePlayer(snapshot) {
     return getActivePlayer(snapshot.context.gameState);
+  },
+
+  // Handing a dropped person's seat to the AI is for anyone at the table, whoever is to move.
+  acceptsOffTurn(_snapshot, _seat, raw) {
+    return handOverSeatOf(raw) !== null;
   },
 
   getResult(snapshot) {
@@ -821,6 +1071,7 @@ export const sevenWondersSpec: GameMachineSpec<
       breakdowns,
       totals: breakdowns.map((b) => b.total),
       winner: determineWinner(gs, breakdowns),
+      winners: winnersOf(gs, breakdowns),
     };
   },
 
@@ -845,7 +1096,7 @@ export const sevenWondersSpec: GameMachineSpec<
       // 4: + the Leaders / Cities / Armada flags.
       formatVersion: 4,
       seed: gs.seed,
-      strategies: snapshot.context.strategies,
+      strategies: snapshot.context.startStrategies ?? snapshot.context.strategies,
       actionLog: gs.actionLog,
       playerCount: gs.playerCount,
       sideMode: snapshot.context.sideMode,
@@ -854,6 +1105,8 @@ export const sevenWondersSpec: GameMachineSpec<
       cities: gs.expansions?.cities ?? false,
       armada: gs.expansions?.armada ?? false,
       moves: snapshot.context.moves,
+      // Decisions each Oracle seat played as Scholar (absent when it never had to).
+      ...(snapshot.context.fallbacks && { searchFallbacks: snapshot.context.fallbacks }),
     };
   },
 };

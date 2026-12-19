@@ -5,7 +5,11 @@
 // way `/locks` does — no per-night games payload — plus the purchase poll,
 // the collection and the admins' open notes.
 
-import { nightOutstanding, sortOutstanding } from "@boardgames/core/availability/outstanding";
+import {
+  nightOutstanding,
+  outdatedVotes,
+  sortOutstanding,
+} from "@boardgames/core/availability/outstanding";
 import { EXIT_CATALOG_SLUG } from "@boardgames/core/games/exit-games";
 import {
   type MemberOutstanding,
@@ -177,18 +181,19 @@ export async function computeOutstanding(
 
     // `hyped`: a hype that counts — a voter's, on a game still on offer; one
     // on a game the night can't play shows as 0 on the night, so a vote is
-    // still owed. `staleVotes`: a voter's votes cast at another headcount,
-    // counted or not — the night card's "Voted at 4 · now 5" pill.
-    const headcount = participants.window.lo;
-    const staleVotes = new Map<string, number>();
-    const hyped = new Set<string>();
-    for (const r of reactions) {
-      if (!participants.voters.has(r.user_id)) continue;
-      if (r.reaction === "hype" && playableSlugs.has(r.game_slug)) hyped.add(r.user_id);
-      if (r.headcount !== null && r.headcount !== headcount) {
-        staleVotes.set(r.user_id, (staleVotes.get(r.user_id) ?? 0) + 1);
-      }
-    }
+    // still owed. `staleVotes`: the night card's "Voted at 4 · now 5" pill
+    // (`outdatedVotes`).
+    const voterReactions = reactions.filter((r) => participants.voters.has(r.user_id));
+    const hyped = new Set(
+      voterReactions
+        .filter((r) => r.reaction === "hype" && playableSlugs.has(r.game_slug))
+        .map((r) => r.user_id),
+    );
+    const staleVotes = new Map(
+      [...outdatedVotes(voterReactions, participants.window.lo, playableSlugs)].map(
+        ([id, st]) => [id, st.count] as const,
+      ),
+    );
 
     const perMember = nightOutstanding({
       dateKey: lock.dateKey,

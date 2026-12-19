@@ -175,8 +175,13 @@ const router = createBrowserRouter(
               path="solo/*"
               lazy={named(() => import("./components/game-shell/GameRoute"), "SoloGameRoute")}
             />
+            {/* BGA's old address; it lives under Multiplayer now. */}
             <Route
               path="bga"
+              lazy={named(() => import("./components/game-shell/GameRoute"), "LegacyBgaRedirect")}
+            />
+            <Route
+              path="mp/bga/:entry"
               lazy={named(() => import("./components/game-shell/GameRoute"), "BgaRoute")}
             />
             <Route

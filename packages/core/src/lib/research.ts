@@ -26,7 +26,8 @@ export type ResearchGame =
   | "decrypto"
   | "dungeons-and-dragons"
   | "senso-battle-for-japan"
-  | "the-hunger";
+  | "the-hunger"
+  | "the-resistance";
 
 /** research/<game>/data/…: bulk research output (git-ignored, pushed to the bucket). */
 export function researchData(game: ResearchGame, ...parts: string[]): string {

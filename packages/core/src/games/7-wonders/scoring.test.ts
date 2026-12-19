@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { determineWinner, scoreFinal, scoreScience } from "./scoring";
+import { determineWinner, scoreFinal, scoreScience, winnersOf } from "./scoring";
 import { makeTestState } from "./test-fixtures";
 
 describe("scoreScience", () => {
@@ -188,5 +188,25 @@ describe("determineWinner", () => {
       { wonder: "olympia", coins: 9 },
     ]);
     expect(determineWinner(state, scoreFinal(state))).toBe(0);
+  });
+});
+
+describe("winnersOf", () => {
+  it("shares the victory between seats level on points and coins", () => {
+    const state = makeTestState([
+      { wonder: "giza", coins: 9 },
+      { wonder: "babylon", coins: 9 },
+      { wonder: "olympia", coins: 3 },
+    ]);
+    expect(winnersOf(state, scoreFinal(state))).toEqual([0, 1]);
+  });
+
+  it("names one winner when coins break the tie", () => {
+    const state = makeTestState([
+      { wonder: "giza", coins: 9 },
+      { wonder: "babylon", coins: 11 },
+      { wonder: "olympia", coins: 0 },
+    ]);
+    expect(winnersOf(state, scoreFinal(state))).toEqual([1]);
   });
 });

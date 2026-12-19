@@ -1,12 +1,15 @@
+import { ResistanceAiRecordSchema } from "@boardgames/core/games/the-resistance/ai/types";
 import { ResistanceReplayLogSchema } from "@boardgames/core/games/the-resistance/record";
 import { useMemo } from "react";
 import { Button, ErrorAlert, PageMain } from "../../../components/ui";
 import type { ReplayProps } from "../../types";
+import { operativeUrl } from "../art";
 import { finishedPerspectives, seatNamer } from "../logic/solver";
+import { GameOver } from "./GameOver";
 import { SolverDashboard } from "./solver/SolverDashboard";
 
-/** A finished online match, opened straight into the Solver. */
-export default function ResistanceReplay({ game, onBack }: ReplayProps) {
+/** A finished online match: the debrief, as it stood when the game ended. The Solver opens from it. */
+export default function ResistanceReplay({ game, onBack, match }: ReplayProps) {
   const parsed = useMemo(() => ResistanceReplayLogSchema.safeParse(game), [game]);
   if (!parsed.success) {
     return (
@@ -15,7 +18,27 @@ export default function ResistanceReplay({ game, onBack }: ReplayProps) {
       </PageMain>
     );
   }
-  return <ReplayDashboard record={parsed.data} onBack={onBack} />;
+  const log = parsed.data;
+  const minds = ResistanceAiRecordSchema.safeParse(log.ai).data?.minds ?? {};
+  const notebooks = Object.fromEntries(Object.entries(minds).map(([s, m]) => [s, m.notes]));
+  const seat = match?.viewerSeat ?? -1;
+  // v2 logs keep the names the game was played under; older ones have none.
+  const names = Array.from(
+    { length: log.playerCount },
+    (_, i) => log.names?.[i] || match?.seats.find((s) => s.seat === i)?.name || `Player ${i + 1}`,
+  );
+  const people = new Set(match?.seats.filter((s) => s.kind === "human").map((s) => s.seat));
+  return (
+    <GameOver
+      record={log}
+      seat={seat}
+      role={(log.finalRoles ?? log.roles)?.[seat] ?? null}
+      notebooks={notebooks}
+      names={names}
+      pictures={names.map((n, i) => (people.has(i) ? undefined : operativeUrl(n)))}
+      actions={onBack ? [{ label: "Back to history", variant: "primary", onClick: onBack }] : []}
+    />
+  );
 }
 
 export function ReplayDashboard({

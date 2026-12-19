@@ -157,10 +157,19 @@ export function livingNeighbours<T extends { seat: number; alive: boolean }>(
 
 /**
  * A Minion's bluff ideas: three Townsfolk off the script, the same for this
- * seat all game (from what it can see: never a hint of what's in play).
+ * seat all game. A Minion that has seen the Grimoire (the Spy) picks only
+ * Townsfolk it saw nobody is; any other knows nothing of what's in play.
  */
 function minionBluffs(view: PlayerView): string[] {
-  const townsfolk = sheetOrderOf(view.edition).filter((c) => CHARACTERS[c].type === "townsfolk");
+  const seen = new Set<string>();
+  for (const d of view.me.inbox) {
+    if (d.payload.kind !== "grimoire") continue;
+    seen.clear();
+    for (const s of d.payload.seats) seen.add(s.character);
+  }
+  const all = sheetOrderOf(view.edition).filter((c) => CHARACTERS[c].type === "townsfolk");
+  const unseen = all.filter((c) => !seen.has(c));
+  const townsfolk = unseen.length >= 3 ? unseen : all;
   let h = 2166136261;
   for (const ch of `${view.you}:${view.names.join("|")}`) {
     h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
@@ -171,6 +180,108 @@ function minionBluffs(view: PlayerView): string[] {
     if (c && !out.includes(CHARACTERS[c].name)) out.push(CHARACTERS[c].name);
   }
   return out;
+}
+
+/**
+ * Good characters from the easiest cover to hold to the hardest: no nightly
+ * information to invent first (a Soldier, a Monk), an ability nobody can test
+ * by day last (a Virgin is nominated to check, a Slayer asked to shoot).
+ */
+const EASY_COVERS: readonly CharacterId[] = [
+  "soldier",
+  "monk",
+  "ravenkeeper",
+  "mayor",
+  "undertaker",
+  "chef",
+  "empath",
+  "washerwoman",
+  "librarian",
+  "investigator",
+  "fortune-teller",
+  "saint",
+  "recluse",
+  "butler",
+  "virgin",
+  "slayer",
+];
+
+/** The cover an evil bot holds until its notebook names one: the easiest of its ideas. */
+export function defaultCover(ideas: readonly string[]): string | null {
+  const ranked = [...ideas].sort((a, b) => coverRank(a) - coverRank(b));
+  return ranked[0] ?? null;
+}
+
+function coverRank(name: string): number {
+  const at = EASY_COVERS.findIndex((c) => CHARACTERS[c].name === name);
+  return at < 0 ? EASY_COVERS.length : at;
+}
+
+/**
+ * Where an evil bot's team is exposed, from what its own view shows: who sits
+ * beside whom (a Chef counts evil neighbours, an Empath its living
+ * neighbours), and what the script's information roles can show.
+ */
+export function exposureOf(
+  town: readonly TownSeatBrief[],
+  you: RoomSeat,
+  team: PlayerBrief["evilTeam"],
+  edition: Edition,
+  youDemon: boolean,
+): string[] {
+  if (!team) return [];
+  const mates = new Set([...(team.demon ? [team.demon] : []), ...team.minions]);
+  const me = town.find((t) => t.seat === you);
+  if (me) mates.add(me.name);
+  const onScript = new Set<CharacterId>(sheetOrderOf(edition));
+  const label = (name: string) => (name === me?.name ? "you" : name);
+  const lines: string[] = [];
+
+  // A Chef counts pairs of evil players sitting side by side (the whole circle).
+  const pairs: string[] = [];
+  town.forEach((t, i) => {
+    const next = town[(i + 1) % town.length];
+    if (town.length > 2 && next && mates.has(t.name) && mates.has(next.name)) {
+      pairs.push(`${label(t.name)} and ${label(next.name)}`);
+    }
+  });
+  if (onScript.has("chef")) {
+    lines.push(
+      pairs.length > 0
+        ? `${pairs.join("; ")} sit side by side: a Chef counts that pair. Never be the one to talk about neighbour pairs, and when a Chef's number comes out, point the town at a different pair.`
+        : "None of your team sit side by side: a sober Chef sees 0, so a Chef claiming 1 or more is wrong, drunk or lying.",
+    );
+  }
+
+  // An Empath counts its living neighbours.
+  if (onScript.has("empath")) {
+    for (const t of town) {
+      if (!mates.has(t.name) || !t.alive) continue;
+      const near = livingNeighbours(town, t.seat).filter((n) => !mates.has(n.name));
+      if (near.length === 0) continue;
+      const whose = t.name === me?.name ? "Your" : `${t.name}'s`;
+      const whom = t.name === me?.name ? "you" : t.name;
+      const [one, two] = near;
+      lines.push(
+        two
+          ? `${whose} living neighbours ${one?.name} and ${two.name}: an Empath among them counts ${whom}.`
+          : `${whose} living neighbour ${one?.name}: if ${one?.name} is the Empath, they count ${whom}.`,
+      );
+    }
+  }
+
+  // An Investigator is shown a Minion and one other player.
+  if (onScript.has("investigator") && team.minions.length + (youDemon ? 0 : 1) > 0) {
+    lines.push(
+      youDemon
+        ? `An Investigator can name your Minion${team.minions.length > 1 ? "s" : ""} (${team.minions.join(", ")}) with one other player: if that comes out, don't rush to defend them — a Demon who saves a named Minion is the next suspect.`
+        : "An Investigator can name you with one other player: if it comes out, keep your cover and calmly point at the other name.",
+    );
+  }
+  lines.push(
+    "Everyone sees who whispers to whom: a whisper to your team is seen by all. Use one only when it's worth that (agreeing your claims, passing on what you know), at most once a day, and whisper good players too. Don't defend your team in every line or vote exactly as they do.",
+  );
+  return lines;
 }
 
 export function playerBrief(view: PlayerView, mind: BotMind): PlayerBrief {
@@ -208,6 +319,10 @@ export function playerBrief(view: PlayerView, mind: BotMind): PlayerBrief {
     : evilTeam && evilTeam.bluffs.length > 0
       ? evilTeam.bluffs
       : minionBluffs(view);
+  const cover = evil ? (mind.claim ?? defaultCover(bluffIdeas)) : null;
+  const exposure = evil
+    ? exposureOf(town, view.you, evilTeam, view.edition, def?.type === "demon")
+    : [];
   return {
     edition: EDITION_NAME[view.edition],
     editionId: view.edition,
@@ -227,6 +342,8 @@ export function playerBrief(view: PlayerView, mind: BotMind): PlayerBrief {
     town,
     neighbours,
     bluffIdeas,
+    cover,
+    exposure,
     evilTeam,
     told: view.me.inbox
       .filter((d) => d.payload.kind !== "evil-team")
@@ -326,6 +443,16 @@ export function storytellerBrief(
       .map((m) => `${nameOf(game.names, m.from)}: ${quoted(m.text)}`),
     notes,
   };
+}
+
+/** The seats of an evil bot's team (not its own); empty for good. */
+export function teamSeats(brief: Pick<PlayerBrief, "evilTeam" | "town" | "you">): RoomSeat[] {
+  const team = brief.evilTeam;
+  if (!team) return [];
+  const names = new Set([...(team.demon ? [team.demon] : []), ...team.minions]);
+  return brief.town.flatMap((t) =>
+    names.has(t.name) && t.seat !== brief.you.seat ? [t.seat] : [],
+  );
 }
 
 /** Room seats as "3 Clara" for asks. */

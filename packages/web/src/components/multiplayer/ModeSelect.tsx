@@ -48,7 +48,7 @@ const MODE_CARDS: Record<
     label: "Companion",
     icon: <CompanionIcon className="h-3.5 w-3.5" />,
     tone: "rose",
-    description: "Help with a game played at a table or on BGA",
+    description: "Help with a game played at a table",
     line: "At the table",
   },
   solver: {
@@ -91,6 +91,17 @@ const MULTIPLAYER = {
 
 type ModeCard = (typeof MODE_CARDS)[ExtraMode];
 
+// The first card of a game with nothing built there yet: a placeholder that
+// says something is on the way without promising what (2026-12-16: the BGA
+// "Companion" it used to name moved into Multiplayer).
+const COMING_SOON: ModeCard = {
+  label: "Coming soon",
+  icon: null,
+  tone: "accent",
+  description: "Another way to play this game is on its way",
+  line: "",
+};
+
 /** A record row's second line, which a phone leaves out so the screen fits without scrolling. */
 const PHONE_HIDDEN = (text: string) => <span className="max-sm:hidden">{text}</span>;
 
@@ -104,7 +115,7 @@ function ModeButton({
   card: ModeCard;
   index: number;
   onClick?: () => void;
-  stamp?: string;
+  stamp?: string | false;
 }) {
   return (
     <BriefingCard
@@ -118,7 +129,7 @@ function ModeButton({
           {card.line}
         </span>
       }
-      accentColor={TONE_COLOR[card.tone]}
+      accentColor={card === COMING_SOON ? undefined : TONE_COLOR[card.tone]}
       onClick={onClick}
       unavailable={!onClick}
       stamp={stamp}
@@ -135,9 +146,13 @@ interface ModeSelectProps {
   /** Hero art; `null` for none. */
   art?: string | null;
   soloMode: SoloMode;
-  /** The mode beside `soloMode`. */
-  extraMode: ExtraMode;
-  /** Opens the extra mode; absent = not wired yet (disabled, stamped "Coming soon"). */
+  /** The mode beside `soloMode`; absent = nothing planned to name. */
+  extraMode?: ExtraMode;
+  /**
+   * Opens the extra mode. Absent = not built: in the first slot (a
+   * Singleplayer game's) a nameless "Coming soon" card; in the middle (a
+   * Trainer / Solver game's Singleplayer) its own card stamped "Coming soon".
+   */
   onExtra?: () => void;
   onSolo: () => void;
   /** A solo game left for the menu is still on: Singleplayer continues it. */
@@ -175,9 +190,13 @@ export function ModeSelect({
     onClick: onSolo,
     stamp: soloInProgress ? "In progress" : undefined,
   };
-  const extra = { card: MODE_CARDS[extraMode], onClick: onExtra, stamp: undefined };
+  const first = soloMode === "singleplayer";
+  const extra =
+    first && (!onExtra || !extraMode)
+      ? { card: COMING_SOON, onClick: undefined, stamp: false as const }
+      : { card: MODE_CARDS[extraMode ?? "singleplayer"], onClick: onExtra, stamp: undefined };
   const modes = [
-    ...(soloMode === "singleplayer" ? [extra, solo] : [solo, extra]),
+    ...(first ? [extra, solo] : [solo, extra]),
     {
       card: MULTIPLAYER,
       onClick: multiplayerComingSoon ? undefined : onMultiplayer,

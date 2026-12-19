@@ -18,9 +18,11 @@ import {
 } from "@boardgames/core/protocol";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { BgaBriefing } from "../../../components/bga/BgaBriefing";
 import { useBgaStream } from "../../../components/bga/useBgaStream";
 import { GameScreen, PromptRow } from "../../../components/game-layout";
-import { SetupHeader, SetupLayout } from "../../../components/setup";
+import { SetupSection } from "../../../components/setup";
 import {
   Button,
   ErrorAlert,
@@ -30,6 +32,7 @@ import {
   SegmentedControl,
   Surface,
 } from "../../../components/ui";
+import { useGameShell } from "../../../hooks/useGameShell";
 import {
   bgaAnswerMatch,
   bgaCancelQueue,
@@ -67,36 +70,55 @@ const message = (e: unknown) => (e instanceof Error ? e.message : "Something wen
  * Play on Board Game Arena from our board: sign in to BGA once (our server
  * keeps only BGA's session), queue for a real-time game, play it here.
  */
-export default function PlayOnBga({ onBridge }: { onBridge: () => void }) {
+export default function PlayOnBga() {
+  const navigate = useNavigate();
+  const { def } = useGameShell();
+  const onBridge = () => navigate(`/play/${def.slug}/mp/bga/mirror`);
   const account = useQuery({ queryKey: qk.bgaAccount(), queryFn: fetchBgaAccount });
-  if (account.isPending) {
+  if (account.isPending || account.error) {
     return (
-      <SetupLayout>
-        <SetupHeader title="Play on BGA" subtitle="Checking your BGA sign-in…" />
-      </SetupLayout>
+      <BgaBriefing eyebrow="play" blurb={PLAY_BLURB}>
+        {account.error ? (
+          <ErrorAlert message={message(account.error)} />
+        ) : (
+          <SetupSection label="Your BGA account" aside="Checking your BGA sign-in…">
+            <Surface
+              aria-busy="true"
+              variant="raised"
+              radius="xl"
+              padding="none"
+              className="h-24 motion-safe:animate-pulse"
+            >
+              {null}
+            </Surface>
+          </SetupSection>
+        )}
+      </BgaBriefing>
     );
   }
-  if (account.error) return <ErrorAlert message={message(account.error)} className="m-6" />;
   const status = account.data;
   if (!status.available) {
     return (
-      <SetupLayout>
-        <SetupHeader
-          title="Play on BGA"
-          subtitle="Playing BGA games from here isn't set up on this server yet."
-        />
-        <div className="mx-auto">
-          <Button variant="secondary" onClick={onBridge}>
-            Bridge a BGA table instead
-          </Button>
-        </div>
-      </SetupLayout>
+      <BgaBriefing
+        eyebrow="play"
+        blurb="Playing BGA games from here isn't set up on this server yet."
+      >
+        <SetupSection label="Meanwhile">
+          <div className="flex">
+            <Button variant="secondary" onClick={onBridge}>
+              Mirror a BGA table instead
+            </Button>
+          </div>
+        </SetupSection>
+      </BgaBriefing>
     );
   }
   if (!status.linked || status.expired)
     return <SignIn expired={status.expired} onBridge={onBridge} />;
   return <Lobby account={status} onBridge={onBridge} />;
 }
+
+const PLAY_BLURB = "Real-time Board Game Arena games, played on this board.";
 
 function SignIn({ expired, onBridge }: { expired: boolean; onBridge: () => void }) {
   const client = useQueryClient();
@@ -112,57 +134,65 @@ function SignIn({ expired, onBridge }: { expired: boolean; onBridge: () => void 
     },
   });
   return (
-    <SetupLayout>
-      <SetupHeader
-        title="Play on BGA"
-        subtitle={
-          expired
-            ? "BGA signed you out. Sign in again to keep playing from here."
-            : "Sign in to Board Game Arena once, then find games and play them on this board."
-        }
-      />
-      <form
-        className="mx-auto flex w-full max-w-sm flex-col gap-3"
-        onSubmit={(e) => {
-          e.preventDefault();
-          signIn.mutate();
-        }}
-      >
-        {signIn.error && <ErrorAlert message={message(signIn.error)} />}
-        <Field label="BGA username or email" htmlFor={userId}>
-          <Input
-            id={userId}
-            autoComplete="username"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-          />
-        </Field>
-        <Field label="BGA password" htmlFor={passId}>
-          <Input
-            id={passId}
-            type="password"
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-        </Field>
-        <p className="text-xs text-fg-muted">
-          We send this to BGA once and keep only the session BGA gives back (encrypted), never your
-          password. Sign out here any time.
-        </p>
-        <Button
-          type="submit"
-          variant="primary"
-          size="lg"
-          disabled={signIn.isPending || !username.trim() || !password}
-        >
-          {signIn.isPending ? "Signing in…" : "Sign in to BGA"}
-        </Button>
-        <Button variant="link" onClick={onBridge}>
-          Bridge a BGA table instead
-        </Button>
-      </form>
-    </SetupLayout>
+    <BgaBriefing
+      eyebrow="play"
+      blurb={
+        expired
+          ? "BGA signed you out. Sign in again to keep playing from here."
+          : "Sign in to Board Game Arena once, then find games and play them on this board."
+      }
+    >
+      <SetupSection label="Sign in to Board Game Arena">
+        <Surface variant="raised" radius="xl" padding="lg">
+          <form
+            className="flex flex-col gap-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              signIn.mutate();
+            }}
+          >
+            {signIn.error && <ErrorAlert message={message(signIn.error)} />}
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="BGA username or email" htmlFor={userId}>
+                <Input
+                  id={userId}
+                  autoComplete="username"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                />
+              </Field>
+              <Field label="BGA password" htmlFor={passId}>
+                <Input
+                  id={passId}
+                  type="password"
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+              </Field>
+            </div>
+            <p className="text-xs text-fg-muted">
+              We send this to BGA once and keep only the session BGA gives back (encrypted), never
+              your password. Sign out here any time.
+            </p>
+            <div className="flex flex-wrap items-center gap-3">
+              <Button
+                type="submit"
+                variant="primary"
+                size="lg"
+                disabled={signIn.isPending || !username.trim() || !password}
+                className="max-sm:w-full sm:min-w-64"
+              >
+                {signIn.isPending ? "Signing in…" : "Sign in to BGA"}
+              </Button>
+              <Button variant="link" onClick={onBridge}>
+                Mirror a BGA table instead
+              </Button>
+            </div>
+          </form>
+        </Surface>
+      </SetupSection>
+    </BgaBriefing>
   );
 }
 
@@ -276,14 +306,43 @@ function Lobby({ account, onBridge }: { account: BgaAccountStatus; onBridge: () 
     resume.error ??
     (state?.error ? new Error(state.error) : null);
   const locked = !request.boardFlexible || !request.openingFlexible;
+  const choosing = !(state?.state === "accepting" || state?.state === "starting" || waiting);
   return (
-    <SetupLayout>
-      <SetupHeader
-        title="Play on BGA"
-        subtitle={`Signed in to Board Game Arena as ${account.bgaUsername ?? "you"}. Real-time games, played on this board.`}
-      />
-      <div className="mx-auto flex w-full max-w-lg flex-col gap-4">
-        {error && <ErrorAlert message={message(error)} />}
+    <BgaBriefing
+      eyebrow="play"
+      blurb={PLAY_BLURB}
+      footer={
+        choosing ? (
+          <div className="flex flex-col items-center gap-2 sm:flex-row sm:justify-center">
+            {remembered && (
+              <Button
+                variant="secondary"
+                size="lg"
+                onClick={() => resume.mutate(remembered)}
+                disabled={resume.isPending}
+                className="max-sm:w-full"
+              >
+                Back to my game in progress
+              </Button>
+            )}
+            <Button
+              variant="primary"
+              size="lg"
+              disabled={busy}
+              onClick={() => queue.mutate()}
+              className="w-full max-w-sm sm:w-auto sm:min-w-64"
+            >
+              {queue.isPending ? "Joining the queue…" : "Find a game"}
+            </Button>
+          </div>
+        ) : undefined
+      }
+    >
+      {error && <ErrorAlert message={message(error)} />}
+      <SetupSection
+        label={choosing ? "Find a game" : "Matchmaking"}
+        aside={`Signed in as ${account.bgaUsername ?? "you"}`}
+      >
         {state?.state === "accepting" || state?.state === "starting" ? (
           <MatchFound
             state={state}
@@ -295,37 +354,39 @@ function Lobby({ account, onBridge }: { account: BgaAccountStatus; onBridge: () 
         ) : waiting ? (
           <Searching state={state} onCancel={() => cancel.mutate()} busy={busy} />
         ) : (
-          <>
-            <PreferenceRow
-              label="Board"
-              flexible={request.boardFlexible}
-              onFlexible={(boardFlexible) => change({ boardFlexible })}
-            >
-              <SegmentedControl
-                options={BGA_PLAY_BOARDS.map((b) => ({ value: b, label: BOARD_LABEL[b] }))}
-                value={request.board}
-                onChange={(board) => change({ board })}
-                fullWidth
-                size="sm"
-              />
-            </PreferenceRow>
-            <PreferenceRow
-              label="Opening rule"
-              flexible={request.openingFlexible}
-              onFlexible={(openingFlexible) => change({ openingFlexible })}
-            >
-              <SegmentedControl
-                options={(["none", "pie", "swap"] as const).map((o) => ({
-                  value: o,
-                  label: openingName(o),
-                }))}
-                value={request.opening}
-                onChange={(opening) => change({ opening })}
-                fullWidth
-                size="sm"
-              />
-            </PreferenceRow>
-            <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-fg-secondary">
+          <Surface variant="raised" radius="xl" padding="lg" className="flex flex-col gap-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <PreferenceRow
+                label="Board"
+                flexible={request.boardFlexible}
+                onFlexible={(boardFlexible) => change({ boardFlexible })}
+              >
+                <SegmentedControl
+                  options={BGA_PLAY_BOARDS.map((b) => ({ value: b, label: BOARD_LABEL[b] }))}
+                  value={request.board}
+                  onChange={(board) => change({ board })}
+                  fullWidth
+                  size="sm"
+                />
+              </PreferenceRow>
+              <PreferenceRow
+                label="Opening rule"
+                flexible={request.openingFlexible}
+                onFlexible={(openingFlexible) => change({ openingFlexible })}
+              >
+                <SegmentedControl
+                  options={(["none", "pie", "swap"] as const).map((o) => ({
+                    value: o,
+                    label: openingName(o),
+                  }))}
+                  value={request.opening}
+                  onChange={(opening) => change({ opening })}
+                  fullWidth
+                  size="sm"
+                />
+              </PreferenceRow>
+            </div>
+            <div className="flex min-h-8 flex-wrap items-center justify-between gap-2 text-sm text-fg-secondary">
               <span>
                 {estimate !== null
                   ? `BGA expects a game in about ${clock(estimate)}`
@@ -344,23 +405,11 @@ function Lobby({ account, onBridge }: { account: BgaAccountStatus; onBridge: () 
                 </Button>
               )}
             </div>
-            <Button variant="primary" size="lg" disabled={busy} onClick={() => queue.mutate()}>
-              {queue.isPending ? "Joining the queue…" : "Find a game"}
-            </Button>
-            {remembered && (
-              <Button
-                variant="secondary"
-                onClick={() => resume.mutate(remembered)}
-                disabled={resume.isPending}
-              >
-                Back to my game in progress
-              </Button>
-            )}
-          </>
+          </Surface>
         )}
         <div className="flex justify-between text-sm">
           <Button variant="link" onClick={onBridge}>
-            Bridge a table instead
+            Mirror a BGA table instead
           </Button>
           <Button
             variant="link"
@@ -370,8 +419,8 @@ function Lobby({ account, onBridge }: { account: BgaAccountStatus; onBridge: () 
             Sign out of BGA
           </Button>
         </div>
-      </div>
-    </SetupLayout>
+      </SetupSection>
+    </BgaBriefing>
   );
 }
 
@@ -598,9 +647,19 @@ function LiveTable({
 
   if (!view || view.tableId !== tableId) {
     return (
-      <SetupLayout>
-        <SetupHeader title="Play on BGA" subtitle="The table is starting…" />
-      </SetupLayout>
+      <BgaBriefing eyebrow="play" blurb={PLAY_BLURB}>
+        <SetupSection label="Matchmaking" aside="The table is starting…">
+          <Surface
+            aria-busy="true"
+            variant="raised"
+            radius="xl"
+            padding="none"
+            className="h-24 motion-safe:animate-pulse"
+          >
+            {null}
+          </Surface>
+        </SetupSection>
+      </BgaBriefing>
     );
   }
 

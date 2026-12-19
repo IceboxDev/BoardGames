@@ -69,7 +69,10 @@ export default function GameOverScreen({
     myIndex,
     seatNames,
   );
-  const iWon = result.winner === myIndex;
+  // Seats level with the winner on points AND coins share the victory (rulebook).
+  const winners = result.winners ?? [result.winner];
+  const shared = winners.length > 1;
+  const iWon = winners.includes(myIndex);
   const winner = view.players[result.winner];
   // Most points first; level on points, the winner (most coins) first.
   const order = Array.from({ length: n }, (_, i) => i).sort(
@@ -78,7 +81,7 @@ export default function GameOverScreen({
       (a === result.winner ? -1 : b === result.winner ? 1 : 0) ||
       (view.players[b]?.coins ?? 0) - (view.players[a]?.coins ?? 0),
   );
-  const rank = new Map(order.map((seat, k) => [seat, k + 1]));
+  const rank = placesOf(order, result, view);
   // Edifice shows only when it scored; the other expansions' rows whenever they are played.
   const categories = scoreCategoriesFor({
     ...scoreFlagsOf(view),
@@ -90,19 +93,29 @@ export default function GameOverScreen({
   return (
     <GameOverLayout
       wide
-      headline={iWon ? "You win!" : `${names[result.winner] ?? "Someone"} wins`}
+      headline={
+        shared
+          ? iWon
+            ? "You share the victory!"
+            : `${listNames(winners.map((s) => names[s] ?? "Someone"))} share the victory`
+          : iWon
+            ? "You win!"
+            : `${names[result.winner] ?? "Someone"} wins`
+      }
       headlineColor={iWon ? "win" : myRank !== undefined ? "lose" : "neutral"}
       subtitle={
-        winner
-          ? `${result.totals[result.winner]} points with ${getWonderDef(winner.wonderId).name}${
-              tiedOnTop ? " — level on points, ahead on coins" : ""
-            }`
-          : undefined
+        shared
+          ? `${result.totals[result.winner]} points and ${winner?.coins ?? 0} coins each — level on both`
+          : winner
+            ? `${result.totals[result.winner]} points with ${getWonderDef(winner.wonderId).name}${
+                tiedOnTop ? " — level on points, ahead on coins" : ""
+              }`
+            : undefined
       }
       actions={actions}
     >
       <div className="flex flex-col gap-6">
-        <Parade view={view} result={result} order={order} names={names} />
+        <Parade view={view} result={result} order={order} rank={rank} names={names} />
 
         <div className="grid gap-6 xl:grid-cols-[3fr_2fr]">
           <Surface variant="panel" padding="lg" className="flex flex-col gap-4 max-sm:p-4">
@@ -129,7 +142,7 @@ export default function GameOverScreen({
             <CityColumn
               key={seat}
               rank={rank.get(seat) ?? 0}
-              winner={seat === result.winner}
+              winner={winners.includes(seat)}
               mine={seat === myIndex}
               player={view.players[seat]}
               name={names[seat]}
@@ -139,11 +152,53 @@ export default function GameOverScreen({
           ))}
         </div>
         <p className="text-center text-xs text-fg-muted">
-          Level on points, the city with more coins wins.
+          Level on points, the city with more coins wins; level on coins too, they share it.
         </p>
+        {fallbackNote(view, names) && (
+          <p className="text-center text-xs text-amber-200/90">{fallbackNote(view, names)}</p>
+        )}
       </div>
     </GameOverLayout>
   );
+}
+
+/**
+ * Each seat's place: 1 + the seats strictly ahead (more points, or as many and more
+ * coins), so seats level on both share a place.
+ */
+function placesOf(
+  order: readonly number[],
+  result: SevenWondersResult,
+  view: SevenWondersPlayerView,
+): Map<number, number> {
+  const coins = (s: number) => view.players[s]?.coins ?? 0;
+  return new Map(
+    order.map((seat) => [
+      seat,
+      1 +
+        order.filter(
+          (o) =>
+            result.totals[o] > result.totals[seat] ||
+            (result.totals[o] === result.totals[seat] && coins(o) > coins(seat)),
+        ).length,
+    ]),
+  );
+}
+
+/** Which Oracle seats played decisions as Scholar because the search declined, or null. */
+function fallbackNote(view: SevenWondersPlayerView, names: readonly string[]): string | null {
+  const seats = (view.searchFallbacks ?? []).flatMap((k, seat) => (k > 0 ? [seat] : []));
+  if (seats.length === 0) return null;
+  const parts = seats.map((seat) => {
+    const k = view.searchFallbacks?.[seat] ?? 0;
+    return `${names[seat] ?? "A seat"} ${k === 1 ? "1 decision" : `${k} decisions`}`;
+  });
+  return `Oracle's search couldn't answer every time, and those decisions were played as Scholar: ${listNames(parts)}.`;
+}
+
+/** "Ann", "Ann and Basil", "Ann, Basil and Cleo". */
+function listNames(xs: readonly string[]): string {
+  return xs.length <= 1 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
 }
 
 function PanelHead({ title, note }: { title: string; note: string }) {
@@ -163,11 +218,13 @@ function Parade({
   view,
   result,
   order,
+  rank,
   names,
 }: {
   view: SevenWondersPlayerView;
   result: SevenWondersResult;
   order: number[];
+  rank: ReadonlyMap<number, number>;
   names: readonly string[];
 }) {
   const reduced = useReducedMotion();
@@ -235,7 +292,7 @@ function Parade({
               >
                 <Crest player={view.players[seat]} className="h-14 w-14" />
                 <span className="flex max-w-full items-start justify-center gap-1">
-                  <PlaceBadge place={order.indexOf(seat) + 1} />
+                  <PlaceBadge place={rank.get(seat) ?? order.indexOf(seat) + 1} />
                   <span className="line-clamp-2 min-w-0 hyphens-auto break-words text-xs font-semibold leading-tight text-fg-strong drop-shadow">
                     {names[seat]}
                   </span>
@@ -249,9 +306,9 @@ function Parade({
 
       <div className="relative hidden h-podium items-end justify-center gap-2 px-4 pb-6 md:flex lg:gap-6">
         {staged.map((seat, k) => {
-          const place = order.indexOf(seat) + 1;
+          const place = rank.get(seat) ?? order.indexOf(seat) + 1;
           const p = view.players[seat];
-          const first = seat === result.winner;
+          const first = place === 1;
           const size = first ? "h-44 w-44" : place === 2 ? "h-28 w-28" : "h-24 w-24";
           return (
             <motion.div

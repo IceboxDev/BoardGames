@@ -97,10 +97,33 @@ async function chooseCppMove(
       console.log(`[7w] Strategist seat ${seat} picks side ${side ?? "?"} ${detail}`);
       return side ? { type: "choose-side", side } : null;
     }
-    return parseMoveAnswer(gs, seat, await runSw7(serializePosition(gs, seat, strategies)));
-  } catch {
+    const t0 = Date.now();
+    const out = await runSw7(serializePosition(gs, seat, strategies));
+    const ms = Date.now() - t0;
+    const move = parseMoveAnswer(gs, seat, out);
+    // The seat plays as Scholar whenever this is null: say so, or a Hard game
+    // could quietly be a Medium one.
+    if (!move)
+      console.warn(
+        `[7w] Oracle seat ${seat} declined: no legal move in "${out.trim()}" (${ms} ms)`,
+      );
+    else if (ms > TIMEOUT_MS / 2) console.warn(`[7w] Oracle seat ${seat} slow move: ${ms} ms`);
+    return move;
+  } catch (err) {
+    console.warn(`[7w] Oracle seat ${seat} declined: ${declineReason(err)}`);
     return null;
   }
+}
+
+/** Why a `sw7` call failed, in a few words (a timeout kills the child). */
+function declineReason(err: unknown): string {
+  if (err instanceof Error) {
+    const e: Error & { killed?: unknown; signal?: unknown; code?: unknown } = err;
+    if (e.killed === true || e.signal === "SIGTERM") return `timeout after ${TIMEOUT_MS} ms`;
+    if (e.code !== undefined) return `exit ${String(e.code)}`;
+    return e.message.split("\n")[0] ?? "error";
+  }
+  return String(err);
 }
 
 /**

@@ -357,7 +357,9 @@ export function StorytellerScreen() {
                 Storyteller
               </span>
               <span className="text-3xl font-black text-fg-strong">{phaseTitle(view)}</span>
-              <span className="text-sm text-fg-secondary">{PART_HINT[dayPartOf(view)]}</span>
+              <span className="center-hint text-sm text-fg-secondary">
+                {PART_HINT[dayPartOf(view)]}
+              </span>
               {view.phase.kind === "ended" && (
                 <span className="text-sm text-fg-secondary">{view.phase.reason}</span>
               )}

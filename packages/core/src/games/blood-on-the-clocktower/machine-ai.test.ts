@@ -11,13 +11,14 @@ function allBots(
   agent: BotcAiAgent,
   players = 7,
   edition: "trouble-brewing" | "bad-moon-rising" = "trouble-brewing",
+  seed = 5,
 ) {
   const seats = Array.from(
     { length: players + 1 },
     () => ({ kind: "ai", strategy: "botc-regular" }) as const,
   );
   const actor = createActor(withBotcAgent(agent)).start();
-  actor.send(botcSpec.buildStart({ seats, config: BotcConfigSchema.parse({ edition }), seed: 5 }));
+  actor.send(botcSpec.buildStart({ seats, config: BotcConfigSchema.parse({ edition }), seed }));
   return actor;
 }
 
@@ -109,6 +110,30 @@ describe("the machine with AI bots", () => {
     expect(signals.some((s) => !s.aborted)).toBe(true);
     actor.stop();
     expect(signals.every((s) => s.aborted)).toBe(true);
+  });
+
+  it("the game's end aborts every model call still out: a finished game bills nothing more", async () => {
+    // Square talk never answers, so a line is being written whenever the game ends.
+    const signals: AbortSignal[] = [];
+    const agent: BotcAiAgent = {
+      decide: (request, call) => {
+        if (request.role !== "player" || request.ask.kind !== "floor") {
+          return quick.decide(request, call);
+        }
+        signals.push(call.signal);
+        return new Promise<never>(() => {});
+      },
+    };
+    // Seed 6 ends by day with a line being written (the 2026-12-14 case: it billed after the end).
+    const actor = allBots(agent, 7, "trouble-brewing", 6);
+    for (let i = 0; i < 2_000 && !actor.getSnapshot().matches("over"); i++) {
+      await vi.advanceTimersByTimeAsync(5_000);
+    }
+    expect(actor.getSnapshot().matches("over")).toBe(true);
+    expect(signals.length).toBeGreaterThan(0);
+    expect(signals.every((s) => s.aborted)).toBe(true);
+    expect(actor.getSnapshot().context.memory.thinking).toEqual({});
+    actor.stop();
   });
 
   it("past the game's AI budget nobody is asked again; the game plays on as stand-ins", async () => {

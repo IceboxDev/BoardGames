@@ -16,6 +16,7 @@ import {
   subscribeFrame,
 } from "@boardgames/core/bga/centrifugo";
 import type { RawNotif } from "@boardgames/core/bga/envelope";
+import { bgaListing } from "@boardgames/core/bga/games";
 import {
   applyConnect4Event,
   type BgaConnect4Fold,
@@ -88,7 +89,12 @@ export function preferencesOf(answer: BgaPrefsAnswer): BgaPreferencesResponse {
   };
 }
 
-const GAME = "connectfour";
+// BGA's key for Connect 4 (`connectfour`), from the one BGA listing.
+const GAME = (() => {
+  const listing = bgaListing("connect-4");
+  if (!listing) throw new Error("Connect 4 is missing from BGA_GAMES");
+  return listing.id;
+})();
 const START_POLL_MS = 1000;
 /** How long a found table may wait for both accepts plus BGA's start. */
 const START_TIMEOUT_MS = 3 * 60_000;

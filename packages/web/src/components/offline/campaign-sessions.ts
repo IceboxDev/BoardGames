@@ -1,7 +1,7 @@
 // A campaign's sessions, for the campaign night's thread: the locked nights
 // of this campaign game that belong to the current night's campaign, in
-// order, each with its party and the matches recorded on it. A long pause
-// (or an admin's say, `campaignStart`) starts a new campaign. Derived entirely from what the client
+// order, each with its party and the matches recorded on it. A won campaign,
+// a long pause or an admin's say (`campaignStart`) starts a new campaign. Derived entirely from what the client
 // already has — the calendar locks (each night's sealed vote winner or fixed
 // game) and the game's match history — so the thread can never disagree with
 // the calendar's campaign-night look.
@@ -52,7 +52,7 @@ const daysBetween = (a: string, b: string) =>
   Math.round((Date.parse(nightDate(b)) - Date.parse(nightDate(a))) / DAY_MS);
 
 /** Why a campaign starts where it does. */
-export type CampaignStartReason = "first" | "pause" | "admin";
+export type CampaignStartReason = "first" | "won" | "pause" | "admin";
 
 export type CampaignThread = {
   /** The current night's campaign, numbered from its own first night. */
@@ -63,11 +63,22 @@ export type CampaignThread = {
   previousCampaignEnd: string | null;
 };
 
-/** True when night `key` (after night `prev`) starts a new campaign. */
-function startsCampaign(prev: string, key: string, lock: CalendarLocks[string]): boolean {
+/**
+ * True when night `key` (after night `prev`) starts a new campaign: the
+ * campaign was won by `prev` (`prevWon`), or a long pause; an admin's say
+ * overrides both.
+ */
+function startsCampaign(
+  prev: string,
+  key: string,
+  lock: CalendarLocks[string],
+  prevWon: boolean,
+): boolean {
   if (lock.campaignStart !== null) return lock.campaignStart;
-  return daysBetween(prev, key) > CAMPAIGN_BREAK_DAYS;
+  return prevWon || daysBetween(prev, key) > CAMPAIGN_BREAK_DAYS;
 }
+
+const isCoopWin = (m: MatchRecord) => m.outcome.kind === "coop" && m.outcome.outcome === "win";
 
 export function campaignThread(
   slug: string,
@@ -80,11 +91,30 @@ export function campaignThread(
   );
   // Night keys sort as dates; a second night ("…_2") follows its first.
   keys.sort();
+  // A campaign is won on the night its last mission is cleared, or — for a
+  // game without numbered missions (D&D) — on a night with a co-op win.
+  const missions = missionsOf(slug);
+  let cleared = new Set<number>();
+  const winsCampaign = (k: string): boolean => {
+    const played = matches.filter((m) => m.dateKey === k && m.gameSlug === slug);
+    if (missions.length === 0) return played.some(isCoopWin);
+    for (const m of played) {
+      const n = missionOfMatch(m);
+      if (n !== null && isCoopWin(m)) cleared.add(n);
+    }
+    return missions.every((x) => cleared.has(x.n));
+  };
   // Cut the nights into campaigns and keep the one tonight belongs to.
   let start = 0;
   let end = keys.length;
+  let won = keys.length > 0 && winsCampaign(keys[0]);
+  const wonBy: boolean[] = [won];
   for (let i = 1; i < keys.length; i++) {
-    if (!startsCampaign(keys[i - 1], keys[i], locks[keys[i]])) continue;
+    const starts = startsCampaign(keys[i - 1], keys[i], locks[keys[i]], won);
+    if (starts) cleared = new Set();
+    won = winsCampaign(keys[i]);
+    wonBy.push(won);
+    if (!starts) continue;
     if (keys[i] <= currentKey) start = i;
     else {
       end = i;
@@ -93,7 +123,13 @@ export function campaignThread(
   }
   const first = keys[start];
   const startReason: CampaignStartReason =
-    start === 0 ? "first" : locks[first]?.campaignStart === true ? "admin" : "pause";
+    start === 0
+      ? "first"
+      : locks[first]?.campaignStart === true
+        ? "admin"
+        : wonBy[start - 1]
+          ? "won"
+          : "pause";
   const sessions = keys.slice(start, end).map((k, i) => {
     const lock = locks[k];
     return {

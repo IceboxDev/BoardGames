@@ -204,6 +204,7 @@ const SummaryRowSchema = z.object({
   stats_json: jsonColumn(TreeStatsSchema).nullable(),
   version: z.number(),
   updated_at: z.string(),
+  tree_bytes: z.number().nullable(),
 });
 type SummaryRow = z.infer<typeof SummaryRowSchema>;
 
@@ -215,9 +216,12 @@ const toSummary = (r: SummaryRow): RepertoireSummary => ({
   stats: r.stats_json,
   version: r.version,
   updatedAt: r.updated_at,
+  treeBytes: r.tree_bytes ?? 0,
 });
 
-const SUMMARY_COLUMNS = "id, name, color, status, stats_json, version, updated_at";
+// `octet_length` reads the stored size without loading the tree itself.
+const SUMMARY_COLUMNS =
+  "id, name, color, status, stats_json, version, updated_at, octet_length(tree_json) AS tree_bytes";
 
 export async function listRepertoires(db: Client, userId: string): Promise<RepertoireSummary[]> {
   const res = await db.execute({

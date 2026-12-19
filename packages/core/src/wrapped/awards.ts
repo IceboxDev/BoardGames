@@ -176,8 +176,8 @@ export const AWARDS: readonly AwardDef[] = [
   {
     id: "curator",
     name: "The Curator",
-    blurb: "Their shelf fed the most games.",
-    runnerBlurb: "Brought the games from their shelf to the table.",
+    blurb: "Played their own games the most.",
+    runnerBlurb: "Kept the games on their own shelf in play.",
     value: (m) => m.shelfPlays,
     min: 3,
     label: (m) => `${plural(m.shelfPlays, "play")} from their shelf`,
@@ -207,6 +207,20 @@ export const AWARDS: readonly AwardDef[] = [
     },
     min: 0.15,
     label: () => "online after 22:00",
+  },
+  {
+    // Last in the list: awards are handed out in order, so a new one never
+    // takes a member away from an award they'd have won before it existed.
+    id: "psychologist",
+    name: "The Psychologist",
+    blurb: "Read the table best at a hidden-role game.",
+    runnerBlurb: "Hard to fool at a hidden-role game.",
+    value: (m) => (m.hiddenRoleBest ? m.hiddenRoleBest.wins / m.hiddenRoleBest.plays : null),
+    min: 0.5,
+    label: (m) =>
+      m.hiddenRoleBest
+        ? `${plural(m.hiddenRoleBest.wins, "win")} in ${m.hiddenRoleBest.plays} at ${m.hiddenRoleBest.title}`
+        : "",
   },
 ];
 

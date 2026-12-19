@@ -8,16 +8,13 @@ export default {
   replayComponent: lazy(() => import("./components/GameReplay")),
   tournamentResults: () => import("./tournament-results.generated"),
   component: lazy(() => import("./SevenWonders")),
-  extraMode: "companion",
+  // A room's options: wonder sides and every expansion, as the solo setup offers them.
+  lobbyConfigComponent: lazy(() => import("./SevenWondersLobbyConfig")),
   // The rulebook plus the two reference sheets that ship with it.
   rulesUrl: [
     { label: "Rules", url: baseRulesUrl },
     { label: "Card Effects", url: cardEffectsUrl },
     { label: "Chains", url: chainsUrl },
   ],
-  bgaConnect: {
-    label: "Connect to BGA",
-    description: "Mirror a live Board Game Arena table in this board",
-    component: lazy(() => import("./bga/BgaScreen")),
-  },
+  bgaConnect: { mirror: lazy(() => import("./bga/BgaScreen")) },
 } satisfies PlayableModule;

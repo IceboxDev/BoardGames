@@ -87,9 +87,11 @@ function StatusRow({
   note?: string | undefined;
 }) {
   return (
-    <div className="flex min-w-0 flex-1 flex-col justify-center gap-1 sm:max-w-xs">
+    <div className="ml-auto flex min-w-0 flex-1 flex-col justify-center gap-1 sm:max-w-xs">
       <div className="flex items-baseline justify-between gap-2">
-        <span className="truncate text-sm font-semibold text-fg-primary">{label}</span>
+        <span className="line-clamp-2 text-sm leading-tight font-semibold text-fg-primary">
+          {label}
+        </span>
         <span className="shrink-0 text-xs text-fg-muted">{note}</span>
         {value && (
           <span className="shrink-0 font-mono text-lg font-bold tabular-nums text-fg-strong">
@@ -120,7 +122,7 @@ export function PhaseTrack({ view }: { view: BotcView }) {
       data-testid="phase-track"
       data-part={part}
       className={cn(
-        "flex h-16 min-w-0 shrink-0 items-center gap-3 overflow-hidden rounded-card-xl border px-3 transition-colors duration-700",
+        "flex h-16 min-w-0 shrink-0 items-center gap-2 overflow-hidden rounded-card-xl border px-2 transition-colors duration-700 sm:gap-3 sm:px-3",
         night ? "border-purple-400/30 bg-purple-950/60" : "border-amber-200/15 bg-surface-900/70",
       )}
       style={{
@@ -128,16 +130,17 @@ export function PhaseTrack({ view }: { view: BotcView }) {
         backgroundSize: "auto, 256px",
       }}
     >
-      <ol className="flex shrink-0 items-center gap-1" aria-label="Parts of the day">
+      <ol className="flex shrink-0 items-center gap-0.5 sm:gap-1" aria-label="Parts of the day">
         {TRACK.map((t, i) => {
           const on = t.step === current;
           return (
             <li key={t.step} className="flex items-center gap-1">
-              {i > 0 && <span aria-hidden className="h-px w-2 bg-line sm:w-4" />}
+              {i > 0 && <span aria-hidden className="hidden h-px w-2 bg-line sm:block sm:w-4" />}
               <span
                 aria-current={on ? "step" : undefined}
                 className={cn(
-                  "flex items-center gap-1.5 rounded-full py-0.5 pr-2 pl-0.5 text-xs font-semibold transition-colors sm:px-3 sm:text-sm",
+                  "flex items-center gap-1.5 rounded-full p-0.5 text-xs font-semibold transition-colors sm:text-sm",
+                  on && "sm:pr-3",
                   on
                     ? t.step === "night"
                       ? "bg-purple-400/20 text-fg-strong ring-1 ring-purple-300/60"
@@ -150,7 +153,7 @@ export function PhaseTrack({ view }: { view: BotcView }) {
                 <ArtImg
                   name={STEP_ART[t.step]}
                   fallback={STEP_ICON[t.step]}
-                  className={cn("size-8 transition sm:size-9", !on && "opacity-60 saturate-50")}
+                  className={cn("size-7 transition sm:size-9", !on && "opacity-60 saturate-50")}
                 />
                 {/* On a phone the lit icon is enough: the status beside it names the part. */}
                 <span className={cn(on ? "hidden sm:inline" : "hidden 2xl:inline")}>{t.label}</span>
@@ -159,7 +162,6 @@ export function PhaseTrack({ view }: { view: BotcView }) {
           );
         })}
       </ol>
-      <span className="flex-1" />
       <Status view={view} part={part} now={now} />
     </div>
   );

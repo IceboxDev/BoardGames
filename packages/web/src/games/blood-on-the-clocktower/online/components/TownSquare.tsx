@@ -122,6 +122,8 @@ function slotWidth(n: number): number {
 
 /** The square size the centre's text is drawn for; a smaller square scales it down. */
 const CENTER_DESIGN_PX = 640;
+/** Below this the square is a phone's: the centre keeps only its title and key line. */
+const COMPACT_SQUARE_PX = 520;
 
 /**
  * The centre's words, scaled with the square: the screens write them at fixed
@@ -130,9 +132,20 @@ const CENTER_DESIGN_PX = 640;
 function CenterScaled({ children }: { children: ReactNode }) {
   const { surfaceSize } = useBoardCoords();
   const side = surfaceSize ? Math.min(surfaceSize.width, surfaceSize.height) : CENTER_DESIGN_PX;
-  const zoom = Math.max(0.55, Math.min(1, side / CENTER_DESIGN_PX));
+  // A phone's square: the words stay readable (never below ~¾ size) and the
+  // longer hints (`center-hint`) step aside — the buttons and the phase track say them.
+  const compact = side < COMPACT_SQUARE_PX;
+  const zoom = compact ? 0.8 : Math.min(1, side / CENTER_DESIGN_PX);
   return (
-    <div className="flex flex-col items-center gap-2 text-center" style={{ zoom }}>
+    <div
+      className={cn(
+        "flex flex-col items-center gap-2 text-center text-balance",
+        // Small type on the stone needs every bit of contrast: one ink step up.
+        compact &&
+          "gap-1 [&_.center-hint]:hidden [&_.text-fg-muted]:text-fg-secondary [&_.text-fg-secondary]:text-fg-primary",
+      )}
+      style={{ zoom }}
+    >
       {children}
     </div>
   );
@@ -432,7 +445,9 @@ export function TownSquare({
     hand ? (Math.atan2(hand.y - CENTER, hand.x - CENTER) * 180) / Math.PI + 90 : null,
   );
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 items-center justify-center [container-type:size]">
+    // pb: the bottom chair's name hangs below the circle; the square is sized
+    // inside the padding so it never runs off the board's lower edge.
+    <div className="flex min-h-0 min-w-0 flex-1 items-center justify-center pb-6 [container-type:size]">
       <BoardSurface
         viewBox={{ x: 0, y: 0, width: SIZE, height: SIZE }}
         aria-label={ariaLabel}

@@ -5,7 +5,15 @@
  * whose turn it is or what the score is.
  */
 
-import type { ProposalRecord, ResistanceRecord, Role, RoundRecord, WinReason } from "./record";
+import type {
+  MissionResult,
+  ProposalRecord,
+  ResistanceRecord,
+  Role,
+  RoundRecord,
+  Variants,
+  WinReason,
+} from "./record";
 
 export const MIN_PLAYERS = 5;
 export const MAX_PLAYERS = 10;
@@ -37,6 +45,11 @@ export function teamSize(playerCount: number, mission: number): number {
   return size;
 }
 
+/** Team size for a proposal: one more with Trapper (*R:trapperAllSizes*). */
+export function teamSizeFor(playerCount: number, mission: number, variants: Variants): number {
+  return teamSize(playerCount, mission) + (variants.modules?.trapper ? 1 : 0);
+}
+
 /** Fail cards needed to sink a mission: two on mission 4 at 7+ players. */
 export function failsNeeded(playerCount: number, mission: number): number {
   return playerCount >= 7 && mission === 3 ? 2 : 1;
@@ -51,9 +64,43 @@ export function isApproved(votes: readonly boolean[] | null, playerCount: number
   return votes !== null && approvals(votes) * 2 > playerCount;
 }
 
-/** `(firstLeader + k) mod n`: each proposal uses up one leadership, rejected or not. */
+/** An approved team that no No Confidence overturned. */
+export function passed(proposal: ProposalRecord, playerCount: number): boolean {
+  return isApproved(proposal.votes, playerCount) && proposal.overturnedBy === undefined;
+}
+
+/** A mission's result after any Hunter accusations turned it over. */
+export function finalSuccess(result: MissionResult): boolean {
+  return (result.flips ?? 0) % 2 === 1 ? !result.success : result.success;
+}
+
+/**
+ * `(firstLeader + k) mod n`: each proposal uses up one leadership, rejected or
+ * not. Only right without Strong Leader — `currentLeader` is the general rule.
+ */
 export function leaderOf(record: ResistanceRecord, proposalNumber: number): number {
   return (record.firstLeader + proposalNumber) % record.playerCount;
+}
+
+/**
+ * Who leads next: the lead passes clockwise from each finished proposal's
+ * leader, and a Strong Leader takes it (*R:strongLeader*). Events at `at = k`
+ * happened after the round's k-th proposal was made.
+ */
+export function currentLeader(record: ResistanceRecord): number {
+  const n = record.playerCount;
+  let leader = record.firstLeader;
+  for (const round of record.rounds) {
+    const events = round.events ?? [];
+    for (let k = 0; k <= round.proposals.length; k++) {
+      const done = k > 0 ? round.proposals[k - 1] : undefined;
+      if (done) leader = done.votes === null ? done.leader : (done.leader + 1) % n;
+      for (const e of events) {
+        if (e.at === k && e.type === "plot-play" && e.card === "strong-leader") leader = e.seat;
+      }
+    }
+  }
+  return leader;
 }
 
 export interface TablePosition {
@@ -90,17 +137,28 @@ export function tablePosition(record: ResistanceRecord): TablePosition {
     for (const proposal of round.proposals) {
       if (proposal.votes === null) continue;
       proposalCount++;
-      if (!isApproved(proposal.votes, n)) rejections++;
+      if (!passed(proposal, n)) rejections++;
     }
-    if (round.result) missionResults[round.result.mission] = round.result.success;
+    if (round.result) missionResults[round.result.mission] = finalSuccess(round.result);
     else if (rejections >= MAX_REJECTIONS) winReason = "five-rejections";
     if (round.result) rejections = 0;
   }
 
   const successes = missionResults.filter((r) => r === true).length;
   const fails = missionResults.filter((r) => r === false).length;
-  if (successes >= WINS_NEEDED) winReason = "three-successes";
-  else if (fails >= WINS_NEEDED) winReason = "three-fails";
+  // With an end-game hunt (Assassin, Hunter) three of a kind doesn't end the
+  // game by itself: the engine writes the winner when the hunt is over.
+  const hunts = Boolean(record.variants.modules?.assassin || record.variants.modules?.hunter);
+  if (!hunts && winReason === null) {
+    if (successes >= WINS_NEEDED) winReason = "three-successes";
+    else if (fails >= WINS_NEEDED) winReason = "three-fails";
+  }
+  let winner: Role | null =
+    winReason === null ? null : winReason === "three-successes" ? "resistance" : "spy";
+  if (record.winner) {
+    winner = record.winner;
+    winReason = record.winReason ?? winReason;
+  }
 
   return {
     missionResults,
@@ -108,9 +166,9 @@ export function tablePosition(record: ResistanceRecord): TablePosition {
     fails,
     rejections,
     proposalCount,
-    leader: leaderOf(record, proposalCount),
+    leader: currentLeader(record),
     openMissions: openMissions(missionResults, successes, record.variants.targeting),
-    winner: winReason === null ? null : winReason === "three-successes" ? "resistance" : "spy",
+    winner,
     winReason,
   };
 }
@@ -136,7 +194,7 @@ export function openProposal(record: ResistanceRecord): ProposalRecord | null {
   if (!round || round.result) return null;
   const last = round.proposals.at(-1);
   if (!last) return null;
-  if (last.votes === null || isApproved(last.votes, record.playerCount)) return last;
+  if (last.votes === null || passed(last, record.playerCount)) return last;
   return null;
 }
 

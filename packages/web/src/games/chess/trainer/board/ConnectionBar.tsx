@@ -31,10 +31,21 @@ interface Props {
   readonly token: string | null;
   readonly importer: ImportState;
   readonly builds: Record<"w" | "b", TreeBuild | null>;
+  /** The connection is still being checked: hold its place, offer nothing yet. */
+  readonly checking?: boolean;
 }
 
-export function ConnectionBar({ link, token, importer, builds }: Props) {
+export function ConnectionBar({ link, token, importer, builds, checking = false }: Props) {
   const [open, setOpen] = useState(false);
+
+  if (!link && checking) {
+    return (
+      <div aria-hidden="true" className="flex items-center gap-2 border-t border-line pt-3">
+        <span className="size-7 shrink-0 rounded-full bg-fill motion-safe:animate-pulse" />
+        <span className="h-3 w-28 rounded-card-md bg-fill motion-safe:animate-pulse" />
+      </div>
+    );
+  }
 
   if (!link) {
     return (

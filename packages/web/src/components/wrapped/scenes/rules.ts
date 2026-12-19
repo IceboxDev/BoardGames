@@ -80,6 +80,7 @@ export const AWARD_GLYPH: Record<string, string> = {
   curator: "❖",
   "early-bird": "☼",
   "night-owl": "☾",
+  psychologist: "◐",
 };
 
 /** A glyph per chapter, for its token until the painted one exists. */

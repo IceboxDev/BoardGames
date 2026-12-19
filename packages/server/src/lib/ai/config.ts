@@ -33,6 +33,7 @@ export type AiFeature =
   | "skills"
   | "probe"
   | "agent"
+  | "resistance"
   | "wrapped";
 
 export type AiTransportId = "sync" | "stream" | "openai-background";
@@ -57,6 +58,8 @@ const FEATURE_ROLES: Record<AiFeature, AiRole> = {
   skills: "smart",
   probe: "fast",
   agent: "smart",
+  // The Resistance's operatives: each tier passes its own model (games/resistance-agent.ts).
+  resistance: "balanced",
   // One playful line per member's year in review, written once per draft.
   wrapped: "balanced",
 };

@@ -1,10 +1,13 @@
+import { bgaListing } from "@boardgames/core/bga/games";
 import { useEffect } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { useCurrentUser } from "../../hooks/useCurrentUser.ts";
 import { useGameShell } from "../../hooks/useGameShell";
+import { cn } from "../../lib/cn";
+import { UserIcon, UsersIcon } from "../icons";
 import { JoinRoom } from "../multiplayer";
-import { SetupHeader, SetupLayout } from "../setup";
-import { Button } from "../ui";
+import { BriefingCard, BriefingCardRow, SetupBriefing, SetupSection } from "../setup";
+import { TONE_COLOR, TONE_TEXT } from "../ui";
 
 function resolvePlayerName(sessionName: string | null | undefined): string {
   const trimmed = sessionName?.trim();
@@ -12,35 +15,58 @@ function resolvePlayerName(sessionName: string | null | undefined): string {
 }
 
 /**
- * Shown instead of the create/join form while a SOLO game is still in
+ * Shown instead of the create/join step while a SOLO game is still in
  * progress on the shared session. Multiplayer and solo can't run side by
  * side (one WebSocket, one active game session), so the player must
  * explicitly abandon the solo game — or go back to it — before entering
  * a room. Without this gate the room flow used to "start" with the solo
- * game's state and dump the player back onto their solo board.
+ * game's state and dump the player back onto their solo board. The same
+ * Briefing as the step it stands in for: the two ways on as its cards.
  */
 function AbandonSoloPrompt({
+  title,
   onResume,
   onAbandon,
 }: {
+  title: string;
   onResume: () => void;
   onAbandon: () => void;
 }) {
   return (
-    <SetupLayout>
-      <SetupHeader
-        title="Solo game in progress"
-        subtitle="Playing online will abandon your current solo game"
-      />
-      <div className="mx-auto flex w-full max-w-sm flex-col gap-3">
-        <Button variant="primary" size="lg" onClick={onResume}>
-          Back to Solo Game
-        </Button>
-        <Button variant="secondary" size="lg" onClick={onAbandon}>
-          Abandon &amp; Play Online
-        </Button>
-      </div>
-    </SetupLayout>
+    <SetupBriefing title={title} eyebrow="Multiplayer · online room">
+      <SetupSection label="Your solo game is still on" aside="Playing online ends it">
+        <BriefingCardRow>
+          <BriefingCard
+            kind="mode"
+            index={0}
+            name="Back to your solo game"
+            description="Carry on where you left off"
+            meta={
+              <span className={cn("flex items-center gap-1.5", TONE_TEXT.sky)}>
+                <UserIcon className="h-3.5 w-3.5" />
+                On your own
+              </span>
+            }
+            accentColor={TONE_COLOR.sky}
+            onClick={onResume}
+          />
+          <BriefingCard
+            kind="mode"
+            index={1}
+            name="Abandon and play online"
+            description="End the solo game and open a room"
+            meta={
+              <span className={cn("flex items-center gap-1.5", TONE_TEXT.rose)}>
+                <UsersIcon className="h-3.5 w-3.5" />
+                Ends your solo game
+              </span>
+            }
+            accentColor={TONE_COLOR.rose}
+            onClick={onAbandon}
+          />
+        </BriefingCardRow>
+      </SetupSection>
+    </SetupBriefing>
   );
 }
 
@@ -100,6 +126,7 @@ export default function JoinRoomRoute() {
   if (game.view && game.result == null) {
     return (
       <AbandonSoloPrompt
+        title={def.title}
         onResume={() => navigate(`/play/${def.slug}/solo`)}
         onAbandon={() => game.reset()}
       />
@@ -111,8 +138,18 @@ export default function JoinRoomRoute() {
       title={def.title}
       onCreateRoom={() => mp.createRoom(playerName)}
       onJoinRoom={(code) => mp.joinRoom(code, playerName)}
-      onConnectBga={def.bgaConnect ? () => navigate(`/play/${def.slug}/bga`) : undefined}
-      onBack={() => navigate(`/play/${def.slug}`)}
+      bga={
+        bgaListing(def.slug)
+          ? {
+              onPlay: def.bgaConnect?.play
+                ? () => navigate(`/play/${def.slug}/mp/bga/play`)
+                : undefined,
+              onMirror: def.bgaConnect?.mirror
+                ? () => navigate(`/play/${def.slug}/mp/bga/mirror`)
+                : undefined,
+            }
+          : null
+      }
       error={mp.error}
     />
   );

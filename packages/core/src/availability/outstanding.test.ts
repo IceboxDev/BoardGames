@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { type NightOutstandingInput, nightOutstanding, sortOutstanding } from "./outstanding.ts";
+import {
+  type NightOutstandingInput,
+  nightOutstanding,
+  outdatedVotes,
+  sortOutstanding,
+} from "./outstanding.ts";
 
 const base: NightOutstandingInput = {
   dateKey: "2026-11-29",
@@ -124,5 +129,30 @@ describe("sortOutstanding", () => {
       "purchase-vote",
       "collection",
     ]);
+  });
+});
+
+describe("outdatedVotes", () => {
+  const playable = new Set(["senji", "7-wonders", "betrayal"]);
+  const v = (user_id: string, game_slug: string, headcount: number | null) => ({
+    user_id,
+    game_slug,
+    headcount,
+  });
+
+  it("ignores votes the new headcount knocked off the list, and clears once they vote again", () => {
+    // Voted 2–4 games at 4; now 6 are coming and those games are off the list.
+    const before = [v("max", "old-kings-crown", 4), v("max", "hot-pot", 4)];
+    expect(outdatedVotes(before, 6, playable).size).toBe(0);
+    // A counted vote at 4 is outdated…
+    const counted = [...before, v("max", "senji", 4)];
+    expect(outdatedVotes(counted, 6, playable).get("max")).toEqual({ count: 1, headcounts: [4] });
+    // …until they vote at the current headcount: they kept the rest.
+    expect(outdatedVotes([...counted, v("max", "betrayal", 6)], 6, playable).size).toBe(0);
+  });
+
+  it("lists every old headcount, sorted, and skips votes from before headcounts were kept", () => {
+    const rows = [v("a", "senji", 5), v("a", "betrayal", 3), v("a", "7-wonders", null)];
+    expect(outdatedVotes(rows, 6, playable).get("a")).toEqual({ count: 2, headcounts: [3, 5] });
   });
 });

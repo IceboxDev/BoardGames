@@ -81,6 +81,31 @@ describe("apiFetch — happy path", () => {
     const schema = z.undefined();
     await expect(apiFetch("/api/empty", { response: schema })).resolves.toBeUndefined();
   });
+
+  it("reports a body's bytes as they arrive, then parses it", async () => {
+    const enc = new TextEncoder();
+    const chunks = ['{"ok":tr', 'ue,"name":"Ünal"}'].map((c) => enc.encode(c));
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (const c of chunks) controller.enqueue(c);
+        controller.close();
+      },
+    });
+    fetchSpy.mockResolvedValueOnce(new Response(body, { status: 200 }));
+    const seen: { received: number; done: boolean }[] = [];
+    const out = await apiFetch("/api/big", {
+      response: responseSchema,
+      onProgress: (p) => seen.push(p),
+    });
+    expect(out).toEqual({ ok: true, name: "Ünal" });
+    const total = chunks[0].byteLength + chunks[1].byteLength;
+    expect(seen).toEqual([
+      { received: 0, done: false },
+      { received: chunks[0].byteLength, done: false },
+      { received: total, done: false },
+      { received: total, done: true },
+    ]);
+  });
 });
 
 describe("apiFetch — error paths", () => {

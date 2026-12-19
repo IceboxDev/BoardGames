@@ -54,6 +54,13 @@ export interface ApiFetchOptions<TBody, TResp> {
    * sent from `pagehide` / `visibilitychange`. Bodies are capped at 64 KB.
    */
   keepalive?: boolean;
+  /**
+   * Follow a large response as it arrives: called once the headers are in
+   * (`received` 0), after every chunk with the body bytes so far (decoded —
+   * a gzipped response counts its unpacked size), and once more with `done`
+   * before the JSON is parsed, a macrotask early so a "reading" state can paint.
+   */
+  onProgress?: (progress: { received: number; done: boolean }) => void;
 }
 
 /**
@@ -69,7 +76,7 @@ export async function apiFetch<TResp, TBody = void>(
   path: string,
   opts: ApiFetchOptions<TBody, TResp>,
 ): Promise<TResp> {
-  const { method = "GET", body, request, response, signal, keepalive } = opts;
+  const { method = "GET", body, request, response, signal, keepalive, onProgress } = opts;
 
   if (request && body !== undefined) {
     const validated = await runStandard(request, body);
@@ -97,13 +104,35 @@ export async function apiFetch<TResp, TBody = void>(
     return validated.value;
   }
 
-  const json = (await res.json()) as unknown;
+  const json = onProgress && res.body ? await readTracked(res.body, onProgress) : await res.json();
   const validated = await runStandard(response, json);
   if (validated.issues) throw new SchemaError(validated.issues, "response");
   return validated.value;
 }
 
 // ── Internals ──────────────────────────────────────────────────────────
+
+async function readTracked(
+  body: ReadableStream<Uint8Array>,
+  onProgress: NonNullable<ApiFetchOptions<unknown, unknown>["onProgress"]>,
+): Promise<unknown> {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  const parts: string[] = [];
+  let received = 0;
+  onProgress({ received, done: false });
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    received += value.byteLength;
+    parts.push(decoder.decode(value, { stream: true }));
+    onProgress({ received, done: false });
+  }
+  parts.push(decoder.decode());
+  onProgress({ received, done: true });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  return JSON.parse(parts.join("")) as unknown;
+}
 
 async function runStandard<T>(
   schema: StandardSchemaV1<unknown, T>,

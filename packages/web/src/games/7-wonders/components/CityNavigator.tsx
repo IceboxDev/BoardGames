@@ -18,6 +18,7 @@ import {
   type ViewId,
 } from "../logic/table";
 import AgeTracker from "./AgeTracker";
+import { AwayMark } from "./Presence";
 import SevenIcon from "./SevenIcon";
 import WonderMedallion from "./WonderMedallion";
 
@@ -209,6 +210,8 @@ export default function CityNavigator({
                   {side === "left" && <NeighbourArrow side="left" />}
                   <span className="truncate">{names[seat]}</span>
                   {side === "right" && <NeighbourArrow side="right" />}
+                  <FallbackMark count={view.searchFallbacks?.[seat] ?? 0} />
+                  <AwayMark view={view} seat={seat} />
                   {!calling && <StatusDot status={status} />}
                 </span>
               }
@@ -314,6 +317,25 @@ function NeighbourArrow({ side }: { side: "left" | "right" }) {
       title={side === "left" ? "Your left neighbour" : "Your right neighbour"}
     >
       {side === "left" ? "◂" : "▸"}
+    </span>
+  );
+}
+
+/**
+ * An Oracle seat whose search declined (no engine, a failure, a time-out) played those
+ * decisions as Scholar: say so, so a Hard table never quietly plays Medium.
+ */
+export function FallbackMark({ count }: { count: number }) {
+  if (count <= 0) return null;
+  const what = count === 1 ? "1 decision" : `${count} decisions`;
+  return (
+    <span
+      role="img"
+      aria-label={`Oracle played ${what} as Scholar`}
+      title={`Oracle's search couldn't answer, so ${what} ${count === 1 ? "was" : "were"} played as Scholar`}
+      className="shrink-0 rounded-full bg-amber-500/20 px-1 text-3xs font-bold text-amber-200 ring-1 ring-amber-400/40"
+    >
+      S{count > 1 ? `×${count}` : ""}
     </span>
   );
 }
@@ -608,7 +630,11 @@ function CompactNav({
             tone="accent"
             size="xs"
             onClick={() => onSelect("city", seat)}
-            aria-label={`${names[seat]}'s city — ${p.score.total} VP${word ? `, ${word}` : ""}`}
+            aria-label={`${names[seat]}'s city — ${p.score.total} VP${word ? `, ${word}` : ""}${
+              (view.searchFallbacks?.[seat] ?? 0) > 0
+                ? `, Oracle played ${view.searchFallbacks?.[seat]} as Scholar`
+                : ""
+            }`}
             aria-current={on ? "page" : undefined}
             className={cn("relative shrink-0 px-1 pb-2", !on && "border border-transparent")}
           >
@@ -624,6 +650,16 @@ function CompactNav({
             >
               {p.score.total}
             </span>
+            {(view.searchFallbacks?.[seat] ?? 0) > 0 && (
+              <span aria-hidden className="absolute left-0 top-0">
+                <FallbackMark count={view.searchFallbacks?.[seat] ?? 0} />
+              </span>
+            )}
+            {view.presence && (
+              <span aria-hidden className="absolute right-0 top-0">
+                <AwayMark view={view} seat={seat} />
+              </span>
+            )}
             {calling ? (
               <AttentionDot />
             ) : (

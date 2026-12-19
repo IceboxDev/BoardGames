@@ -1648,11 +1648,11 @@ export function shelfFacts(ctx: FactContext): Candidate[] {
         kind: "stat",
         id: "shelf-plays",
         eyebrow: "Your shelf",
-        headline: `The group played games you own ${plural(me.shelfPlays, "time")}.`,
+        headline: `You played games from your own shelf ${plural(me.shelfPlays, "time")}.`,
         body:
           me.shelfTop && me.shelfTop.count >= 2
             ? `${ctx.mentionGame(me.shelfTop.key)} came off your shelf most — ${plural(me.shelfTop.count, "play")}.`
-            : "Thanks for bringing them.",
+            : "Good to see them out of the box.",
         value: me.shelfPlays,
         unit: "plays",
         decimals: 0,

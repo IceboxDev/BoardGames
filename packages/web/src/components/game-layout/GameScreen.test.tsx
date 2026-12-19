@@ -287,6 +287,22 @@ describe("GameScreen — phone bar", () => {
     expect(screen.getByRole("button", { name: "Live" })).toBeEnabled();
   });
 
+  it("looking back: the notice gives way to Back to live", async () => {
+    restore = setViewport(false);
+    const went: number[] = [];
+    render(
+      <Board
+        // biome-ignore lint/correctness/noRestrictedElements: a bare stand-in control for the layout test
+        notice={<button type="button">Vote</button>}
+        nav={{ index: 1, count: 3, step: () => {}, go: (i) => went.push(i), live: false }}
+      />,
+    );
+    expect(screen.queryByRole("button", { name: "Vote" })).toBeNull();
+    expect(screen.getByText("You're looking back.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Back to live" }));
+    expect(went).toEqual([3]);
+  });
+
   it("☰ opens the menu sheet with the game's items in group order", async () => {
     restore = setViewport(false);
     const picked: string[] = [];

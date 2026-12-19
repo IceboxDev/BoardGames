@@ -20,8 +20,12 @@ import type { BotcOnline, RoomSeat } from "../state.ts";
 export const FLOOR_LINES_PER_DAY = 6;
 /** …and when nobody in the circle reads the square (it costs money). */
 export const FLOOR_LINES_PER_DAY_UNWATCHED = 2;
-/** Whisper replies a bot gives per day. */
-export const WHISPER_REPLIES_PER_DAY = 2;
+/**
+ * A runaway guard on a bot's whispers (started or answered) per day, against two
+ * bots looping model calls all day — a cost cap, not a rule: how much to whisper
+ * (and the public ticker's cost) is the AI's call, never the engine's.
+ */
+export const WHISPERS_PER_DAY_GUARD = 20;
 
 /** The newest town-square message's id: anything said there starts a new basis. */
 export function floorBasis(game: BotcOnline): number {
@@ -44,13 +48,9 @@ export function readingMs(text: string): number {
   return Math.min(10_000, 2_500 + 45 * text.length);
 }
 
-/** When today began (the newest "Day N" on the timeline), or null before the first day. */
-export function dawnOf(game: BotcOnline): number | null {
-  for (let i = game.timeline.length - 1; i >= 0; i--) {
-    const t = game.timeline[i];
-    if (t?.kind === "phase" && t.text.startsWith("Day ")) return t.at;
-  }
-  return null;
+/** When today began (the public day's `since`), or null at night and before the first day. */
+export function dawnOf(game: Pick<BotcOnline, "day">): number | null {
+  return game.day.since ?? null;
 }
 
 /** Does `text` name `name` as a word (any script, any case)? */

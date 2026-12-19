@@ -141,8 +141,11 @@ export default function PlayerView({
                     onClick={() => ix.onToken(b.id)}
                     aria-label={`Use ${bonusDef(b.id).name}: ${bonusDef(b.id).text}`}
                     aria-pressed={ix.pending?.kind === "token" && ix.pending.token === b.id}
+                    // `bleed` is h-full w-full: in this wrapping row a 100% height
+                    // resolves against the panel and stretches the button into a
+                    // tall pill that pushes the next row out of the panel.
                     className={cn(
-                      "w-auto rounded-full ring-2 ring-amber-300/70",
+                      "aspect-square h-auto w-auto rounded-full ring-2 ring-amber-300/70",
                       ix.pending?.kind === "token" &&
                         ix.pending.token === b.id &&
                         "ring-amber-200 shadow-glow-amber",

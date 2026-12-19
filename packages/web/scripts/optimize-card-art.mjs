@@ -13,6 +13,7 @@
 //   pnpm --filter @boardgames/web card-art --game=lost-cities   # Lost Cities' cards, trails, insignia
 //   pnpm --filter @boardgames/web card-art --game=decrypto   # Decrypto's Wireless Room desk
 //   pnpm --filter @boardgames/web card-art --game=blood-on-the-clocktower   # BotC's town square
+//   pnpm --filter @boardgames/web card-art --game=the-resistance   # The Resistance's safehouse
 //   pnpm --filter @boardgames/web card-art --game=quiz-domains   # quiz trainer section icons
 //   pnpm --filter @boardgames/web card-art --game=quiz-sources   # quiz question source marks
 //   pnpm --filter @boardgames/web card-art --game=dnd-covers     # D&D adventure covers
@@ -64,6 +65,13 @@ const GAMES = {
   "blood-on-the-clocktower": {
     src: "blood-on-the-clocktower",
     out: "blood-on-the-clocktower",
+    dir: "art",
+    budgetKb: 6 * 1024,
+  },
+  // The Resistance's safehouse (games/the-resistance/ART-PROMPTS.md): 112 parts.
+  "the-resistance": {
+    src: "the-resistance",
+    out: "the-resistance",
     dir: "art",
     budgetKb: 6 * 1024,
   },
@@ -163,7 +171,8 @@ async function convert(name, entry) {
     return { name, status: "up-to-date", bytes: (await fs.stat(dest)).size };
   }
   let image = sharp(src).ensureAlpha();
-  if (entry.trim !== false) image = image.trim({ threshold: 8 });
+  if (entry.crop === "solid") image = await cropToSolid(image);
+  else if (entry.trim !== false) image = image.trim({ threshold: 8 });
   const encode = ENCODE[entry.kind] ?? ENCODE.figure;
   image = image.resize({
     width: entry.maxPx,
@@ -175,6 +184,29 @@ async function convert(name, entry) {
   if (entry.ink) image = await inkOnly(image);
   const info = await image.webp(encode).toFile(dest);
   return { name, status: "written", bytes: info.size, width: info.width, height: info.height };
+}
+
+/**
+ * Crop to the solid part of the image (alpha over half): for a frame or a
+ * track whose soft shadow would otherwise leave a margin, so its slots sit at
+ * known percentages of the picture.
+ */
+async function cropToSolid(image) {
+  const { data, info } = await image.raw().toBuffer({ resolveWithObject: true });
+  let [left, top, right, bottom] = [info.width, info.height, -1, -1];
+  for (let y = 0; y < info.height; y++) {
+    for (let x = 0; x < info.width; x++) {
+      if (data[(y * info.width + x) * 4 + 3] < 128) continue;
+      left = Math.min(left, x);
+      right = Math.max(right, x);
+      top = Math.min(top, y);
+      bottom = Math.max(bottom, y);
+    }
+  }
+  const raw = { width: info.width, height: info.height, channels: 4 };
+  const cropped = sharp(data, { raw });
+  if (right < left) return cropped;
+  return cropped.extract({ left, top, width: right - left + 1, height: bottom - top + 1 });
 }
 
 /**

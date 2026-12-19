@@ -1,10 +1,11 @@
+import { CHARACTERS } from "@boardgames/core/games/blood-on-the-clocktower/characters";
 import type { PlayerView } from "@boardgames/core/games/blood-on-the-clocktower/online/view";
 import { useState } from "react";
 import { GameActionBar, type GameMenuItem, GameScreen } from "../../../../components/game-layout";
 import { Button, ErrorAlert } from "../../../../components/ui";
 import { cn } from "../../../../lib/cn";
 import { boardBackdrop } from "../../art";
-import { Emblem } from "../components/Art";
+import { CharacterToken, Emblem } from "../components/Art";
 import { ChatRail } from "../components/ChatRail";
 import { FloorButton } from "../components/FloorButton";
 import { PhaseBanner } from "../components/PhaseBanner";
@@ -119,6 +120,46 @@ function VoteCenter({ view }: { view: PlayerView }) {
   );
 }
 
+/**
+ * The reveal on the square: your character and the one button the game waits
+ * for. It stays until pressed — the Storyteller begins the night only once
+ * everyone has said they've seen theirs.
+ */
+function RevealCenter({ view }: { view: PlayerView }) {
+  const { act } = usePlayer();
+  const shown = view.me.shown;
+  if (!shown) {
+    return (
+      <>
+        <Emblem emoji="🎭" className="size-16 text-4xl" />
+        <span className="text-2xl font-black text-fg-strong">Characters are dealt</span>
+        <span className="text-sm text-fg-secondary">The Storyteller is handing them out.</span>
+      </>
+    );
+  }
+  const character = CHARACTERS[shown.character];
+  return (
+    <>
+      <Eyebrow>Your character</Eyebrow>
+      <CharacterToken character={shown.character} className="size-20" />
+      <span className="text-2xl font-black text-fg-strong">{character.name}</span>
+      <span className="center-hint max-w-xs text-sm text-fg-secondary">{character.ability}</span>
+      {shown.acknowledged ? (
+        <span className="text-sm text-fg-muted">Waiting for the others to look at theirs.</span>
+      ) : (
+        <Button
+          size="md"
+          variant="solid"
+          tone="amber"
+          onClick={() => act({ kind: "ack-character" })}
+        >
+          I've seen my character
+        </Button>
+      )}
+    </>
+  );
+}
+
 function Center() {
   const { view } = usePlayer();
   const part = dayPartOf(view);
@@ -148,7 +189,7 @@ function Center() {
           <Eyebrow>{phaseTitle(view)}</Eyebrow>
           <span className="text-3xl font-black text-fg-strong">Discussion</span>
           <span className="text-sm text-fg-secondary">{morningNews(view)}</span>
-          <span className="text-sm text-fg-muted">
+          <span className="center-hint text-sm text-fg-muted">
             {view.day.timer?.untimed
               ? "Talk in the town square. Nominations open when you're ready."
               : "Talk in the town square. Nominations open when the timer runs out."}
@@ -167,7 +208,7 @@ function Center() {
               needed) — {vote.result.outcome}.
             </span>
           )}
-          <span className="text-sm text-fg-muted">
+          <span className="center-hint text-sm text-fg-muted">
             {nominated
               ? "You have nominated today."
               : view.day.timer?.untimed
@@ -177,6 +218,8 @@ function Center() {
         </>
       );
     }
+    case "reveal":
+      return <RevealCenter view={view} />;
     case "dusk":
       return (
         <>
@@ -235,7 +278,6 @@ function usePlayerMoves() {
   const me = view.town.find((t) => t.seat === view.you);
   const myHand = handOf(view, view.you);
   const part = dayPartOf(view);
-  const ack = view.stage === "reveal" && Boolean(view.me.shown) && !view.me.shown?.acknowledged;
   const open = vote && myHand && !myHand.locked && vote.status !== "done" ? myHand : null;
   // Untimed: no toggling against the clock — the hand stops here and you say it once.
   const untimed = Boolean(vote?.waitFor?.includes(view.you));
@@ -247,39 +289,22 @@ function usePlayerMoves() {
   const readyLabel = readyLabelOf(part);
   const ready = (view.day.ready ?? []).includes(view.you);
   return {
-    ack,
     hand,
     say,
     canNominate,
     readyLabel,
     ready,
-    any:
-      ack ||
-      hand !== null ||
-      say !== null ||
-      canNominate ||
-      Boolean(readyLabel) ||
-      Boolean(view.floor),
+    any: hand !== null || say !== null || canNominate || Boolean(readyLabel) || Boolean(view.floor),
   };
 }
 
 /** The answer-now buttons: the bar's middle; a phone's notice above the phone bar. */
 function PlayerMoves({ onNominate }: { onNominate: () => void }) {
   const { act } = usePlayer();
-  const { ack, hand, say, canNominate, readyLabel, ready } = usePlayerMoves();
+  const { hand, say, canNominate, readyLabel, ready } = usePlayerMoves();
   return (
     <>
       <FloorButton />
-      {ack && (
-        <Button
-          size="sm"
-          variant="solid"
-          tone="amber"
-          onClick={() => act({ kind: "ack-character" })}
-        >
-          I've seen my character
-        </Button>
-      )}
       {hand && (
         <Button
           size="md"

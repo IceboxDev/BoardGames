@@ -161,7 +161,9 @@ export function Modal({
           transition={{ type: "spring", stiffness: 220, damping: 26 }}
         >
           {(headerExtra || !hideCloseButton) && (
-            <div className="absolute right-4 top-4 z-raised-2 flex items-center gap-1">
+            // `--modal-banner-h`: a panel with a picture strip above its title
+            // sets it, and the corner buttons move down with the header.
+            <div className="absolute right-4 top-[calc(1rem+var(--modal-banner-h,0px))] z-raised-2 flex items-center gap-1">
               {headerExtra}
               {!hideCloseButton && (
                 // IconButton (not a raw <button>) so the close-X carries the

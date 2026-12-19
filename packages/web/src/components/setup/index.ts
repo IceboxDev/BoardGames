@@ -1,4 +1,5 @@
 export { BriefingCard, type BriefingCardKind, type BriefingCardProps } from "./BriefingCard";
+export { BriefingCardRow } from "./BriefingCardRow";
 export {
   type Campaign,
   CampaignGallery,
@@ -26,6 +27,4 @@ export {
   SetupSection,
 } from "./SetupBriefing";
 export { type SetupChoice, SetupChoiceCards, type SetupChoiceCardsProps } from "./SetupChoiceCards";
-export { SetupHeader } from "./SetupHeader";
-export { SetupLayout } from "./SetupLayout";
 export { OptionControl, type SetupOption, SetupOptionRows, SetupOptions } from "./SetupOptions";

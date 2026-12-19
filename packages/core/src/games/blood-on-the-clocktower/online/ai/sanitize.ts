@@ -49,9 +49,10 @@ export function characterIdOf(
 }
 
 /**
- * A public claim as the notebook keeps it: the character's name when the
- * model's words name one ("I'm claiming Chef" → "Chef"), else its words
- * trimmed to fit.
+ * A public claim as the notebook keeps it: the name of the character on the
+ * script that the model's words name ("I'm claiming Chef" → "Chef"), else
+ * nothing ("a plain villager" is no character). Which character a bot claims
+ * is its own call — the engine never second-guesses it.
  */
 function claimOf(text: string | null | undefined, edition: Edition): string | undefined {
   const words = line(text);
@@ -59,7 +60,7 @@ function claimOf(text: string | null | undefined, edition: Edition): string | un
   const id =
     characterIdOf(words, edition) ??
     sheetOrderOf(edition).find((c) => new RegExp(`\\b${CHARACTERS[c].name}\\b`, "i").test(words));
-  return id ? CHARACTERS[id].name : words.slice(0, 40);
+  return id ? CHARACTERS[id].name : undefined;
 }
 
 /**
@@ -78,33 +79,6 @@ export function clip(text: string | null, max: number): string | null {
 function line(text: string | null | undefined): string | null {
   const t = (text ?? "").replace(/\s+/g, " ").trim();
   return t.length === 0 ? null : t.slice(0, MAX_LINE);
-}
-
-/** Ways of saying "I am evil" (English and German); a bot's own character name is checked apart. */
-const CONFESSIONS: readonly RegExp[] = [
-  /\b(i'?m|i am|i was|we'?re|we are)\s+(the\s+|a\s+|an\s+|on the\s+|one of the\s+)?(evil|minion|minions|demon|bad guys?)\b/i,
-  /\b(my|our)\s+(fellow\s+)?(demon|minions?|evil team|team of evil)\b/i,
-  /\bfellow\s+(minion|evil)\b/i,
-  /\bas\s+(a|an|the|your)\s+(minion|demon|evil player)\b/i,
-  /\bich\s+bin\s+(der\s+|die\s+|ein\s+|eine\s+)?(böse|dämon|minion)/i,
-  /\b(mein|meine|unser|unsere)\s+(dämon|demon|minions?)\b/i,
-];
-
-/**
- * Would these words, heard by someone outside the evil team, give an evil
- * bot away? Naming its own (evil) character at all, or saying it is evil.
- * A good bot's words are never held back.
- */
-export function givesAwayEvil(text: string, brief: PlayerBrief): boolean {
-  if (brief.you.alignment !== "evil") return false;
-  const own = brief.you.characterType === "minion" || brief.you.characterType === "demon";
-  if (own && brief.you.character && namesWord(text, brief.you.character)) return true;
-  return CONFESSIONS.some((r) => r.test(text));
-}
-
-function namesWord(text: string, word: string): boolean {
-  const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(`(^|[^\\p{L}])${escaped}([^\\p{L}]|$)`, "iu").test(text);
 }
 
 /**
@@ -159,14 +133,6 @@ export function repeatsItself(text: string, brief: PlayerBrief): boolean {
   });
 }
 
-/** A seat on this bot's evil team (whispering to them is safe). */
-function teammate(brief: PlayerBrief, seat: RoomSeat): boolean {
-  const team = brief.evilTeam;
-  if (!team) return false;
-  const name = brief.town.find((t) => t.seat === seat)?.name;
-  return name !== undefined && (team.demon === name || team.minions.includes(name));
-}
-
 function seatsIn(seats: readonly number[], allowed: readonly RoomSeat[]): boolean {
   return seats.every((s) => allowed.includes(s)) && new Set(seats).size === seats.length;
 }
@@ -205,14 +171,7 @@ export function sanitize(
   const mindOf = (r: { notes?: string | null; claim?: string | null }): BotMind | null => {
     if (r.notes == null && r.claim == null) return null;
     const prev = request.role === "player" ? request.brief.mind : { notes: request.brief.notes };
-    let said = claimOf(r.claim, request.brief.editionId);
-    // An evil player's public claim is a good character: never its real one.
-    if (said && request.role === "player" && request.brief.you.alignment === "evil") {
-      const id = characterIdOf(said, request.brief.editionId);
-      const type = id ? CHARACTERS[id].type : null;
-      if (type === "minion" || type === "demon") said = undefined;
-    }
-    const claim = said ?? prev.claim;
+    const claim = claimOf(r.claim, request.brief.editionId) ?? prev.claim;
     return {
       notes: (r.notes ?? prev.notes).slice(0, 2000),
       ...(claim ? { claim } : {}),
@@ -270,7 +229,7 @@ export function sanitize(
       if (nominee !== null && !ask.candidates.includes(nominee)) return null;
       const typed = line(r.data.accusation);
       const said = typed && seatsToNames(typed, request.brief);
-      const accusation = said && !givesAwayEvil(said, request.brief) ? said : null;
+      const accusation = said || null;
       return {
         answer: {
           kind: "nominate",
@@ -287,13 +246,10 @@ export function sanitize(
       const town = brief.town.map((t) => t.seat);
       const told = line(r.data.say);
       const spoken = clip(told && seatsToNames(told, brief), FLOOR_LINE);
-      const say =
-        spoken && !givesAwayEvil(spoken, brief) && !repeatsItself(spoken, brief) ? spoken : null;
+      const say = spoken && !repeatsItself(spoken, brief) ? spoken : null;
       const w = r.data.whisper;
       const typed = line(w?.text);
-      const written = typed && seatsToNames(typed, brief);
-      const whisperText =
-        written && w && (teammate(brief, w.to) || !givesAwayEvil(written, brief)) ? written : null;
+      const whisperText = typed && seatsToNames(typed, brief);
       // One whisper, to someone at the table (or the Storyteller), when it may start one.
       const whisper =
         ask.canWhisper &&
@@ -322,11 +278,7 @@ export function sanitize(
     case "whisper-reply": {
       const r = RawWhisperReplySchema.safeParse(raw);
       if (!r.success) return null;
-      const written = line(r.data.reply);
-      const reply =
-        written && (teammate(request.brief, ask.from) || !givesAwayEvil(written, request.brief))
-          ? written
-          : null;
+      const reply = line(r.data.reply);
       return {
         answer: { kind: "talk", messages: reply ? [{ to: ask.from, text: reply }] : [] },
         mind: mindOf(r.data),

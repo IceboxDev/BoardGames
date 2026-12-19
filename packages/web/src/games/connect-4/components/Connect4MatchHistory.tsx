@@ -118,7 +118,7 @@ function BgaTables({ onBack, onPick }: { onBack: () => void; onPick: (row: BgaRo
         empty={
           <EmptyState
             title="No BGA tables yet"
-            description="Bridge a Board Game Arena Connect Four table (the Companion card): each game is saved here when it ends."
+            description="Play on BGA or mirror a BGA table (Multiplayer): each Board Game Arena game is saved here when it ends."
           />
         }
       >

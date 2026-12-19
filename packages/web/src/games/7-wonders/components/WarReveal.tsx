@@ -13,6 +13,7 @@ import WonderMedallion from "./WonderMedallion";
 type War = Extract<LogEntry, { type: "military" }>;
 type Naval = Extract<LogEntry, { type: "naval" }>;
 
+/** The summary closes itself after this long, unless the player is reading it (a pointer or a tap on it). */
 const AUTO_CLOSE_MS = 9000;
 
 /**
@@ -39,10 +40,13 @@ export default function WarReveal({
   const wars = view.actionLog.filter((e): e is War => e.type === "military");
   const seen = useRef(force ? Math.max(0, wars.length - 1) : wars.length);
   const [war, setWar] = useState<War | null>(null);
+  // Reading it: once the pointer rests on it or it is tapped, it waits for Continue.
+  const [held, setHeld] = useState(false);
 
   useEffect(() => {
     if (wars.length <= seen.current) return;
     seen.current = wars.length;
+    setHeld(false);
     setWar(wars[wars.length - 1]);
   }, [wars]);
 
@@ -51,10 +55,10 @@ export default function WarReveal({
   }, [war, onOpenChange]);
 
   useEffect(() => {
-    if (!war) return;
+    if (!war || held) return;
     const t = setTimeout(() => setWar(null), AUTO_CLOSE_MS);
     return () => clearTimeout(t);
-  }, [war]);
+  }, [war, held]);
 
   if (!war) return null;
   const n = view.playerCount;
@@ -80,69 +84,71 @@ export default function WarReveal({
       }
     >
       <ModalBody>
-        {artUrl("bg-war") && (
-          <motion.div
-            initial={reduced ? false : { opacity: 0, scale: 1.04 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.6 }}
-            className="relative mb-3 h-36 overflow-hidden rounded-card-lg shadow-lg ring-1 ring-black/60"
-          >
-            <img
-              src={artUrl("bg-war")}
-              alt=""
-              aria-hidden
-              draggable={false}
-              className="h-full w-full select-none object-cover"
-              style={{ objectPosition: "50% 55%" }}
-            />
-            <div
-              aria-hidden
-              className="absolute inset-0"
-              style={{ background: "linear-gradient(0deg, rgb(12 8 6 / 0.7), transparent 60%)" }}
-            />
-            <span
-              className="absolute bottom-2 left-3 font-fantasy text-lg font-bold text-amber-100"
-              style={{ textShadow: "0 2px 6px rgb(0 0 0 / 0.9)" }}
+        <div onPointerEnter={() => setHeld(true)} onPointerDown={() => setHeld(true)}>
+          {artUrl("bg-war") && (
+            <motion.div
+              initial={reduced ? false : { opacity: 0, scale: 1.04 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.6 }}
+              className="relative mb-3 h-36 overflow-hidden rounded-card-lg shadow-lg ring-1 ring-black/60"
             >
-              Age {AGE_NUMERAL[war.age]} ends in war
-            </span>
-          </motion.div>
-        )}
-        <ul className="flex flex-col gap-2 py-1">
-          {rows.map((r, i) => (
-            <motion.li
-              key={`${r.boarding ? "b" : ""}${r.a}-${r.b}`}
-              initial={reduced ? false : { opacity: 0, x: -16 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ delay: reduced ? 0 : 0.15 + i * 0.18 }}
-              className={cn(
-                "grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 rounded-card-lg bg-fill px-2 py-2 ring-1 sm:gap-3 sm:px-3",
-                r.a === myIndex || r.b === myIndex ? "ring-accent-400/40" : "ring-line",
-              )}
-            >
-              <Side view={view} seat={r.a} name={label(r.a)} token={r.ta} align="end" />
+              <img
+                src={artUrl("bg-war")}
+                alt=""
+                aria-hidden
+                draggable={false}
+                className="h-full w-full select-none object-cover"
+                style={{ objectPosition: "50% 55%" }}
+              />
+              <div
+                aria-hidden
+                className="absolute inset-0"
+                style={{ background: "linear-gradient(0deg, rgb(12 8 6 / 0.7), transparent 60%)" }}
+              />
               <span
-                className="flex items-center gap-1.5 font-bold tabular-nums"
-                title={r.boarding ? "Boarding: across the table" : undefined}
+                className="absolute bottom-2 left-3 font-fantasy text-lg font-bold text-amber-100"
+                style={{ textShadow: "0 2px 6px rgb(0 0 0 / 0.9)" }}
               >
-                {r.boarding && (
-                  <span className="text-4xs font-semibold uppercase tracking-label text-sky-300">
-                    Boarding
-                  </span>
-                )}
-                <span className={r.ta > 0 ? "text-amber-200" : "text-fg-muted"}>
-                  {view.players[r.a].shields}
-                </span>
-                <SevenIcon name="shield" className="h-6 w-6" />
-                <span className={r.tb > 0 ? "text-amber-200" : "text-fg-muted"}>
-                  {view.players[r.b].shields}
-                </span>
+                Age {AGE_NUMERAL[war.age]} ends in war
               </span>
-              <Side view={view} seat={r.b} name={label(r.b)} token={r.tb} align="start" />
-            </motion.li>
-          ))}
-        </ul>
-        {naval && <NavalSection naval={naval} view={view} label={label} />}
+            </motion.div>
+          )}
+          <ul className="flex flex-col gap-2 py-1">
+            {rows.map((r, i) => (
+              <motion.li
+                key={`${r.boarding ? "b" : ""}${r.a}-${r.b}`}
+                initial={reduced ? false : { opacity: 0, x: -16 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: reduced ? 0 : 0.15 + i * 0.18 }}
+                className={cn(
+                  "grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 rounded-card-lg bg-fill px-2 py-2 ring-1 sm:gap-3 sm:px-3",
+                  r.a === myIndex || r.b === myIndex ? "ring-accent-400/40" : "ring-line",
+                )}
+              >
+                <Side view={view} seat={r.a} name={label(r.a)} token={r.ta} align="end" />
+                <span
+                  className="flex items-center gap-1.5 font-bold tabular-nums"
+                  title={r.boarding ? "Boarding: across the table" : undefined}
+                >
+                  {r.boarding && (
+                    <span className="text-4xs font-semibold uppercase tracking-label text-sky-300">
+                      Boarding
+                    </span>
+                  )}
+                  <span className={r.ta > 0 ? "text-amber-200" : "text-fg-muted"}>
+                    {view.players[r.a].shields}
+                  </span>
+                  <SevenIcon name="shield" className="h-6 w-6" />
+                  <span className={r.tb > 0 ? "text-amber-200" : "text-fg-muted"}>
+                    {view.players[r.b].shields}
+                  </span>
+                </span>
+                <Side view={view} seat={r.b} name={label(r.b)} token={r.tb} align="start" />
+              </motion.li>
+            ))}
+          </ul>
+          {naval && <NavalSection naval={naval} view={view} label={label} />}
+        </div>
       </ModalBody>
       <ModalFooter
         start={

@@ -13,7 +13,7 @@
 import { CHARACTERS, type CharacterId, sheetOrderOf } from "../characters.ts";
 import { currentNightStep, type NightStep, nightStepId, winPrompts } from "../companion.ts";
 import { slayerShot } from "../decisions.ts";
-import { type InfoPayload, suggestedInfo } from "../info.ts";
+import { suggestedInfo } from "../info.ts";
 import { STORYTELLER_SEAT } from "../manifest.ts";
 import type { CompanionState } from "../schema.ts";
 import { type WakeChoice, wakePrompt, wakersOf } from "../wake-prompts.ts";
@@ -37,10 +37,10 @@ import {
   rankSpeakers,
   readingMs,
   speakerFacts,
-  WHISPER_REPLIES_PER_DAY,
+  WHISPERS_PER_DAY_GUARD,
 } from "./ai/floor.ts";
-import { lieOptions } from "./ai/lies.ts";
-import type { LieOptions, StoredAnswer } from "./ai/types.ts";
+import { characterNamed, chooseLie, lieOptions } from "./ai/lies.ts";
+import type { StoredAnswer } from "./ai/types.ts";
 import { applyOnline, chairOf, nameOf, roomSeatOf } from "./apply.ts";
 import { type Resolution, resolutionsFor } from "./resolutions.ts";
 import type { BotcOnline, DayTimerKind, RoomSeat } from "./state.ts";
@@ -166,13 +166,9 @@ function knowledgeOf(view: PlayerView): { evil: boolean; fellows: Set<RoomSeat> 
   return { evil, fellows };
 }
 
-/** The day's dawn on the timeline (when the town woke), or `null` before the first. */
-function dawnAt(view: { timeline: readonly { kind: string; text: string; at: number }[] }) {
-  for (let i = view.timeline.length - 1; i >= 0; i--) {
-    const t = view.timeline[i];
-    if (t?.kind === "phase" && t.text.startsWith("Day ")) return t.at;
-  }
-  return null;
+/** When today dawned (the public day's `since`), or `null` at night and before the first day. */
+function dawnAt(view: Pick<PlayerView, "day">): number | null {
+  return view.day.since ?? null;
 }
 
 function nightChoice(view: PlayerView, seed: number): PlayerAction | null {
@@ -592,23 +588,23 @@ function whisperReplyPlan(
   const day = view.phase.number;
   const dawn = dawnAt(view) ?? 0;
   const toMe = view.whispers.filter((w) => w.to === seat && w.from !== seat && w.at >= dawn);
-  let replies = 0;
+  // How much to whisper is the bot's call (it may answer null); only a runaway guard caps it.
+  const sentToday = () => view.whispers.filter((x) => x.from === seat && x.at >= dawn).length;
   for (const w of toMe) {
     const key = `whisper-reply:${day}:${seat}:${w.id}`;
     const stored = brain.peek(key);
     if (stored) {
       const m = stored.answer.kind === "talk" ? stored.answer.messages[0] : undefined;
       if (!m) continue;
-      replies += 1;
       const sent = view.whispers.some(
         (x) => x.from === seat && x.to === w.from && x.at >= w.at && x.text === m.text,
       );
-      if (sent) continue;
+      if (sent || sentToday() >= WHISPERS_PER_DAY_GUARD) continue;
       const action: PlayerAction = { kind: "whisper", to: w.from, text: m.text };
       if (!applyOnline(game, seat, action, last).ok) continue;
       return plan(seat, [action], Math.max(last + READ_MS, stored.at + 600));
     }
-    if (replies >= WHISPER_REPLIES_PER_DAY) return null;
+    if (sentToday() >= WHISPERS_PER_DAY_GUARD) return null;
     // Only the newest whisper from each sender is worth an answer.
     if (toMe.some((x) => x.from === w.from && x.id > w.id)) continue;
     const from = flat(view.names[w.from] ?? `Player ${w.from}`).slice(0, 40);
@@ -677,7 +673,10 @@ export function floorState(
   const basis = floorBasis(game);
   const people = peopleInCircle(game, bots);
   const watched = people.length > 0;
-  const cap = watched ? FLOOR_LINES_PER_DAY : FLOOR_LINES_PER_DAY_UNWATCHED;
+  const cap =
+    watched || brain.tuning.talk === "watched"
+      ? FLOOR_LINES_PER_DAY
+      : FLOOR_LINES_PER_DAY_UNWATCHED;
   const passed = (seat: RoomSeat) => {
     const stored = brain.peek(floorKey(day, basis, seat));
     return stored !== undefined && floorLine(stored) === null;
@@ -723,7 +722,8 @@ export function floorState(
         canWhisper:
           game.config.whispers &&
           game.chatSettings.whispersOpen &&
-          !game.whispers.some((w) => w.from === speaker && w.at >= dawn),
+          game.whispers.filter((w) => w.from === speaker && w.at >= dawn).length <
+            WHISPERS_PER_DAY_GUARD,
         canShoot: !game.requests.some((r) => r.from === speaker && r.kind === "slayer"),
       }),
     fallback: () => ({
@@ -757,7 +757,9 @@ function floorPlan(
   const actions: BotMove[] = [{ kind: "chat", text: line }];
   if (stored.answer.kind === "talk") {
     const whisper = stored.answer.messages.find((m) => m.to !== null);
-    if (whisper && whisper.to !== null) {
+    const dawn = dawnAt(game) ?? 0;
+    const sentToday = game.whispers.filter((x) => x.from === seat && x.at >= dawn).length;
+    if (whisper && whisper.to !== null && sentToday < WHISPERS_PER_DAY_GUARD) {
       const w: PlayerAction = { kind: "whisper", to: whisper.to, text: whisper.text };
       if (applyOnline(game, seat, w, last).ok) actions.push(w);
     }
@@ -775,25 +777,14 @@ function floorPlan(
 
 // ── The bot Storyteller ─────────────────────────────────────────────────
 
-/**
- * A drunk or poisoned player is told something a little off — but always a
- * number the ability could show (an Empath never hears 3), so the stand-in
- * never gives the drunkenness away; everyone else hears the truth.
- */
-function shade(payload: InfoPayload, voided: boolean, options: LieOptions | null): InfoPayload {
-  if (!voided) return payload;
-  if (payload.kind === "yes-no") return { ...payload, value: !payload.value };
-  if (payload.kind === "number" && options?.kind === "number") {
-    const up = payload.value + 1;
-    const down = payload.value - 1;
-    const value = options.values.includes(up)
-      ? up
-      : options.values.includes(down)
-        ? down
-        : payload.value;
-    return { ...payload, value };
+/** The AI players' public covers (room seat → character), for the Storyteller's lies. */
+function coversOf(brain: BotBrain | undefined): Record<string, CharacterId> {
+  const out: Record<string, CharacterId> = {};
+  for (const [seat, name] of Object.entries(brain?.claims() ?? {})) {
+    const id = characterNamed(name);
+    if (id) out[seat] = id;
   }
-  return payload;
+  return out;
 }
 
 function stepSeed(seed: number, night: number, id: string): () => number {
@@ -859,6 +850,7 @@ function nightBeat(game: BotcOnline, state: CompanionState, brain?: BotBrain): B
     : undefined;
 
   const night = state.phase.kind === "night" ? state.phase.night : 0;
+  let lieDraws = 0;
   const actions: BotMove[] = [];
   const ai = brain?.tierOf(STORYTELLER_SEAT) ? brain : undefined;
   const options = resolutionsFor(state, step, choice);
@@ -891,28 +883,43 @@ function nightBeat(game: BotcOnline, state: CompanionState, brain?: BotBrain): B
   });
   if (told) {
     const believed = step.kind === "wake" ? state.players[step.seat]?.believedCharacter : undefined;
-    const options =
+    const lie =
       told.voided && step.kind === "wake"
-        ? lieOptions({
-            state,
-            character: step.character,
-            truth: told.payload,
-            seats: state.players.flatMap((p) =>
-              !p.left && p.roomSeat !== undefined ? [p.roomSeat] : [],
-            ),
-            wakers,
-            ...(believed ? { believed } : {}),
-          })
+        ? (() => {
+            const ctx = {
+              state,
+              character: step.character,
+              truth: told.payload,
+              seats: state.players.flatMap((p) =>
+                !p.left && p.roomSeat !== undefined ? [p.roomSeat] : [],
+              ),
+              wakers,
+              ...(believed ? { believed } : {}),
+            };
+            const options = lieOptions(ctx);
+            return options ? { ...ctx, options } : null;
+          })()
         : null;
-    let payload = shade(told.payload, told.voided, options);
-    if (ai && options && step.kind === "wake") {
+    // A drunk or poisoned player hears a lie that could be true, picked to help
+    // evil (`chooseLie`); the `lies: "model"` arm asks the model instead.
+    let payload = lie
+      ? chooseLie({
+          ...lie,
+          ...(answer ? { picked: answer.seats } : {}),
+          covers: coversOf(brain),
+          rng: () => roll(game.seed, "lie", night, id, lieDraws++),
+        })
+      : told.payload;
+    if (ai && lie && step.kind === "wake" && ai.tuning.lies === "model") {
       const truth = told.payload;
+      const options = lie.options;
       const who = wakers.map((s) => nameOf(game, s)).join(", ");
       const why = step.isDrunk
         ? "is secretly the Drunk"
         : step.poisoned
           ? "is poisoned"
           : "is drunk";
+      const fallback = payload;
       const stored = ai.ask({
         key: `st-info:${night}:${id}`,
         seat: STORYTELLER_SEAT,
@@ -931,7 +938,7 @@ function nightBeat(game: BotcOnline, state: CompanionState, brain?: BotBrain): B
             options,
           },
         }),
-        fallback: () => ({ kind: "st-info", payload }),
+        fallback: () => ({ kind: "st-info", payload: fallback }),
       });
       if (!stored) return null;
       if (stored.answer.kind === "st-info") payload = stored.answer.payload;
@@ -1050,7 +1057,11 @@ function dayPlan(
   // Untimed: a timer only paces the bots; the day moves on when the people
   // say they're ready, never because time ran out.
   const untimed = untimedTable(game, bots);
-  const time = (kind: DayTimerKind, seconds: number) => startTimer(kind, seconds, untimed);
+  // The `talk:watched` bench arm: a watched town's longer day (people read, think
+  // and press Ready), so its 6 lines a bot a day have room to be said.
+  const stretch = brain?.tuning.talk === "watched" ? 3 : 1;
+  const time = (kind: DayTimerKind, seconds: number) =>
+    startTimer(kind, kind === "defence" ? seconds : seconds * stretch, untimed);
   /** When a timer's part of the day is over: it ran out, or everyone is ready (`null`: not yet). */
   const after = (t: { endsAt: number }, early = ST_MS) =>
     ready ? last + early : untimed ? null : Math.max(last + ST_MS, t.endsAt);

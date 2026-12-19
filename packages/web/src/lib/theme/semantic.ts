@@ -255,11 +255,81 @@ function separationNudge(group: Group, accent: Hsl): number {
   return direction * (MIN_ACCENT_SEPARATION - Math.abs(gap));
 }
 
+// ── Hand-tuned palettes ──────────────────────────────────────────────────
+//
+// The derivation above is a good default for a hand-picked accent, but a
+// preset we have actually looked at can do better. Sakura's pink sits so far
+// from the reference indigo that the bands clamp "maybe" to lime and the
+// flame to ochre. Its calendar is designed instead (2026-12-14, "Hanami"):
+// the group's heat blooms in blossom pink, a locked-in night is night-sky
+// indigo, "maybe" is champagne, and the viewer's own "can" days carry a pink
+// wash over the whole cell (CALENDAR_EXTRA_VARS).
+//
+// Keyed by the EXACT accent, not the preset name: a user who edits Sakura's
+// accent gets the derivation again, which fits their colour; a palette tuned
+// for #e91e7a would not.
+
+/** Extra calendar art a hand-tuned palette may set; unset means none. */
+export const CALENDAR_EXTRA_VARS = ["--calendar-can-wash", "--calendar-can-solo"] as const;
+
+interface HandTunedPalette {
+  tokens: Record<keyof typeof SEMANTIC_TOKENS, string>;
+  extras: Partial<Record<(typeof CALENDAR_EXTRA_VARS)[number], string>>;
+}
+
+const HAND_TUNED: Record<string, HandTunedPalette> = {
+  // Sakura — presets/sakura.ts.
+  "#e91e7a": {
+    tokens: {
+      "--color-ok": "#a5e6d2",
+      "--color-ok-strong": "#5cc9a7",
+      "--color-warn": "#e9cf98",
+      "--color-warn-strong": "#e2c07a",
+      "--color-warn-soft": "#f0dcae",
+      "--color-warn-gold": "#ecd39c",
+      "--color-warn-pale": "#fbf1dc",
+      "--color-heat-glow": "#fff0f6",
+      "--color-heat-bright": "#ffb3d1",
+      "--color-heat": "#f27fb0",
+      "--color-heat-deep": "#a83a73",
+      "--color-heat-ember": "#ff7aa2",
+      "--color-heat-molten": "#46102e",
+      "--color-sealed-base": "#121735",
+      "--color-sealed-mid": "#2b2f6e",
+      "--color-sealed-edge": "#262a5c",
+      "--color-private-base": "#1c1822",
+      "--color-private-mid": "#2b2633",
+      "--color-private-edge": "#4a4454",
+      "--color-private-ink": "#f0ecf4",
+    },
+    extras: {
+      // Every day the viewer marked "can", laid over any heat.
+      "--calendar-can-wash":
+        "linear-gradient(to bottom right, rgb(255 61 154 / 0.42), rgb(255 61 154 / 0.2) 60%, rgb(255 120 190 / 0.12))",
+      // A "can" day with no heat: its own gradient deepened.
+      "--calendar-can-solo":
+        "linear-gradient(to bottom right, rgb(255 77 166 / 0.3), rgb(240 40 138 / 0.2) 55%, rgb(255 140 196 / 0.1))",
+    },
+  },
+};
+
+function handTuned(accentHex: string): HandTunedPalette | undefined {
+  return HAND_TUNED[accentHex.toLowerCase()];
+}
+
+/** The calendar extras for this accent (empty for a derived palette). */
+export function calendarExtras(accentHex: string): Record<string, string> {
+  return { ...handTuned(accentHex)?.extras };
+}
+
 /**
  * Every semantic/art token, retuned around `accentHex`. Passing the reference
- * accent returns the stock values unchanged.
+ * accent returns the stock values unchanged; an accent with a hand-tuned
+ * palette returns that palette.
  */
 export function deriveSemanticTokens(accentHex: string): Record<string, string> {
+  const tuned = handTuned(accentHex);
+  if (tuned) return { ...tuned.tokens };
   const accent = hslOf(accentHex);
   const nudges = {} as Record<Group, number>;
   for (const group of ["ok", "warn", "heat", "sealed", "private"] as const) {

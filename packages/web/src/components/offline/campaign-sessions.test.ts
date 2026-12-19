@@ -163,4 +163,31 @@ describe("campaignThread: one game, several campaigns", () => {
     expect(t.sessions.map((x) => x.nightKey)).toEqual(["2026-07-07"]);
     expect(t.startReason).toBe("admin");
   });
+
+  it("a won campaign is over: the next night starts a new one, even soon after", () => {
+    const dndSlug = "dungeons-and-dragons";
+    const nights = {
+      "2026-07-02": lock({ topGameSlug: dndSlug }),
+      "2026-07-07": lock({ topGameSlug: dndSlug }),
+      "2026-07-21": lock({ topGameSlug: dndSlug }),
+    };
+    const win = { ...match("2026-07-07", "", "win"), gameSlug: dndSlug };
+    const t = campaignThread(dndSlug, nights, "2026-07-21", [win]);
+    expect(t.sessions.map((x) => x.nightKey)).toEqual(["2026-07-21"]);
+    expect(t.startReason).toBe("won");
+    expect(t.previousCampaignEnd).toBe("2026-07-07");
+    // A lost night doesn't end it; an admin's say still beats the win.
+    const lost = { ...match("2026-07-07", "", "loss"), gameSlug: dndSlug };
+    expect(campaignSessions(dndSlug, nights, "2026-07-21", [lost]).map((x) => x.n)).toEqual([
+      1, 2, 3,
+    ]);
+    const cont = { ...nights, "2026-07-21": lock({ topGameSlug: dndSlug, campaignStart: false }) };
+    expect(campaignSessions(dndSlug, cont, "2026-07-21", [win]).map((x) => x.n)).toEqual([1, 2, 3]);
+  });
+
+  it("a mission campaign is won only once every mission is cleared", () => {
+    const nights = { "2026-10-02": lock(), "2026-10-09": lock() };
+    const one = match("2026-10-02", "#1 Training, Day 1", "win");
+    expect(campaignThread(BB, nights, "2026-10-09", [one]).sessions).toHaveLength(2);
+  });
 });

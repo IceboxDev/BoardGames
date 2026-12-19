@@ -10,9 +10,11 @@ import ActionLog from "../../../components/action-log/ActionLog";
 import { CardFan } from "../../../components/card-fan";
 import GameScreen from "../../../components/game-layout/GameScreen";
 import { useMediaQuery, WIDE_BOARD_QUERY } from "../../../hooks/useMediaQuery";
+import { useTurnAlert } from "../../../hooks/useTurnAlert";
 import { defOf } from "../card-utils";
 import { mapSevenWondersLog } from "../log-mapper";
 import { SHEET_URL } from "../logic/card-art";
+import { standInNotice, turnAlertLabel } from "../logic/presence";
 import { paymentPurchases } from "../logic/purchases";
 import { attentionFor, navKeys, seatLabels, seatsFrom, type ViewId } from "../logic/table";
 import { useDraftInteraction } from "../logic/useDraftInteraction";
@@ -24,6 +26,7 @@ import ExpansionChoices from "./expansions/ExpansionChoices";
 import FinalStandings from "./FinalStandings";
 import HandActions, { HandCard } from "./HandActions";
 import PaymentModal from "./PaymentModal";
+import { HandOverButtons } from "./Presence";
 import ChainsView from "./views/ChainsView";
 import CityView from "./views/CityView";
 import EdificeView from "./views/EdificeView";
@@ -36,6 +39,10 @@ interface GameBoardProps {
   myIndex: number;
   legalActions: SevenWondersAction[];
   onAction: (action: SevenWondersAction) => void;
+  /** Take back an unrevealed pick (rooms: while another person is still choosing). */
+  onTakeBack?: () => void;
+  /** Rooms: hand a dropped person's seat to the AI. */
+  onHandOver?: (seat: number) => void;
   /** Seat names in seat order (rooms: people's names; solo: You / AI names). */
   seatNames?: readonly string[];
   isGameOver?: boolean;
@@ -87,6 +94,8 @@ export default function GameBoard({
   myIndex,
   legalActions,
   onAction,
+  onTakeBack,
+  onHandOver,
   seatNames,
   isGameOver = false,
   onShowResults,
@@ -101,6 +110,7 @@ export default function GameBoard({
     myIndex,
     legalActions,
     onAction,
+    onTakeBack,
     isGameOver,
     frozen: lookingBack,
   });
@@ -188,6 +198,10 @@ export default function GameBoard({
   }, [isGameOver, autoShowResults, warOpen, onShowResults]);
 
   const attention = attentionFor(view, myIndex, isGameOver);
+  // A hidden tab blinks and badges while the table waits on you (never in a replay or look-back).
+  useTurnAlert(
+    lookingBack ? null : turnAlertLabel(view, myIndex, ix.canAct, legalActions.length > 0),
+  );
   const sheetCard = wide ? null : ix.selectable ? ix.selected : inspect;
   const openCard = (id: CardId) => (ix.selectable ? ix.select(id) : setInspect(id));
   const closeCard = () => (ix.selectable ? ix.cancel() : setInspect(null));
@@ -215,6 +229,20 @@ export default function GameBoard({
       compact={compact}
     />
   );
+
+  // Rooms: a dropped person's seat, once it may go to the AI (never in a replay or look-back).
+  const handOver =
+    onHandOver && !lookingBack && !isGameOver ? (
+      <HandOverButtons view={view} myIndex={myIndex} names={names} onHandOver={onHandOver} />
+    ) : null;
+  const handOverShown =
+    handOver !== null &&
+    (view.presence?.away ?? []).some((a) => a.seat !== myIndex && a.handoverAt !== null) &&
+    !(view.presence?.standIns ?? []).includes(myIndex);
+  const standIn = standInNotice(view, myIndex);
+  const standInLine = standIn ? (
+    <p className="px-3 py-1 text-center text-xs text-sky-200">{standIn}</p>
+  ) : null;
 
   return (
     <>
@@ -259,7 +287,15 @@ export default function GameBoard({
             />
           )
         }
-        fanActions={<HandActions ix={ix} isGameOver={isGameOver} onShowResults={onShowResults} />}
+        fanActions={
+          <div className="flex items-center justify-center gap-2">
+            {handOverShown && handOver}
+            <HandActions ix={ix} isGameOver={isGameOver} onShowResults={onShowResults} />
+          </div>
+        }
+        // Phones have no action row: a dropped person's hand-over (or the AI holding your
+        // seat) sits in the strip above the phone bar.
+        notice={wide ? undefined : handOverShown ? handOver : (standInLine ?? undefined)}
       >
         {!wide && navigator(true)}
         {current === "city" && <CityView ix={ix} seat={citySeat} names={names} />}

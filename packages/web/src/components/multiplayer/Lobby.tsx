@@ -23,6 +23,8 @@ import {
   ModalBody,
   Surface,
 } from "../ui";
+import { RoomCodePanel } from "./RoomCodePanel";
+import { ROOM_CODE_TEXT } from "./room-code";
 
 // ── The room lobby ──────────────────────────────────────────────────────
 //
@@ -215,42 +217,28 @@ export function Lobby({
       : "Ready up when you're set";
 
   const footer = (
-    <div className="mx-auto flex w-full max-w-xl flex-col gap-2">
-      <p
-        className={cn(
-          "h-4 truncate text-center text-xs leading-4",
-          canStart ? "text-emerald-300" : "text-fg-muted",
-        )}
-        aria-live="polite"
-      >
-        {status}
-      </p>
-      <div className="flex gap-2">
-        <Button variant="secondary" size="lg" onClick={onLeave} className="shrink-0">
-          Leave
+    <LobbyFooter status={status} statusTone={canStart ? "go" : "muted"} onLeave={onLeave}>
+      {isHost ? (
+        <Button variant="primary" size="lg" block disabled={!canStart} onClick={onStart}>
+          Start game
         </Button>
-        {isHost ? (
-          <Button variant="primary" size="lg" block disabled={!canStart} onClick={onStart}>
-            Start game
-          </Button>
-        ) : (
-          <Button
-            variant={slots[mySlot]?.ready ? "secondary" : "primary"}
-            size="lg"
-            block
-            onClick={onToggleReady}
-          >
-            {slots[mySlot]?.ready ? "Not ready" : "I'm ready"}
-          </Button>
-        )}
-      </div>
-    </div>
+      ) : (
+        <Button
+          variant={slots[mySlot]?.ready ? "secondary" : "primary"}
+          size="lg"
+          block
+          onClick={onToggleReady}
+        >
+          {slots[mySlot]?.ready ? "Not ready" : "I'm ready"}
+        </Button>
+      )}
+    </LobbyFooter>
   );
 
   const sheetModel = sheetSlot === null ? undefined : seats[sheetSlot];
 
   return (
-    <SetupBriefing title={title ?? "Multiplayer"} eyebrow="Multiplayer room" footer={footer}>
+    <SetupBriefing title={title ?? "Multiplayer"} eyebrow={LOBBY_EYEBROW} footer={footer}>
       <InviteCard roomCode={roomCode} />
 
       {error && <ErrorAlert message={error} />}
@@ -363,6 +351,89 @@ export function Lobby({
   );
 }
 
+const LOBBY_EYEBROW = "Multiplayer room";
+
+/** The lobby's pinned footer: what the room waits for, then Leave beside the one button that matters. */
+function LobbyFooter({
+  status,
+  statusTone,
+  onLeave,
+  children,
+}: {
+  status: ReactNode;
+  statusTone: "go" | "muted";
+  onLeave: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <div className="mx-auto flex w-full max-w-xl flex-col gap-2">
+      <p
+        className={cn(
+          "h-4 truncate text-center text-xs leading-4",
+          statusTone === "go" ? "text-emerald-300" : "text-fg-muted",
+        )}
+        aria-live="polite"
+      >
+        {status}
+      </p>
+      <div className="flex gap-2">
+        <Button variant="secondary" size="lg" onClick={onLeave} className="shrink-0">
+          Leave
+        </Button>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The lobby while the room is still being joined (a refresh, or a friend
+ * arriving from the invite link): the lobby's own frame — hero, invite strip
+ * with the code from the link, the seats section, the footer — so the real
+ * lobby fills in without anything moving.
+ */
+export function LobbyJoining({
+  roomCode,
+  title,
+  onLeave,
+}: {
+  roomCode: string;
+  title?: string;
+  onLeave: () => void;
+}) {
+  return (
+    <SetupBriefing
+      title={title ?? "Multiplayer"}
+      eyebrow={LOBBY_EYEBROW}
+      footer={
+        <LobbyFooter status={`Joining room ${roomCode}…`} statusTone="muted" onLeave={onLeave}>
+          <Button variant="primary" size="lg" block disabled>
+            I'm ready
+          </Button>
+        </LobbyFooter>
+      }
+    >
+      <InviteCard roomCode={roomCode} />
+      <SetupSection label="Seats" aside="Joining…">
+        <ul className="grid gap-2 lg:grid-cols-2" aria-busy="true" aria-label="Seats loading">
+          {[0, 1].map((i) => (
+            <Surface
+              key={i}
+              as="li"
+              variant="tile"
+              radius="lg"
+              padding="none"
+              className="min-h-14 motion-safe:animate-pulse"
+            >
+              {null}
+            </Surface>
+          ))}
+        </ul>
+      </SetupSection>
+    </SetupBriefing>
+  );
+}
+
 /** "Ana", "Ana and Bo", "Ana, Bo and 2 more". */
 function listNames(names: readonly string[]): string {
   if (names.length <= 1) return names[0] ?? "";
@@ -395,42 +466,32 @@ function InviteCard({ roomCode }: { roomCode: string }) {
     await link.copy(url);
   };
   return (
-    <Surface
-      variant="raised"
-      radius="xl"
-      padding="none"
-      className="flex items-center gap-4 px-4 py-3"
-    >
-      <div className="flex min-w-0 flex-col">
-        <MicroLabel className="text-fg-muted">Room code</MicroLabel>
-        <span className="font-mono text-2xl leading-tight font-black sm:text-3xl tracking-code text-fg-strong select-all">
-          {roomCode}
-        </span>
-      </div>
-      <p className="hidden min-w-0 flex-1 text-sm text-fg-secondary md:block">
-        Friends join with this code from the game's Multiplayer card, or straight from the link.
-      </p>
-      <div className="ml-auto flex shrink-0 gap-2">
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={() => void code.copy(roomCode)}
-          className="min-w-18 justify-center"
-        >
-          {code.copied ? "Copied" : "Copy"}
-        </Button>
-        {url && (
+    <RoomCodePanel
+      code={() => <span className={cn(ROOM_CODE_TEXT, "select-all")}>{roomCode}</span>}
+      note="Friends join with this code from the game's Multiplayer card, or straight from the link."
+      actions={
+        <>
           <Button
-            variant="primary"
+            variant="secondary"
             size="sm"
-            onClick={() => void share()}
+            onClick={() => void code.copy(roomCode)}
             className="min-w-18 justify-center"
           >
-            {link.copied ? "Copied" : "Invite"}
+            {code.copied ? "Copied" : "Copy"}
           </Button>
-        )}
-      </div>
-    </Surface>
+          {url && (
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => void share()}
+              className="min-w-18 justify-center"
+            >
+              {link.copied ? "Copied" : "Invite"}
+            </Button>
+          )}
+        </>
+      }
+    />
   );
 }
 

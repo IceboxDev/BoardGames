@@ -85,6 +85,8 @@ export const RepertoireSummarySchema = z.object({
   stats: TreeStatsSchema.nullable(),
   version: z.number().int().min(1),
   updatedAt: z.string(),
+  /** The stored tree's size in bytes (0 before the first build), for a download's progress. */
+  treeBytes: z.number().int().min(0).default(0),
 });
 export type RepertoireSummary = z.infer<typeof RepertoireSummarySchema>;
 

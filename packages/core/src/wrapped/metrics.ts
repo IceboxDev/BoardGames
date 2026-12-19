@@ -3,6 +3,7 @@
 // Presentation — which numbers make a slide, and how they read — lives in
 // `facts.ts`; this file only measures.
 
+import { isDeckGameSlug } from "../games/card-decks.ts";
 import { groupMatchUnits, type MatchUnit, unitResult } from "../history/match-units.ts";
 import { attributeNightsAttended } from "../history/nights-attended.ts";
 import {
@@ -125,6 +126,8 @@ export type MemberMetrics = {
   draws: number;
   winRate: number | null;
   bestGame: { slug: string; wins: number; plays: number } | null;
+  /** The best record at one hidden-role game, over at least `HIDDEN_ROLE_MIN_PLAYS`. */
+  hiddenRoleBest: { slug: string; title: string; wins: number; plays: number } | null;
   winStreak: number;
   /** The longest win run, with the results around it. */
   winRun: RunWindow | null;
@@ -185,6 +188,9 @@ export type MemberMetrics = {
   // ── Shelf ──
   owned: number;
   acquired: { slug: string; on: string }[];
+  /** Matches this member played of a game on their own shelf. A card deck's
+   * games (Durak off a French deck) are left out: owning a deck is not
+   * owning the game, and every deck plays it. */
   shelfPlays: number;
   shelfTop: Count | null;
   dustCollectors: string[];
@@ -224,6 +230,9 @@ function bump(map: Map<string, number>, key: string, by = 1): void {
 }
 
 /** Sorted counts, biggest first, ties by key — deterministic. */
+/** Plays of one hidden-role game before its record counts (a lucky 2 of 2 is not reading people). */
+export const HIDDEN_ROLE_MIN_PLAYS = 5;
+
 export function topCounts(map: ReadonlyMap<string, number>, n = Infinity): Count[] {
   return [...map]
     .map(([key, count]) => ({ key, count }))
@@ -871,6 +880,14 @@ export function computeMetrics(inputs: WrappedInputs): WrappedMetrics {
           (a, b) =>
             b.wins / b.plays - a.wins / a.plays || b.plays - a.plays || (a.slug < b.slug ? -1 : 1),
         )[0] ?? null;
+    const hiddenRoleBest =
+      [...perGame]
+        .filter(([slug, g]) => inputs.games[slug]?.hiddenRoles && g.plays >= HIDDEN_ROLE_MIN_PLAYS)
+        .map(([slug, g]) => ({ slug, title: inputs.games[slug]?.title ?? slug, ...g }))
+        .sort(
+          (a, b) =>
+            b.wins / b.plays - a.wins / a.plays || b.plays - a.plays || (a.slug < b.slug ? -1 : 1),
+        )[0] ?? null;
     const nemesisTop = topCounts(beatMe, 1)[0];
     const rivalTop = topCounts(iBeat, 1)[0];
     const personalBest =
@@ -972,8 +989,11 @@ export function computeMetrics(inputs: WrappedInputs): WrappedMetrics {
     const collection = inputs.collections.find((c) => c.userId === me);
     const ownedSet = new Set(collection?.owned ?? []);
     const shelfCounts = new Map<string, number>();
-    for (const r of periodRows)
-      if (r.game_slug && ownedSet.has(r.game_slug)) bump(shelfCounts, r.game_slug);
+    for (const r of periodRows) {
+      const slug = r.game_slug;
+      if (!slug || !ownedSet.has(slug) || isDeckGameSlug(slug)) continue;
+      if (extractParticipantIds(r.outcome_json).includes(me)) bump(shelfCounts, slug);
+    }
     const dustCollectors = [...ownedSet]
       .filter((slug) => inputs.games[slug] && !groupPlayedSlugs.has(slug))
       .sort(
@@ -1063,6 +1083,7 @@ export function computeMetrics(inputs: WrappedInputs): WrappedMetrics {
       draws,
       winRate: decisive > 0 ? wins / decisive : null,
       bestGame,
+      hiddenRoleBest,
       winStreak: streakInfo(results).bestWin,
       winRun: longestRunWindow(
         results.map((r) => (r === "win" ? "on" : r === "loss" ? "off" : "tie")),

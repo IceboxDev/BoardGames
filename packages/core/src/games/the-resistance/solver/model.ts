@@ -112,9 +112,24 @@ function binomial(n: number, k: number): number {
 export interface MissionObservation {
   mission: number;
   team: readonly number[];
+  /** Fail cards revealed (Chief Fails included). */
   fails: number;
-  /** Per-seat cards where known. */
+  /**
+   * Per-seat cards where known: a seat's own, a look, In the Spotlight. For
+   * the Sergeant's `switched` seat this is the card it CHOSE (what the
+   * Sergeant saw), not the one counted.
+   */
   cards?: readonly (MissionCard | null)[];
+  /** Sergeant module: the seat whose card was turned over (counted = the other card). */
+  switched?: number;
+  /** Trapper module: the team member whose card was set aside unseen by the table (not counted). */
+  setAside?: number;
+  /**
+   * Defector module, after an odd number of Change Allegiance flips: one seat
+   * that started Resistance may now fail (and one starting spy can't). Worlds
+   * keep the starting loyalty, so one unexplained Fail is allowed, at a cost.
+   */
+  slack?: boolean;
 }
 
 export interface Likelihood {
@@ -126,6 +141,20 @@ export interface Likelihood {
   zeroedBy: RuleId | null;
 }
 
+/** A Defector's switched Fail explaining one Resistance-world Fail: rare, never impossible. */
+const SLACK_WEIGHT = 0.15;
+
+/** Known cards as the rule sees them: a Chief Fail is a Fail; Reverse says nothing. */
+function asKnown(
+  card: MissionCard | null | undefined,
+): "fail" | "success" | "resistance-only" | null {
+  if (card === "fail" || card === "chief-fail") return "fail";
+  if (card === "success") return "success";
+  // Only a Resistance Rogue may play Rogue Success.
+  if (card === "rogue-success") return "resistance-only";
+  return null;
+}
+
 export function missionLikelihood(
   world: number,
   obs: MissionObservation,
@@ -134,35 +163,90 @@ export function missionLikelihood(
 ): Likelihood {
   const teamMask = obs.team.reduce((m, s) => m | (1 << s), 0);
   const spiesOnTeam = popcount(teamMask & world);
-  let knownFails = 0;
-  let knownSpyPasses = 0;
-  let knownSpyFails = 0;
-  let unknownSpies = spiesOnTeam;
-  for (const seat of obs.team) {
-    const card = obs.cards?.[seat] ?? null;
-    if (card === null) continue;
-    const isSpy = (world & (1 << seat)) !== 0;
-    if (card === "fail") {
-      knownFails++;
-      if (!isSpy) return { p: 0, feasible: false, zeroedBy: null };
-      knownSpyFails++;
-    } else if (isSpy) knownSpyPasses++;
-    if (isSpy) unknownSpies--;
-  }
-  const unknownFails = obs.fails - knownFails;
-  if (unknownFails < 0 || unknownFails > unknownSpies) {
-    return { p: 0, feasible: false, zeroedBy: null };
-  }
   const { chance, pinnedBy } = spyFailChance(
     { mission: obs.mission, teamSize: obs.team.length, spiesOnTeam, situation },
     env,
   );
-  const p =
-    chance ** knownSpyFails *
-    (1 - chance) ** knownSpyPasses *
-    binomial(unknownSpies, unknownFails) *
-    chance ** unknownFails *
-    (1 - chance) ** (unknownSpies - unknownFails);
+  const isSpy = (seat: number) => (world & (1 << seat)) !== 0;
+  const sw = obs.switched !== undefined && obs.team.includes(obs.switched) ? obs.switched : null;
+  // A set-aside card isn't counted; where someone saw it, it still says who could play it.
+  let asideFactor = 1;
+  const aside = obs.setAside !== undefined && obs.team.includes(obs.setAside) ? obs.setAside : null;
+  if (aside !== null) {
+    const known = asKnown(obs.cards?.[aside]);
+    if (known === "fail") {
+      if (!isSpy(aside) && !obs.slack) return { p: 0, feasible: false, zeroedBy: null };
+      asideFactor = isSpy(aside) ? chance : SLACK_WEIGHT;
+    } else if (known === "resistance-only" && isSpy(aside)) {
+      return { p: 0, feasible: false, zeroedBy: null };
+    } else if (known === "success" && isSpy(aside)) asideFactor = 1 - chance;
+  }
+  const playing = aside === null ? obs.team : obs.team.filter((s) => s !== aside);
+
+  /** P(the seats `team` produced `fails` counted Fails), with `slack` allowed Resistance Fails. */
+  const ordinary = (team: readonly number[], fails: number, slack: number): number | null => {
+    let knownFails = 0;
+    let knownSpyPasses = 0;
+    let knownSpyFails = 0;
+    let unknownSpies = team.filter(isSpy).length;
+    let usedSlack = 0;
+    for (const seat of team) {
+      const known = asKnown(obs.cards?.[seat]);
+      if (known === null) continue;
+      const spy = isSpy(seat);
+      if (known === "fail") {
+        knownFails++;
+        if (!spy) {
+          if (usedSlack >= slack) return null;
+          usedSlack++;
+          continue;
+        }
+        knownSpyFails++;
+      } else if (known === "resistance-only") {
+        if (spy) return null;
+      } else if (spy) knownSpyPasses++;
+      if (spy) unknownSpies--;
+    }
+    let unknownFails = fails - knownFails;
+    let p = SLACK_WEIGHT ** usedSlack;
+    if (unknownFails > unknownSpies && usedSlack < slack) {
+      unknownFails--;
+      p *= SLACK_WEIGHT;
+    }
+    if (unknownFails < 0 || unknownFails > unknownSpies) return null;
+    return (
+      p *
+      chance ** knownSpyFails *
+      (1 - chance) ** knownSpyPasses *
+      binomial(unknownSpies, unknownFails) *
+      chance ** unknownFails *
+      (1 - chance) ** (unknownSpies - unknownFails)
+    );
+  };
+
+  const slack = obs.slack ? 1 : 0;
+  let p: number | null;
+  if (sw === null) {
+    p = ordinary(playing, obs.fails, slack);
+  } else {
+    // The switched seat's counted card is the opposite of the one it chose.
+    const rest = playing.filter((s) => s !== sw);
+    const chosen = asKnown(obs.cards?.[sw]);
+    // Which cards the switched seat could have chosen — the game's rule, not behaviour.
+    const couldFail = (isSpy(sw) || slack > 0) && chosen !== "success";
+    const couldSucceed = chosen !== "fail";
+    // Chose Fail → counted Success; chose Success → counted Fail.
+    const viaFail = couldFail ? ordinary(rest, obs.fails, isSpy(sw) ? slack : slack - 1) : null;
+    const viaSuccess = couldSucceed ? ordinary(rest, obs.fails - 1, slack) : null;
+    if (viaFail === null && viaSuccess === null) p = null;
+    else {
+      const pFail =
+        chosen === "fail" ? 1 : chosen === "success" ? 0 : isSpy(sw) ? chance : SLACK_WEIGHT;
+      p = pFail * (viaFail ?? 0) + (1 - pFail) * (viaSuccess ?? 0);
+    }
+  }
+  if (p === null) return { p: 0, feasible: false, zeroedBy: null };
+  p *= asideFactor;
   return { p, feasible: true, zeroedBy: p === 0 ? pinnedBy : null };
 }
 

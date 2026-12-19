@@ -1,0 +1,469 @@
+{
+  "backdrop-city": {
+    "kind": "scene",
+    "maxPx": 2400,
+    "trim": false
+  },
+  "card-back": {
+    "kind": "figure",
+    "maxPx": 420
+  },
+  "card-chief-fail": {
+    "kind": "figure",
+    "maxPx": 420
+  },
+  "card-fail": {
+    "kind": "figure",
+    "maxPx": 420
+  },
+  "card-reverse": {
+    "kind": "figure",
+    "maxPx": 420
+  },
+  "card-rogue-success": {
+    "kind": "figure",
+    "maxPx": 420
+  },
+  "card-success": {
+    "kind": "figure",
+    "maxPx": 420
+  },
+  "char-assassin": {
+    "kind": "figure",
+    "maxPx": 600
+  },
+  "char-blind-spy": {
+    "kind": "figure",
+    "maxPx": 600
+  },
+  "char-body-guard": {
+    "kind": "figure",
+    "maxPx": 600
+  },
+  "char-chief-resistance": {
+    "kind": "figure",
+    "maxPx": 600
+  },
+  "char-chief-spy": {
+    "kind": "figure",
+    "maxPx": 600
+  },
+  "char-commander": {
+    "kind": "figure",
+    "maxPx": 600
+  },
+  "char-coordinator": {
+    "kind": "figure",
+    "maxPx": 600
+  },
+  "char-deep-agent": {
+    "kind": "figure",
+    "maxPx": 600
+  },
+  "char-deep-cover": {
+    "kind": "figure",
+    "maxPx": 600
+  },
+  "char-defector-resistance": {
+    "kind": "figure",
+    "maxPx": 600
+  },
+  "char-defector-spy": {
+    "kind": "figure",
+    "maxPx": 600
+  },
+  "char-dummy-agent": {
+    "kind": "figure",
+    "maxPx": 600
+  },
+  "char-false-commander": {
+    "kind": "figure",
+    "maxPx": 600
+  },
+  "char-hunter-resistance": {
+    "kind": "figure",
+    "maxPx": 600
+  },
+  "char-hunter-spy": {
+    "kind": "figure",
+    "maxPx": 600
+  },
+  "char-pretender": {
+    "kind": "figure",
+    "maxPx": 600
+  },
+  "char-reverser-resistance": {
+    "kind": "figure",
+    "maxPx": 600
+  },
+  "char-reverser-spy": {
+    "kind": "figure",
+    "maxPx": 600
+  },
+  "char-rogue-resistance": {
+    "kind": "figure",
+    "maxPx": 600
+  },
+  "char-rogue-spy": {
+    "kind": "figure",
+    "maxPx": 600
+  },
+  "crest-mastermind": {
+    "kind": "crest",
+    "maxPx": 160
+  },
+  "crest-operative": {
+    "kind": "crest",
+    "maxPx": 160
+  },
+  "crest-recruit": {
+    "kind": "crest",
+    "maxPx": 160
+  },
+  "end-resistance": {
+    "kind": "scene",
+    "maxPx": 1500,
+    "trim": false
+  },
+  "end-spies": {
+    "kind": "scene",
+    "maxPx": 1500,
+    "trim": false
+  },
+  "folder-dossier": {
+    "kind": "ornament",
+    "maxPx": 1400,
+    "trim": false
+  },
+  "frame-evidence": {
+    "kind": "ornament",
+    "maxPx": 480,
+    "crop": "solid"
+  },
+  "frame-panel": {
+    "kind": "ornament",
+    "maxPx": 1400,
+    "crop": "solid"
+  },
+  "glow-leader": {
+    "kind": "halo",
+    "maxPx": 360,
+    "trim": false
+  },
+  "glow-team": {
+    "kind": "halo",
+    "maxPx": 360,
+    "trim": false
+  },
+  "icon-hear": {
+    "kind": "icon",
+    "maxPx": 200
+  },
+  "leader-badge": {
+    "kind": "icon",
+    "maxPx": 200
+  },
+  "loyalty-back": {
+    "kind": "figure",
+    "maxPx": 420
+  },
+  "loyalty-chief": {
+    "kind": "figure",
+    "maxPx": 420
+  },
+  "loyalty-not-chief": {
+    "kind": "figure",
+    "maxPx": 420
+  },
+  "marker-speaking": {
+    "kind": "icon",
+    "maxPx": 200
+  },
+  "mission-board": {
+    "kind": "ornament",
+    "maxPx": 1400,
+    "crop": "solid"
+  },
+  "operative-bram": {
+    "kind": "portrait",
+    "maxPx": 320
+  },
+  "operative-dario": {
+    "kind": "portrait",
+    "maxPx": 320
+  },
+  "operative-emil": {
+    "kind": "portrait",
+    "maxPx": 320
+  },
+  "operative-felix": {
+    "kind": "portrait",
+    "maxPx": 320
+  },
+  "operative-hugo": {
+    "kind": "portrait",
+    "maxPx": 320
+  },
+  "operative-ines": {
+    "kind": "portrait",
+    "maxPx": 320
+  },
+  "operative-juno": {
+    "kind": "portrait",
+    "maxPx": 320
+  },
+  "operative-kasper": {
+    "kind": "portrait",
+    "maxPx": 320
+  },
+  "operative-lena": {
+    "kind": "portrait",
+    "maxPx": 320
+  },
+  "operative-milo": {
+    "kind": "portrait",
+    "maxPx": 320
+  },
+  "operative-mira": {
+    "kind": "portrait",
+    "maxPx": 320
+  },
+  "operative-noor": {
+    "kind": "portrait",
+    "maxPx": 320
+  },
+  "operative-odile": {
+    "kind": "portrait",
+    "maxPx": 320
+  },
+  "operative-rafael": {
+    "kind": "portrait",
+    "maxPx": 320
+  },
+  "operative-sasha": {
+    "kind": "portrait",
+    "maxPx": 320
+  },
+  "operative-tomas": {
+    "kind": "portrait",
+    "maxPx": 320
+  },
+  "operative-vera": {
+    "kind": "portrait",
+    "maxPx": 320
+  },
+  "operative-zara": {
+    "kind": "portrait",
+    "maxPx": 320
+  },
+  "phase-accuse": {
+    "kind": "emblem",
+    "maxPx": 200
+  },
+  "phase-discuss": {
+    "kind": "emblem",
+    "maxPx": 200
+  },
+  "phase-mission": {
+    "kind": "emblem",
+    "maxPx": 200
+  },
+  "phase-plot": {
+    "kind": "emblem",
+    "maxPx": 200
+  },
+  "phase-propose": {
+    "kind": "emblem",
+    "maxPx": 200
+  },
+  "phase-result": {
+    "kind": "emblem",
+    "maxPx": 200
+  },
+  "phase-reveal": {
+    "kind": "emblem",
+    "maxPx": 200
+  },
+  "phase-vote": {
+    "kind": "emblem",
+    "maxPx": 200
+  },
+  "plot-back": {
+    "kind": "figure",
+    "maxPx": 420
+  },
+  "plot-establish-confidence": {
+    "kind": "figure",
+    "maxPx": 420
+  },
+  "plot-in-the-spotlight": {
+    "kind": "figure",
+    "maxPx": 420
+  },
+  "plot-keeping-a-close-eye": {
+    "kind": "figure",
+    "maxPx": 420
+  },
+  "plot-no-confidence": {
+    "kind": "figure",
+    "maxPx": 420
+  },
+  "plot-open-up": {
+    "kind": "figure",
+    "maxPx": 420
+  },
+  "plot-opinion-maker": {
+    "kind": "figure",
+    "maxPx": 420
+  },
+  "plot-overheard-conversation": {
+    "kind": "figure",
+    "maxPx": 420
+  },
+  "plot-strong-leader": {
+    "kind": "figure",
+    "maxPx": 420
+  },
+  "plot-take-responsibility": {
+    "kind": "figure",
+    "maxPx": 420
+  },
+  "reject-marker": {
+    "kind": "icon",
+    "maxPx": 200
+  },
+  "reject-track": {
+    "kind": "ornament",
+    "maxPx": 1400,
+    "crop": "solid"
+  },
+  "result-fail": {
+    "kind": "icon",
+    "maxPx": 200
+  },
+  "result-success": {
+    "kind": "icon",
+    "maxPx": 200
+  },
+  "role-resistance": {
+    "kind": "figure",
+    "maxPx": 420
+  },
+  "role-spy": {
+    "kind": "figure",
+    "maxPx": 420
+  },
+  "round-marker": {
+    "kind": "icon",
+    "maxPx": 200
+  },
+  "scene-briefing": {
+    "kind": "scene",
+    "maxPx": 1500,
+    "trim": false
+  },
+  "scene-hammer": {
+    "kind": "scene",
+    "maxPx": 1500,
+    "trim": false
+  },
+  "scene-mission": {
+    "kind": "scene",
+    "maxPx": 1500,
+    "trim": false
+  },
+  "scene-sabotage": {
+    "kind": "scene",
+    "maxPx": 1500,
+    "trim": false
+  },
+  "scene-success": {
+    "kind": "scene",
+    "maxPx": 1500,
+    "trim": false
+  },
+  "scene-vote": {
+    "kind": "scene",
+    "maxPx": 1500,
+    "trim": false
+  },
+  "seal-resistance": {
+    "kind": "seal",
+    "maxPx": 320
+  },
+  "seal-spy": {
+    "kind": "seal",
+    "maxPx": 320
+  },
+  "seat-rim": {
+    "kind": "icon",
+    "maxPx": 200
+  },
+  "stamp-burned": {
+    "kind": "seal",
+    "maxPx": 320
+  },
+  "stamp-classified": {
+    "kind": "seal",
+    "maxPx": 320
+  },
+  "switch-change": {
+    "kind": "figure",
+    "maxPx": 420
+  },
+  "switch-no-change": {
+    "kind": "figure",
+    "maxPx": 420
+  },
+  "table-top": {
+    "kind": "scene",
+    "maxPx": 2400,
+    "trim": false
+  },
+  "team-pin": {
+    "kind": "icon",
+    "maxPx": 200
+  },
+  "tex-corkboard": {
+    "kind": "tile",
+    "maxPx": 1024,
+    "trim": false
+  },
+  "tex-dossier": {
+    "kind": "tile",
+    "maxPx": 1024,
+    "trim": false
+  },
+  "token-back": {
+    "kind": "icon",
+    "maxPx": 200
+  },
+  "token-inquisitor": {
+    "kind": "icon",
+    "maxPx": 200
+  },
+  "token-investigator": {
+    "kind": "icon",
+    "maxPx": 200
+  },
+  "token-sergeant": {
+    "kind": "icon",
+    "maxPx": 200
+  },
+  "token-watch": {
+    "kind": "icon",
+    "maxPx": 200
+  },
+  "vote-approve": {
+    "kind": "icon",
+    "maxPx": 200
+  },
+  "vote-back": {
+    "kind": "icon",
+    "maxPx": 200
+  },
+  "vote-reject": {
+    "kind": "icon",
+    "maxPx": 200
+  }
+}

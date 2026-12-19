@@ -211,25 +211,32 @@ export interface PlayableGame extends GameBase {
   /** Online-playable component. */
   component: LazyExoticComponent<ComponentType<GameComponentProps>>;
   /**
-   * "Connect to BGA" live-spectate bridge. When set, the multiplayer join
-   * screen offers a third option (Create Room / Join Room / Connect to BGA)
-   * routing to `/play/:slug/bga`, which renders this component.
+   * What is built for Board Game Arena, offered on the Multiplayer screen
+   * (BGA is playing people) beside "Create a room": `play` — our server plays
+   * BGA for you (`/play/:slug/mp/bga/play`) — and `mirror` — a table you play
+   * in a BGA tab, through the userscript (`/play/:slug/mp/bga/mirror`).
+   * Whether the game is on BGA at all is core's `bgaListing(slug)`: a listed
+   * game with nothing built shows a "Coming soon" BGA card.
    */
   bgaConnect?: {
-    label: string;
-    description: string;
-    component: LazyExoticComponent<ComponentType>;
+    mirror: LazyExoticComponent<ComponentType>;
+    play?: LazyExoticComponent<ComponentType>;
   };
   /**
    * Which of the four solo groups the mode-picker's left card opens; the
    * card's label, icon, tone and copy come from the group. Defaults to `"singleplayer"`.
    */
   soloMode?: SoloMode;
-  /** The mode picker's first card (see `ExtraMode`). Every playable game has one. */
-  extraMode: ExtraMode;
+  /**
+   * The mode picker's card beside the solo one (see `ExtraMode`); absent =
+   * nothing planned there yet. A game whose solo group isn't Singleplayer
+   * has `"singleplayer"` here.
+   */
+  extraMode?: ExtraMode;
   /**
    * Where the extra-mode card leads, under `/play/:slug/` (Clocktower:
-   * `solo/bots`). Absent = not wired yet: the card shows "Coming soon".
+   * `solo/bots`). Absent = not built: as the first card, a nameless
+   * "Coming soon"; as the middle (Singleplayer) card, stamped "Coming soon".
    */
   extraModePath?: string;
   /**

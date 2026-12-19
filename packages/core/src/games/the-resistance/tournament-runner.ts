@@ -7,7 +7,7 @@ import { resistanceManifest } from "./manifest";
 import { TEAM_OF_ROLE } from "./outcome";
 
 /** The machine without its pacing pauses: bots propose, vote and play back to back. */
-const instant = resistanceMachine.provide({ delays: { aiDelay: 0, phaseDelay: 0 } });
+const instant = resistanceMachine.provide({ delays: { aiDelay: 0 } });
 
 /** Base game: no Targeting, no Blind Spies; the Solver panel is view-only, so it's off. */
 const CONFIG = resistanceManifest.config.parse({ liveSolver: false });

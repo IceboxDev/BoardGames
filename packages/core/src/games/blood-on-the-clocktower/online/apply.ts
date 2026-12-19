@@ -831,7 +831,7 @@ function applyStoryteller(game: BotcOnline, a: StorytellerAction, now: number): 
       const phase = game.companion?.phase;
       if (phase?.kind !== "night") return no("It isn't night");
       return changeTruth(game, "Dawn", now, dawn, {
-        alsoSet: (g) => ({ ...g, wake: null, day: EMPTY_DAY }),
+        alsoSet: (g) => ({ ...g, wake: null, day: { ...EMPTY_DAY, since: now } }),
         preface: { kind: "phase", text: `Day ${phase.night} dawns.` },
         framing: "dawn",
       });
@@ -950,9 +950,18 @@ function applyStoryteller(game: BotcOnline, a: StorytellerAction, now: number): 
         ...vote,
         result: { votes: booked.votes, required: booked.required, outcome },
       };
+      const block =
+        booked.result === "about-to-die" || booked.result === "tied"
+          ? {
+              nominee: vote.nominee,
+              votes: booked.votes,
+              required: booked.required,
+              tied: booked.result === "tied",
+            }
+          : (r.game.day.block ?? null);
       return ok(
         publish(
-          { ...r.game, day: { ...r.game.day, vote: counted } },
+          { ...r.game, day: { ...r.game.day, vote: counted, block } },
           "vote",
           `${booked.votes} vote${booked.votes === 1 ? "" : "s"} on ${nomineeName} (${booked.required} needed): ${outcome}.${
             voters.length > 0

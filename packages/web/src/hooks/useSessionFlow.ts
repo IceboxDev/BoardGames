@@ -84,9 +84,11 @@ export interface SessionFlow<TView, TAction, TResult, TSetup> {
   readonly waitingForHost: boolean;
   /**
    * The player is looking back at an earlier position (the phone bar's ‹):
-   * `view` is that position, `legalActions` is empty and `sendAction` does
-   * nothing until they step forward to live again. A game that animates the
-   * change between views should skip the motion while this is set.
+   * `view` is that position, `legalActions` is empty and `sendAction` sends
+   * nothing — it brings the player back to live, where they can act on what
+   * is really on the table (a silent no-op read as a hung game, 2026-12-14).
+   * A game that animates the change between views should skip the motion
+   * while this is set.
    */
   readonly lookingBack: boolean;
   /**
@@ -367,7 +369,7 @@ export function useSessionFlow<TView, TAction, TResult, TSetup = never>(
     endActions,
     waitingForHost: source === "mp" && phase === "finished" && !mp.isHost,
     lookingBack,
-    sendAction: lookingBack ? () => {} : send,
+    sendAction: lookingBack ? () => lookBack.nav.go(lookBack.nav.count) : send,
   };
 }
 

@@ -31,7 +31,9 @@ import { setPvpSpec } from "@boardgames/core/games/set/pvp-machine";
 import { skyTeamSpec } from "@boardgames/core/games/sky-team/machine";
 import { sushiGoSpec } from "@boardgames/core/games/sushi-go/machine";
 import { theHungerSpec, withHungerAiOffload } from "@boardgames/core/games/the-hunger/machine";
-import { resistanceSpec } from "@boardgames/core/games/the-resistance/machine";
+import { ResistanceAiRecordSchema } from "@boardgames/core/games/the-resistance/ai/types";
+import { resistanceSpec, withResistanceAgent } from "@boardgames/core/games/the-resistance/machine";
+import { ResistanceReplayLogSchema } from "@boardgames/core/games/the-resistance/record";
 import type { AnyGameMachineSpec } from "@boardgames/core/machines/types";
 import type { AnyActorLogic } from "xstate";
 import { getDb } from "../db.ts";
@@ -48,6 +50,11 @@ import { openAiDecryptoAgent } from "./decrypto-agent.ts";
 import { goServerAi } from "./go-ai.ts";
 import { goAfterGameOver } from "./go-reviews.ts";
 import { hungerAiOffload } from "./hunger-ai-pool.ts";
+import {
+  llmResistanceAgent,
+  resistanceGameBudgetUsd,
+  standInSummary as resistanceStandIns,
+} from "./resistance-agent.ts";
 import { sevenWondersSearchAgent } from "./seven-wonders-agent.ts";
 
 /** A session that just ended in game over, as `afterGameOver` sees it. */
@@ -125,6 +132,8 @@ function plain(spec: AnyGameMachineSpec): ServerGame {
 const SERVER_GAMES: readonly ServerGame[] = [
   {
     spec: sevenWondersSpec,
+    // The draft waits on every person: a dropped one can be handed to Scholar (`presence.ts`).
+    observesConnections: true,
     createMachine: () => {
       const agent = sevenWondersSearchAgent();
       return agent ? withSevenWondersAgent(agent) : sevenWondersSpec.machine;
@@ -252,7 +261,24 @@ const SERVER_GAMES: readonly ServerGame[] = [
       return offload ? withHungerAiOffload(offload) : theHungerSpec.machine;
     },
   },
-  plain(resistanceSpec),
+  {
+    spec: resistanceSpec,
+    // The operatives think through the LLM agent; without a key every bot is the Analyst.
+    createMachine: () =>
+      aiAvailable()
+        ? withResistanceAgent(llmResistanceAgent, { budgetUsd: resistanceGameBudgetUsd() })
+        : resistanceSpec.machine,
+    // The operatives talk to a solo player by their name, not "You".
+    namesSoloPlayers: true,
+    afterGameOver: async (ended) => {
+      const log = ResistanceReplayLogSchema.safeParse(ended.replayLog).data;
+      logAiCost("the-resistance", ended, log?.aiCost);
+      const ai = ResistanceAiRecordSchema.safeParse(log?.ai).data;
+      if (ai && ai.decisions.length > 0) {
+        console.log(`[the-resistance] ${resistanceStandIns(ai)} · session ${ended.sessionId}`);
+      }
+    },
+  },
 ];
 
 const bySlug = new Map(SERVER_GAMES.map((game) => [game.spec.manifest.slug, game]));

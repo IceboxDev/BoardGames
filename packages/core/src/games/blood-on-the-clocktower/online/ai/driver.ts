@@ -8,13 +8,15 @@ import { nextBotPlan, runBotPlan } from "../bots.ts";
 import type { BotcOnline, RoomSeat } from "../state.ts";
 import { type AiMemory, brainFor, EMPTY_MEMORY, remember, startThinking } from "./brain.ts";
 import { type Thought, think } from "./think.ts";
-import type { BotcAiAgent, Decision } from "./types.ts";
+import type { BotcAiAgent, BotcTuning, Decision } from "./types.ts";
 
 export interface DriveOptions {
   readonly bots: readonly RoomSeat[];
   /** Room seat → strategy id (an AI tier, or anything else for the stand-in). */
   readonly tiers: Readonly<Record<string, string>>;
   readonly agent: BotcAiAgent;
+  /** The arm this game plays (default `DEFAULT_TUNING`). */
+  readonly tuning?: BotcTuning;
   readonly start?: number;
   readonly maxBeats?: number;
   readonly until?: (game: BotcOnline) => boolean;
@@ -45,7 +47,12 @@ export async function driveGame(start: BotcOnline, opts: DriveOptions): Promise<
     game = tickVote(game, now);
     if (skipAt !== game.log.length) skip.clear();
     const needs: Decision[] = [];
-    const plan = nextBotPlan(game, opts.bots, skip, brainFor(memory, opts.tiers, game, needs));
+    const plan = nextBotPlan(
+      game,
+      opts.bots,
+      skip,
+      brainFor(memory, opts.tiers, game, needs, opts.tuning),
+    );
     if (needs.length > 0) {
       memory = startThinking(memory, needs, now);
       const thoughts = await Promise.all(needs.map((d) => think(opts.agent, d)));

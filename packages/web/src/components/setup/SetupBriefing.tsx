@@ -57,7 +57,11 @@ export function SetupBriefing({
   const image = art === undefined ? shell?.def.thumbnail : art;
   const line = blurb === undefined ? shell?.def.descriptions.tight : blurb;
   return (
-    <div className="relative z-raised flex h-full min-h-0 w-full flex-col overflow-y-auto">
+    // `data-briefing`: tests pin that every screen before play is a briefing.
+    <div
+      data-briefing=""
+      className="relative z-raised flex h-full min-h-0 w-full flex-col overflow-y-auto"
+    >
       <div className="relative flex h-setup-hero shrink-0 flex-col justify-end overflow-hidden">
         {image && (
           <img

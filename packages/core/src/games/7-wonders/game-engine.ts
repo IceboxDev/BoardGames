@@ -8,7 +8,7 @@ import { chooseEdifices, DEBT_TOKEN_VALUE, getEdificeDef, participationPawnCount
 import { applyExpansionPending, applyExpansionReveal } from "./expansions/engine";
 import { createExpansionState, expansionFlags } from "./expansions/setup";
 import { getLegalActions } from "./rules";
-import { determineWinner, scoreFinal } from "./scoring";
+import { determineWinner, scoreFinal, sharedWinners, winnersOf } from "./scoring";
 import type {
   Age,
   EdificeSlot,
@@ -201,6 +201,18 @@ export function applySelection(
   const selections = state.selections.map((s, i) => (i === playerIndex ? selection : s));
   const phase = selections.every((s) => s !== null) ? "revealing" : "selecting";
   return { ...state, selections, phase };
+}
+
+/**
+ * Take back a pick nobody has seen: the seat chose, the turn is still open (someone is
+ * still choosing), so its card goes back to being undecided. At the table a player may
+ * pick their card up again until everyone reveals; nothing about the pick was public.
+ */
+export function withdrawSelection(state: GameState, playerIndex: number): GameState {
+  if (state.phase !== "selecting") throw new Error("Not in selecting phase");
+  if (state.selections[playerIndex] === null) throw new Error("Nothing to take back");
+  const selections = state.selections.map((s, i) => (i === playerIndex ? null : s));
+  return { ...state, selections };
 }
 
 // ── Reveal ──────────────────────────────────────────────────────────────────
@@ -669,7 +681,10 @@ export function advanceAge(state: GameState): GameState {
     return {
       ...state,
       phase: "game-over",
-      actionLog: [...state.actionLog, { type: "game-end", totals, winner }],
+      actionLog: [
+        ...state.actionLog,
+        { type: "game-end", totals, winner, ...sharedWinners(winnersOf(state, breakdowns)) },
+      ],
     };
   }
 

@@ -370,18 +370,63 @@ describe.each(getRegisteredSlugs())("%s plays to a well-formed end", (slug) => {
 });
 
 /** Games whose options change the rules enough to need their own whole game. */
-const CONFIG_CASES: { slug: string; name: string; config: Record<string, unknown> }[] = [
+const CONFIG_CASES: {
+  slug: string;
+  name: string;
+  config: Record<string, unknown>;
+  /** Table sizes the options allow (default: the manifest's min and max). */
+  sizes?: number[];
+}[] = [
   {
     slug: "7-wonders",
     name: "Leaders + Cities + Armada + Edifice",
     config: { leaders: true, cities: true, armada: true, edifice: true },
   },
+  {
+    slug: "the-resistance",
+    name: "Plot cards + Targeting + Trapper + Defector + Rogue + Inquisitor + Reverser",
+    sizes: [7, 10],
+    config: {
+      plotCards: true,
+      targeting: true,
+      modules: { trapper: true, defector: {}, rogue: {}, inquisitor: true, reverser: {} },
+    },
+  },
+  {
+    slug: "the-resistance",
+    name: "Assassin (every character) + Sergeant + plot cards",
+    sizes: [7, 10],
+    config: {
+      plotCards: true,
+      modules: {
+        assassin: { bodyGuard: true, deepCover: true, falseCommander: true },
+        sergeant: true,
+      },
+    },
+  },
+  {
+    slug: "the-resistance",
+    name: "Hunter (every character)",
+    sizes: [9, 10],
+    config: {
+      modules: {
+        hunter: {
+          dummyAgent: true,
+          coordinator: true,
+          deepAgent: true,
+          pretender: true,
+          blame: true,
+        },
+      },
+    },
+  },
 ];
 
-describe.each(CONFIG_CASES)("$slug with $name plays to a well-formed end", ({ slug, config }) => {
+describe.each(CONFIG_CASES)("$slug with $name plays to a well-formed end", (c) => {
+  const { slug, config } = c;
   const manifest = getServerGame(slug)?.spec.manifest;
   if (!manifest) throw new Error(`no manifest for ${slug}`);
-  const sizes = [...new Set([manifest.seats.min, manifest.seats.max])];
+  const sizes = c.sizes ?? [...new Set([manifest.seats.min, manifest.seats.max])];
 
   it.each(sizes)("at %i seats", async (seats) => {
     await playToEnd(slug, seats, 2_000 + seats, config);

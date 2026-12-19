@@ -7,11 +7,12 @@ import { ModeSelect } from "../multiplayer";
 /**
  * Route element rendered at the `/play/:slug` index — the mode picker. Every
  * game shows the same layout: its solo-group card (`def.soloMode`) and its
- * extra-mode card (`def.extraMode`, "Coming soon" unless `def.extraModePath`) — Singleplayer in the
- * middle when it is either of them — the one
- * Multiplayer card (disabled while `def.multiplayerComingSoon`), Match
- * History, plus How to Play and AI Tournament when the game has a rulebook /
- * tournament results.
+ * extra-mode card (`def.extraMode` at `def.extraModePath`) — Singleplayer in
+ * the middle when it is either of them; an extra card with nowhere to go is a
+ * nameless "Coming soon" in the first slot — the one Multiplayer card (rooms,
+ * and Board Game Arena for a game BGA hosts; disabled while
+ * `def.multiplayerComingSoon`), Match History, plus How to Play and AI
+ * Tournament when the game has a rulebook / tournament results.
  */
 export default function ModeSelectRoute() {
   const navigate = useNavigate();

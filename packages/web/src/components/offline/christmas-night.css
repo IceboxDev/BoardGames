@@ -1,0 +1,176 @@
+/* The Christmas party 2026 (christmas-night.ts). Literal on purpose, like New
+   Year's Eve: wine paper, satin and candlelight are this one night's identity,
+   not the calendar's theme. No motion. */
+
+/* ── The 19 December cell: a wrapped present ─────────────────────────── */
+.xmas-night-cell {
+  /* The bow reaches past the cell, so the cell neither clips nor lets its
+     neighbours paint over it; its layers round themselves instead. */
+  overflow: visible;
+  border-color: rgb(236 200 140 / 0.55);
+  box-shadow: 0 0 18px -2px rgb(190 40 50 / 0.4);
+}
+.xmas-paper {
+  background:
+    linear-gradient(180deg, rgb(40 4 6 / 0.15), rgb(40 4 6 / 0.4)),
+    url("../../assets/christmas-night/paper.webp") 35% 40% / cover #6d1018;
+}
+/* Placed by its knot, which sits at 49.8% / 65.8% of the picture: on a wide
+   cell that is the centre of the seal (6px + half of its 24px). */
+.xmas-bow {
+  --knot-y: 18px;
+  top: var(--knot-y);
+  left: 50%;
+  width: min(109%, 17rem);
+  aspect-ratio: 640 / 230;
+  transform: translate(-49.8%, -65.8%);
+  background: url("../../assets/christmas-night/bow.webp") center / 100% 100% no-repeat;
+  filter: drop-shadow(0 4px 5px rgb(0 0 0 / 0.55));
+}
+@media (max-width: 639.98px) {
+  .xmas-paper {
+    /* A phone cell is too narrow to lose the paper's red to shade. */
+    background: url("../../assets/christmas-night/paper.webp") 30% 40% / cover #6d1018;
+  }
+  .xmas-bow {
+    --knot-y: 6px;
+    width: 145%;
+    filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.55));
+  }
+}
+.xmas-ink {
+  color: #fff0d6;
+  text-shadow:
+    0 1px 2px rgb(50 4 8 / 0.95),
+    0 2px 8px rgb(50 4 8 / 0.85);
+}
+/* This cell doesn't clip, so "10/10" has to fit it: between the phone grid and
+   a full desktop it follows the column (about 12vw) instead of the step sizes. */
+@media (min-width: 640px) and (max-width: 1399.98px) {
+  .xmas-ink {
+    font-size: 3.6vw;
+  }
+}
+.xmas-ink-soft {
+  color: rgb(255 240 214 / 0.75);
+}
+/* The answer reads on plain dark, not on the pattern. */
+.xmas-pill {
+  background-color: rgb(34 7 9 / 0.88);
+}
+
+/* ── The RSVP modal: the party table ─────────────────────────────────── */
+.xmas-panel {
+  /* Below `lg` the table gets its own strip above the title; the panel and its
+     corner buttons move down by this much (Modal reads the variable). */
+  --modal-banner-h: 3.25rem;
+  border-color: rgb(200 155 94 / 0.4);
+  padding-top: calc(1rem + var(--modal-banner-h));
+  /* Its own stacking context: the art paints over the panel's fill but under
+     the header text. */
+  isolation: isolate;
+}
+.xmas-panel::before,
+.xmas-panel::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+}
+/* The dark room, fading into the panel. */
+.xmas-panel::before {
+  inset: 0 0 auto;
+  height: calc(var(--modal-banner-h) + 4.5rem);
+  border-radius: inherit;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  background: linear-gradient(180deg, #0c0503, #1c0d06);
+  -webkit-mask-image: linear-gradient(180deg, #000 45%, transparent);
+  mask-image: linear-gradient(180deg, #000 45%, transparent);
+}
+.xmas-panel::after {
+  top: 2px;
+  left: 50%;
+  width: min(100%, 24rem);
+  aspect-ratio: 1480 / 250;
+  transform: translateX(-50%);
+  background: url("../../assets/christmas-night/table-strip.webp") center / 100% 100% no-repeat;
+  -webkit-mask-image:
+    linear-gradient(90deg, transparent, #000 5% 95%, transparent),
+    linear-gradient(180deg, #000 84%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(90deg, transparent, #000 5% 95%, transparent),
+    linear-gradient(180deg, #000 84%, transparent);
+  mask-composite: intersect;
+}
+@media (min-width: 640px) {
+  .xmas-panel {
+    --modal-banner-h: 5rem;
+    padding-top: calc(1.75rem + var(--modal-banner-h));
+  }
+  .xmas-panel::after {
+    width: 34rem;
+  }
+}
+/* A short phone keeps its height for the games: the room's dark, no strip. */
+@media (max-width: 1023.98px) and (max-height: 620px) {
+  .xmas-panel {
+    --modal-banner-h: 0px;
+  }
+  .xmas-panel::after {
+    content: none;
+  }
+}
+/* From `lg` the table stands beside the title, inside the header's own height.
+   Its fades are in the picture. The laid part is the right 55%, so the width
+   follows the panel and never reaches under the title. */
+@media (min-width: 1024px) {
+  .xmas-panel {
+    --modal-banner-h: 0px;
+    padding-top: 1.75rem;
+  }
+  .xmas-panel::before {
+    height: 10.375rem;
+    background: #0c0503;
+    -webkit-mask-image: linear-gradient(180deg, #000 55%, transparent);
+    mask-image: linear-gradient(180deg, #000 55%, transparent);
+  }
+  .xmas-panel::after {
+    /* The things on the table stand at 71% of the picture's height. */
+    --table-y: 7.125rem;
+    --table-w: min(76.875rem, (100% - 40.5rem) * 2.08);
+    top: var(--table-y);
+    /* Its last candle stands left of the Going switch (15.5rem from the edge). */
+    right: calc(15.5rem - var(--table-w) * 0.07);
+    left: auto;
+    width: var(--table-w);
+    aspect-ratio: 2640 / 440;
+    transform: translateY(-71%);
+    clip-path: inset(max(0px, 71% - var(--table-y)) 0 0 0);
+    background-image: url("../../assets/christmas-night/table.webp");
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}
+/* From `xl` the countdown joins the headcount, so the table starts further right. */
+@media (min-width: 1280px) {
+  .xmas-panel::after {
+    --table-w: min(76.875rem, (100% - 46rem) * 2.08);
+  }
+}
+.xmas-eyebrow {
+  color: #f0c987;
+}
+@media (max-width: 639.98px) {
+  /* "Christmas night" is longer than "Game night": tightened so the headcount
+     stays on its line beside the corner buttons. */
+  .xmas-eyebrow {
+    letter-spacing: 0.12em;
+  }
+}
+@media (max-width: 379.98px) {
+  .xmas-eyebrow {
+    letter-spacing: 0.03em;
+  }
+}

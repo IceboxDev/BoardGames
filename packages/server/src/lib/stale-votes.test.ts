@@ -78,6 +78,21 @@ describe("outdated votes", () => {
     });
   });
 
+  it("clears once they vote at tonight's headcount: they kept the rest", async () => {
+    await client.execute({
+      sql: `INSERT INTO game_requests (date_key, user_id, game_slug, reaction, headcount)
+            VALUES (?, ?, 'wingspan', 'learn', 3)`,
+      args: [DATE, BEN],
+    });
+    const view = await computeAvailableGamesPayload({
+      db: client,
+      date: DATE,
+      viewerId: ANA,
+      viewerIsAdmin: true,
+    });
+    expect(view?.wire.attendees.find((a) => a.userId === BEN)?.staleVotes).toBeNull();
+  });
+
   it("never shows the flag to anyone else", async () => {
     const view = await computeAvailableGamesPayload({ db: client, date: DATE, viewerId: BEN });
     expect(view?.wire.attendees.every((a) => a.staleVotes === null)).toBe(true);

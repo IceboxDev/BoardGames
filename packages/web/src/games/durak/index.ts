@@ -11,7 +11,6 @@ const lobbyConfigComponent = lazy(
 
 export default {
   component: lazy(() => import("./Durak")),
-  extraMode: "companion",
   rulesUrl,
   replayComponent,
   lobbyConfigComponent,

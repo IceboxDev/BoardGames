@@ -506,8 +506,8 @@ function StalePill({
   headcount: number;
 }) {
   const at = stale.headcounts.join("/");
-  // `total` counts only votes on games still on offer; an outdated vote the
-  // new headcount knocked off the list is stale but no longer counted.
+  // Both count only votes on games still on offer: a vote the new headcount
+  // knocked off the list is never outdated (`outdatedVotes`).
   const which =
     stale.count >= total
       ? stale.count === 1

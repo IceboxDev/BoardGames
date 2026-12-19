@@ -357,7 +357,11 @@ export function mapSevenWondersLog(
               key: `${i}-w`,
               icon: "🏆",
               spans: [
-                `${label(entry.winner, myIndex, names)} won with ${entry.totals[entry.winner]} VP`,
+                (entry.winners?.length ?? 1) > 1
+                  ? `${(entry.winners ?? [])
+                      .map((w) => label(w, myIndex, names))
+                      .join(" and ")} shared the victory with ${entry.totals[entry.winner]} VP`
+                  : `${label(entry.winner, myIndex, names)} won with ${entry.totals[entry.winner]} VP`,
               ],
               variant: "success",
             },

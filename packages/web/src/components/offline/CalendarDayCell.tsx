@@ -1,5 +1,6 @@
 import "./calendar-fire.css";
 import "./campaign-night.css";
+import "./christmas-night.css";
 import "./new-years-eve.css";
 import type { CampaignNight } from "@boardgames/core/ical/campaign";
 import { nightSlot } from "@boardgames/core/protocol";
@@ -39,6 +40,8 @@ export type NightCell = {
   privateNight: PrivateNightCell | null;
   /** The New Year's Eve 2026 night (new-years-eve.ts) — an open night only. */
   newYearsEve?: boolean;
+  /** The Christmas party 2026 (christmas-night.ts) — an open night only. */
+  christmas?: boolean;
   viewerRsvp?: RsvpStatus;
   /** Whether tapping the night does anything (RSVP modal, lock-mode edit). */
   interactive: boolean;
@@ -143,6 +146,10 @@ function SingleDayCell({
   const showPrivate = locked && !showCampaign && privateNight !== null;
   // New Year's Eve: the open night only — a campaign or private night keeps its own art.
   const showNye = locked && !showCampaign && !showPrivate && !!night?.newYearsEve;
+  // The Christmas party: the same rule.
+  const showXmas = locked && !showCampaign && !showPrivate && !!night?.christmas;
+  // A one-off night's own ink for the headcount; `<ink>-soft` is its slash.
+  const nightInk = showNye ? "nye-ink" : showXmas ? "xmas-ink" : undefined;
   const invitedPending = showPrivate && !isPast && privateNight?.viewerSeat === "invited";
   // "Find a date": a free date that suits the group is ringed and tallied;
   // one that doesn't steps back (still clickable — the admin may want it).
@@ -183,8 +190,8 @@ function SingleDayCell({
         : "";
 
   const borderClass =
-    showCampaign || showPrivate || showNye
-      ? "" // `.campaign-night-cell` / `.private-night-cell` / `.nye-night-cell` own their rim + glow.
+    showCampaign || showPrivate || showNye || showXmas
+      ? "" // `.campaign-night-cell` / `.private-night-cell` / `.nye-night-cell` / `.xmas-night-cell` own their rim + glow.
       : groupFit && groupFit !== "none"
         ? GROUP_RING[groupFit]
         : locked
@@ -257,7 +264,7 @@ function SingleDayCell({
         !locked && heat.kind === "warming" ? ` — warming up, ${heat.can} confirmed` : ""
       }${!locked && heat.kind === "fire" ? ` — on fire, ${heat.can} confirmed` : ""}${
         showCampaign && campaign ? ` — ${campaign.night} night` : ""
-      }${showNye ? " — New Year's Eve" : ""}${
+      }${showNye ? " — New Year's Eve" : ""}${showXmas ? " — Christmas night" : ""}${
         locked && privateNight
           ? ` — private night, ${privateNight.seats.taken} of ${privateNight.seats.total} seats${
               privateNight.viewerSeat && privateNight.viewerSeat !== "outsider"
@@ -275,10 +282,10 @@ function SingleDayCell({
             ? "Marked away — not counted in coverage"
             : undefined
       }
-      className={`group relative flex flex-col overflow-hidden rounded-card-xl border ${compact ? "" : "max-sm:rounded-card-md"} transition-all duration-200 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 ${layoutClass} ${aspectClass} ${padding} ${baseBgClass} ${borderClass} ${showCampaign ? "campaign-night-cell" : ""} ${showPrivate ? "private-night-cell" : ""} ${showNye ? "nye-night-cell" : ""} ${invitedPending ? "private-night-cell-invited" : ""} ${baseHover} ${lockedDisplayClass} ${heatAnim}`}
+      className={`group relative flex flex-col overflow-hidden rounded-card-xl border ${compact ? "" : "max-sm:rounded-card-md"} transition-all duration-200 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 ${layoutClass} ${aspectClass} ${padding} ${baseBgClass} ${borderClass} ${showCampaign ? "campaign-night-cell" : ""} ${showPrivate ? "private-night-cell" : ""} ${showNye ? "nye-night-cell" : ""} ${showXmas ? "xmas-night-cell z-raised" : ""} ${invitedPending ? "private-night-cell-invited" : ""} ${baseHover} ${lockedDisplayClass} ${heatAnim}`}
     >
       <span
-        className={`pointer-events-none absolute inset-0 ${monthTintClass(monthBucket)}`}
+        className={`pointer-events-none absolute inset-0 rounded-[inherit] ${monthTintClass(monthBucket)}`}
         aria-hidden="true"
       />
       {personalStateClass && (
@@ -305,9 +312,18 @@ function SingleDayCell({
             viewerRsvp={viewerRsvp}
             showMedallion={picksLocked}
             nye={showNye}
+            christmas={showXmas}
           />
         ))}
       {newYearAfterglow && <NewYearAfterglow />}
+      {/* The viewer's own "can" day, washed over any heat — painted only by a
+          theme that sets `--calendar-can-wash` (Sakura; lib/theme/semantic.ts). */}
+      {value === "can" && !locked && !isAdminView && (
+        <span
+          aria-hidden="true"
+          className={`can-day-wash pointer-events-none absolute inset-0 ${personalStateClass ? "can-day-solo" : ""}`}
+        />
+      )}
       {/* Personal availability stripe — guarantees the user's own can/maybe
           mark stays visible against any background (fire, warming, locked
           gradients all override the cell's base color, so we draw a slim
@@ -384,7 +400,7 @@ function SingleDayCell({
         // N1 = RSVP-yes (coming for sure), N2 = N1 plus maybes.
         <span className={`relative flex flex-1 items-center justify-center ${phoneHide}`}>
           <span
-            className={`flex items-baseline gap-1 font-extrabold leading-none drop-shadow ${showNye ? "nye-ink" : "text-warn-pale"} ${
+            className={`flex items-baseline gap-1 font-extrabold leading-none drop-shadow ${nightInk ?? "text-warn-pale"} ${
               compact ? "text-base" : "text-lg sm:text-3xl md:text-4xl lg:text-5xl xl:text-6xl"
             } ${
               // Two two-digit counts ("20/20") overflowed a phone cell edge to edge.
@@ -395,7 +411,7 @@ function SingleDayCell({
             }`}
           >
             <span className="tabular-nums">{attendance.definite}</span>
-            <span className={showNye ? "nye-ink-soft" : "text-warn-pale/60"}>/</span>
+            <span className={nightInk ? `${nightInk}-soft` : "text-warn-pale/60"}>/</span>
             <span className="tabular-nums">{attendance.definite + attendance.tentative}</span>
           </span>
         </span>
@@ -441,7 +457,7 @@ function SingleDayCell({
               <PhoneTally
                 a={attendance.definite}
                 b={attendance.definite + attendance.tentative}
-                nye={showNye}
+                ink={nightInk}
               />
             ) : (
               <span
@@ -645,6 +661,7 @@ function LockedLayer({
   showMedallion,
   pane = false,
   nye = false,
+  christmas = false,
 }: {
   compact: boolean;
   viewerRsvp?: RsvpStatus;
@@ -655,7 +672,22 @@ function LockedLayer({
   pane?: boolean;
   /** New Year's Eve: the night sky and still gold dust instead of the regal base and shimmer. */
   nye?: boolean;
+  /** The Christmas party: wrapping paper, and a bow whose knot is the seal. */
+  christmas?: boolean;
 }) {
+  if (christmas) {
+    return (
+      <>
+        <span
+          aria-hidden="true"
+          className="xmas-paper pointer-events-none absolute inset-0 rounded-[inherit]"
+        />
+        <span aria-hidden="true" className="xmas-bow pointer-events-none absolute" />
+        {showMedallion && <SealMedallion variant={medallionVariant(compact, pane)} />}
+        {!compact && !pane && <LockedPill viewerRsvp={viewerRsvp} className="xmas-pill" />}
+      </>
+    );
+  }
   if (nye) {
     return (
       <>
@@ -1028,8 +1060,16 @@ function PrivateSeatPill({
   }
 }
 
-function LockedPill({ viewerRsvp, pane = false }: { viewerRsvp?: RsvpStatus; pane?: boolean }) {
-  const pillBase = pane ? panePillBase : cellPillBase;
+function LockedPill({
+  viewerRsvp,
+  pane = false,
+  className = "",
+}: {
+  viewerRsvp?: RsvpStatus;
+  pane?: boolean;
+  className?: string;
+}) {
+  const pillBase = `${pane ? panePillBase : cellPillBase} ${className}`;
   if (viewerRsvp === "yes") {
     return (
       <span
@@ -1214,16 +1254,16 @@ function PhoneCellGrid({
  * Set exactly like the day number (`PHONE_NUMBER`) so a row reads as one
  * line of type; only a two-digit pair ("10/12") steps down to fit. A
  * private night's waitlist is left to the viewer's own QUEUED pill. */
-function PhoneTally({ a, b, nye = false }: { a: number; b: number; nye?: boolean }) {
+function PhoneTally({ a, b, ink }: { a: number; b: number; ink?: string }) {
   const long = `${a}/${b}`.length > 4;
   return (
     <span
-      className={`flex items-baseline font-bold leading-none tabular-nums ${nye ? "nye-ink" : "text-warn-pale"} ${
+      className={`flex items-baseline font-bold leading-none tabular-nums ${ink ?? "text-warn-pale"} ${
         long ? "text-[28cqw]" : PHONE_NUMBER
       }`}
     >
       {a}
-      <span className={`mx-[1cqw] ${nye ? "nye-ink-soft" : "text-warn-pale/55"}`}>/</span>
+      <span className={`mx-[1cqw] ${ink ? `${ink}-soft` : "text-warn-pale/55"}`}>/</span>
       {b}
     </span>
   );

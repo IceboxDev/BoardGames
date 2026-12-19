@@ -61,7 +61,7 @@ export function PhaseBanner({ view }: { view: BotcView }) {
   const frame = artUrl("frame-banner");
 
   return (
-    <div className="pointer-events-none absolute inset-0 z-raised flex items-center justify-center p-4">
+    <div className="pointer-events-none absolute inset-0 z-raised flex items-center justify-center p-2 sm:p-4">
       <AnimatePresence>
         {shown && (
           <motion.div
@@ -89,22 +89,29 @@ export function PhaseBanner({ view }: { view: BotcView }) {
               </>
             )}
             {frame && (
-              <img
-                src={frame}
-                alt=""
-                draggable={false}
-                className="pointer-events-none absolute inset-0 z-lift size-full"
+              // Nine-slice: the scrolled corners keep their shape at any size
+              // (stretched as one image they bent on a phone's taller card).
+              <span
+                aria-hidden
+                className="pointer-events-none absolute inset-0 z-lift"
+                style={{
+                  borderStyle: "solid",
+                  borderWidth: "clamp(24px, 8vw, 44px)",
+                  borderImage: `url(${frame}) 220 / clamp(24px, 8vw, 44px) / 0 stretch`,
+                }}
               />
             )}
-            <span className="relative z-lift flex aspect-[3/1] min-h-40 flex-col items-center justify-center gap-1 px-14 py-6 text-center">
+            {/* Height from the words (never a forced aspect: with a min-height it forced a
+                480px minimum width and the text ran off a phone). */}
+            <span className="relative z-lift flex min-h-36 flex-col items-center justify-center gap-1 px-8 py-6 text-center sm:min-h-44 sm:px-14">
               <Emblem
                 emoji={shown.icon}
-                className="size-16 text-5xl drop-shadow-[0_4px_8px_rgba(0,0,0,0.7)]"
+                className="size-12 text-4xl drop-shadow-[0_4px_8px_rgba(0,0,0,0.7)] sm:size-16 sm:text-5xl"
               />
-              <span className="font-serif text-3xl font-black text-fg-strong drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]">
+              <span className="text-balance font-serif text-2xl leading-tight font-black text-fg-strong drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)] sm:text-3xl">
                 {shown.title}
               </span>
-              <span className="text-base text-fg-primary drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]">
+              <span className="text-balance text-sm text-fg-primary drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)] sm:text-base">
                 {shown.detail}
               </span>
             </span>

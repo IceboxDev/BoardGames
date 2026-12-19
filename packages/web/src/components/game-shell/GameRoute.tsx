@@ -93,20 +93,34 @@ export function MpGameRoute() {
 }
 
 /**
- * Route element at `/play/:slug/bga`. Renders the game's "Connect to BGA"
- * live-spectate screen. Games without a bridge redirect to the mode picker.
+ * Route element at `/play/:slug/mp/bga/:entry` — the Multiplayer screen's
+ * Board Game Arena cards: `play` (our server plays BGA for you) or `mirror`
+ * (a table you play in a BGA tab). An entry the game hasn't built goes back
+ * to the Multiplayer screen.
  */
 export function BgaRoute() {
   const { def } = useGameShell();
-  const BgaScreen = def.bgaConnect?.component;
-  if (!BgaScreen) {
-    return <Navigate to={`/play/${def.slug}`} replace />;
+  const { entry } = useParams<{ entry: string }>();
+  const Screen =
+    entry === "play"
+      ? def.bgaConnect?.play
+      : entry === "mirror"
+        ? def.bgaConnect?.mirror
+        : undefined;
+  if (!Screen) {
+    return <Navigate to={`/play/${def.slug}/mp/join`} replace />;
   }
   return (
     <Suspense fallback={<BoardFallback />}>
-      <BgaScreen />
+      <Screen />
     </Suspense>
   );
+}
+
+/** The old `/play/:slug/bga` (BGA's place before it moved into Multiplayer). */
+export function LegacyBgaRedirect() {
+  const { def } = useGameShell();
+  return <Navigate to={`/play/${def.slug}/mp/join`} replace />;
 }
 
 /** Game-component `source` discriminator — surfaced from the hook module. */

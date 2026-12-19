@@ -144,6 +144,7 @@ describe("7 Wonders with Leaders, Cities and Armada", () => {
         <GameOverScreen
           result={{
             winner: totals.indexOf(Math.max(...totals)),
+            winners: [totals.indexOf(Math.max(...totals))],
             totals,
             breakdowns,
           }}

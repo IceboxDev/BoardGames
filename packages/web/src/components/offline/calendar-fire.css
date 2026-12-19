@@ -364,3 +364,15 @@
     display: block;
   }
 }
+
+/* ── A "can" day's wash (Sakura) ──────────────── */
+
+/* The viewer's own available days, tinted across the whole cell and over any
+   heat. Both images are unset in every theme but one (lib/theme/semantic.ts
+   CALENDAR_EXTRA_VARS), so elsewhere this layer paints nothing. */
+.can-day-wash {
+  background-image: var(--calendar-can-wash, none);
+}
+.can-day-wash.can-day-solo {
+  background-image: var(--calendar-can-solo, none), var(--calendar-can-wash, none);
+}

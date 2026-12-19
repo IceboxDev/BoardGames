@@ -1178,6 +1178,9 @@ export class CaptureEngine {
         .catch((e) => this.note(`save failed: ${(e as Error).message}`));
       this.emit();
     })();
+    // The finished round's last seconds go into its own recording before the round number moves on
+    // (2026-12-14: round 5's tail was saved as round 6).
+    void this.flushAudio();
     this.shownPrev = finished;
     this.round = {
       n: finished.n + 1,

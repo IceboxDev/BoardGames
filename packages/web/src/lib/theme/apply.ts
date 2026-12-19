@@ -1,7 +1,14 @@
 import { isDefaultTheme, type ThemeConfig } from "./config.ts";
 import { deriveAccentRamp, hexToRgb } from "./ramp.ts";
 import { getFont, getPattern } from "./registry.ts";
-import { deriveSemanticTokens, inkForAccent, SEMANTIC_VAR_NAMES, strongInk } from "./semantic.ts";
+import {
+  CALENDAR_EXTRA_VARS,
+  calendarExtras,
+  deriveSemanticTokens,
+  inkForAccent,
+  SEMANTIC_VAR_NAMES,
+  strongInk,
+} from "./semantic.ts";
 import { loadWallpaper, saveResolvedVars } from "./storage.ts";
 
 // ── applyTheme ───────────────────────────────────────────────────────────
@@ -45,6 +52,7 @@ const MANAGED_VARS: readonly string[] = [
   // that owns them so a new token can't be added there and silently escape
   // the Classic cleanup below.
   ...SEMANTIC_VAR_NAMES,
+  ...CALENDAR_EXTRA_VARS,
   "--color-on-accent",
   "--color-fg-strong",
   "--color-surface-950",
@@ -143,6 +151,7 @@ export function applyTheme(config: ThemeConfig): void {
     // retuned around this accent. Derived rather than stored so every preset
     // — and a hand-picked custom accent — gets a coherent set for free.
     ...deriveSemanticTokens(config.accent),
+    ...calendarExtras(config.accent),
     // The primary button's fill runs accent-500 → neon-purple, so its ink is
     // decided against both ends.
     "--color-on-accent": inkForAccent(config.accent, config.neonPurple),

@@ -62,24 +62,9 @@ export function nightAsk(view: PlayerView): PlayerAsk | null {
   }
 }
 
-/**
- * Today's counted votes, from the town's story ("7 votes on Ben (4 needed):
- * Ben is about to die." — apply.ts publishes them in exactly that form).
- * Returns the highest count that reached its threshold, or 0.
- */
-export function todaysBest(view: PlayerView): number {
-  let best = 0;
-  for (let i = view.timeline.length - 1; i >= 0; i--) {
-    const t = view.timeline[i];
-    if (!t || t.retracted) continue;
-    if (t.kind === "phase" && t.text.startsWith("Day ")) break;
-    if (t.kind !== "vote") continue;
-    const m = /^(\d+) votes? on .+ \((\d+) needed\): /.exec(t.text);
-    if (!m) continue;
-    const votes = Number(m[1]);
-    if (votes >= Number(m[2])) best = Math.max(best, votes);
-  }
-  return best;
+/** The most hands a nomination won today while reaching its threshold (0 = none yet). */
+export function todaysBest(view: Pick<PlayerView, "day">): number {
+  return view.day.block?.votes ?? 0;
 }
 
 /** A vote, with the numbers that decide it: what it needs, and what it must beat. */
@@ -102,15 +87,13 @@ export function voteAsk(view: PlayerView, vote: Vote, ghost: boolean): PlayerAsk
   };
 }
 
-/** Today's latest verdict line, if someone is on the block ("7 votes on Ben …: about to die"). */
-export function onTheBlock(view: PlayerView): string | null {
-  for (let i = view.timeline.length - 1; i >= 0; i--) {
-    const t = view.timeline[i];
-    if (!t || t.retracted) continue;
-    if (t.kind === "phase" && t.text.startsWith("Day ")) return null;
-    if (t.kind === "vote" && / about to die/.test(t.text)) return t.text;
-  }
-  return null;
+/** Who is on the block today, in words, or null when nobody is (from the public day). */
+export function onTheBlock(view: Pick<PlayerView, "day" | "names">): string | null {
+  const block = view.day.block;
+  if (!block) return null;
+  if (block.tied) return `A tie at ${block.votes} votes: nobody is about to die.`;
+  const name = view.names[block.nominee] ?? `Player ${block.nominee}`;
+  return `${name} is about to die (${block.votes} votes, ${block.required} needed).`;
 }
 
 export function nominateAsk(view: PlayerView, candidates: readonly RoomSeat[]): PlayerAsk {

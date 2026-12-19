@@ -6,7 +6,7 @@ Every file is a **PNG with a fully transparent background** unless its prompt sa
 
 ---
 
-**Status (2026-12-09):** 97 prompts in 16 batches of at most 9 (the image model struggles with ten at once), all generated and converted (2026-12-09). A batch heading says `— pending` while its images are not yet in `src/assets/wrapped/`; remove the mark once the batch is converted. `art-prompts.test.ts` checks this file, the manifest and the webp files against each other.
+**Status (2026-12-17):** 98 prompts in 17 batches of at most 9 (the image model struggles with ten at once), all generated and converted (batches 1–16 on 2026-12-09; batch 17 — the new Psychologist token plus four redos — on 2026-12-17). A batch heading says `— pending` while its images are not yet in `src/assets/wrapped/`; remove the mark once the batch is converted. `art-prompts.test.ts` checks this file, the manifest and the webp files against each other.
 
 **How to use.** Work one batch at a time, in a fresh image-generator conversation:
 
@@ -727,18 +727,12 @@ The "Oracle" award token (voted for what ended up on the table): inside the laur
 
 <a id="batch-14"></a>
 
-## Batch 14 · Award tokens III (9)
+## Batch 14 · Award tokens III (5)
 
 **Setup block** — paste first:
 
 ```text
 Painterly still-life illustration of real board-game components on a game table at night: semi-realistic painted objects with soft, confident brushwork and crisp, readable silhouettes, like the cover art of a premium hobby board game; solid wooden meeples, cubes and pawns with visible grain and slightly rounded edges, ivory dice, thick linen-finish printed cardboard, cream card stock, dark walnut and deep ink-blue felt; one warm table lamp from the upper left (amber gold #c89b5e) with deep, soft, cool-tinted shadows; tactile, lightly worn and cosy, festive but grown-up, never cartoonish, never glossy plastic, never neon. No people, no hands, no faces of people. No text, no lettering, no numbers, no pips, no symbols on blank faces, no logos, no signature, no watermark. This batch is the group's award tokens: thick round punch-out cardboard tokens, each a prize the story pops out of a punchboard. Every token is the same object: seen straight on, a raised rim of brushed antique gold (#c89b5e) with a laurel-leaf border, a thin sliver of grey-brown cardboard edge (#6b6052) at the lower right, and inside the rim a small painted vignette on a deep jewel-toned enamel ground — the colour given in each prompt — with one clear subject, usually a wooden meeple playing the part, readable at 64 pixels. Each token is centred and fills about 92% of the frame, isolated on a fully transparent background with no cast shadow.
-```
-
-**`award-always-free.png`** — 1:1, transparent
-
-```text
-The "Always Free" award token (marked the most days available): inside the laurel-rimmed gold round token, on a deep sky-blue enamel ground, a small wall calendar with every one of its blank day squares ticked with a tiny gold check mark, a relaxed wooden meeple leaning against it. No numbers or words on the calendar. A thick round punch-out token seen straight on, grey-brown cardboard edge at the lower right. Centred, filling about 92% of the frame. Isolated on a fully transparent background, no cast shadow, no text, no lettering, no numbers, no watermark. Square composition, 1:1 aspect ratio.
 ```
 
 **`award-marathoner.png`** — 1:1, transparent
@@ -769,24 +763,6 @@ The "Scholar" award token (answered the most trainer questions): inside the laur
 
 ```text
 The "Online Ace" award token (won the most games on the site): inside the laurel-rimmed gold round token, on a deep electric-cyan enamel ground, a wooden meeple wearing tiny aviator goggles and a scarf, riding a small vintage brass radio set like a plane, soft cyan rings radiating behind it. A thick round punch-out token seen straight on, grey-brown cardboard edge at the lower right. Centred, filling about 92% of the frame. Isolated on a fully transparent background, no cast shadow, no text, no lettering, no numbers, no watermark. Square composition, 1:1 aspect ratio.
-```
-
-**`award-curator.png`** — 1:1, transparent
-
-```text
-The "Curator" award token (their shelf fed the most games): inside the laurel-rimmed gold round token, on a deep walnut-brown enamel ground, a small walnut shelf of board-game boxes with blank spines, a wooden meeple on a tiny library ladder sliding one box out, a little gold dust glinting. A thick round punch-out token seen straight on, grey-brown cardboard edge at the lower right. Centred, filling about 92% of the frame. Isolated on a fully transparent background, no cast shadow, no text, no lettering, no numbers, no watermark. Square composition, 1:1 aspect ratio.
-```
-
-**`award-early-bird.png`** — 1:1, transparent
-
-```text
-The "First In" award token (first to say yes to a night, most often): inside the laurel-rimmed gold round token, on a soft dawn-gold enamel ground, a wooden meeple standing first in front of a closed door, a small brass bell in its arms, a little songbird perched on its head. A thick round punch-out token seen straight on, grey-brown cardboard edge at the lower right. Centred, filling about 92% of the frame. Isolated on a fully transparent background, no cast shadow, no text, no lettering, no numbers, no watermark. Square composition, 1:1 aspect ratio.
-```
-
-**`award-night-owl.png`** — 1:1, transparent
-
-```text
-The "Night Owl" award token (most at home on the site after dark): inside the laurel-rimmed gold round token, on a deep midnight-indigo enamel ground with a thin crescent moon and a few stars, a small brown owl perched on the head of a wooden meeple, both looking out wide awake. A thick round punch-out token seen straight on, grey-brown cardboard edge at the lower right. Centred, filling about 92% of the frame. Isolated on a fully transparent background, no cast shadow, no text, no lettering, no numbers, no watermark. Square composition, 1:1 aspect ratio.
 ```
 
 ---
@@ -895,4 +871,44 @@ The Online Warrior's card painting: a wooden meeple wearing aviator goggles stan
 
 ```text
 The Wildcard's card painting: a wooden meeple wearing a tiny jester's hat juggles a die, a cube, a card and a coin in a bright arc above its head, standing on a game board whose squares are all different colours, a joker-like playing card floating face-down behind it; a playful mix of jewel colours under warm gold light, impossible to pin down. The scene fills the frame, the hero in the middle third, a calmer dark band along the bottom sixth. Opaque, full-bleed, no border, no text, no lettering, no numbers, no watermark. Portrait composition, 3:4 aspect ratio.
+```
+
+## Batch 17 · Award tokens IV — new + redo (5)
+
+One ChatGPT session, so all five match the rest of the award set: the new Psychologist, the three Gemini stand-ins from 2026-12-09 (Curator, First In, Night Owl — busier and more realistic than the set, Curator showed books instead of game boxes) and Always Free (its meeple came out with a huge bent leg in front; the prompt now pins the pose). Paste the setup block (it adds one rule to batch 14's: meeples stay rigid), then the five prompts.
+
+**Setup block** — paste first:
+
+```text
+Painterly still-life illustration of real board-game components on a game table at night: semi-realistic painted objects with soft, confident brushwork and crisp, readable silhouettes, like the cover art of a premium hobby board game; solid wooden meeples, cubes and pawns with visible grain and slightly rounded edges, ivory dice, thick linen-finish printed cardboard, cream card stock, dark walnut and deep ink-blue felt; one warm table lamp from the upper left (amber gold #c89b5e) with deep, soft, cool-tinted shadows; tactile, lightly worn and cosy, festive but grown-up, never cartoonish, never glossy plastic, never neon. No people, no hands, no faces of people. No text, no lettering, no numbers, no pips, no symbols on blank faces, no logos, no signature, no watermark. This batch is the group's award tokens: thick round punch-out cardboard tokens, each a prize the story pops out of a punchboard. Every token is the same object: seen straight on, a raised rim of brushed antique gold (#c89b5e) with a laurel-leaf border, a thin sliver of grey-brown cardboard edge (#6b6052) at the lower right, and inside the rim a small painted vignette on a deep jewel-toned enamel ground — the colour given in each prompt — with one clear subject, usually a wooden meeple playing the part, readable at 64 pixels. Each token is centred and fills about 92% of the frame, isolated on a fully transparent background with no cast shadow. Every meeple is the classic rigid, flat-cut wooden game piece of even thickness, with a round head, two short straight arms and two short straight legs side by side; it never bends, crosses or stretches a limb, and no limb is drawn larger or closer to the viewer than the rest of the piece.
+```
+
+**`award-psychologist.png`** — 1:1, transparent
+
+```text
+The "Psychologist" award token (the best record at a hidden-role game — Werewolf, The Resistance, Blood on the Clocktower): inside the laurel-rimmed gold round token, on a deep plum-violet enamel ground, a wooden meeple standing calmly beside a small velvet armchair with a tiny closed notebook propped against it, its round head turned towards a second wooden meeple across from it; the second meeple holds a little white mask up in front of its head with one short straight arm, and behind it falls a thin crescent of wolf-grey shadow. A thick round punch-out token seen straight on, grey-brown cardboard edge at the lower right. Centred, filling about 92% of the frame. Isolated on a fully transparent background, no cast shadow, no text, no lettering, no numbers, no watermark. Square composition, 1:1 aspect ratio.
+```
+
+**`award-curator.png`** — 1:1, transparent
+
+```text
+The "Curator" award token (played the games on their own shelf the most): inside the laurel-rimmed gold round token, on a deep walnut-brown enamel ground, a small walnut shelf of board-game boxes with blank spines, a wooden meeple on a tiny library ladder sliding one box out, a little gold dust glinting. A thick round punch-out token seen straight on, grey-brown cardboard edge at the lower right. Centred, filling about 92% of the frame. Isolated on a fully transparent background, no cast shadow, no text, no lettering, no numbers, no watermark. Square composition, 1:1 aspect ratio.
+```
+
+**`award-early-bird.png`** — 1:1, transparent
+
+```text
+The "First In" award token (first to say yes to a night, most often): inside the laurel-rimmed gold round token, on a soft dawn-gold enamel ground, a wooden meeple standing first in front of a closed door, a small brass bell in its arms, a little songbird perched on its head. A thick round punch-out token seen straight on, grey-brown cardboard edge at the lower right. Centred, filling about 92% of the frame. Isolated on a fully transparent background, no cast shadow, no text, no lettering, no numbers, no watermark. Square composition, 1:1 aspect ratio.
+```
+
+**`award-night-owl.png`** — 1:1, transparent
+
+```text
+The "Night Owl" award token (most at home on the site after dark): inside the laurel-rimmed gold round token, on a deep midnight-indigo enamel ground with a thin crescent moon and a few stars, a small brown owl perched on the head of a wooden meeple, both looking out wide awake. A thick round punch-out token seen straight on, grey-brown cardboard edge at the lower right. Centred, filling about 92% of the frame. Isolated on a fully transparent background, no cast shadow, no text, no lettering, no numbers, no watermark. Square composition, 1:1 aspect ratio.
+```
+
+**`award-always-free.png`** — 1:1, transparent
+
+```text
+The "Always Free" award token (marked the most days available): inside the laurel-rimmed gold round token, on a deep sky-blue enamel ground, a small wall calendar with every one of its blank day squares ticked with a tiny gold check mark, and beside it a classic wooden meeple standing upright on both feet, its rounded head turned towards the calendar and one short arm resting on the calendar's edge. The meeple is one rigid flat-cut piece of wood of even thickness, like the real game piece: its two short stubby legs stay straight and side by side under its body, never bent, crossed, kicked forward or enlarged, and no part of it comes towards the viewer. No numbers or words on the calendar. A thick round punch-out token seen straight on, grey-brown cardboard edge at the lower right. Centred, filling about 92% of the frame. Isolated on a fully transparent background, no cast shadow, no text, no lettering, no numbers, no watermark. Square composition, 1:1 aspect ratio.
 ```

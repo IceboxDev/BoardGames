@@ -37,6 +37,7 @@ import {
 } from "../ui";
 import AttendeesView from "./AttendeesView";
 import CampaignNightPanel from "./CampaignNightPanel";
+import { christmasEveCountdown, isChristmasNight } from "./christmas-night";
 import ExitNightPanel from "./ExitNightPanel";
 import GameCarousel3D from "./GameCarousel3D";
 import GameReactions from "./GameReactions";
@@ -160,6 +161,9 @@ export default function RsvpModal({ date, locks, onClose, onFindNextSession }: P
   const isExit = picksLocked && topSlugs[0] === EXIT_CATALOG_SLUG;
   // New Year's Eve 2026 (new-years-eve.ts): an open night only, like its calendar cell.
   const nye = isNyeNight(date) && !!lock && !isPrivate && !campaign;
+  // The Christmas party 2026 (christmas-night.ts): the same terms.
+  const christmas = isChristmasNight(date) && !!lock && !isPrivate && !campaign;
+  const toChristmasEve = christmas ? christmasEveCountdown(new Date()) : null;
   // The takeover hides the vote that put the game there. Admins may still
   // look behind it: a two-way switch in the row's free left slot, the
   // night's own panel or the vote as it stood (read-only — the night is
@@ -278,11 +282,13 @@ export default function RsvpModal({ date, locks, onClose, onFindNextSession }: P
           ? `${campaign.night} night`
           : nye
             ? "New Year's Eve"
-            : isExit
-              ? "EXIT night"
-              : isPrivate
-                ? "Private night"
-                : "Game night"}
+            : christmas
+              ? "Christmas night"
+              : isExit
+                ? "EXIT night"
+                : isPrivate
+                  ? "Private night"
+                  : "Game night"}
       </span>
       {isPrivate && lock?.title && (
         <span className="max-w-56 truncate font-semibold tracking-normal normal-case text-fg-strong">
@@ -323,7 +329,8 @@ export default function RsvpModal({ date, locks, onClose, onFindNextSession }: P
                 className="text-fg-muted"
                 title={`${extraGuests} of them are guests without an account, counted in but not named`}
               >
-                (+{extraGuests} unnamed)
+                (+{extraGuests}
+                <span className={christmas ? "max-sm:hidden" : undefined}> unnamed</span>)
               </span>
             )}
             {tentativeCount > 0 && (
@@ -337,6 +344,15 @@ export default function RsvpModal({ date, locks, onClose, onFindNextSession }: P
             )}
           </span>
         )
+      )}
+      {toChristmasEve && (
+        // Wide screens only: a phone's eyebrow is full with the headcount.
+        <span className="tracking-normal normal-case text-fg-secondary max-xl:hidden">
+          <span aria-hidden="true" className="text-fg-strong/30">
+            ·
+          </span>{" "}
+          {toChristmasEve}
+        </span>
       )}
     </span>
   );
@@ -407,8 +423,8 @@ export default function RsvpModal({ date, locks, onClose, onFindNextSession }: P
       size="full"
       density="compact"
       eyebrow={eyebrow}
-      eyebrowClassName={nye ? "nye-eyebrow" : undefined}
-      panelClassName={nye ? "nye-panel" : undefined}
+      eyebrowClassName={nye ? "nye-eyebrow" : christmas ? "xmas-eyebrow" : undefined}
+      panelClassName={nye ? "nye-panel" : christmas ? "xmas-panel" : undefined}
       title={headingDate}
       titleClassName="text-xl font-bold tracking-tight text-fg-strong xs2:text-2xl sm:text-3xl"
       subheader={subheader}

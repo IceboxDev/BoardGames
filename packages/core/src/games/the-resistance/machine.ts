@@ -1,25 +1,63 @@
-import { assign, fromPromise, type SnapshotFrom, setup } from "xstate";
-import { rngFrom } from "../../lib/rng";
-import { playerActionValidator, safeApply } from "../../machines/action-validation";
+import {
+  assign,
+  enqueueActions,
+  fromCallback,
+  fromPromise,
+  type SnapshotFrom,
+  setup,
+} from "xstate";
+import {
+  acceptAction,
+  playerActionValidator,
+  rejectAction,
+  safeApply,
+} from "../../machines/action-validation";
 import { strategyGuard, typedSeatStrategies } from "../../machines/seats";
 import type { GameMachineSpec } from "../../machines/types";
-import { decideAction } from "./ai-strategies";
+import {
+  type AiMemory,
+  aiCostOf,
+  aiRecordOf,
+  applyAnswers,
+  type BrainOptions,
+  countLine,
+  decisionsFor,
+  EMPTY_MEMORY,
+  floorDecision,
+  floorSpeaker,
+  type Owed,
+  pendingBots,
+  remember,
+  stepKey,
+} from "./ai/brain";
+import { seatNamesOf } from "./ai/names";
+import { type Thought, think } from "./ai/think";
+import {
+  type Answer,
+  DEFAULT_TUNING,
+  type Decision,
+  type ResistanceAiAgent,
+  type ResistanceTuning,
+} from "./ai/types";
 import {
   applyAction,
+  canSay,
   createInitialState,
   getActivePlayer,
   getLegalActions,
-  pendingSeats,
+  MAX_LINE,
 } from "./game-engine";
 import { type ResistanceConfig, resistanceManifest } from "./manifest";
 import { resistanceOutcome } from "./outcome";
 import { buildPlayerView } from "./player-view";
-import type { ResistanceReplayLog } from "./record";
+import { type ResistanceReplayLog, VariantsSchema } from "./record";
+import { setupProblems } from "./setup";
 import {
   AI_STRATEGY_LABELS,
   type AIStrategyId,
   type GameState,
   type ResistanceAction,
+  type ResistanceFloor,
   type ResistancePlayerView,
   type ResistanceResult,
 } from "./types";
@@ -32,6 +70,17 @@ export interface ResistanceContext {
   gameState: GameState;
   seed: number;
   liveSolver: boolean;
+  language: "en" | "de";
+  /** An agent is bound (`withResistanceAgent`): AI tiers think, else every bot is the Analyst. */
+  aiOn: boolean;
+  /** The game's AI budget is spent: the bots finish as stand-ins. */
+  aiCapped: boolean;
+  /** What the AI operatives answered, their notebooks, the floor. */
+  memory: AiMemory;
+  /** The step the bots are deciding on (`stepKey`), while they think. */
+  thinkingOn: string | null;
+  /** A bench arm's settings; the default in live games. */
+  tuning: ResistanceTuning;
 }
 
 export type ResistanceEvent =
@@ -40,52 +89,47 @@ export type ResistanceEvent =
       strategies: (AIStrategyId | null)[];
       config: ResistanceConfig;
       seed: number;
+      names?: string[];
+      tuning?: ResistanceTuning;
     }
   | { type: "PLAYER_ACTION"; action: ResistanceAction; player: number }
+  /** A person asks to hear the next AI operative (the floor). */
+  | { type: "HEAR_NEXT"; player: number }
+  | { type: "FLOOR_THOUGHT"; thought: Thought }
   | { type: "RESET" };
 
-// ---------------------------------------------------------------------------
-// Bots
-// ---------------------------------------------------------------------------
-
-function botMove(state: GameState, seat: number): { state: GameState; action: ResistanceAction } {
-  const strategy = state.strategies[seat];
-  if (!strategy) throw new Error(`Seat ${seat} is not a bot`);
-  const next = structuredClone(state);
-  const action = decideAction(
-    strategy,
-    buildPlayerView(next, seat),
-    getLegalActions(next, seat),
-    rngFrom(next),
-  );
-  return { state: next, action };
+/** What the `decide` actor gets: the decisions the bots owe and the answers already settled. */
+export interface DecideInput {
+  readonly owed: Owed;
 }
 
-function isAiLeader(gs: GameState): boolean {
-  if (gs.phase !== "proposing") return false;
-  return gs.strategies[getActivePlayer(gs)] != null;
+/** What it returns: every answer, with the model's thoughts to remember. */
+export interface DecideOutput {
+  readonly answers: { seat: number; key: string; answer: Answer }[];
+  readonly thoughts: Thought[];
 }
 
-/** Bots that still owe a vote or a card this phase. */
-function pendingBots(gs: GameState): number[] {
-  return pendingSeats(gs).filter((seat) => gs.strategies[seat] != null);
+const BEAT_MS = 900;
+
+function brainOptions(context: ResistanceContext): BrainOptions {
+  return {
+    aiOn: context.aiOn && !context.aiCapped,
+    language: context.language,
+    seed: context.seed,
+    tuning: context.tuning,
+  };
 }
 
-/**
- * Every bot votes / plays its card the moment the phase opens. They're hidden
- * until the last person submits (the view shows only "submitted"), and a bot's
- * choice depends only on what was known when the phase began.
- */
-function fillBots(gs: GameState): GameState {
-  let state = gs;
-  const phase = state.phase;
-  for (const seat of pendingBots(state)) {
-    if (state.phase !== phase) break;
-    const move = botMove(state, seat);
-    state = applyAction(move.state, seat, move.action);
-  }
-  return state;
-}
+/** The default `decide`: no agent, so the stand-in's answers, after a short beat. */
+const standInDecide = fromPromise<DecideOutput, DecideInput>(
+  ({ input }) =>
+    new Promise((resolve) => {
+      setTimeout(() => resolve({ answers: input.owed.immediate, thoughts: [] }), BEAT_MS);
+    }),
+);
+
+/** The default floor: no agent, nothing to say. */
+const silentFloor = fromCallback<ResistanceEvent, Decision>(() => () => {});
 
 // ---------------------------------------------------------------------------
 // Machine
@@ -99,21 +143,21 @@ export const resistanceMachine = setup({
     events: ResistanceEvent;
   },
 
-  delays: {
-    aiDelay: 900,
-    phaseDelay: 500,
-  },
-
-  actors: {
-    computeProposal: fromPromise(async ({ input }: { input: { state: GameState } }) => {
-      return botMove(input.state, getActivePlayer(input.state));
-    }),
-  },
+  actors: { decide: standInDecide, floor: silentFloor },
 
   guards: {
     isGameOver: ({ context }) => context.gameState.phase === "game-over",
-    isAiLeader: ({ context }) => isAiLeader(context.gameState),
     hasPendingBots: ({ context }) => pendingBots(context.gameState).length > 0,
+    /** The table moved on while the bots were thinking (a person's move ended the step). */
+    stepMoved: ({ context }) =>
+      context.thinkingOn !== null && stepKey(context.gameState) !== context.thinkingOn,
+    canHear: ({ context, event }) =>
+      event.type === "HEAR_NEXT" &&
+      context.aiOn &&
+      !context.aiCapped &&
+      context.memory.floorWriting === null &&
+      context.gameState.strategies[event.player] == null &&
+      floorSpeaker(context.gameState, context.seed, context.tuning) !== null,
   },
 
   actions: {
@@ -123,11 +167,22 @@ export const resistanceMachine = setup({
         gameState: createInitialState({
           playerCount: event.strategies.length,
           strategies: event.strategies,
-          variants: { targeting: event.config.targeting, blindSpies: event.config.blindSpies },
+          variants: {
+            targeting: event.config.targeting,
+            blindSpies: event.config.blindSpies,
+            plotCards: event.config.plotCards,
+            modules: event.config.modules,
+          },
           seed: event.seed,
+          ...(event.names ? { names: event.names } : {}),
         }),
         seed: event.seed,
         liveSolver: event.config.liveSolver,
+        language: event.config.language,
+        memory: EMPTY_MEMORY,
+        aiCapped: false,
+        thinkingOn: null,
+        tuning: event.tuning ?? DEFAULT_TUNING,
       }));
     }),
 
@@ -138,27 +193,80 @@ export const resistanceMachine = setup({
       }));
     }),
 
-    applyAiProposal: assign(({ context, event }) => {
-      const output = (event as unknown as { output: ReturnType<typeof botMove> }).output;
-      const seat = getActivePlayer(context.gameState);
-      return safeApply("the-resistance", () => ({
-        gameState: applyAction(output.state, seat, output.action),
-      }));
+    markThinking: assign(({ context }) => ({ thinkingOn: stepKey(context.gameState) })),
+    clearThinking: assign({ thinkingOn: null }),
+
+    /** Play what the bots decided and keep their thoughts. */
+    applyDecided: assign(({ context, event }) => {
+      const out = (event as unknown as { output?: DecideOutput }).output;
+      if (!out) return {};
+      const now = Date.now();
+      let memory = context.memory;
+      for (const t of out.thoughts) memory = remember(memory, t, now);
+      // Floor lines in a table of bots count towards the discussion's lines
+      // (the step as it was asked: nothing has been applied yet).
+      const key = stepKey(context.gameState);
+      for (const a of out.answers) {
+        if (a.answer.kind === "line") memory = countLine(memory, key);
+      }
+      // A line that passes still counts, so a quiet table moves on.
+      if (out.answers.length === 0) memory = countLine(memory, key);
+      return {
+        memory,
+        thinkingOn: null,
+        ...safeApply("the-resistance", () => ({
+          gameState: applyAnswers(context.gameState, out.answers),
+        })),
+      };
     }),
 
-    fillBots: assign(({ context }) =>
-      safeApply("the-resistance", () => ({ gameState: fillBots(context.gameState) })),
-    ),
+    checkBudget: () => {},
+    /** No agent bound: AI tiers play as the stand-in. `withResistanceAgent` turns it on. */
+    bindAgent: () => {},
+
+    startFloor: enqueueActions(({ context, enqueue }) => {
+      const speaker = floorSpeaker(context.gameState, context.seed, context.tuning);
+      if (speaker === null) return;
+      const d = floorDecision(context.gameState, context.memory, speaker, brainOptions(context));
+      enqueue.assign({ memory: { ...context.memory, floorWriting: d.key } });
+      enqueue.spawnChild("floor", { id: "floor", input: d });
+    }),
+
+    floorSpoke: enqueueActions(({ context, event, enqueue }) => {
+      if (event.type !== "FLOOR_THOUGHT") return;
+      const t = event.thought;
+      enqueue.stopChild("floor");
+      const memory = { ...remember(context.memory, t, Date.now()), floorWriting: null };
+      const gameState =
+        t.answer.kind === "line" && t.answer.text
+          ? (safeApply("the-resistance", () => ({
+              gameState: applyAnswers(context.gameState, [
+                { seat: t.seat, key: t.key, answer: t.answer },
+              ]),
+            })).gameState ?? context.gameState)
+          : context.gameState;
+      enqueue.assign({ memory, gameState });
+    }),
   },
 }).createMachine({
   id: "resistance",
   initial: "idle",
-  context: { gameState: PLACEHOLDER, seed: 0, liveSolver: true },
+  context: {
+    gameState: PLACEHOLDER,
+    seed: 0,
+    liveSolver: true,
+    language: "en",
+    aiOn: false,
+    aiCapped: false,
+    memory: EMPTY_MEMORY,
+    thinkingOn: null,
+    tuning: DEFAULT_TUNING,
+  },
 
   states: {
     idle: {
       on: {
-        START: { target: "active", actions: "initGame" },
+        START: { target: "active", actions: ["initGame", "bindAgent"] },
       },
     },
 
@@ -169,8 +277,7 @@ export const resistanceMachine = setup({
         routing: {
           always: [
             { guard: "isGameOver", target: "#resistance.gameOver" },
-            { guard: "isAiLeader", target: "aiProposing" },
-            { guard: "hasPendingBots", target: "botsSubmitting" },
+            { guard: "hasPendingBots", target: "botsThinking" },
             { target: "awaitingPlayers" },
           ],
         },
@@ -181,44 +288,96 @@ export const resistanceMachine = setup({
           },
         },
 
-        aiProposing: {
+        // The bots decide (the agent, or the stand-in after a beat). People may
+        // still move on a simultaneous step; if that ends the step, the bots'
+        // answers are dropped (their calls aborted) and the table re-routes.
+        botsThinking: {
+          entry: "markThinking",
+          exit: "clearThinking",
           invoke: {
-            id: "computeProposal",
-            src: "computeProposal",
-            input: ({ context }) => ({ state: context.gameState }),
-            onDone: { target: "aiDelay", actions: "applyAiProposal" },
-            // Back off before retrying — straight to `routing` would spin.
-            onError: { target: "aiDelay" },
+            src: "decide",
+            input: ({ context }) => ({
+              owed: decisionsFor(context.gameState, context.memory, brainOptions(context)),
+            }),
+            onDone: { target: "routing", actions: ["applyDecided", "checkBudget"] },
+            onError: { target: "routing" },
           },
-        },
-
-        aiDelay: {
-          after: { aiDelay: "routing" },
-        },
-
-        // A short beat so a phase the bots finish alone doesn't flash past.
-        botsSubmitting: {
-          after: { phaseDelay: { target: "routing", actions: "fillBots" } },
+          always: { guard: "stepMoved", target: "routing" },
           on: {
-            PLAYER_ACTION: { target: "routing", actions: ["applyPlayerAction", "fillBots"] },
+            PLAYER_ACTION: { actions: "applyPlayerAction" },
           },
         },
       },
 
       on: {
-        START: { target: "active", actions: "initGame" },
+        START: { target: "active", actions: ["initGame", "bindAgent"] },
         RESET: { target: "idle" },
+        HEAR_NEXT: { guard: "canHear", actions: "startFloor" },
+        FLOOR_THOUGHT: { actions: ["floorSpoke", "checkBudget"] },
       },
     },
 
     gameOver: {
       on: {
-        START: { target: "active", actions: "initGame" },
+        START: { target: "active", actions: ["initGame", "bindAgent"] },
         RESET: { target: "idle" },
       },
     },
   },
 });
+
+export interface ResistanceAgentOptions {
+  /**
+   * The most one game's model calls may cost (USD) before its bots finish as
+   * stand-ins — a runaway guard, not the usual limit.
+   */
+  readonly budgetUsd?: number;
+}
+
+/** The machine with LLM operatives: every AI-tier seat's decisions go to `agent`. */
+export function withResistanceAgent(
+  agent: ResistanceAiAgent,
+  opts: ResistanceAgentOptions = {},
+): typeof resistanceMachine {
+  const budget = opts.budgetUsd;
+  return resistanceMachine.provide({
+    actions: {
+      bindAgent: assign({ aiOn: true }),
+      checkBudget: assign(({ context }) => {
+        if (budget === undefined || context.aiCapped) return {};
+        const usd = aiCostOf(context.memory).usd;
+        if (usd < budget) return {};
+        console.warn(
+          `[the-resistance] game ${context.seed}: AI budget reached (${usd.toFixed(2)} of ${budget} USD); the bots play on as stand-ins`,
+        );
+        return { aiCapped: true };
+      }),
+    },
+    actors: {
+      decide: fromPromise<DecideOutput, DecideInput>(async ({ input, signal }) => {
+        const beat = new Promise((r) => setTimeout(r, BEAT_MS));
+        const thoughts = await Promise.all(
+          input.owed.decisions.map((d) => think(agent, d, { signal })),
+        );
+        await beat;
+        return {
+          answers: [
+            ...input.owed.immediate,
+            ...thoughts.map((t) => ({ seat: t.seat, key: t.key, answer: t.answer })),
+          ],
+          thoughts,
+        };
+      }),
+      floor: fromCallback<ResistanceEvent, Decision>(({ input, sendBack }) => {
+        const controller = new AbortController();
+        void think(agent, input, { signal: controller.signal }).then((thought) => {
+          if (!controller.signal.aborted) sendBack({ type: "FLOOR_THOUGHT", thought });
+        });
+        return () => controller.abort();
+      }),
+    },
+  });
+}
 
 // ---------------------------------------------------------------------------
 // Spec
@@ -236,6 +395,45 @@ function legalActionsFor(snapshot: ResistanceSnapshot, player: number): Resistan
 
 const toStrategy = strategyGuard("The Resistance", AI_STRATEGY_LABELS);
 
+const strictValidator = playerActionValidator({
+  legalActions: legalActionsFor,
+  toEvent: (action: ResistanceAction, player: number) =>
+    ({ type: "PLAYER_ACTION", action, player }) as const,
+});
+
+/** The floor as a seat sees it: who'd speak next, whether a line is being written. */
+export function floorOf(context: ResistanceContext): ResistanceFloor {
+  const gs = context.gameState;
+  const on = context.aiOn && !context.aiCapped && Boolean(gs) && gs.phase !== "game-over";
+  const speaker = on ? floorSpeaker(gs, context.seed, context.tuning) : null;
+  const writing = context.memory.floorWriting;
+  return {
+    speaker,
+    writing: writing !== null ? Number(writing.split(":")[2]) : null,
+    available: on && speaker !== null && writing === null,
+  };
+}
+
+function isHearNext(raw: unknown): boolean {
+  if (typeof raw !== "object" || raw === null) return false;
+  const action = (raw as { action?: unknown }).action;
+  return (
+    typeof action === "object" &&
+    action !== null &&
+    (action as { type?: unknown }).type === "hear-next"
+  );
+}
+
+/** `say` is free text, so it can't be matched against an enumerated list. */
+function sayText(raw: unknown): string | null {
+  if (typeof raw !== "object" || raw === null) return null;
+  const action = (raw as { action?: unknown }).action;
+  if (typeof action !== "object" || action === null) return null;
+  const { type, text } = action as { type?: unknown; text?: unknown };
+  if (type !== "say") return null;
+  return typeof text === "string" ? text : "";
+}
+
 export const resistanceSpec: GameMachineSpec<
   typeof resistanceMachine,
   ResistancePlayerView | null,
@@ -246,26 +444,66 @@ export const resistanceSpec: GameMachineSpec<
   machine: resistanceMachine,
   manifest: resistanceManifest,
 
-  buildStart: ({ seats, config, seed }) => ({
-    type: "START",
-    strategies: typedSeatStrategies(seats, toStrategy),
-    config,
-    seed,
-  }),
+  buildStart: ({ seats, config, seed }) => {
+    // An impossible line-up is refused at the start, with the reason.
+    const problems = setupProblems(seats.length, VariantsSchema.parse(config));
+    if (problems.length > 0) throw new Error(problems[0]);
+    return {
+      type: "START",
+      strategies: typedSeatStrategies(seats, toStrategy),
+      config,
+      seed,
+      names: seatNamesOf(seats, seed),
+    };
+  },
 
   getPlayerView(snapshot, player) {
-    const gs = snapshot.context.gameState;
-    return gs ? buildPlayerView(gs, player, snapshot.context.liveSolver) : null;
+    const { gameState: gs, liveSolver } = snapshot.context;
+    if (!gs) return null;
+    const view = buildPlayerView(gs, player, liveSolver);
+    const minds = snapshot.context.memory.minds;
+    const notebooks =
+      gs.phase === "game-over" && Object.keys(minds).length > 0
+        ? Object.fromEntries(Object.entries(minds).map(([seat, m]) => [seat, m.notes]))
+        : undefined;
+    return { ...view, floor: floorOf(snapshot.context), ...(notebooks ? { notebooks } : {}) };
   },
 
   getLegalActions(snapshot, player) {
     return legalActionsFor(snapshot, player);
   },
 
-  validateAction: playerActionValidator({
-    legalActions: legalActionsFor,
-    toEvent: (action, player) => ({ type: "PLAYER_ACTION", action, player }) as const,
-  }),
+  validateAction(snapshot, player, raw) {
+    if (isHearNext(raw)) {
+      const floor = floorOf(snapshot.context);
+      if (!floor.available || snapshot.context.gameState?.strategies[player] != null) {
+        return rejectAction("nobody can speak now");
+      }
+      return acceptAction({ type: "HEAR_NEXT", player } as const);
+    }
+    const text = sayText(raw);
+    if (text !== null) {
+      const gs = snapshot.context.gameState;
+      if (!gs || gs.strategies[player] != null || !canSay(gs, player)) {
+        return rejectAction("you can't talk right now");
+      }
+      const line = text.trim().slice(0, MAX_LINE);
+      if (!line) return rejectAction("say something");
+      return acceptAction({
+        type: "PLAYER_ACTION",
+        action: { type: "say", text: line },
+        player,
+      } as const);
+    }
+    return strictValidator(snapshot, player, raw);
+  },
+
+  // Talk any time; the Deep Agent's Blame during the discussion.
+  acceptsOffTurn(snapshot, player, raw) {
+    if (sayText(raw) !== null || isHearNext(raw)) return true;
+    const gs = snapshot.context.gameState;
+    return gs ? getLegalActions(gs, player).length > 0 : false;
+  },
 
   getActivePlayer(snapshot) {
     const gs = snapshot.context.gameState;
@@ -274,9 +512,16 @@ export const resistanceSpec: GameMachineSpec<
 
   getResult(snapshot) {
     const gs = snapshot.context.gameState;
-    const { winner, winReason, roles } = gs?.record ?? {};
-    if (gs?.phase !== "game-over" || !winner || !winReason || !roles) return null;
-    return { winner, winReason, roles };
+    const record = gs?.record;
+    if (gs?.phase !== "game-over" || !record?.winner || !record.winReason) return null;
+    return {
+      winner: record.winner,
+      winReason: record.winReason,
+      roles: record.roles,
+      characters: record.characters,
+      finalRoles: record.finalRoles ?? record.roles,
+      rogueWinner: record.rogueWinner ?? null,
+    };
   },
 
   isGameOver(snapshot) {
@@ -286,12 +531,25 @@ export const resistanceSpec: GameMachineSpec<
   getOutcome(snapshot) {
     const gs = snapshot.context.gameState;
     if (gs?.phase !== "game-over" || !gs.record.winner) return null;
-    return resistanceOutcome(gs.record.roles, gs.record.winner);
+    return resistanceOutcome(
+      gs.record.finalRoles ?? gs.record.roles,
+      gs.record.winner,
+      gs.record.rogueWinner ?? null,
+    );
   },
 
   getReplayLog(snapshot): ResistanceReplayLog | null {
-    const { gameState: gs, seed } = snapshot.context;
+    const { gameState: gs, seed, memory, aiOn } = snapshot.context;
     if (gs?.phase !== "game-over") return null;
-    return { formatVersion: 1, seed, ...structuredClone(gs.record) };
+    const ai = aiRecordOf(memory);
+    const cost = aiCostOf(memory);
+    return {
+      formatVersion: 2,
+      seed,
+      ...structuredClone(gs.record),
+      ...(aiOn && ai.decisions.length > 0 ? { ai, aiCost: cost } : {}),
+    };
   },
 };
+
+export { pendingBots };

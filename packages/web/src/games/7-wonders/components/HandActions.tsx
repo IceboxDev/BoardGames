@@ -100,6 +100,20 @@ export default function HandActions({
       </Button>
     ) : null;
   }
+  if (ix.chosen && ix.takeBack) {
+    // Sent, not yet revealed: another person is still choosing, so it can change.
+    return (
+      <Button
+        variant="tinted"
+        tone="accent"
+        size="xs"
+        onClick={ix.takeBack}
+        title="Take your card back and choose again: nobody has seen it yet"
+      >
+        Change pick
+      </Button>
+    );
+  }
   const opts = ix.current;
   if (!ix.selectable || !ix.selected || !opts) return null;
 

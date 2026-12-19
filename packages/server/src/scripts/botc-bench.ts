@@ -7,24 +7,33 @@
 //   pnpm exec tsx src/scripts/botc-bench.ts --yes --tier=botc-regular --players=7,10 --games=2
 //
 // Flags: --tier (one for the whole table), --players (comma list), --games
-// (per size), --seed0, --parallel (games at once, default 2), --label,
-// --language=de (a German table).
+// (per size), --seed0, --parallel (games at once, default 2), --label, --resume (keep this
+// label's finished games in games.jsonl, replay only the missing and timeout-hit ones),
+// --language=de (a German table), --arm (the tuning this run plays, e.g.
+// `evil:plain,lies:model` for botc-7's evil brief and model lies, `talk:watched` for a
+// watched town's pace; default
+// `evil:aware,lies:policy,talk:auto`). Arms run with the same --seed0 play the same deals
+// (seed = seed0 + players·100 + game), so two runs compare paired.
 // Reports good's win rate with its 95 % confidence interval (the stand-in
-// bots: ~7 %), how often the Demon was executed, the share of stand-in
-// answers and why (timeout / error / refused), cost and latency. A win rate
-// means little under ~30 games a size: the interval says how little.
+// bots: ~7 %), how often — and how soon — the Demon died (P(dead by the end
+// of day 1), by execution or a Slayer), how often evil whispered evil (the
+// ticker everyone reads), the share of stand-in answers and why (timeout /
+// error / refused), cost and latency. A rate means little under ~30 games a
+// size: the interval says how little.
 // Per-game lines append to research/blood-on-the-clocktower/data/games.jsonl, and each game's
 // square and story to research/blood-on-the-clocktower/data/<label>/<seed>.txt for reading.
 
 import "../env.ts";
-import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { CHARACTERS } from "@boardgames/core/games/blood-on-the-clocktower/characters";
 import { BotcConfigSchema } from "@boardgames/core/games/blood-on-the-clocktower/manifest";
 import { driveGame } from "@boardgames/core/games/blood-on-the-clocktower/online/ai/driver";
+import { evilMetrics } from "@boardgames/core/games/blood-on-the-clocktower/online/ai/metrics";
 import {
   type BotcAiAgent,
   isBotcTier,
+  parseTuning,
 } from "@boardgames/core/games/blood-on-the-clocktower/online/ai/types";
 import { BOT_NAMES } from "@boardgames/core/games/blood-on-the-clocktower/online/bots";
 import { createOnlineGame } from "@boardgames/core/games/blood-on-the-clocktower/online/create";
@@ -46,6 +55,9 @@ const seed0 = Number(flag("seed0") ?? 9001);
 const parallel = Number(flag("parallel") ?? 2);
 const label = flag("label") ?? `${tier}-${Date.now()}`;
 const language = flag("language") === "de" ? "de" : "en";
+const armText = flag("arm") ?? "";
+const tuning = parseTuning(armText);
+const arm = `evil:${tuning.evil},lies:${tuning.lies},talk:${tuning.talk}`;
 
 if (!args.includes("--yes")) {
   console.log("Bills the model on every bot decision. Re-run with --yes.");
@@ -76,6 +88,12 @@ interface GameLine {
   /** Why the stand-in answered, when it did. */
   reasons: { timeout: number; error: number; refused: number };
   demonExecuted: boolean;
+  /** The first Demon death: its day, how, and how far into that day (core ai/metrics.ts). */
+  demonDeath: { day: number; cause: string; msIntoDay: number } | null;
+  /** Player-to-player whispers, and those between two evil players (everyone sees the ticker). */
+  whispers: number;
+  evilPairWhispers: number;
+  arm: string;
   prompt: string;
 }
 
@@ -106,6 +124,7 @@ async function playOne(players: number, seed: number): Promise<GameLine> {
     bots,
     tiers: Object.fromEntries(bots.map((i) => [String(i), tier])),
     agent: timedAgent,
+    tuning,
     onThought: (thought, decision) => {
       const kind = decision.request.ask.kind;
       const k = byKind[kind] ?? { n: 0, standIns: 0 };
@@ -124,6 +143,8 @@ async function playOne(players: number, seed: number): Promise<GameLine> {
       demon?.roomSeat !== undefined && t.text.startsWith(`${names[demon.roomSeat]} is executed`)
     );
   });
+
+  const metrics = evilMetrics(game);
 
   // The game, for reading: who was what, the story and the square.
   const dir = resolve(OUT_DIR, label);
@@ -165,6 +186,10 @@ async function playOne(players: number, seed: number): Promise<GameLine> {
     byKind,
     reasons,
     demonExecuted,
+    demonDeath: metrics.demonDeath,
+    whispers: metrics.whispers,
+    evilPairWhispers: metrics.evilPairWhispers,
+    arm,
     prompt: BOTC_PROMPT_VERSION,
   };
 }
@@ -185,7 +210,24 @@ async function main() {
   const jobs = sizes.flatMap((players) =>
     Array.from({ length: games }, (_, g) => ({ players, seed: seed0 + players * 100 + g })),
   );
+  // --resume: games already in games.jsonl under this label are kept, not replayed —
+  // except one a timeout stand-in played (the provider stalled, not the bot).
   const lines: GameLine[] = [];
+  if (args.includes("--resume") && existsSync(resolve(OUT_DIR, "games.jsonl"))) {
+    const kept = new Map<string, GameLine>();
+    for (const row of readFileSync(resolve(OUT_DIR, "games.jsonl"), "utf8").split("\n")) {
+      if (!row.trim()) continue;
+      const l = JSON.parse(row) as GameLine;
+      if (l.label === label && l.reasons.timeout === 0) kept.set(`${l.players}:${l.seed}`, l);
+    }
+    const todo = jobs.filter((j) => !kept.has(`${j.players}:${j.seed}`));
+    for (const j of jobs) {
+      const l = kept.get(`${j.players}:${j.seed}`);
+      if (l) lines.push(l);
+    }
+    console.log(`resume: ${lines.length} kept, ${todo.length} to play`);
+    jobs.splice(0, jobs.length, ...todo);
+  }
   let next = 0;
   await Promise.all(
     Array.from({ length: Math.max(1, parallel) }, async () => {
@@ -198,8 +240,11 @@ async function main() {
           resolve(OUT_DIR, "games.jsonl"),
           `${JSON.stringify({ ...line, git: GIT })}\n`,
         );
+        const death = line.demonDeath
+          ? `Demon died day ${line.demonDeath.day} (${line.demonDeath.cause}, ${Math.round(line.demonDeath.msIntoDay / 1000)} s in)`
+          : "Demon lived";
         console.log(
-          `${job.players}p seed ${job.seed}: ${line.winner ?? "unfinished"} (${line.reason}) in ${line.days} days · ${line.decisions} decisions, ${line.standIns} stand-in (timeout ${line.reasons.timeout}, error ${line.reasons.error}, refused ${line.reasons.refused}) · $${line.costUsd.toFixed(3)} · ${line.meanMs} ms/call`,
+          `${job.players}p seed ${job.seed}: ${line.winner ?? "unfinished"} (${line.reason}) in ${line.days} days · ${death} · evil↔evil whispers ${line.evilPairWhispers}/${line.whispers} · ${line.decisions} decisions, ${line.standIns} stand-in (timeout ${line.reasons.timeout}, error ${line.reasons.error}, refused ${line.reasons.refused}) · $${line.costUsd.toFixed(3)} · ${line.meanMs} ms/call`,
         );
       }
     }),
@@ -210,8 +255,20 @@ async function main() {
   const standIns = lines.reduce((s, l) => s + l.standIns, 0);
   const cost = lines.reduce((s, l) => s + l.costUsd, 0);
   const [lo, hi] = wilson(good, done.length);
+  const pct = (k: number, n: number) => {
+    const [a, b] = wilson(k, n);
+    return `${k}/${n} (${n ? Math.round((100 * k) / n) : 0} %, 95 % CI ${Math.round(100 * a)}–${Math.round(100 * b)} %)`;
+  };
+  const day1 = lines.filter((l) => l.demonDeath && l.demonDeath.day <= 1).length;
+  const day2 = lines.filter((l) => l.demonDeath && l.demonDeath.day <= 2).length;
+  const shot = lines.filter((l) => l.demonDeath?.cause === "slayer").length;
+  const whispers = lines.reduce((s, l) => s + l.whispers, 0);
+  const evilPair = lines.reduce((s, l) => s + l.evilPairWhispers, 0);
   console.log(
-    `\n${label}: ${done.length}/${lines.length} finished · good won ${good}/${done.length} (${done.length ? Math.round((100 * good) / done.length) : 0} %, 95 % CI ${Math.round(100 * lo)}–${Math.round(100 * hi)} %) · Demon executed in ${lines.filter((l) => l.demonExecuted).length} · stand-in answers ${decisions ? ((100 * standIns) / decisions).toFixed(1) : 0} % · $${cost.toFixed(2)} total, $${(cost / Math.max(1, lines.length)).toFixed(2)}/game`,
+    `\n${label} [${arm}, ${BOTC_PROMPT_VERSION}]: Demon dead by the end of day 1 ${pct(day1, lines.length)} · by day 2 ${pct(day2, lines.length)} · shot by a Slayer ${shot} · evil↔evil whispers ${evilPair}/${whispers}`,
+  );
+  console.log(
+    `${label}: ${done.length}/${lines.length} finished · good won ${good}/${done.length} (${done.length ? Math.round((100 * good) / done.length) : 0} %, 95 % CI ${Math.round(100 * lo)}–${Math.round(100 * hi)} %) · Demon executed in ${lines.filter((l) => l.demonExecuted).length} · stand-in answers ${decisions ? ((100 * standIns) / decisions).toFixed(1) : 0} % · $${cost.toFixed(2)} total, $${(cost / Math.max(1, lines.length)).toFixed(2)}/game`,
   );
 }
 

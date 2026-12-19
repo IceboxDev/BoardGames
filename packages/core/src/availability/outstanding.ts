@@ -12,8 +12,9 @@
 //                yet (teach / learn alone isn't a vote — the feed's `[Vote?]`;
 //                a hype on a game the night can't play isn't either) and no
 //                outdated votes (those get stale-votes instead).
-//   stale-votes  the night still votes and some of their votes were cast at
-//                another headcount — counted or since knocked off the list.
+//   stale-votes  the night still votes and some of their counted votes were
+//                cast at another headcount, and they haven't voted since it
+//                changed (`outdatedVotes`).
 //   exit-vote    EXIT won the night, they're coming, no box picked.
 //   host-details they host it and it has no start time or no address.
 
@@ -42,10 +43,39 @@ export type NightOutstandingInput = {
   answeredByHand: ReadonlySet<string>;
   saidNo: ReadonlySet<string>;
   hyped: ReadonlySet<string>;
-  /** Votes cast at another headcount, per member (counted or not). */
+  /** Outdated votes per member (`outdatedVotes`). */
   staleVotes: ReadonlyMap<string, number>;
   exitVoted: ReadonlySet<string>;
 };
+
+/**
+ * Each member's outdated votes on a night: counted votes (on a game still on
+ * offer) cast at another headcount than now — unless they have voted at the
+ * current headcount, which means they came back to the list as it stands and
+ * kept the rest. A vote the new headcount knocked off the list (a 2–4 game
+ * once a sixth said yes) is never outdated: it no longer counts, and the
+ * member can't even see it to take it back, so flagging it could never clear.
+ */
+export function outdatedVotes(
+  reactions: readonly { user_id: string; game_slug: string; headcount: number | null }[],
+  headcount: number,
+  playableSlugs: ReadonlySet<string>,
+): Map<string, { count: number; headcounts: number[] }> {
+  const recheckedNow = new Set(
+    reactions.filter((r) => r.headcount === headcount).map((r) => r.user_id),
+  );
+  const out = new Map<string, { count: number; headcounts: number[] }>();
+  for (const r of reactions) {
+    if (r.headcount === null || r.headcount === headcount) continue;
+    if (!playableSlugs.has(r.game_slug) || recheckedNow.has(r.user_id)) continue;
+    const st = out.get(r.user_id) ?? { count: 0, headcounts: [] };
+    st.count += 1;
+    if (!st.headcounts.includes(r.headcount)) st.headcounts.push(r.headcount);
+    out.set(r.user_id, st);
+  }
+  for (const st of out.values()) st.headcounts.sort((a, b) => a - b);
+  return out;
+}
 
 export function nightOutstanding(night: NightOutstandingInput): Map<string, OutstandingItem[]> {
   const out = new Map<string, OutstandingItem[]>();

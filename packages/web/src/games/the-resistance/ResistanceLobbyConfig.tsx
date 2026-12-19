@@ -1,17 +1,8 @@
-import {
-  type ResistanceConfig,
-  resistanceManifest,
-} from "@boardgames/core/games/the-resistance/manifest";
-import { configOrDefaults } from "@boardgames/core/machines/manifest";
-import { CheckRow, FieldGroup } from "../../components/ui";
+import type { ResistanceConfig } from "@boardgames/core/games/the-resistance/manifest";
+import { OptionControl } from "../../components/setup";
+import { FieldGroup } from "../../components/ui";
 import type { LobbyConfigProps } from "../types";
-
-// The table's variants — `{ targeting, blindSpies, liveSolver }`, the manifest's
-// config. The server parses the host's value with the same schema on Start.
-
-function read(value: unknown): ResistanceConfig {
-  return configOrDefaults(resistanceManifest, value);
-}
+import { readConfig as read, resistanceOptionFields, tableProblem } from "./logic/options";
 
 export default function ResistanceLobbyConfig({
   value,
@@ -19,31 +10,20 @@ export default function ResistanceLobbyConfig({
   isHost = true,
 }: LobbyConfigProps) {
   const cfg = read(value);
-  const set = (patch: Partial<ResistanceConfig>) => onChange({ ...cfg, ...patch });
+  const set = (patch: Partial<ResistanceConfig>) => onChange(read({ ...cfg, ...patch }));
+  // The lobby doesn't know the final table size; 10 seats can deal every line-up.
+  const fields = resistanceOptionFields(cfg, set, 10, isHost);
+  const problem = tableProblem(cfg, 10);
   return (
     <FieldGroup label="Table rules">
-      <div className="flex flex-col gap-2">
-        <CheckRow
-          checked={cfg.liveSolver}
-          disabled={!isHost}
-          onChange={() => set({ liveSolver: !cfg.liveSolver })}
-          title="Live Solver"
-          description="Everyone sees spy odds and proofs from their own point of view while playing."
-        />
-        <CheckRow
-          checked={cfg.targeting}
-          disabled={!isHost}
-          onChange={() => set({ targeting: !cfg.targeting })}
-          title="Targeting"
-          description="The leader picks which mission to attempt. Mission 5 opens after two successes."
-        />
-        <CheckRow
-          checked={cfg.blindSpies}
-          disabled={!isHost}
-          onChange={() => set({ blindSpies: !cfg.blindSpies })}
-          title="Blind Spies"
-          description="No spy reveal — spies don't know each other."
-        />
+      <div className="flex flex-col gap-3">
+        {fields.map((f) => (
+          <div key={f.id} className="flex min-w-0 flex-col gap-1">
+            <span className="text-xs font-semibold text-fg-secondary">{f.label}</span>
+            <OptionControl option={f} />
+          </div>
+        ))}
+        {problem && <p className="text-xs text-amber-300">{problem}</p>}
       </div>
     </FieldGroup>
   );

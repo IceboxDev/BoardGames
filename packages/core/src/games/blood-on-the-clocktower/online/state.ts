@@ -183,6 +183,22 @@ export const OnlineDaySchema = z.object({
   timer: DayTimerSchema.nullable().optional(),
   /** Players who said they're ready to move on, since the timer was last set. */
   ready: z.array(RoomSeatSchema).optional(),
+  /** When this day dawned (epoch ms); absent at night and before the first day. */
+  since: z.number().optional(),
+  /**
+   * Today's leading counted execution vote, public once counted: who is about
+   * to die (or the tie that leaves nobody) and with how many hands. Absent
+   * until a nomination reaches its threshold.
+   */
+  block: z
+    .object({
+      nominee: RoomSeatSchema,
+      votes: z.number().int(),
+      required: z.number().int(),
+      tied: z.boolean(),
+    })
+    .nullable()
+    .optional(),
 });
 export type OnlineDay = z.infer<typeof OnlineDaySchema>;
 

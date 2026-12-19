@@ -215,6 +215,8 @@ export default function GameScreen({
 
   const barNav =
     nav ?? (mode === "live" || replay ? (shell?.lookBack.nav ?? NO_MOVE_NAV) : NO_MOVE_NAV);
+  // A live look-back is on an earlier position (`live: false` is only ever a live game's).
+  const lookingBack = mode === "live" && !replay && barNav.live === false;
   const rulesUrl = shell?.def.rulesUrl;
   const menuItems = useMemo((): GameMenuItem[] => {
     const own = menu ?? [];
@@ -363,10 +365,25 @@ export default function GameScreen({
             </div>
           )
         )}
-        {showPhoneBar && notice != null && (
-          <div data-testid="phone-notice" className="shrink-0">
-            {notice}
+        {showPhoneBar && lookingBack ? (
+          // Looking back: the game's own notice (its buttons act on the live
+          // game) gives way to the way home — nothing played here counts.
+          <div
+            data-testid="phone-notice"
+            className="flex shrink-0 items-center justify-center gap-3 py-1"
+          >
+            <span className="text-sm text-fg-secondary">You're looking back.</span>
+            <Button size="sm" onClick={() => barNav.go(barNav.count)}>
+              Back to live
+            </Button>
           </div>
+        ) : (
+          showPhoneBar &&
+          notice != null && (
+            <div data-testid="phone-notice" className="shrink-0">
+              {notice}
+            </div>
+          )
         )}
         {showPhoneBar && (
           // The bar runs edge to edge under the board: it cancels the

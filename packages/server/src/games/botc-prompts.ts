@@ -10,15 +10,20 @@
 // so a bot can't name a seat or a character the game won't take.
 
 import type { Edition } from "@boardgames/core/games/blood-on-the-clocktower/characters";
-import { scriptOf } from "@boardgames/core/games/blood-on-the-clocktower/online/ai/brief";
-import type {
-  AgentRequest,
-  PlayerBrief,
-  StorytellerBrief,
+import {
+  scriptOf,
+  teamSeats,
+} from "@boardgames/core/games/blood-on-the-clocktower/online/ai/brief";
+import {
+  type AgentRequest,
+  type BotcTuning,
+  DEFAULT_TUNING,
+  type PlayerBrief,
+  type StorytellerBrief,
 } from "@boardgames/core/games/blood-on-the-clocktower/online/ai/types";
 
 /** Bumped with any change to a prompt or schema; every call's ledger record carries it. */
-export const BOTC_PROMPT_VERSION = "botc-7";
+export const BOTC_PROMPT_VERSION = "botc-9";
 
 // ── System prompts ──────────────────────────────────────────────────────
 
@@ -35,7 +40,8 @@ player has a secret character. Good = Townsfolk and Outsiders. Evil = the Demon 
   executed, and so on).
 - Drunk or poisoned players have no ability but don't know it: their information may be false.
   The Drunk thinks they are a Townsfolk. The Recluse may register as evil, the Spy as good.
-- Players may say anything; only the Storyteller's information is reliable (when you're sober).`;
+- Players may say anything; only the Storyteller's information is reliable (when you're sober).
+- Whispers are private, but everyone sees WHO whispered to WHOM (not what).`;
 
 const PLAYBOOK = `How to play well:
 GOOD
@@ -57,6 +63,12 @@ EVIL
   day, with plausible made-up information that fits it. Never say your real character's name
   out loud, never say or hint that you are evil, a Minion or the Demon — not even as a joke, a
   "hypothetical" or to "be open". If accused, deny and defend your cover; never confess.
+- This holds all game, alive or DEAD, and even after an Undertaker, a Ravenkeeper or anyone says
+  what you were. The dead still talk and vote, so your word still moves the town: conceding
+  confirms their information, makes you useless for persuasion, and wastes the chance to pin your
+  character on someone else. Call it wrong instead — they are lying (and evil), drunk or
+  poisoned, or someone misregistered — and keep your cover to the end. "Fine, I was the …" or
+  "I won't pretend any more" is never right.
 - The Demon was told which characters are not in play: safe bluffs. A Minion wasn't: pick one
   of your ideas, or one your Demon whispers you, and avoid claiming what someone else claims.
 - Steer suspicion onto good players, especially loud information roles; defend your fellows
@@ -167,7 +179,7 @@ function section(title: string, lines: readonly string[]): string {
     : `${title}:\n${lines.map((l) => `- ${l}`).join("\n")}`;
 }
 
-function playerBriefText(b: PlayerBrief): string {
+function playerBriefText(b: PlayerBrief, tuning: BotcTuning): string {
   const you = b.you;
   const town = b.town.map(
     (t) =>
@@ -177,14 +189,24 @@ function playerBriefText(b: PlayerBrief): string {
     b.neighbours.length === 0
       ? ""
       : `Your living neighbours: ${b.neighbours.join(" and ")}. (The first and last players in the list sit next to each other.)`;
+  const aware = tuning.evil === "aware";
   const cover =
-    you.alignment === "evil"
-      ? [
-          b.bluffIdeas.length > 0 ? `Your bluff ideas: ${b.bluffIdeas.join(", ")}.` : "",
-          `In public you are a good character${b.mind.claim ? ` — your cover is the ${b.mind.claim}` : ": choose your cover now"}. Never say "${you.character ?? "your character"}", never say you are evil.`,
-        ]
-          .filter(Boolean)
-          .join(" ")
+    you.alignment !== "evil"
+      ? ""
+      : aware && b.cover
+        ? [
+            `Your cover: the ${b.cover}. Claim it, keep it every day, and back it with plausible made-up information that fits it. Change it only if someone else already claims it — then take another of your bluff ideas${b.bluffIdeas.length > 0 ? ` (${b.bluffIdeas.join(", ")})` : ""}.`,
+            `Never say "${you.character ?? "your character"}", never say you are evil${you.alive ? "" : " — dead or not, even if someone says what you were: call them wrong and keep your cover"}.`,
+          ].join(" ")
+        : [
+            b.bluffIdeas.length > 0 ? `Your bluff ideas: ${b.bluffIdeas.join(", ")}.` : "",
+            `In public you are a good character${b.mind.claim ? ` — your cover is the ${b.mind.claim}` : ": choose your cover now"}. Never say "${you.character ?? "your character"}", never say you are evil${you.alive ? "" : " — dead or not, even if someone says what you were: call them wrong and keep your cover"}.`,
+          ]
+            .filter(Boolean)
+            .join(" ");
+  const exposure =
+    aware && b.exposure.length > 0
+      ? section("Where your team is exposed (from the seating; true facts)", b.exposure)
       : "";
   const team = b.evilTeam
     ? [
@@ -203,6 +225,7 @@ function playerBriefText(b: PlayerBrief): string {
     } (${you.characterType ?? "?"}, ${you.alignment}). Ability: ${you.ability ?? "—"}`,
     team.length > 0 ? section("Your evil team", team) : "",
     cover,
+    exposure,
     section("What the Storyteller told you", b.told),
     section("The town, in seating order clockwise (seat number for JSON only, name)", town),
     neighbours,
@@ -229,9 +252,13 @@ function storytellerBriefText(b: StorytellerBrief): string {
   ].join("\n\n");
 }
 
-/** The day tip for the bot's (told) character, when it is good. */
-function dayTip(b: PlayerBrief): string {
-  if (b.you.alignment !== "good") return "";
+/** The day tip for the bot's character: its good ability's, or (aware arm) its evil one's. */
+function dayTip(b: PlayerBrief, tuning: BotcTuning): string {
+  if (b.you.alignment !== "good") {
+    if (tuning.evil !== "aware") return "";
+    const tip = EVIL_DAY_TIPS[b.you.character ?? ""] ?? EVIL_DAY_TIP;
+    return `As the secret ${b.you.character ?? "evil player"} (your cover is the ${b.cover ?? "good character you claim"}): ${tip}\n`;
+  }
   const tip = DAY_TIPS[b.you.character ?? ""];
   return tip ? `As the ${b.you.character}: ${tip}\n` : "";
 }
@@ -249,6 +276,26 @@ const NIGHT_TIPS: Record<string, string> = {
   "Fortune Teller": "Pick two players you suspect, or one suspect and one you want to clear.",
   Butler: "Choose a master you trust: you may only vote when they vote.",
   Ravenkeeper: "You died tonight: choose the player whose character you most want to learn.",
+};
+
+/** Every evil player by day (aware arm), before its character's own tip. */
+const EVIL_DAY_TIP =
+  "Sound like a good player hunting evil: share your cover's (made-up) information, have reads on people, and push the town toward a good player. Never volunteer analysis whose answer includes your own seat or your team's.";
+
+/** What each Trouble Brewing evil character should do by day (aware arm). */
+const EVIL_DAY_TIPS: Record<string, string> = {
+  Imp: `${EVIL_DAY_TIP} You are the one the town must kill: stay a reasonable, middle-of-the-pack voice — not the loudest accuser, not silent. If your Minion is named, keep your distance; you may even vote with the town.`,
+  Poisoner: `${EVIL_DAY_TIP} Your poison makes good information false: when a claim points at your team, say that player may be drunk or poisoned, or that their numbers don't add up.`,
+  Spy: `${EVIL_DAY_TIP} You have seen the Grimoire: you know every true character. Pick a cover whose information you can make look right, and quietly cast doubt on the real information roles.`,
+  "Scarlet Woman": `${EVIL_DAY_TIP} If the Demon dies while five or more are alive, you become the Demon: stay alive, stay unremarkable, and don't throw yourself in front of the Demon.`,
+  Baron: `${EVIL_DAY_TIP} You added two Outsiders: an Outsider cover (a Recluse, a Saint) fits you well — a claimed Saint makes the town wary of executing you.`,
+};
+
+/** Evil's night tips (aware arm), with what the brief says about the seating. */
+const EVIL_NIGHT_TIPS: Record<string, string> = {
+  Poisoner:
+    "Poison the good player whose information hurts your team most tonight: an information role (Empath, Fortune Teller, Investigator, Chef, Undertaker, Washerwoman, Librarian, Ravenkeeper) — on night 1 a living neighbour of your Demon or of you, where an Empath would count you (see where your team is exposed). Never a Saint, Soldier or Mayor: poison on them changes nothing.",
+  Imp: "Kill a good player who threatens your team: a strong information role or a trusted voice, above all one whose information points at your team. Avoid your Minions, and don't kill someone everyone just cleared (it confirms them). Killing yourself passes the Demon to a Minion (rarely wise).",
 };
 
 /** What each Trouble Brewing character should do by day (good characters; evil read the playbook). */
@@ -281,15 +328,19 @@ const DAY_TIPS: Record<string, string> = {
   Saint: "Claim it if anyone wants to execute you: if you are executed, good loses.",
 };
 
-const NOTES_LINE = `"notes": your notebook rewritten in full, or null to keep it as it is. "claim": the character you now claim in public (just its name) if that changed, else null.`;
+const NOTES_LINE = `"notes": your notebook rewritten in full, or null to keep it as it is. "claim": the character you now claim in public (its name, from the script) if that changed, else null.`;
 
-function questionText(r: Extract<AgentRequest, { role: "player" }>): string {
+function questionText(r: Extract<AgentRequest, { role: "player" }>, tuning: BotcTuning): string {
   const b = r.brief;
   const ask = r.ask;
+  const aware = tuning.evil === "aware" && b.you.alignment === "evil";
   switch (ask.kind) {
     case "night": {
       const p = ask.prompt;
-      const tip = NIGHT_TIPS[b.you.character ?? ""] ?? "";
+      const tip =
+        (aware ? EVIL_NIGHT_TIPS[b.you.character ?? ""] : undefined) ??
+        NIGHT_TIPS[b.you.character ?? ""] ??
+        "";
       const head = `NIGHT. The Storyteller wakes you to use your ability (${b.you.character}). ${tip}`;
       if (p.kind === "players") {
         return `${head}\nChoose ${p.min === p.max ? p.min : `${p.min}–${p.max}`} player(s) from: ${p.candidates
@@ -311,18 +362,22 @@ function questionText(r: Extract<AgentRequest, { role: "player" }>): string {
               ? ` On the block so far today: ${ask.onTheBlock} To take their place this nominee needs ${ask.toBeat} hands (a tie means nobody dies).`
               : " Nobody is on the block yet today."
           }`;
+      const onTeam = aware && !ask.exile && teamSeats(b).includes(ask.nominee);
+      const teamLine = onTeam
+        ? " The nominee is on YOUR team. If the town is clearly behind this vote, raising keeps your cover; if it is close, staying down may save them — but don't be the hand that visibly blocks it, and don't all vote the same way as your team."
+        : "";
       return `VOTE. ${seatName(b, ask.nominator)} nominated ${seatName(b, ask.nominee)}${
         ask.exile ? " for exile (a Traveller)" : " for execution"
       }. ${count}${
         ask.ghost ? " You are dead: raising your hand spends your one ghost vote." : ""
-      }\nDo you raise your hand? Answer "raise" true or false.\n${NOTES_LINE}`;
+      }${teamLine}\nDo you raise your hand? Answer "raise" true or false.\n${NOTES_LINE}`;
     }
     case "nominate": {
       const alive = b.town.filter((t) => t.alive).length;
       const stakes = ask.onTheBlock
         ? `So far today: ${ask.onTheBlock} Nominate someone else only if you want them executed MORE than whoever is on the block.`
         : `Nobody is on the block yet. ${alive} players are alive; evil wins at 2. A day with no execution is a free day for the Demon, who kills again tonight — so the good team should execute someone almost every day, even on imperfect information. If you are good, nominate the player you most suspect unless you truly have no read. If you are evil, nominating a good player you can frame (never your own team) is often wise.`;
-      return `NOMINATIONS are open. ${dayTip(b)}${stakes}\nYou may nominate one of: ${ask.candidates
+      return `NOMINATIONS are open. ${dayTip(b, tuning)}${stakes}\nYou may nominate one of: ${ask.candidates
         .map((s) => seatName(b, s))
         .join(
           ", ",
@@ -333,7 +388,7 @@ function questionText(r: Extract<AgentRequest, { role: "player" }>): string {
         ask.sinceYouSpoke.length > 0
           ? `\nSaid in the square since you last spoke there (their words, quoted), oldest first:\n${ask.sinceYouSpoke.map((l) => `- ${l}`).join("\n")}`
           : "\nNobody has spoken since you last did."
-      }\n${dayTip(b)}Living (the only players who can be nominated or executed): ${b.town
+      }\n${dayTip(b, tuning)}Living (the only players who can be nominated or executed): ${b.town
         .filter((t) => t.alive)
         .map((t) => t.name)
         .join(
@@ -348,7 +403,11 @@ function questionText(r: Extract<AgentRequest, { role: "player" }>): string {
           : "Every day without an execution is a free kill for the Demon: name who should die today when you have a read."
       } Never repeat a point already made (yours or anyone's). If you truly have nothing new, "say": null and you pass.${
         ask.canWhisper
-          ? ` "whisper": one private message with your line ({"to": a seat number, 0 = the Storyteller, "text": …}) — only when it matters; else null.`
+          ? ` "whisper": one private message with your line ({"to": a seat number, 0 = the Storyteller, "text": …}) — only when it matters; else null. Everyone sees who whispers to whom: ${
+              b.you.alignment === "evil"
+                ? "a whisper to your own team is seen by all — only when it's worth that (agreeing claims, passing on what you know); a whisper to a good player is cover."
+                : "a private word to test someone's claim is normal play."
+            }`
           : ` "whisper": null.`
       }${
         ask.canShoot
@@ -386,7 +445,8 @@ function storytellerQuestion(r: Extract<AgentRequest, { role: "storyteller" }>):
 
 export function userPrompt(request: AgentRequest): string {
   if (request.role === "player") {
-    return `${playerBriefText(request.brief)}\n\n${questionText(request)}`;
+    const tuning = request.tuning ?? DEFAULT_TUNING;
+    return `${playerBriefText(request.brief, tuning)}\n\n${questionText(request, tuning)}`;
   }
   return `${storytellerBriefText(request.brief)}\n\n${storytellerQuestion(request)}`;
 }
@@ -400,7 +460,6 @@ export function userPrompt(request: AgentRequest): string {
 // (reproducible); the prompt explains the fields instead.
 
 const notes = { type: ["string", "null"] };
-const claim = { type: ["string", "null"] };
 const strict = (properties: Record<string, unknown>) => ({
   type: "object",
   additionalProperties: false,
@@ -453,6 +512,12 @@ export function answerSchema(request: AgentRequest): {
     return { name: "botc_info", schema: strict({ ...fields, notes }) };
   }
   const others = request.brief.town.filter((t) => !t.you).map((t) => t.seat);
+  // A public claim is a character on the script, by name — which one is the bot's call.
+  const claim = stringOrNull(
+    scriptOf(request.brief.editionId)
+      .filter((c) => c.type !== "traveller")
+      .map((c) => c.name),
+  );
   switch (request.ask.kind) {
     case "night": {
       const p = request.ask.prompt;

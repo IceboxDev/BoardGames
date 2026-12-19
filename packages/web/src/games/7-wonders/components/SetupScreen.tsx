@@ -1,111 +1,89 @@
 import { sevenWondersManifest } from "@boardgames/core/games/7-wonders/manifest";
 import { useState } from "react";
-import { optionChoice, PvAISetupScreen, type SetupOption } from "../../../components/setup";
+import { PvAISetupScreen } from "../../../components/setup";
+import {
+  DEFAULT_OPTIONS,
+  type SevenWondersOptions,
+  sevenWondersOptionFields,
+} from "../logic/options";
+import { readSetup, saveSetup } from "../logic/preferences";
 
 export interface SevenWondersSetup {
   playerCount: number;
   strategy: string;
-  edifice: boolean;
-  leaders: boolean;
-  cities: boolean;
-  armada: boolean;
+  options: SevenWondersOptions;
 }
 
 interface SetupScreenProps {
   onStart: (setup: SevenWondersSetup) => void;
 }
 
-type Toggle = "leaders" | "cities" | "armada";
+const STRATEGIES = sevenWondersManifest.strategies.map((s) => s.id);
 
-/** Each expansion's setup tile: what it adds, in a line. */
-const EXPANSIONS: readonly { id: Toggle; label: string; about: string; on: string }[] = [
-  {
-    id: "leaders",
-    label: "Leaders",
-    about: "Whether to add the Leaders expansion.",
-    on: "Draft four Leaders, then recruit one at the start of each Age for its coins.",
-  },
-  {
-    id: "cities",
-    label: "Cities",
-    about: "Whether to add the Cities expansion.",
-    on: "Black cards, coin losses paid in coins or Debt, Diplomacy — one more card each Age.",
-  },
-  {
-    id: "armada",
-    label: "Armada",
-    about: "Whether to add the Armada expansion.",
-    on: "A Shipyard of four Fleets, Naval Conflicts and Islands — one more card each Age.",
-  },
-];
+/** The first-game preset: the gentlest AI, the base game, every board on its Day side. */
+const FIRST_GAME_AI = "tuned";
+const FIRST_GAME_OPTIONS: SevenWondersOptions = { ...DEFAULT_OPTIONS, sideMode: "A" };
+
+const sameOptions = (a: SevenWondersOptions, b: SevenWondersOptions) =>
+  a.sideMode === b.sideMode &&
+  a.edifice === b.edifice &&
+  a.leaders === b.leaders &&
+  a.cities === b.cities &&
+  a.armada === b.armada;
 
 export default function SetupScreen({ onStart }: SetupScreenProps) {
-  const [edifice, setEdifice] = useState(false);
-  const [on, setOn] = useState<Record<Toggle, boolean>>({
-    leaders: false,
-    cities: false,
-    armada: false,
-  });
-  const options: SetupOption[] = [
-    {
-      id: "edifice",
-      label: "Edifice",
-      summary: edifice ? "On" : "Off",
-      span: "s",
-      about: "Whether to add the Edifice expansion to the base game.",
-      note: "Co-fund communal projects while building your Wonder for shared rewards — or a penalty if they fail.",
-      choice: optionChoice(
-        edifice ? "edifice" : "base",
-        [
-          {
-            value: "base",
-            label: "Off",
-            hint: "Three ages of cards, no expansion.",
-          },
-          {
-            value: "edifice",
-            label: "On",
-            hint: "Communal projects every city can fund for a shared reward — or a shared penalty.",
-          },
-        ],
-        (v) => setEdifice(v === "edifice"),
-      ),
-    },
-    ...EXPANSIONS.map(
-      (x): SetupOption => ({
-        id: x.id,
-        label: x.label,
-        summary: on[x.id] ? "On" : "Off",
-        span: "s",
-        about: x.about,
-        note: x.on,
-        choice: optionChoice(
-          on[x.id] ? "on" : "off",
-          [
-            { value: "off", label: "Off", hint: `No ${x.label}.` },
-            { value: "on", label: "On", hint: x.on },
-          ],
-          (v) => setOn((prev) => ({ ...prev, [x.id]: v === "on" })),
-        ),
-      }),
-    ),
-  ];
+  // The last setup started on this device: a returning player starts where they left off.
+  const [remembered] = useState(() => readSetup(STRATEGIES));
+  const [options, setOptions] = useState<SevenWondersOptions>(
+    () => remembered?.options ?? DEFAULT_OPTIONS,
+  );
+  const [strategy, setStrategy] = useState<string | undefined>(
+    () => remembered?.strategy || undefined,
+  );
+  // The preset was applied, and nothing it set has changed since.
+  const [presetApplied, setPresetApplied] = useState(false);
+  const firstGame =
+    presetApplied && strategy === FIRST_GAME_AI && sameOptions(options, FIRST_GAME_OPTIONS);
 
   return (
     <PvAISetupScreen
       title="7 Wonders"
       manifest={sevenWondersManifest}
-      onStart={(playerCount, strategy) =>
-        onStart({
-          playerCount,
-          strategy,
-          edifice,
-          leaders: on.leaders,
-          cities: on.cities,
-          armada: on.armada,
-        })
-      }
-      options={options}
+      defaultPlayerCount={remembered?.playerCount}
+      initialStrategy={remembered?.strategy || undefined}
+      strategy={strategy}
+      onStrategyChange={setStrategy}
+      onStart={(playerCount, strategy) => {
+        saveSetup({ playerCount, strategy, options });
+        onStart({ playerCount, strategy, options });
+      }}
+      options={[
+        ...sevenWondersOptionFields({ value: options, onChange: setOptions }),
+        {
+          id: "first-game",
+          label: "First game?",
+          summary: firstGame ? "Set" : "Set it up",
+          span: "s",
+          about:
+            "One tap to the friendliest table: Mason as the AI, the base game with no expansions, and every Wonder on its Day side.",
+          control: firstGame ? (
+            <span className="text-sm text-fg-secondary">✓ Mason, base game, Day sides</span>
+          ) : (
+            // biome-ignore lint/correctness/noRestrictedElements: a text link, as Decrypto's preset
+            <button
+              type="button"
+              className="text-left text-sm text-accent-400 underline-offset-2 hover:underline"
+              onClick={() => {
+                setStrategy(FIRST_GAME_AI);
+                setOptions(FIRST_GAME_OPTIONS);
+                setPresetApplied(true);
+              }}
+            >
+              Use first-game settings →
+            </button>
+          ),
+        },
+      ]}
     />
   );
 }

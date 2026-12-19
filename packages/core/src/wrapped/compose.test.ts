@@ -181,14 +181,21 @@ function fixture(): WrappedInputs {
     chessImports: [],
     exitVotes: [],
     games: {
-      azul: { title: "Azul", minutes: 45, weight: 1.8, genre: "Family" },
+      azul: { title: "Azul", minutes: 45, weight: 1.8, genre: "Family", hiddenRoles: false },
       "brass-birmingham": {
         title: "Brass: Birmingham",
         minutes: 120,
         weight: 3.9,
         genre: "Strategy",
+        hiddenRoles: false,
       },
-      "ark-nova": { title: "Ark Nova", minutes: 150, weight: 3.7, genre: "Strategy" },
+      "ark-nova": {
+        title: "Ark Nova",
+        minutes: 150,
+        weight: 3.7,
+        genre: "Strategy",
+        hiddenRoles: false,
+      },
     },
     strategies: {},
     people: {
@@ -249,6 +256,64 @@ describe("computeMetrics", () => {
   it("measures the shelf", () => {
     expect(members.ann.shelfPlays).toBe(5);
     expect(members.ann.dustCollectors).toEqual(["ark-nova"]);
+  });
+
+  it("keeps the best hidden-role record, from five plays on", () => {
+    const inputs = fixture();
+    const games = (n: number): WrappedMatchInput[] =>
+      Array.from({ length: n }, (_, i) =>
+        match("2026-02-27", "werewolf", i < 4 ? { cat: 1, bob: 0 } : { cat: 0, bob: 1 }),
+      );
+    const run = (n: number) =>
+      computeMetrics({
+        ...inputs,
+        matches: [...inputs.matches, ...games(n)],
+        games: {
+          ...inputs.games,
+          werewolf: {
+            title: "Werewolf",
+            minutes: 10,
+            weight: 1.2,
+            genre: "Party",
+            hiddenRoles: true,
+          },
+        },
+      }).members;
+    expect(run(4).cat.hiddenRoleBest).toBeNull();
+    const m = run(6);
+    expect(m.cat.hiddenRoleBest).toEqual({
+      slug: "werewolf",
+      title: "Werewolf",
+      wins: 4,
+      plays: 6,
+    });
+    const psychologist = AWARDS.find((a) => a.id === "psychologist");
+    expect(psychologist?.value(m.cat)).toBeCloseTo(4 / 6, 5);
+    expect(psychologist?.label(m.cat)).toBe("4 wins in 6 at Werewolf");
+    // Bob's 2 of 6 is a record, but under the award's 50 % bar.
+    expect(psychologist?.value(m.bob) ?? 0).toBeLessThan(psychologist?.min ?? 0);
+  });
+
+  it("counts only the owner's own plays of their games, and no deck games", () => {
+    const inputs = fixture();
+    const withBob: WrappedInputs = {
+      ...inputs,
+      matches: [...inputs.matches, match("2026-02-27", "durak", { bob: 1, cat: 0 })],
+      collections: [
+        ...inputs.collections,
+        // A French deck makes Durak playable, not a game Bob brought.
+        {
+          userId: "bob",
+          owned: ["azul", "deck-french-suited", "durak"],
+          acquired: [],
+          announcements: 0,
+        },
+      ],
+    };
+    const bob = computeMetrics(withBob).members.bob;
+    // Six azul matches this year; Bob sat at four of them (not 02-27, not away).
+    expect(bob.shelfPlays).toBe(4);
+    expect(bob.shelfTop).toEqual({ key: "azul", count: 4 });
   });
 });
 

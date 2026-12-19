@@ -3,6 +3,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { hexToRgb, rgbToHsl } from "./ramp";
 import {
+  CALENDAR_EXTRA_VARS,
+  calendarExtras,
   deriveSemanticTokens,
   inkForAccent,
   relativeLuminance,
@@ -83,7 +85,7 @@ describe("semantic token derivation", () => {
   });
 
   it("moves every token once the accent moves", () => {
-    const derived = deriveSemanticTokens("#e91e7a"); // sakura pink
+    const derived = deriveSemanticTokens("#ec407a"); // a pink with no hand-tuned palette
     for (const [name, spec] of Object.entries(SEMANTIC_TOKENS)) {
       expect(derived[name], name).not.toBe(spec.stock);
     }
@@ -205,7 +207,7 @@ describe("semantic token derivation", () => {
   // family's BASE tracks the accent 1:1 — a Sakura calendar must not keep an
   // indigo locked cell.
   it("tracks the accent 1:1 for the sealed-night base", () => {
-    const accent = "#e91e7a";
+    const accent = "#ec407a";
     const rotation = hueOf(accent) - hueOf(REFERENCE_ACCENT);
     const derived = deriveSemanticTokens(accent);
     const moved =
@@ -295,5 +297,34 @@ describe("strongest ink on the surface (--color-fg-strong)", () => {
     const css = readIndexCss();
     const declared = css.match(/--color-fg-strong:\s*([^;]+);/)?.[1]?.trim();
     expect(declared).toBe(strongInk("#e2e6ee"));
+  });
+});
+
+// Sakura's calendar is designed, not derived (2026-12-14): see HAND_TUNED.
+describe("hand-tuned palettes", () => {
+  const SAKURA = "#e91e7a";
+
+  it("gives Sakura's accent its own value for every semantic token", () => {
+    const tuned = deriveSemanticTokens(SAKURA);
+    expect(Object.keys(tuned).sort()).toEqual([...SEMANTIC_VAR_NAMES].sort());
+    for (const name of SEMANTIC_VAR_NAMES) expect(tuned[name], name).toMatch(/^#[0-9a-f]{6}$/);
+    // The derived set clamps "maybe" to lime — the reason this palette exists.
+    expect(tuned["--color-warn"]).toBe("#e9cf98");
+    expect(deriveSemanticTokens(SAKURA.toUpperCase())).toEqual(tuned);
+  });
+
+  it("keeps maybe and connected clear of the pink accent", () => {
+    const tuned = deriveSemanticTokens(SAKURA);
+    for (const name of ["--color-warn", "--color-ok"]) {
+      expect(hueGap(tuned[name], SAKURA), name).toBeGreaterThanOrEqual(30);
+    }
+  });
+
+  it("paints the can-day wash only for a hand-tuned accent", () => {
+    const extras = calendarExtras(SAKURA);
+    expect(Object.keys(extras).sort()).toEqual([...CALENDAR_EXTRA_VARS].sort());
+    for (const value of Object.values(extras)) expect(value).toMatch(/^linear-gradient\(/);
+    expect(calendarExtras(REFERENCE_ACCENT)).toEqual({});
+    expect(calendarExtras("#ec407a")).toEqual({});
   });
 });

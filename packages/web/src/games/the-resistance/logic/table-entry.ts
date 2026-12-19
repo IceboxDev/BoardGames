@@ -1,7 +1,8 @@
-import type {
-  MissionCard,
-  ResistanceRecord,
-  Role,
+import {
+  type MissionCard,
+  type ResistanceRecord,
+  type Role,
+  VariantsSchema,
 } from "@boardgames/core/games/the-resistance/record";
 import {
   failsNeeded,
@@ -17,7 +18,7 @@ export function emptyRecord(playerCount = 5): ResistanceRecord {
   return {
     playerCount,
     names: Array.from({ length: playerCount }, () => ""),
-    variants: { targeting: false, blindSpies: false },
+    variants: VariantsSchema.parse({}),
     firstLeader: 0,
     rounds: [],
     roles: null,
